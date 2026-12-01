@@ -10044,7 +10044,7 @@ function shFieldingCard(m){
   let roster=[];try{roster=shRoster(W)}catch{}
   shH2HLoad(W);
   if(W.vs==null&&!W.vsBusy&&apiBase()&&m.venue){W.vsBusy=1;const id=m.id;fetch(apiBase()+'/history/venue?name='+encodeURIComponent(m.venue||'')+'&type='+encodeURIComponent(type)).then(r=>r.json()).then(j=>{if(UI.wm&&UI.wm.m.id===id){UI.wm.vs=j&&j.ok?j:{n:0,err:1};if(UI.view==='wmatch'&&(UI.wm.tab||'live')==='info')render()}}).catch(()=>{if(UI.wm&&UI.wm.m.id===id)UI.wm.vs={n:0,err:1}})}
-  const tt=tossTxt(i,m);let o='<div class="ifx">'+(tt?`<div class="ifx-toss">${tt}</div>`:`<div class="ifx-toss mu">${m.ended?'Toss not published for this match.':'Toss not held yet.'}</div>`);
+  const tt=tossTxt(i,m);let o='<div class="ifx">'+(tt?`<div class="ifx-toss">${tt}</div>`:`<div class="ifx-toss mu">${m.ended?'Toss not published for this match.':m.started?'Toss details are not available for this match.':'Toss not held yet.'}</div>`);
   o+='<h4>Match</h4><div class="ifx-sec">'+line('🏏',ser?'Series':'Match',ser||m.name||'')+(ser&&m.name?line('📋','Match',m.name+(type?' · '+type.toUpperCase():'')):'')+line('📅','Date and time',cbpInfoDate(W))+(ven?line('📍','Venue',ven):'')+(tv?line('📺','Watch on',tv):'')+'</div>';
   if(teams.length){o+='<h4>Playing XI</h4><div class="ifx-sec">'+teams.map(n=>{const a=roster.filter(p=>p.team===n),x=a.filter(p=>p.confirmed).length;return `<button class="ifx-xr" data-a="ifxOpen" data-v="${esc(n)}">${esc(n)}<span>${x?x+' in XI':a.length?a.length+' in squad':'not published'} ›</span></button>`}).join('')+'</div>'}
   const rec=(W.ctx&&W.ctx.recentTeams)||[];
