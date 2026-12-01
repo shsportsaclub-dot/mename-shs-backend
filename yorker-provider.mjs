@@ -93,7 +93,7 @@ export async function scorecard(id, fetchImpl) {
 export async function squad(id, fetchImpl) {
   const d = await call(`/matches/${raw(id)}`, 'info', fetchImpl);
   return (d.squads || []).map(s => ({ teamName: s.team?.name || '', shortname: s.team?.short || String(s.team?.name || '').slice(0, 3).toUpperCase(), img: '',
-    players: (s.players || []).map(p => ({ id: p.id || '', name: p.name || 'Player', role: (p.captain ? 'Captain' : '') + (p.wicketkeeper ? (p.captain ? ' & ' : '') + 'Wicketkeeper' : ''), playerImg: '', playing: true })) }));
+    players: (s.players || []).map(p => ({ id: p.id || '', name: p.name || 'Player', role: (p.captain ? 'Captain' : '') + (p.wicketkeeper ? (p.captain ? ' & ' : '') + 'Wicketkeeper' : ''), playerImg: '/api/yk-photo?name=' + encodeURIComponent(p.name || ''), playing: true })) }));
 }
 export async function bbb(id, fetchImpl) {
   const d = await call(`/matches/${raw(id)}/commentary?limit=500`, 'commentary', fetchImpl);

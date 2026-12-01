@@ -260,6 +260,7 @@ function liveTtl(info) {
 // Share in-flight refreshes between the background engine and HTTP viewers.
 let liveRefreshPromise = null;
 const YK = () => !!process.env.YORKER_API_KEY;   // Cricket Score API: used for the live list only while no CricketData key is set
+const ykPhotos = new Map(); let ykPhotoBusy = 0;
 let ykLiveC = { t: 0, data: null };
 async function ykLive() {
   if (ykLiveC.data && Date.now() - ykLiveC.t < 20e3) return ykLiveC.data;
@@ -2643,6 +2644,27 @@ http.createServer(async (req, res) => {
   if (req.method === 'GET' && path === '/api/shared-stream') {   // live push: viewers hear about a saved match the moment the scorer's save lands
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform', connection: 'keep-alive', 'x-accel-buffering': 'no', 'access-control-allow-origin': allow(origin), vary: 'origin' });
     res.write('retry: 2000\n\n'); sseClients.add(res); req.on('close', () => sseClients.delete(res)); return;
+  }
+  if (req.method === 'GET' && (path === '/api/yk-photo' || path === '/photo-credits')) {   // licensed player photos (Wikimedia Commons, free licences only); no photo -> the app shows its own avatar
+    try {
+      if (path === '/photo-credits') {
+        const rows = [...ykPhotos.entries()].filter(([, v]) => v.ok).map(([n, v]) => `<li>${n.replace(/[<>&]/g, '')} — ${String(v.credit || '').replace(/[<>&]/g, '')} (<a href="${String(v.page || '').replace(/[^\w:\/.%()#?=&-]/g, '')}">source</a>)</li>`).join('');
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+        return res.end(`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Photo credits</title><body style="font:15px system-ui;padding:16px;max-width:720px;margin:auto"><h2>Player photo credits</h2><p>Photographs from Wikimedia Commons under free licences (CC BY, CC BY-SA, CC0, public domain).</p><ul>${rows || '<li>No photos shown yet.</li>'}</ul>`);
+      }
+      const name = String(new URL(req.url, 'http://x').searchParams.get('name') || '').trim().slice(0, 80);
+      if (!name) return out(400, { ok: false, error: 'name required' });
+      if (limited('ykph:' + (req.socket.remoteAddress || ''), 900, 36e5)) return out(429, { ok: false, error: 'Too many requests' });
+      const k = name.toLowerCase(); let rec = ykPhotos.get(k);
+      if (!rec || Date.now() - rec.t > (rec.ok ? 30 * 864e5 : 3 * 864e5)) {
+        while (ykPhotoBusy >= 2) await new Promise(z => setTimeout(z, 250));
+        ykPhotoBusy++; try { const r = await findPlayerPhoto(name); rec = { t: Date.now(), ...r }; } finally { ykPhotoBusy--; }
+        ykPhotos.set(k, rec); if (ykPhotos.size > 3000) ykPhotos.clear();
+      }
+      if (!rec.ok) return out(404, { ok: false, error: 'No verified reusable photograph' });
+      res.writeHead(200, { 'content-type': rec.mime, 'cache-control': 'public, max-age=604800', 'x-content-type-options': 'nosniff', 'x-photo-credit': encodeURIComponent(rec.credit || ''), 'access-control-allow-origin': '*' });
+      return res.end(rec.bytes);
+    } catch (e) { return out(500, { ok: false, error: 'Photo failed' }); }
   }
   if (req.method === 'GET' && path === '/api/news-poster') {   // news poster as an image URL: AI picture behind the caption, or the original graphic when no picture exists
     try {
