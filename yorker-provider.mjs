@@ -1,60 +1,106 @@
-// Cricket Score API as a match provider for the app (same shapes the app reads from CricketData/Sportmonks).
-// Honest limits of the TEST key: live score, batters, bowler and ball-by-ball commentary only. Full scorecard,
-// squads/playing XI, fixtures and player profiles are not available here, so those return nothing instead of guesses.
-import { yorker } from './yorker-score.mjs';
-const ids = () => String(process.env.YORKER_MATCH_IDS || '36377690').split(',').map(s => s.trim()).filter(x => /^[0-9]{1,20}$/.test(x));
+// Cricket Score API (score.yorker99.com/v1, cricket only, no betting data) as a match provider.
+// Returns the same shapes the app already reads from CricketData/Sportmonks. Key stays in YORKER_API_KEY.
+// Every answer is cached so the daily call allowance (1,000 on the trial plan) is spent only on what viewers open.
+const base = () => (process.env.YORKER_BASE_URL || 'https://score.yorker99.com/v1').replace(/\/+$/, '');
+const key = () => String(process.env.YORKER_API_KEY || '').replace(/[\s"']+/g, '');
 const num = x => (isFinite(+x) ? +x : 0);
-export const isYk = id => /^yk[0-9]{1,20}$/.test(String(id || ''));
-const raw = id => String(id).replace(/^yk/, '');
-function scoreRows(d) {
+const TTL = { list: 90e3, live: 8e3, commentary: 8e3, scorecard: 25e3, info: 120e3 };
+const cache = new Map(), inflight = new Map();
+let quota = null;
+export const isYk = id => /^yk[a-z0-9]{3,40}$/i.test(String(id || ''));
+const raw = id => String(id).replace(/^yk/i, '');
+export const quotaLeft = () => quota;
+
+async function call(path, kind, fetchImpl = fetch) {
+  if (!key()) throw new Error('NOT_CONFIGURED');
+  const hit = cache.get(path);
+  if (hit && Date.now() - hit.t < TTL[kind]) return hit.d;
+  if (quota && quota.remaining != null && quota.remaining < 25) { if (hit) return hit.d; throw new Error('DAILY_LIMIT_NEARLY_REACHED'); }
+  if (inflight.has(path)) return inflight.get(path);
+  const p = (async () => {
+    let r, j;
+    try { r = await fetchImpl(base() + path, { headers: { 'X-API-Key': key(), Accept: 'application/json', 'User-Agent': 'SH-Scoring-Heroes/1.0' }, signal: AbortSignal.timeout(10000) }); j = await r.json().catch(() => ({})); }
+    catch { if (hit) return hit.d; throw new Error('FEED_UNAVAILABLE'); }
+    if (!r.ok || !j.ok) { if (hit && r.status >= 500) return hit.d; throw new Error(j?.error?.code || 'UPSTREAM_' + r.status); }
+    if (j.meta?.quota) quota = j.meta.quota;
+    cache.set(path, { t: Date.now(), d: j.data });
+    if (cache.size > 300) cache.clear();
+    return j.data;
+  })().finally(() => inflight.delete(path));
+  inflight.set(path, p);
+  return p;
+}
+
+const typeOf = m => { const f = String(m.format || '').toLowerCase(), g = m.format_group; return /t20/.test(f) ? 't20' : /odi|one day/.test(f) || g === 'one-day' ? 'odi' : /test/.test(f) ? 'test' : /first class|multi/.test(f) || g === 'multi-day' ? 'test' : f || ''; };
+function scoreRows(m) {
+  const name = id => (m.teams || []).find(t => t.id === id)?.name || '';
   const rows = [];
-  for (const t of d.teams || []) for (const i of t.innings || []) {
-    const [r, w] = String(i.score || '').split('/');
-    rows.push({ n: num(i.number) || rows.length + 1, inning: `${t.name} Inning ${num(i.number) || 1}`, r: num(r), w: w === undefined ? 10 : num(w), o: num(i.overs) });
-  }
+  for (const i of m.innings || []) rows.push({ n: num(i.number), inning: `${i.team || name(i.team_id) || 'Team'} Inning ${num(i.number) || 1}`, r: num(i.runs), w: num(i.wickets), o: num(i.overs) });
+  for (const t of m.teams || []) for (const i of t.innings || []) if (!rows.some(x => x.n === num(i.number))) rows.push({ n: num(i.number), inning: `${t.name} Inning ${num(i.number)}`, r: num(i.runs), w: num(i.wickets), o: num(i.overs) });
   return rows.sort((a, b) => a.n - b.n).map(({ n, ...x }) => x);
 }
-function row(d, id) {
-  const t = d.teams || [], live = d.state === 'live', fin = d.state === 'final';
+function row(m) {
+  const t = m.teams || [], st = m.state;
   return {
-    id: 'yk' + id, name: `${t[0]?.name || 'Home'} vs ${t[1]?.name || 'Away'}`, type: String(d.format || '').toLowerCase(),
-    status: d.status || (live ? 'Live' : ''), venue: '', date: String(d.updated_at || '').slice(0, 10), time: String(d.updated_at || '').slice(0, 19),
-    started: live || fin, ended: fin, teams: t.map(x => ({ name: x.name || '', short: x.short || String(x.name || '').slice(0, 3).toUpperCase(), img: '' })), score: scoreRows(d)
+    id: 'yk' + m.id, name: `${t[0]?.name || 'Home'} vs ${t[1]?.name || 'Away'}`, type: typeOf(m), series: m.series?.name || '',
+    status: m.status || m.result?.text || (st === 'live' ? 'Live' : st === 'upcoming' ? 'Match not started' : 'Match ended'), venue: m.venue?.name || m.venue || '',
+    date: String(m.start_time || '').slice(0, 10), time: String(m.start_time || '').slice(0, 19), dateTimeGMT: String(m.start_time || '').slice(0, 19),
+    started: st === 'live' || st === 'finished', ended: st === 'finished', women: m.gender === 'women',
+    teams: t.map(x => ({ name: x.name || '', short: x.short || String(x.name || '').slice(0, 3).toUpperCase(), img: '' })), score: scoreRows(m)
   };
 }
+
+// All matches the feed knows (live, upcoming, finished within 30 days) in ONE call.
 export async function liveMatches(fetchImpl) {
-  const out = [];
-  for (const id of ids()) { const [s, d] = await yorker('score', id, fetchImpl); if (s === 200 && d.teams?.length >= 2) out.push(row(d, id)); }
-  return out;
+  const lim = Math.min(300, Math.max(10, Number(process.env.YORKER_LIST_LIMIT || 80)));
+  const list = await call(`/matches?limit=${lim}`, 'list', fetchImpl);
+  const ord = { live: 0, upcoming: 1, finished: 2 };
+  return (Array.isArray(list) ? list : list?.matches || []).filter(m => m && m.id && (m.teams || []).length >= 2)
+    .sort((a, b) => (ord[a.state] ?? 3) - (ord[b.state] ?? 3) || String(a.start_time).localeCompare(String(b.start_time))).map(row);
 }
 export async function matchInfo(id, fetchImpl) {
-  const [s, d] = await yorker('score', raw(id), fetchImpl); if (s !== 200) throw new Error(d.error || 'No score');
-  const m = /^(.*?),\s*elected to (bat|bowl)/i.exec(d.toss || ''), win = (d.teams || []).find(t => t.winner);
-  const r = row(d, raw(id));
-  return { id: r.id, name: r.name, matchType: r.type, status: r.status, venue: '', dateTimeGMT: r.time, tossWinner: m ? m[1] : '', tossChoice: m ? m[2].toLowerCase() : '', matchWinner: win ? win.name : '', note: d.status || '', score: r.score };
+  const d = await call(`/matches/${raw(id)}`, 'info', fetchImpl);
+  const t = d.toss, tw = typeof t === 'string' ? /^(.*?),\s*elected to (bat|bowl)/i.exec(t) : null, r = row(d);
+  return { id: r.id, name: r.name, matchType: r.type, status: r.status, venue: r.venue, date: r.date, dateTimeGMT: r.dateTimeGMT, series: r.series,
+    tossWinner: tw ? tw[1] : (t?.winner || t?.team || ''), tossChoice: tw ? tw[2].toLowerCase() : (t?.decision || t?.elected || ''),
+    matchWinner: d.result?.winner_team_id ? ((d.teams || []).find(x => x.id === d.result.winner_team_id)?.name || '') : '', note: d.result?.text || d.status || '',
+    playerOfMatch: d.player_of_the_match?.name || d.player_of_the_match?.player?.name || '', score: r.score,
+    officials: d.officials || null, pointsTable: d.points_table || null };
 }
-// Only the two batters at the crease and the current bowler are known on the test key; the page must not show them as a full card.
+const balls = o => { const [a, b] = String(o || 0).split('.').map(Number); return (a || 0) * 6 + (b || 0); };
 export async function scorecard(id, fetchImpl) {
-  const [s, d] = await yorker('score', raw(id), fetchImpl); if (s !== 200) throw new Error(d.error || 'No score');
-  const bat = (d.teams || []).find(t => t.batting) || (d.teams || [])[0] || {}, n = (bat.innings || []).at(-1)?.number || 1;
+  const [d, info] = await Promise.all([call(`/matches/${raw(id)}/scorecard`, 'scorecard', fetchImpl), call(`/matches/${raw(id)}`, 'info', fetchImpl).catch(() => null)]);
+  const pn = p => ({ id: p?.id || '', name: p?.name || '' });
   return {
-    score: scoreRows(d), partial: true, note: 'Live board only: the full scorecard needs the full data plan',
-    scorecard: [{ inning: `${bat.name} Inning ${n}`,
-      batting: (d.batters || []).map(b => ({ batsman: { id: '', name: b.name }, r: num(b.runs), b: num(b.balls), '4s': 0, '6s': 0, sr: num(b.balls) ? +(num(b.runs) * 100 / num(b.balls)).toFixed(2) : 0, 'dismissal-text': 'batting' })),
-      bowling: d.bowler?.name ? [{ bowler: { id: '', name: d.bowler.name }, o: num(d.bowler.overs), m: num(d.bowler.maidens), r: num(d.bowler.runs), w: num(d.bowler.wickets), eco: (() => { const [a, c] = String(d.bowler.overs || 0).split('.').map(Number); const balls = (a || 0) * 6 + (c || 0); return balls ? +(num(d.bowler.runs) * 6 / balls).toFixed(2) : 0; })() }] : [] }]
+    score: scoreRows({ ...d, innings: (d.innings || []).map(i => ({ number: i.number, team: i.team?.name, runs: i.runs, wickets: i.wickets, overs: i.overs })) }),
+    scorecard: (d.innings || []).map(i => ({
+      inning: `${i.team?.name || 'Team'} Inning ${i.number}`, totals: { r: num(i.runs), w: num(i.wickets), o: num(i.overs), rr: num(i.run_rate) },
+      extras: i.extras ? { total: num(i.extras.total), b: num(i.extras.byes), lb: num(i.extras.leg_byes), w: num(i.extras.wides), nb: num(i.extras.no_balls), p: num(i.extras.penalty) } : null,
+      batting: (i.batting || []).map(b => ({ batsman: pn(b.player), r: num(b.runs), b: num(b.balls), '4s': num(b.fours), '6s': num(b.sixes), sr: num(b.strike_rate),
+        'dismissal-text': b.out ? (b.dismissal?.text || b.dismissal?.kind || 'out') : 'not out', dismissal: b.dismissal?.kind || '', bowler: pn(b.dismissal?.bowler), fielder: pn(b.dismissal?.fielders?.[0]) })),
+      bowling: (i.bowling || []).map(b => ({ bowler: pn(b.player), o: num(b.overs), m: num(b.maidens), r: num(b.runs), w: num(b.wickets), eco: num(b.economy) || (balls(b.overs) ? +(num(b.runs) * 6 / balls(b.overs)).toFixed(2) : 0) })),
+      fow: (i.fall_of_wickets || []).map(f => ({ wicket: num(f.wicket), score: num(f.score), over: f.over, batsman: f.player?.name || '' })),
+      partnerships: (i.partnerships || []).map(p => ({ wicket: num(p.wicket), runs: num(p.runs), balls: num(p.balls), batters: (p.batters || []).map(b => ({ name: b.player?.name || '', runs: num(b.runs), balls: num(b.balls) })) })),
+      didNotBat: (i.did_not_bat || []).map(pn)
+    })),
+    status: info ? row(info).status : ''
   };
 }
-export const squad = async () => [];
+export async function squad(id, fetchImpl) {
+  const d = await call(`/matches/${raw(id)}`, 'info', fetchImpl);
+  return (d.squads || []).map(s => ({ teamName: s.team?.name || '', shortname: s.team?.short || String(s.team?.name || '').slice(0, 3).toUpperCase(), img: '',
+    players: (s.players || []).map(p => ({ id: p.id || '', name: p.name || 'Player', role: (p.captain ? 'Captain' : '') + (p.wicketkeeper ? (p.captain ? ' & ' : '') + 'Wicketkeeper' : ''), playerImg: '', playing: true })) }));
+}
 export async function bbb(id, fetchImpl) {
-  const [s, d] = await yorker('commentary', raw(id), fetchImpl); if (s !== 200) throw new Error(d.error || 'No commentary');
+  const d = await call(`/matches/${raw(id)}/commentary?limit=500`, 'commentary', fetchImpl);
   const rows = [];
-  for (const l of d.lines || []) {
+  for (const l of d.commentary || []) {
     if (l.type !== 'ball') continue;
     const [o, b] = String(l.over || '').split('.').map(Number); if (!isFinite(o) || !isFinite(b) || !l.innings) continue;
-    const v = String(l.value || ''), wide = /wd/i.test(v), nb = /nb/i.test(v), xt = /lb/i.test(v) ? 'lb' : /^[0-9]*b$/i.test(v) ? 'b' : '';
+    const v = String(l.value || ''), wide = /wd/i.test(v) || l.extra === 'wide', nb = /nb/i.test(v) || l.extra === 'no_ball', xt = /lb/i.test(v) ? 'lb' : /^[0-9]*b$/i.test(v) ? 'b' : '';
     rows.push({ id: l.id, inning: l.innings, over: o, ball: b, runs: num(l.runs), ...(wide ? {} : { bruns: xt || nb ? 0 : num(l.runs) }), wide, noball: nb, ...(xt ? { xtype: xt } : {}),
-      wicket: !!l.wicket, ...(l.wicket ? { out: l.dismissal?.batter || l.batter || '', kind: l.dismissal?.how || '', fielder: l.dismissal?.fielder || '' } : {}),
-      batsman: l.batter || '', bowler: l.bowler || '', commentary: l.text || '', event: l.text || '' });
+      wicket: !!l.wicket, ...(l.wicket ? { out: l.dismissal?.batter?.name || l.dismissal?.batter || l.batter || '', kind: l.dismissal?.kind || l.dismissal?.how || '', fielder: l.dismissal?.fielder?.name || l.dismissal?.fielder || '' } : {}),
+      four: !!l.four, six: !!l.six, batsman: l.batter || '', bowler: l.bowler || '', commentary: l.text || '', event: l.text || '', score: l.score || '' });
   }
-  return rows.reverse();   // oldest first, like the other providers
+  return rows.reverse();   // feed is newest first; the app wants oldest first
 }
