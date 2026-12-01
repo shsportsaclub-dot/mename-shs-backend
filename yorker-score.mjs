@@ -8,7 +8,7 @@ export function shapeScore(raw) {
   const d = raw?.data || {}, n = d.now || {}, pick = (o, ks) => Object.fromEntries(ks.map(k => [k, o?.[k] ?? null]));
   return {
     match_id: d.match_id, state: d.state, status: d.status, pause: d.pause, toss: d.toss, format: d.format,
-    teams: (d.teams || []).map(t => ({ name: t.name, short: t.short, batting: !!t.batting, winner: !!t.winner, innings: (t.innings || []).map(i => ({ score: i.score, overs: i.overs })) })),
+    teams: (d.teams || []).map(t => ({ name: t.name, short: t.short, batting: !!t.batting, winner: !!t.winner, innings: (t.innings || []).map(i => ({ number: i.number, score: i.score, overs: i.overs, all_out: !!i.all_out })) })),
     now: pick(n, ['team', 'innings', 'runs', 'wickets', 'overs', 'run_rate', 'target', 'need', 'balls_left', 'required_rate']),
     batters: (d.batters || []).map(b => pick(b, ['name', 'runs', 'balls', 'striker'])),
     bowler: pick(d.bowler, ['name', 'overs', 'maidens', 'runs', 'wickets']),

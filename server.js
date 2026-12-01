@@ -9,6 +9,7 @@ import {findPlayerPhoto} from './media-studio/player-photo.mjs';
 import './env.mjs';
 import { createNeonQuery } from './neon-postgres.mjs';
 import { createMatchJournal } from './match-journal.mjs';
+import * as YKP from './yorker-provider.mjs';
 import { createSportmonks } from './sportmonks.mjs';
 import { createFootball } from './sportmonks-football.mjs';
 import { createHighlightly, SPORTS as HL_SPORTS } from './highlightly.mjs';
@@ -258,7 +259,16 @@ function liveTtl(info) {
 }
 // Share in-flight refreshes between the background engine and HTTP viewers.
 let liveRefreshPromise = null;
+const YK = () => !!process.env.YORKER_API_KEY;   // Cricket Score API: used for the live list only while no CricketData key is set
+let ykLiveC = { t: 0, data: null };
+async function ykLive() {
+  if (ykLiveC.data && Date.now() - ykLiveC.t < 20e3) return ykLiveC.data;
+  const matches = await YKP.liveMatches();
+  ykLiveC = { t: Date.now(), data: { ok: true, matches, info: {}, refreshEverySec: 20, updated: new Date().toISOString(), source: 'Cricket Score API' } };
+  return ykLiveC.data;
+}
 async function liveMatches() {
+  if (YK() && !CRIC_KEY) return ykLive();
   if (SM && !CRIC_KEY) return smLive();
   const base = await cdLive();
   return SM ? hybridLive(base) : base;
@@ -732,6 +742,16 @@ routes['GET /api/yorker/commentary'] = async (req, body) => (await import('./yor
 routes['GET /api/cric'] = async (req, body, ip) => {
   const ep = String(body.ep || ''), id = String(body.id || '');
   if (!['match_scorecard', 'players_info', 'match_info', 'match_squad', 'match_bbb'].includes(ep) || !/^(sm)?[0-9a-z-]{1,40}$/i.test(id)) return [400, { ok: false, error: 'Bad request' }];
+  if (YKP.isYk(id)) {   // Cricket Score API match: only what the test key really gives; everything else answers honestly with nothing
+    const k = ep + id, hit = cricCache.get(k);
+    if (hit && Date.now() - hit.t < 15e3) return [200, hit.d];
+    try {
+      const data = ep === 'match_scorecard' ? await YKP.scorecard(id) : ep === 'match_info' ? await YKP.matchInfo(id) : ep === 'match_squad' ? await YKP.squad(id) : ep === 'match_bbb' ? { bbb: await YKP.bbb(id), source: 'Cricket Score API' } : null;
+      if (data == null) return [404, { ok: false, error: 'Player profiles are not in the current data plan' }];
+      matchJournal.record(id, ep, data, { source: 'Cricket Score API' });
+      const d = { ok: true, data }; cricCache.set(k, { t: Date.now(), d }); return [200, d];
+    } catch (e) { matchJournal.record(id, ep, null, { error: e.message }); return [e.message === 'NOT_CONFIGURED' ? 503 : 502, { ok: false, error: String(e.message || 'Cricket Score API unavailable') }]; }
+  }
   if(ep!=='players_info'&&!matchJournal.view(id))await restoreArchivedJournal(id);
   if (SM && /^sm?\d+$/i.test(id)) {
     const k0 = 'sm' + ep + id, h0 = cricCache.get(k0);

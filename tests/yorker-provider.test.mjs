@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as P from '../yorker-provider.mjs';
+process.env.YORKER_API_KEY='k';process.env.YORKER_MATCH_IDS='11';
+const score={data:{state:'live',status:'X, elected to bat first',format:'T20',teams:[{name:'A',innings:[{number:1,runs:50,wickets:2,overs:'6.0',score:'50/2'}]},{name:'B',innings:[]}],batters:[],bowler:{}}};
+const comm={data:{commentary:[{id:1,type:'ball',innings:1,over:'0.1',text:'dot',runs:0},{id:2,type:'ball',innings:1,over:'0.2',text:'four',runs:4,four:true}]}};
+const f=async u=>({ok:true,status:200,json:async()=>String(u).includes('commentary')?comm:score});
+test('isYk',()=>{assert.ok(P.isYk('yk1123'));assert.ok(!P.isYk('123'));assert.ok(!P.isYk('yk11;x'))});
+test('liveMatches',async()=>{const m=await P.liveMatches(f);assert.equal(m[0].id,'yk11');assert.equal(m[0].name,'A vs B')});
+test('squad empty',async()=>{assert.deepEqual(await P.squad('yk11',f),[])});
