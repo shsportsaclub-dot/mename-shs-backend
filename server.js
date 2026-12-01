@@ -727,6 +727,8 @@ routes['GET /api/scoreboard-market'] = async (req, body) => {
   const display = oddsOrWinningProbability({ odds: entry.odds, probabilities: entry.probabilities });
   return [200, { ok: true, sport, id, display: display?.mode === 'unavailable' ? null : display }];
 };
+routes['GET /api/yorker/score'] = async (req, body) => (await import('./yorker-score.mjs')).yorker('score', body.id);
+routes['GET /api/yorker/commentary'] = async (req, body) => (await import('./yorker-score.mjs')).yorker('commentary', body.id);
 routes['GET /api/cric'] = async (req, body, ip) => {
   const ep = String(body.ep || ''), id = String(body.id || '');
   if (!['match_scorecard', 'players_info', 'match_info', 'match_squad', 'match_bbb'].includes(ep) || !/^(sm)?[0-9a-z-]{1,40}$/i.test(id)) return [400, { ok: false, error: 'Bad request' }];
@@ -2733,6 +2735,10 @@ http.createServer(async (req, res) => {
   if (req.method === 'GET' && (path === '/install' || path === '/install.html')) {   // install guide: iPhone (Add to Home Screen) and Android (APK)
     try { const html = fs.readFileSync(new URL('./public/install.html', import.meta.url)); res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' }); return res.end(html); }
     catch { return out(404, { ok: false, error: 'Install page not available' }); }
+  }
+  if (req.method === 'GET' && path === '/live-score') {
+    try { const html = fs.readFileSync(new URL('./public/live-score.html', import.meta.url)); res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); return res.end(html); }
+    catch { return out(404, { ok: false, error: 'Live score page not installed' }); }
   }
   if (req.method === 'GET' && path === '/live-studio') {
     try { const html = fs.readFileSync(new URL('./public/live-studio.html', import.meta.url)); res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); return res.end(html); }
