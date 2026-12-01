@@ -19,8 +19,12 @@ async function call(path, kind, fetchImpl = fetch) {
   if (inflight.has(path)) return inflight.get(path);
   const p = (async () => {
     let r, j;
-    try { r = await fetchImpl(base() + path, { headers: { 'X-API-Key': key(), Accept: 'application/json', 'User-Agent': 'SH-Scoring-Heroes/1.0' }, signal: AbortSignal.timeout(10000) }); j = await r.json().catch(() => ({})); }
-    catch { if (hit) return hit.d; throw new Error('FEED_UNAVAILABLE'); }
+    for (let n = 0; n < 3; n++) {   // the feed says BUSY / DATA_PAUSED for a second now and then: wait a moment and ask again
+      try { r = await fetchImpl(base() + path, { headers: { 'X-API-Key': key(), Accept: 'application/json', 'User-Agent': 'SH-Scoring-Heroes/1.0' }, signal: AbortSignal.timeout(10000) }); j = await r.json().catch(() => ({})); }
+      catch { if (hit) return hit.d; throw new Error('FEED_UNAVAILABLE'); }
+      if (r.status !== 503 || n === 2) break;
+      await new Promise(z => setTimeout(z, 900 + n * 700));
+    }
     if (!r.ok || !j.ok) { if (hit && r.status >= 500) return hit.d; throw new Error(j?.error?.code || 'UPSTREAM_' + r.status); }
     if (j.meta?.quota) quota = j.meta.quota;
     cache.set(path, { t: Date.now(), d: j.data });

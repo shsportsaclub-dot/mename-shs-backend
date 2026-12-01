@@ -19,3 +19,8 @@ test('list: live first, app shape', async () => { const m = await P.liveMatches(
 test('scorecard full', async () => { const s = await P.scorecard('ykmabc123', f); const i = s.scorecard[0]; assert.equal(i.batting[0]['4s'], 3); assert.equal(i.batting[0].bowler.name, 'P p9'); assert.equal(i.bowling[0].eco, 5.75); assert.equal(i.fow[0].score, 26); assert.equal(i.extras.w, 11); });
 test('squad + info', async () => { const q = await P.squad('ykmabc123', f); assert.equal(q[0].players[0].role, 'Captain'); const i = await P.matchInfo('ykmabc123', f); assert.equal(i.venue, 'City Oval'); });
 test('bbb oldest first, balls only', async () => { const b = await P.bbb('ykmabc123', f); assert.equal(b.length, 2); assert.equal(b[0].ball, 5); assert.equal(b[1].over, 8); assert.equal(b[0].four, true); });
+test('BUSY (503) is retried once and then answered', async () => {
+  let n = 0;
+  const f2 = async () => (++n < 2 ? { ok: false, status: 503, json: async () => ({ ok: false, error: { code: 'BUSY' } }) } : { ok: true, status: 200, json: async () => ({ ok: true, data: [item], meta: {} }) });
+  process.env.YORKER_LIST_LIMIT = '81'; const m = await P.liveMatches(f2); assert.equal(m.length, 1); assert.equal(n, 2);
+});
