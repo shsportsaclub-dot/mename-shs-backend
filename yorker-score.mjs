@@ -32,7 +32,7 @@ export async function yorker(kind, id, fetchImpl = fetch) {
   if (!/^[0-9]{1,20}$/.test(id)) return [400, { ok: false, error: 'BAD_MATCH_ID' }];
   const allowed = new Set(String(process.env.YORKER_MATCH_IDS || '36377690').split(',').map(s => s.trim()).filter(Boolean));
   if (!allowed.has(id)) return [403, { ok: false, error: 'MATCH_NOT_ENABLED', message: 'This match is not enabled on this server.' }];
-  const key = process.env.YORKER_API_KEY || '';
+  const key = String(process.env.YORKER_API_KEY || '').replace(/[\s"']+/g, '');
   if (!key) return [503, { ok: false, error: 'NOT_CONFIGURED', message: 'Live score feed key is not set on the server.' }];
   const cache = caches[kind], hit = cache.get(id), ttl = kind === 'commentary' ? TTL() * 1.5 : TTL();
   if (hit && Date.now() - hit.t < ttl) return [hit.s, hit.b];
