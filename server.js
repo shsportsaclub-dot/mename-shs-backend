@@ -2661,7 +2661,7 @@ http.createServer(async (req, res) => {
         ykPhotoBusy++; try { const r = await findPlayerPhoto(name); rec = { t: Date.now(), ...r }; } finally { ykPhotoBusy--; }
         ykPhotos.set(k, rec); if (ykPhotos.size > 3000) ykPhotos.clear();
       }
-      if (!rec.ok) return out(404, { ok: false, error: 'No verified reusable photograph' });
+      if (!rec.ok) return out(404, { ok: false, error: 'No verified reusable photograph', reason: rec.reason || '' });
       res.writeHead(200, { 'content-type': rec.mime, 'cache-control': 'public, max-age=604800', 'x-content-type-options': 'nosniff', 'x-photo-credit': encodeURIComponent(rec.credit || ''), 'access-control-allow-origin': '*' });
       return res.end(rec.bytes);
     } catch (e) { return out(500, { ok: false, error: 'Photo failed' }); }
