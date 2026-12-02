@@ -5,7 +5,9 @@ const base = () => (process.env.YORKER_BASE_URL || 'https://score.yorker99.com/v
 const key = () => String(process.env.YORKER_API_KEY || '').replace(/[\s"']+/g, '');
 const num = x => (isFinite(+x) ? +x : 0);
 const TTL = { list: 90e3, live: 8e3, commentary: 8e3, scorecard: 25e3, info: 120e3 };
-const cache = new Map(), inflight = new Map();
+const cache = new Map(), inflight = new Map(), finished = new Set();
+const DONE_TTL = 6 * 3600e3;   // a finished match never changes: ask the feed once, keep the answer for hours
+const ttlFor = (path, kind) => { const m = /^\/matches\/([a-z0-9]+)/i.exec(path); return m && finished.has(m[1]) && kind !== 'list' ? DONE_TTL : TTL[kind]; };
 let quota = null;
 export const isYk = id => /^yk[a-z0-9]{3,40}$/i.test(String(id || ''));
 const raw = id => String(id).replace(/^yk/i, '');
@@ -14,7 +16,7 @@ export const quotaLeft = () => quota;
 async function call(path, kind, fetchImpl = fetch) {
   if (!key()) throw new Error('NOT_CONFIGURED');
   const hit = cache.get(path);
-  if (hit && Date.now() - hit.t < TTL[kind]) return hit.d;
+  if (hit && Date.now() - hit.t < ttlFor(path, kind)) return hit.d;
   if (quota && quota.remaining != null && quota.remaining < 25) { if (hit) return hit.d; throw new Error('DAILY_LIMIT_NEARLY_REACHED'); }
   if (inflight.has(path)) return inflight.get(path);
   const p = (async () => {
@@ -59,6 +61,7 @@ export async function liveMatches(fetchImpl) {
   const lim = Math.min(300, Math.max(10, Number(process.env.YORKER_LIST_LIMIT || 80)));
   const list = await call(`/matches?limit=${lim}`, 'list', fetchImpl);
   const ord = { live: 0, upcoming: 1, finished: 2 };
+  for (const m of Array.isArray(list) ? list : list?.matches || []) if (m?.id && m.state === 'finished') finished.add(m.id);
   return (Array.isArray(list) ? list : list?.matches || []).filter(m => m && m.id && (m.teams || []).length >= 2)
     .sort((a, b) => (ord[a.state] ?? 3) - (ord[b.state] ?? 3) || String(a.start_time).localeCompare(String(b.start_time))).map(row);
 }

@@ -24,3 +24,12 @@ test('BUSY (503) is retried once and then answered', async () => {
   const f2 = async () => (++n < 2 ? { ok: false, status: 503, json: async () => ({ ok: false, error: { code: 'BUSY' } }) } : { ok: true, status: 200, json: async () => ({ ok: true, data: [item], meta: {} }) });
   process.env.YORKER_LIST_LIMIT = '81'; const m = await P.liveMatches(f2); assert.equal(m.length, 1); assert.equal(n, 2);
 });
+test('finished match answers are kept for hours: one call, however many viewers', async () => {
+  let calls = 0;
+  const f3 = async u => { calls++; const p = String(u).replace('https://score.yorker99.com/v1', ''); return { ok: true, status: 200, json: async () => ({ ok: true, data: p.startsWith('/matches?') ? [{ ...item, id: 'mdone9', state: 'finished' }] : routes['/matches/mabc123/scorecard'], meta: {} }) }; };
+  process.env.YORKER_LIST_LIMIT = '82';
+  await P.liveMatches(f3);
+  const before = calls;
+  for (let i = 0; i < 50; i++) await P.scorecard('ykmdone9', f3);
+  assert.ok(calls - before <= 2, 'calls after list: ' + (calls - before));   // scorecard + info once each, not 50 times
+});
