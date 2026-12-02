@@ -12,6 +12,15 @@ let quota = null;
 export const isYk = id => /^yk[a-z0-9]{3,40}$/i.test(String(id || ''));
 const raw = id => String(id).replace(/^yk/i, '');
 export const quotaLeft = () => quota;
+const credits = new Map();   // photo credits seen so far (name -> {credit, license, url, page}); shown on /photo-credits
+export const photoCredits = () => [...credits.entries()];
+const absUrl = u => !u ? '' : /^https?:\/\//i.test(u) ? u : base().replace(/\/v1$/, '') + (u.startsWith('/') ? '' : '/') + u;
+const imgOf = p => {   // real photo when the feed has one (credit kept), else its default avatar for the role
+  const ph = p?.photo?.url ? p.photo : null;
+  if (ph && p.name) credits.set(p.name, { credit: ph.credit || '', license: ph.license || '', licenseUrl: ph.license_url || '', page: ph.page_url || '' });
+  return ph ? absUrl(ph.url) : absUrl(p?.avatar?.url);
+};
+const flagOf = t => absUrl(t?.flag?.url);
 export const isFinished = id => finished.has(raw(id));
 
 async function call(path, kind, fetchImpl = fetch) {
@@ -53,7 +62,7 @@ function row(m) {
     status: m.status || m.result?.text || (st === 'live' ? 'Live' : st === 'upcoming' ? 'Match not started' : 'Match ended'), venue: m.venue?.name || m.venue || '',
     date: String(m.start_time || '').slice(0, 10), time: String(m.start_time || '').slice(0, 19), dateTimeGMT: String(m.start_time || '').slice(0, 19),
     started: st === 'live' || st === 'finished', ended: st === 'finished', women: m.gender === 'women',
-    teams: t.map(x => ({ name: x.name || '', short: x.short || String(x.name || '').slice(0, 3).toUpperCase(), img: '' })), score: scoreRows(m)
+    teams: t.map(x => ({ name: x.name || '', short: x.short || String(x.name || '').slice(0, 3).toUpperCase(), img: flagOf(x) })), score: scoreRows(m)
   };
 }
 
@@ -78,7 +87,7 @@ export async function matchInfo(id, fetchImpl) {
 const balls = o => { const [a, b] = String(o || 0).split('.').map(Number); return (a || 0) * 6 + (b || 0); };
 export async function scorecard(id, fetchImpl) {
   const [d, info] = await Promise.all([call(`/matches/${raw(id)}/scorecard`, 'scorecard', fetchImpl), call(`/matches/${raw(id)}`, 'info', fetchImpl).catch(() => null)]);
-  const pn = p => ({ id: p?.id || '', name: p?.name || '' });
+  const pn = p => ({ id: p?.id ? 'yk' + p.id : '', name: p?.name || '', img: imgOf(p) });
   return {
     score: scoreRows({ ...d, innings: (d.innings || []).map(i => ({ number: i.number, team: i.team?.name, runs: i.runs, wickets: i.wickets, overs: i.overs })) }),
     scorecard: (d.innings || []).map(i => ({
@@ -95,9 +104,27 @@ export async function scorecard(id, fetchImpl) {
   };
 }
 export async function squad(id, fetchImpl) {
-  const d = await call(`/matches/${raw(id)}`, 'info', fetchImpl);
-  return (d.squads || []).map(s => ({ teamName: s.team?.name || '', shortname: s.team?.short || String(s.team?.name || '').slice(0, 3).toUpperCase(), img: '',
-    players: (s.players || []).map(p => ({ id: p.id || '', name: p.name || 'Player', role: (p.captain ? 'Captain' : '') + (p.wicketkeeper ? (p.captain ? ' & ' : '') + 'Wicketkeeper' : ''), playerImg: '/api/yk-photo?name=' + encodeURIComponent(p.name || ''), playing: true })) }));
+  let d;
+  try { d = await call(`/matches/${raw(id)}/squads`, 'info', fetchImpl); } catch { d = null; }
+  const teams = d && (Array.isArray(d.teams) ? d.teams : Array.isArray(d) ? d : null);
+  if (teams && teams.length) return teams.map(t => ({
+    teamName: t.team || t.name || '', shortname: t.short || String(t.team || '').slice(0, 3).toUpperCase(), img: flagOf(t), squadListed: t.squad_listed !== false, playingXiKnown: !!t.playing_xi_known,
+    players: (t.players || []).map(p => ({ id: p.id ? 'yk' + p.id : '', name: p.name || 'Player', playerImg: imgOf(p), playing: p.playing !== false,
+      role: [p.captain ? 'Captain' : '', p.vice_captain ? 'Vice-captain' : '', p.keeper ? 'Wicketkeeper' : '', ({ batter: 'Batter', bowler: 'Bowler', 'all-rounder': 'All-rounder', allrounder: 'All-rounder' })[p.role] || ''].filter(Boolean).join(' · '),
+      overseas: !!p.overseas })) }));
+  const m = await call(`/matches/${raw(id)}`, 'info', fetchImpl);
+  return (m.squads || []).map(s2 => ({ teamName: s2.team?.name || '', shortname: s2.team?.short || String(s2.team?.name || '').slice(0, 3).toUpperCase(), img: flagOf(s2.team), squadListed: true, playingXiKnown: false,
+    players: (s2.players || []).map(p => ({ id: p.id ? 'yk' + p.id : '', name: p.name || 'Player', role: (p.captain ? 'Captain' : '') + (p.wicketkeeper ? (p.captain ? ' · ' : '') + 'Wicketkeeper' : ''), playerImg: imgOf(p), playing: true })) }));
+}
+// Player profile (born, styles, photo, nationality flag, rankings, career) in the shape the player page already reads.
+export async function playerInfo(id, fetchImpl) {
+  const p = await call(`/players/${raw(id)}`, 'info', fetchImpl);
+  const lines = (a, f) => (Array.isArray(a) ? a : []).slice(0, 12).map(f);
+  return { id: 'yk' + p.id, name: p.name || '', role: ({ batter: 'Batter', bowler: 'Bowler', 'all-rounder': 'All-rounder', keeper: 'Wicketkeeper' })[p.role] || p.role || '', battingStyle: p.batting_style || '', bowlingStyle: p.bowling_style || '',
+    dateOfBirth: p.born || '', placeOfBirth: p.birth_place || '', country: p.nationality || '', countryFlag: flagOf({ flag: p.nationality_flag }), playerImg: imgOf(p), age: p.age ?? null, height: p.height || '',
+    teams: p.teams || [], rankings: lines(p.rankings, r => ({ format: r.format, kind: r.kind, rank: r.rank })),
+    stats: [...lines(p.career?.batting, c => ({ fn: 'batting', matchtype: c.format, competition: c.competition, matches: c.matches, innings: c.innings, runs: c.runs, hs: c.highest, avg: c.average, sr: c.strike_rate, hundreds: c['hundreds'], fifties: c['fifties'] })),
+      ...lines(p.career?.bowling, c => ({ fn: 'bowling', matchtype: c.format, competition: c.competition, matches: c.matches, innings: c.innings, wickets: c.wickets, avg: c.average, econ: c.economy, best: c.best }))] };
 }
 export async function bbb(id, fetchImpl) {
   const d = await call(`/matches/${raw(id)}/commentary?limit=500`, 'commentary', fetchImpl);

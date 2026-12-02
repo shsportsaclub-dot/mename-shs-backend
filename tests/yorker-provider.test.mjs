@@ -13,11 +13,15 @@ const routes = {
     bowling: [{ player: pl('p9'), overs: '8.0', maidens: 0, runs: 46, wickets: 1, economy: 5.75 }], fall_of_wickets: [{ wicket: 1, score: 26, over: '3.6', player: pl('p1') }], partnerships: [], did_not_bat: [pl('p7')] }] },
   '/matches/mabc123/commentary?limit=500': { commentary: [{ id: '2.8.6', type: 'ball', innings: 2, over: '8.6', text: 'dot', runs: 0, value: '0', wicket: false, batter: 'B', bowler: 'C' }, { id: '2.8.5', type: 'ball', innings: 2, over: '8.5', text: 'FOUR', runs: 4, value: '4', four: true }, { id: '2.9.0', type: 'over', innings: 2, over: '9.0', text: 'End' }] }
 };
+routes['/matches/mabc123/squads'] = { teams: [{ team_id: 'ta', team: 'South Africa A', short: 'SA-A', flag: { code: 'za', url: 'https://score.yorker99.com/assets/flag-za.svg' }, squad_listed: true, playing_xi_known: true,
+  players: [{ id: 'p1', name: 'Modiri Litheko', role: 'batter', captain: true, keeper: false, playing: true, photo: { url: 'https://img/x.jpg', credit: 'A. Person', license: 'CC BY 4.0', license_url: 'https://cc/by', kind: 'library' }, avatar: { url: '/assets/avatar-batter.svg' } },
+    { id: 'p2', name: 'No Photo', role: 'bowler', keeper: false, playing: false, photo: null, avatar: { url: '/assets/avatar-bowler.svg' } }] }] };
+routes['/players/p1'] = { id: 'p1', name: 'Modiri Litheko', role: 'batter', born: '1999-01-01', birth_place: 'Durban', nationality: 'South Africa', nationality_flag: { code: 'za', url: '/assets/flag-za.svg' }, batting_style: 'Right-hand bat', photo: null, avatar: { url: '/assets/avatar-batter.svg' }, rankings: [{ format: 'T20', kind: 'batting', rank: 9 }], career: { batting: [{ competition: 'ODI', format: 'ODI', matches: 5, innings: 5, runs: 120, highest: 60, average: 24, strike_rate: 88 }] } };
 const f = async u => { const p = String(u).replace('https://score.yorker99.com/v1', ''); assert.ok(routes[p], 'unexpected ' + p); return { ok: true, status: 200, json: async () => ({ ok: true, data: routes[p], meta: { quota: { limit: 1000, used: 3, remaining: 997 } } }) }; };
 test('isYk', () => { assert.ok(P.isYk('ykmabc123')); assert.ok(!P.isYk('yk')); assert.ok(!P.isYk('abc')); assert.ok(!P.isYk('yk1;x')); });
 test('list: live first, app shape', async () => { const m = await P.liveMatches(f); assert.equal(m[0].id, 'ykmabc123'); assert.equal(m[0].type, 'odi'); assert.equal(m[0].started, true); assert.equal(m[1].ended, true); assert.equal(m[0].score[1].r, 52); assert.equal(m[0].name, 'South Africa A vs England A'); });
 test('scorecard full', async () => { const s = await P.scorecard('ykmabc123', f); const i = s.scorecard[0]; assert.equal(i.batting[0]['4s'], 3); assert.equal(i.batting[0].bowler.name, 'P p9'); assert.equal(i.bowling[0].eco, 5.75); assert.equal(i.fow[0].score, 26); assert.equal(i.extras.w, 11); });
-test('squad + info', async () => { const q = await P.squad('ykmabc123', f); assert.equal(q[0].players[0].role, 'Captain'); const i = await P.matchInfo('ykmabc123', f); assert.equal(i.venue, 'City Oval'); });
+test('squad + info', async () => { const q = await P.squad('ykmabc123', f); assert.equal(q[0].players[0].role, 'Captain · Batter'); const i = await P.matchInfo('ykmabc123', f); assert.equal(i.venue, 'City Oval'); });
 test('bbb oldest first, balls only', async () => { const b = await P.bbb('ykmabc123', f); assert.equal(b.length, 2); assert.equal(b[0].ball, 5); assert.equal(b[1].over, 8); assert.equal(b[0].four, true); });
 test('BUSY (503) is retried once and then answered', async () => {
   let n = 0;
@@ -32,4 +36,17 @@ test('finished match answers are kept for hours: one call, however many viewers'
   const before = calls;
   for (let i = 0; i < 50; i++) await P.scorecard('ykmdone9', f3);
   assert.ok(calls - before <= 2, 'calls after list: ' + (calls - before));   // scorecard + info once each, not 50 times
+});
+
+test('squads endpoint: XI flags, photos with credit, avatars, flag as team logo', async () => {
+  const q = await P.squad('ykmabc123', f);
+  assert.equal(q[0].img, 'https://score.yorker99.com/assets/flag-za.svg'); assert.equal(q[0].playingXiKnown, true);
+  assert.equal(q[0].players[0].playerImg, 'https://img/x.jpg'); assert.equal(q[0].players[0].role, 'Captain · Batter'); assert.equal(q[0].players[0].id, 'ykp1');
+  assert.equal(q[0].players[1].playing, false); assert.equal(q[0].players[1].playerImg, 'https://score.yorker99.com/assets/avatar-bowler.svg');
+  assert.ok(P.photoCredits().some(([n, c]) => n === 'Modiri Litheko' && c.license === 'CC BY 4.0'));
+});
+test('player profile in the shape the app reads', async () => {
+  const p = await P.playerInfo('ykp1', f);
+  assert.equal(p.dateOfBirth, '1999-01-01'); assert.equal(p.battingStyle, 'Right-hand bat'); assert.equal(p.country, 'South Africa'); assert.equal(p.rankings[0].rank, 9); assert.equal(p.stats[0].runs, 120);
+  assert.equal(p.playerImg, 'https://score.yorker99.com/assets/avatar-batter.svg');
 });

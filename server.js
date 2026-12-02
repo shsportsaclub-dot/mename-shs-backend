@@ -753,8 +753,8 @@ routes['GET /api/cric'] = async (req, body, ip) => {
       if (saved) { const d = { ok: true, data: saved }; cricCache.set(k, { t: Date.now(), d }); return [200, d]; }
     }
     try {
-      const data = ep === 'match_scorecard' ? await YKP.scorecard(id) : ep === 'match_info' ? await YKP.matchInfo(id) : ep === 'match_squad' ? await YKP.squad(id) : ep === 'match_bbb' ? { bbb: await YKP.bbb(id), source: 'Cricket Score API' } : null;
-      if (data == null) return [404, { ok: false, error: 'Player profiles are not in the current data plan' }];
+      const data = ep === 'match_scorecard' ? await YKP.scorecard(id) : ep === 'match_info' ? await YKP.matchInfo(id) : ep === 'match_squad' ? await YKP.squad(id) : ep === 'players_info' ? await YKP.playerInfo(id) : ep === 'match_bbb' ? { bbb: await YKP.bbb(id), source: 'Cricket Score API' } : null;
+      if (data == null) return [404, { ok: false, error: 'Not available' }];
       matchJournal.record(id, ep, data, { source: 'Cricket Score API' });
       if (done && (Array.isArray(data) ? data.length : ep === 'match_bbb' ? data.bbb.length : true)) { (db.ykFinal = db.ykFinal || {})[fk] = 1; saveDb(); }   // final copy kept for good
       const d = { ok: true, data }; cricCache.set(k, { t: Date.now(), d }); return [200, d];
@@ -2655,7 +2655,8 @@ http.createServer(async (req, res) => {
   if (req.method === 'GET' && (path === '/api/yk-photo' || path === '/photo-credits')) {   // licensed player photos (Wikimedia Commons, free licences only); no photo -> the app shows its own avatar
     try {
       if (path === '/photo-credits') {
-        const rows = [...ykPhotos.entries()].filter(([, v]) => v.ok).map(([n, v]) => `<li>${n.replace(/[<>&]/g, '')} — ${String(v.credit || '').replace(/[<>&]/g, '')} (<a href="${String(v.page || '').replace(/[^\w:\/.%()#?=&-]/g, '')}">source</a>)</li>`).join('');
+        const E2 = x => String(x || '').replace(/[<>&"]/g, ''), U2 = x => /^https?:\/\//.test(x || '') ? E2(x) : '';
+        const rows = YKP.photoCredits().map(([n, v]) => `<li>${E2(n)} — ${E2(v.credit)} · ${v.licenseUrl ? `<a href="${U2(v.licenseUrl)}">${E2(v.license)}</a>` : E2(v.license)}${v.page ? ` · <a href="${U2(v.page)}">source</a>` : ''}</li>`).join('');
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
         return res.end(`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Photo credits</title><body style="font:15px system-ui;padding:16px;max-width:720px;margin:auto"><h2>Player photo credits</h2><p>Photographs from Wikimedia Commons under free licences (CC BY, CC BY-SA, CC0, public domain).</p><ul>${rows || '<li>No photos shown yet.</li>'}</ul>`);
       }
