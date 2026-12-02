@@ -92,7 +92,10 @@ export async function liveMatches(fetchImpl) {
   for (const m of byId.values()) if (m.state === 'finished') finished.add(m.id);
   const ord = { live: 0, upcoming: 1, finished: 2 };
   return [...byId.values()].filter(m => (m.teams || []).length >= 2)
-    .sort((a, b) => (ord[a.state] ?? 3) - (ord[b.state] ?? 3) || priority(a) - priority(b)
+    .sort((a, b) => (ord[a.state] ?? 3) - (ord[b.state] ?? 3)
+      // live: priority only; upcoming: today first then later days; finished: latest day first (then priority inside a day)
+      || (a.state === 'live' ? 0 : a.state === 'finished' ? String(b.start_time).slice(0, 10).localeCompare(String(a.start_time).slice(0, 10)) : String(a.start_time).slice(0, 10).localeCompare(String(b.start_time).slice(0, 10)))
+      || priority(a) - priority(b)
       || (a.state === 'finished' ? String(b.start_time).localeCompare(String(a.start_time)) : String(a.start_time).localeCompare(String(b.start_time))))
     .map(m => ({ ...row(m), prio: priority(m) }));
 }

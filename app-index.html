@@ -6782,7 +6782,10 @@ function mwCountryHit(m,iso){if(!iso)return false;const c=(typeof COUNTRIES!=='u
 const mwViewers=id=>(UI.vw&&UI.vw[id])||0;
 function mwRank(list){const iso=viewerISO(),f=UI.mwf||(UI.mwf=mwStore.get());
  let L=list.filter(m=>f==='all'||mwGender(m)===f);
- return L.map((m,i)=>({m,i,c:mwCountryHit(m,iso)?1:0,v:mwViewers(m.id)})).sort((a,b)=>(b.c-a.c)||((a.m.prio??999)-(b.m.prio??999))||(b.v-a.v)||(((b.m.started&&!b.m.ended)?1:0)-((a.m.started&&!a.m.ended)?1:0))||(a.i-b.i)).map(x=>x.m)}
+ const day=m=>{try{const t=m.dateTimeGMT||m.time||'';const d=t?new Date(/Z|[+-]\d\d:?\d\d$/.test(t)?t:t+'Z'):null;if(d&&!isNaN(d))return d.getFullYear()*10000+(d.getMonth()+1)*100+d.getDate()}catch(e){}return 0};
+ const live=m=>m.started&&!m.ended;
+ /* not-live lists follow the calendar: today first, then the following days (results: today, then the latest days). Live matches ignore the date. */
+ return L.map((m,i)=>({m,i,c:mwCountryHit(m,iso)?1:0,v:mwViewers(m.id),d:day(m)})).sort((a,b)=>((live(a.m)||live(b.m)||!a.d||!b.d)?0:(a.m.ended?(b.d-a.d):(a.d-b.d)))||(b.c-a.c)||((a.m.prio??999)-(b.m.prio??999))||(b.v-a.v)||(((b.m.started&&!b.m.ended)?1:0)-((a.m.started&&!a.m.ended)?1:0))||(a.i-b.i)).map(x=>x.m)}
 hhMatches=(o=>function(){const r=o.apply(this,arguments);return Array.isArray(r)?mwRank(r):r})(hhMatches);
 A.mwf=function(d){UI.mwf=d.v;mwStore.set(d.v);render()};
 heroHome=(o=>function(){const h=o.apply(this,arguments);if(typeof h!=='string')return h;const f=UI.mwf||(UI.mwf=mwStore.get());
