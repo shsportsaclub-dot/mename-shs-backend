@@ -110,9 +110,10 @@ export async function matchInfo(id, fetchImpl) {
 }
 const balls = o => { const [a, b] = String(o || 0).split('.').map(Number); return (a || 0) * 6 + (b || 0); };
 export async function scorecard(id, fetchImpl) {
-  const [d, info] = await Promise.all([call(`/matches/${raw(id)}/scorecard`, 'scorecard', fetchImpl), call(`/matches/${raw(id)}`, 'info', fetchImpl).catch(() => null)]);
+  const [d, info, live] = await Promise.all([call(`/matches/${raw(id)}/scorecard`, 'scorecard', fetchImpl), call(`/matches/${raw(id)}`, 'info', fetchImpl).catch(() => null),
+    finished.has(raw(id)) ? null : call(`/matches/${raw(id)}/live`, 'live', fetchImpl).catch(() => null)]);   // /live says who is on strike
   const pn = p => ({ id: p?.id ? 'yk' + p.id : '', name: p?.name || '', img: imgOf(p) });
-  return {
+  const out = {
     score: scoreRows({ ...d, innings: (d.innings || []).map(i => ({ number: i.number, team: i.team?.name, runs: i.runs, wickets: i.wickets, overs: i.overs })) }),
     scorecard: (d.innings || []).map(i => ({
       inning: `${i.team?.name || 'Team'} Inning ${i.number}`, totals: { r: num(i.runs), w: num(i.wickets), o: num(i.overs), rr: num(i.run_rate) },
@@ -126,6 +127,18 @@ export async function scorecard(id, fetchImpl) {
     })),
     status: info ? row(info).status : ''
   };
+  // strike marks: striker = 'S', the other batter at the crease = 'N' (innings in progress only)
+  try {
+    const bt = Array.isArray(live?.batters) ? live.batters : [], last = out.scorecard[out.scorecard.length - 1];
+    if (last && bt.length && live?.state !== 'finished') {
+      for (const b of bt) {
+        const pid = b.player?.id ? 'yk' + b.player.id : '', row2 = last.batting.find(r => r.batsman?.id === pid);
+        if (!row2) continue;
+        row2.strike = b.striker ? 'S' : 'N'; if (b.striker) { row2.on = true; last.striker = pid; } else last.nonstriker = pid;
+      }
+    }
+  } catch { /* strike marks are optional */ }
+  return out;
 }
 export async function squad(id, fetchImpl) {
   let d;

@@ -65,3 +65,14 @@ test('provider-live matches always appear; India first, then T20, then big compe
   assert.equal(m.find(x => x.id === 'ykmnew1').started, true); // live at provider => live in the app
   assert.equal(m.find(x => x.id === 'ykmgone').ended, true);   // stale "live" in the old list is closed
 });
+test('scorecard marks striker / non-striker from /live', async () => {
+  P.resetCache();
+  const R = {
+    '/matches/mlive77/scorecard': { innings: [{ number: 1, team: T[0], runs: 40, wickets: 0, overs: '5.0', batting: [{ player: pl('p1'), runs: 20, balls: 12, out: false }, { player: pl('p2'), runs: 20, balls: 14, out: false }], bowling: [] }] },
+    '/matches/mlive77': { ...item, id: 'mlive77' },
+    '/matches/mlive77/live': { state: 'live', batters: [{ player: { id: 'p1' }, striker: true }, { player: { id: 'p2' }, striker: false }] } };
+  const g = async u => { const p = String(u).replace('https://score.yorker99.com/v1', ''); return { ok: true, status: 200, json: async () => ({ ok: true, data: R[p], meta: {} }) }; };
+  const sc = await P.scorecard('ykmlive77', g), last = sc.scorecard.at(-1);
+  assert.equal(last.batting[0].strike, 'S'); assert.equal(last.batting[0].on, true); assert.equal(last.batting[1].strike, 'N');
+  assert.equal(last.striker, 'ykp1'); assert.equal(last.nonstriker, 'ykp2');
+});
