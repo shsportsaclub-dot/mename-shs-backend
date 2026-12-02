@@ -8,7 +8,7 @@ test('home config: public read, admin-only write, validation', async () => {
   const call = (m, p, tk, body) => fetch('http://127.0.0.1:' + port + p, { method: m, headers: { 'content-type': 'application/json', ...(tk ? { authorization: 'Bearer ' + tk } : {}) }, body: body ? JSON.stringify(body) : undefined }).then(async a => [a.status, await a.json()]);
   try {
     await new Promise(r => setTimeout(r, 1500));
-    let [s, j] = await call('GET', '/api/home-config'); assert.equal(s, 200); assert.deepEqual(j.ads, []); assert.equal(j.youtube, false);
+    let [s, j] = await call('GET', '/api/home-config'); assert.equal(s, 200); assert.deepEqual(j.ads, []); assert.equal(j.youtube, true, 'the official SH Sports channel is enabled by default');
     [s] = await call('POST', '/api/admin/home-config', null, { act: 'links' }); assert.equal(s, 401);
     [s] = await call('POST', '/api/admin/home-config', sign('+912'), { act: 'links' }); assert.equal(s, 403);
     const A = sign('+911'), px = 'data:image/png;base64,iVBORw0KGgo=';
@@ -21,5 +21,12 @@ test('home config: public read, admin-only write, validation', async () => {
     [s, j] = await call('POST', '/api/admin/home-config', A, { act: 'yt', yt: 'https://www.youtube.com/channel/UCabcdefghijklmnopqrstuv' }); assert.equal(j.youtube, true);
     [s] = await call('POST', '/api/admin/home-config', A, { act: 'yt', yt: 'not a channel' }); assert.equal(s, 400);
     [s, j] = await call('GET', '/api/home-config'); assert.equal(j.pins.length, 1); assert.equal(j.youtube, true);
+    // Explicit opt-out must survive later reads instead of restoring the default channel.
+    [s, j] = await call('POST', '/api/admin/home-config', A, { act: 'yt', yt: '' }); assert.equal(s, 200); assert.equal(j.youtube, false);
+    [s, j] = await call('GET', '/api/home-config'); assert.equal(s, 200); assert.equal(j.youtube, false);
+    [s, j] = await call('GET', '/api/social/feed'); assert.equal(s, 200); assert.equal(j.youtube, false); assert.deepEqual(j.items, []);
+    // A viewer cannot re-enable it; the stored choice remains disabled.
+    [s] = await call('POST', '/api/admin/home-config', sign('+912'), { act: 'yt', yt: 'UCabcdefghijklmnopqrstuv' }); assert.equal(s, 403);
+    [s, j] = await call('GET', '/api/home-config'); assert.equal(j.youtube, false);
   } finally { srv.kill(); }
 });

@@ -5,6 +5,15 @@ import vm from 'node:vm';
 import { createSportmonks } from '../sportmonks.mjs';
 const file=process.env.SH_APP_FILE||'app-index.html';
 const html=fs.readFileSync(file,'utf8');
+// Load the actual refresh and redraw functions without the independent DOM animation module.
+const flowStart=html.indexOf('/* WORLD DETAIL FLOW:');
+const flowEnd=html.indexOf('/* END WORLD DETAIL FLOW */',flowStart);
+const animationStart=html.indexOf('/* ---------------- BALL EVENT ANIMATIONS',flowStart);
+const signatureStart=html.indexOf('function shSig(W)');
+const signatureEnd=html.indexOf('function shScoreStatusHTML(W)',signatureStart);
+assert.ok(flowStart>=0&&flowEnd>flowStart&&signatureStart>=0&&signatureEnd>signatureStart,'production flow/render sections must exist');
+const flowSource=html.slice(flowStart,animationStart>=flowStart&&animationStart<flowEnd?animationStart:flowEnd)+'\n'+html.slice(signatureStart,signatureEnd);
+
 test('all inline scripts compile, and flow helpers are inside the script',()=>{
  for(const m of html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi))new vm.Script(m[1]);
  assert.ok(html.indexOf('/* WORLD DETAIL FLOW:')>html.indexOf('<script'));
@@ -17,15 +26,14 @@ test('Sportmonks keeps explicit innings so a two-innings chart can separate deli
  const rows=await sm.bbb(1);assert.equal(rows[0].inning,1);assert.equal(rows[1].inning,2);assert.equal(rows[1].wicket,true);assert.equal(rows[1].runs,1);assert.equal(rows[0].team_id,10);assert.equal(rows[2].inning,undefined);
 });
 test('refresh retains good delivery data on transient error and stops after leaving the match',async()=>{
- const a=html.indexOf('/* WORLD DETAIL FLOW:'),b=html.indexOf('/* END WORLD DETAIL FLOW */',a);
  const W={m:{id:'fixture',started:true,ended:false},bb:{bbb:[{inning:1,over:0,ball:1,runs:4}]}};let calls=0,renders=0,observed=0;
  const context={shObserveScoreCommentary(snapshot){assert.equal(snapshot,W);observed++},UI:{view:'wmatch',wm:W},document:{hidden:false},A:{wOpen(){},wmTab(){}},XV:{wmatch(){}},cbpGraphs(){},setInterval(){},render(){renders++},wLoad:async ep=>{calls++;return ep==='match_bbb'?{ok:false,error:'Temporary failure'}:{ok:true,data:ep==='match_scorecard'?{score:[]}:{matchStarted:true,matchEnded:false}}},Date};
- vm.createContext(context);vm.runInContext(html.slice(a,b),context);await context.shRefreshWorldDetails(W,true);assert.equal(calls,3);assert.equal(W.bb.bbb[0].runs,4);assert.equal(W.detailBusy,false);assert.equal(W.bbBusy,0);assert.ok(renders>=1);assert.ok(observed>=1);
+ vm.createContext(context);vm.runInContext(flowSource,context);await context.shRefreshWorldDetails(W,true);assert.equal(calls,3);assert.equal(W.bb.bbb[0].runs,4);assert.equal(W.detailBusy,false);assert.equal(W.bbBusy,0);assert.ok(renders>=1);assert.ok(observed>=1);
  context.UI.view='home';await context.shRefreshWorldDetails(W,true);assert.equal(calls,3);
 });
 
 test('a hanging delivery request cannot block a newer score; stale info cannot roll it back',async()=>{
- const a=html.indexOf('/* WORLD DETAIL FLOW:'),b=html.indexOf('/* END WORLD DETAIL FLOW */',a),W={m:{id:'pending',started:true,ended:false,score:[{inning:'India Inning 1',r:20,w:0,o:2}]},bb:[]};let release;
+ const W={m:{id:'pending',started:true,ended:false,score:[{inning:'India Inning 1',r:20,w:0,o:2}]},bb:[]};let release;
  const context={UI:{view:'wmatch',wm:W},document:{hidden:false},A:{wOpen(){},wmTab(){}},XV:{wmatch(){}},cbpGraphs(){},cbpOv:o=>{const [a,b]=String(o).split('.');return +a*6+(+b||0)},setInterval(){},render(){},shObserveScoreCommentary(){},Date,wLoad:ep=>ep==='match_bbb'?new Promise(r=>release=r):Promise.resolve({ok:true,data:{matchStarted:true,score:[{inning:'India Inning 1',r:ep==='match_scorecard'?26:20,w:0,o:ep==='match_scorecard'?3:2}]}})};
- vm.createContext(context);vm.runInContext(html.slice(a,b),context);const pending=context.shRefreshWorldDetails(W,true);await new Promise(r=>setImmediate(r));assert.equal(W.m.score[0].r,26);assert.equal(W.detailBusy,true);release({ok:false,error:'timeout'});await pending;assert.equal(W.detailBusy,false);
+ vm.createContext(context);vm.runInContext(flowSource,context);const pending=context.shRefreshWorldDetails(W,true);await new Promise(r=>setImmediate(r));assert.equal(W.m.score[0].r,26);assert.equal(W.detailBusy,true);release({ok:false,error:'timeout'});await pending;assert.equal(W.detailBusy,false);
 });
