@@ -59,7 +59,7 @@ function scoreRows(m) {
 function row(m) {
   const t = m.teams || [], st = m.state;
   return {
-    id: 'yk' + m.id, name: `${t[0]?.name || 'Home'} vs ${t[1]?.name || 'Away'}`, type: typeOf(m), series: m.series?.name || '',
+    id: 'yk' + m.id, name: `${t[0]?.name || 'Home'} vs ${t[1]?.name || 'Away'}`, type: typeOf(m), series: m.series?.name || '', seriesId: m.series?.id || '',
     status: m.status || m.result?.text || (st === 'live' ? 'Live' : st === 'upcoming' ? 'Match not started' : 'Match ended'), venue: m.venue?.name || m.venue || '',
     date: String(m.start_time || '').slice(0, 10), time: String(m.start_time || '').slice(0, 19), dateTimeGMT: String(m.start_time || '').slice(0, 19),
     started: st === 'live' || st === 'finished', ended: st === 'finished', women: m.gender === 'women',
@@ -102,7 +102,7 @@ export async function liveMatches(fetchImpl) {
 export async function matchInfo(id, fetchImpl) {
   const d = await call(`/matches/${raw(id)}`, 'info', fetchImpl);
   const t = d.toss, tw = typeof t === 'string' ? /^(.*?),\s*elected to (bat|bowl)/i.exec(t) : null, r = row(d);
-  return { id: r.id, name: r.name, matchType: r.type, status: r.status, venue: r.venue, date: r.date, dateTimeGMT: r.dateTimeGMT, series: r.series,
+  return { id: r.id, name: r.name, matchType: r.type, status: r.status, venue: r.venue, date: r.date, dateTimeGMT: r.dateTimeGMT, series: r.series, seriesId: r.seriesId,
     tossWinner: tw ? tw[1] : (t?.winner || t?.team || ''), tossChoice: tw ? tw[2].toLowerCase() : (t?.decision || t?.elected || ''),
     matchWinner: d.result?.winner_team_id ? ((d.teams || []).find(x => x.id === d.result.winner_team_id)?.name || '') : '', note: d.result?.text || d.status || '',
     playerOfMatch: d.player_of_the_match?.name || d.player_of_the_match?.player?.name || '', score: r.score,
