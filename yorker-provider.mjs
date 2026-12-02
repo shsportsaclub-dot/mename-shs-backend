@@ -20,7 +20,7 @@ const imgOf = p => {   // real photo when the feed has one (credit kept), else i
   if (ph && p.name) credits.set(p.name, { credit: ph.credit || '', license: ph.license || '', licenseUrl: ph.license_url || '', page: ph.page_url || '' });
   return ph ? absUrl(ph.url) : absUrl(p?.avatar?.url);
 };
-const flagOf = t => absUrl(t?.flag?.url);
+const flagOf = t => absUrl(t?.flag?.url || t?.badge?.url);   // national teams have a flag; clubs and state sides have a generated badge
 export const resetCache = () => cache.clear();
 export const isFinished = id => finished.has(raw(id));
 
