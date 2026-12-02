@@ -536,7 +536,11 @@ function overList(m,i){
 /* ---- Scoring Heroes commentary engine: writes each ball from what was recorded (bowler, batter, runs, extras, dismissal) and from running totals worked out from those same balls. It never invents the shot, the direction or the fielding. ---- */
 const ENG_CRED=['bowled','lbw','caught','caught and bowled','stumped','hit wicket'];
 const engPl=(k,w)=>k+' '+w+(k===1?'':'s');
-function engNew(){return {bs:{},bw:{},tot:0,wk:0,dots:0}}
+function engNew(){return {bs:{},bw:{},tot:0,wk:0,dots:0,pr:0,pb:0,seen:{}}}
+/* Context lines written only from recorded facts: batter milestones, partnership, bowler figures, new batter, bowler back/into the attack, runs still needed. */
+function engTarget(st){try{const W=UI&&UI.wm,sc=(W&&W.m&&W.m.score)||[];if(st&&st.inn===2&&sc.length===2&&sc[0]&&sc[0].r!=null)return (+sc[0].r)+1}catch(e){}return 0}
+function engNeed(st){const t=engTarget(st);if(!t)return '';const need=t-st.tot;return need>0?' '+(st.chaseName?st.chaseName+' need':'They need')+' '+need+' more to win (target '+t+').':' The target is reached.'}
+function engOvs(b){return Math.floor(b/6)+(b%6?'.'+(b%6):'')}
 function engDism(k,bowl,fld){
   if(k==='bowled')return 'b '+bowl;
   if(k==='lbw')return 'lbw b '+bowl;
@@ -587,12 +591,15 @@ function engVoiceW(n,st,O,Bw,cred){
 function engText(n,st){
   const head=n.bat?n.bowl+' to '+n.bat:n.bowl;let B=null,Bw=null,pre=0;
   let dots0=0;
-  if(st){B=st.bs[n.bat||'?']=st.bs[n.bat||'?']||{r:0,b:0};Bw=st.bw[n.bowl]=st.bw[n.bowl]||{w:0};dots0=st.dots;st.n=(st.n||0)+1;pre=B.r;B.r+=n.brun;if(n.x!=='wd')B.b++;if(!n.x||n.x==='nb'){if(n.brun===4)B.f4=(B.f4||0)+1;if(n.brun===6)B.f6=(B.f6||0)+1}st.tot+=n.tot}
+  if(st){B=st.bs[n.bat||'?']=st.bs[n.bat||'?']||{r:0,b:0};Bw=st.bw[n.bowl]=st.bw[n.bowl]||{w:0};dots0=st.dots;st.n=(st.n||0)+1;pre=B.r;B.r+=n.brun;if(n.x!=='wd')B.b++;if(!n.x||n.x==='nb'){if(n.brun===4)B.f4=(B.f4||0)+1;if(n.brun===6)B.f6=(B.f6||0)+1}st.tot+=n.tot;
+    {const lg=n.x!=='wd'&&n.x!=='nb',bb0=Bw.b||0;Bw.r=(Bw.r||0)+((n.x==='b'||n.x==='lb')?0:n.tot);if(lg)Bw.b=bb0+1;st.pr=(st.pr||0)+n.tot;if(lg)st.pb=(st.pb||0)+1;
+     st.seen=st.seen||{};const fresh=!!n.bat&&!st.seen[n.bat];if(n.bat)st.seen[n.bat]=1;st.fx={newB:fresh&&Object.keys(st.seen).length>2,bwBefore:bb0};
+     if(n.ovn!=null&&n.ovn!==st.lastOv){st.prevBowl=st.curBowl;st.curBowl=n.bowl;st.lastOv=n.ovn;st.fx.newOver=true}}}
   if(n.wk){
     const k=String(n.wk.kind||'').toLowerCase().replace(/\s+/g,' '),cred=ENG_CRED.includes(k);
     if(st){st.wk++;st.dots=0;if(cred)Bw.w++}
     const O=st?st.bs[n.wk.out]:null;
-    return `${head}, OUT! ${n.wk.out} ${engDism(k,n.bowl,n.wk.fld)}.`+(O&&O.b?` ${n.wk.out} made ${O.r} (${engPl(O.b,'ball')}).`:'')+(st?` Score ${st.tot}/${st.wk}.`:'')+(st&&cred?` ${n.bowl} has ${engPl(Bw.w,'wicket')}.`:'')+(st?engVoiceW(n,st,O,Bw,cred):'')}
+    return `${head}, OUT! ${n.wk.out} ${engDism(k,n.bowl,n.wk.fld)}.`+(O&&O.b?` ${n.wk.out} made ${O.r} (${engPl(O.b,'ball')}).`:'')+(st?` Score ${st.tot}/${st.wk}.`:'')+(st&&cred?` ${n.bowl} has ${engPl(Bw.w,'wicket')} for ${Bw.r}.`:'')+(st?engVoiceW(n,st,O,Bw,cred):'')+(st&&st.pb>=6?` The partnership of ${st.pr} (${engPl(st.pb,'ball')}) is over.`:'')+(st?engNeed(st):'')+(st?(st.pr=0,st.pb=0,''):'')}
   let t;
   if(n.x==='wd')t=`${head}, wide${n.tot>1?', '+engPl(n.tot,'run')+' in all':''}.`;
   else if(n.x==='nb')t=`${head}, no ball${n.brun?', '+engPl(n.brun,'run')+' off the bat':''}.`;
@@ -606,7 +613,12 @@ function engText(n,st){
     if(n.x!=='wd'&&n.x!=='b'&&n.x!=='lb'&&n.brun>0){t+=` ${n.bat} ${B.r} (${engPl(B.b,'ball')}).`;
       for(const th of [50,100,150,200,250,300])if(pre<th&&B.r>=th)t+=` ${n.bat} reaches ${th===50?'a fifty':th===100?'a hundred':th}!`}
     if(n.tot===0){st.dots++;if(st.dots>=3)t+=` ${st.dots} dot balls in a row.`}else st.dots=0;
-    t+=engVoice(n,st,B,pre,dots0)}
+    t+=engVoice(n,st,B,pre,dots0);
+    const fx=st.fx||{};
+    if(fx.newB&&st.wk>0)t+=` ${n.bat} is the new batter at the crease.`;
+    if(fx.newOver&&n.bowl){if(!fx.bwBefore&&st.n>6)t+=` ${n.bowl} comes into the attack.`;else if(fx.bwBefore&&st.prevBowl&&st.prevBowl!==n.bowl&&st.prevBowl2!==n.bowl&&st.n>12)t+=` ${n.bowl} is back into the attack.`;st.prevBowl2=st.prevBowl}
+    for(const th of [50,100,150])if(st.pr-n.tot<th&&st.pr>=th)t+=` The partnership has reached ${th} (${engPl(st.pb,'ball')}).`;
+    if((n.brun===4||n.brun===6)||n.bn===6)t+=engNeed(st)}
   return t}
 window.shBatHand=id=>{try{const p=P(id);return p&&p.bat==='Left-hand'?'L':'R'}catch(e){return'R'}};
 function cNorm(e){return {bat:sh(e.bt),bowl:sh(e.bl),sd:(window.shLine&&(!e.x||e.x==='nb')&&e.r>0&&(e.ang||e.shot))?window.shLine(e.ang,e.shot,(typeof P==='function'&&P(e.bt)||{}).bat,e.r):'',brun:(!e.x||e.x==='nb')?e.r:0,tot:e.r+(e.x==='wd'?1:e.x==='nb'?NBP:0),x:e.x||'',wk:e.w?{out:sh(e.out),kind:e.w,fld:e.fld}:null}}
@@ -4764,7 +4776,7 @@ function cbpBbb(W){if(W.bb==null&&!W.bbErr)return '<div class="mu" style="paddin
  return `<div class="cbp-cd">${L.slice(0,150).map(x=>`<div class="cm-i"><span class="cm-o">${esc(x.ov)}</span>${x.run!==''?`<span class="cm-r ${x.cls}">${esc(String(x.run))}</span>`:''}<span>${esc(x.txt)}</span></div>`).join('')}</div>`}
 function cbpBbbList(d){const ES={};const arr=Array.isArray(d)?d:Array.isArray(d&&d.bbb)?d.bbb:Array.isArray(d&&d.balls)?d.balls:[];const nm=x=>x&&typeof x==='object'?(x.name||''):String(x||'');
  return arr.map(it=>{if(!it||typeof it!=='object')return null;const ov=it.over!=null&&it.ball!=null?it.over+'.'+it.ball:(it.n!=null?String(it.n):(it.ball_number||it.overs||'')),run=it.runs!=null?it.runs:(it.run!=null?it.run:''),wk=!!(it.wicket||it.isWicket||it.out||/wicket|out/i.test(String(it.event||it.type||'')));let txt=String(it.commentary||it.text||it.comment||it.desc||it.description||'').trim();
-  if(!txt&&nm(it.bowler)&&(nm(it.batsman)||it.wide)&&run!==''){const k=String(it.inning==null?'':it.inning),stt=(d?.tracked||it.derived)?null:(ES[k]||(ES[k]=engNew())),tot=+run||0,x=it.wide?'wd':it.noball?'nb':(it.xtype||'');txt=engText({bat:nm(it.batsman),bowl:nm(it.bowler),brun:it.bruns!=null?+it.bruns:(x?0:tot),tot,x,wk:wk?{out:it.out||nm(it.batsman),kind:it.kind||'out',fld:it.fielder||''}:null},stt)}
+  if(!txt&&nm(it.bowler)&&(nm(it.batsman)||it.wide)&&run!==''){const k=String(it.inning==null?'':it.inning),stt=(d?.tracked||it.derived)?null:(ES[k]||(ES[k]=Object.assign(engNew(),{inn:+k||0}))),tot=+run||0,x=it.wide?'wd':it.noball?'nb':(it.xtype||'');txt=engText({ovn:it.over,bn:+it.ball||0,bat:nm(it.batsman),bowl:nm(it.bowler),brun:it.bruns!=null?+it.bruns:(x?0:tot),tot,x,wk:wk?{out:it.out||nm(it.batsman),kind:it.kind||'out',fld:it.fielder||''}:null},stt)}
   if(!txt&&ov==='')return null;const n=+run;return{inning:it.inning??it.innings??it.scoreboard,team:it.team,ov:String(ov),run:wk?'W':run,cls:wk?'w':n===4?'f':n===6?'s':'',txt,lead:it.lead||'',r:isFinite(n)?n:0,o:it.over}}).filter(Boolean).reverse()}
 function cbpGraphs(W){const L=W.sc&&W.sc.scorecard||[];if(!L.length)return W.err?`<div class="cbp-cd cbp-note">${esc(W.err)}</div>`:'<div class="mu" style="padding:14px">Loading...</div>';
  const key=a=>`<div class="gr-key">${a.map(([c,l])=>`<span><i class="${c}" style="background:${({o:'#3f7bff',f:'#ffc83d',s:'#e11d2e',w:'#e11d2e',r:'#3f7bff'})[c]}"></i>${l}</span>`).join('')}</div>`;
@@ -7039,7 +7051,7 @@ function ar12Hero(W){try{const h=ar9Panel(W),m=/<section class="hero">[\s\S]*?<\
 shWorldSummary=(o=>function(W){try{if(!window.__legacyLive&&UI.view==='wmatch'&&W&&['gr','ov'].includes(W.tab)){const h=ar12Hero(W);if(h){setTimeout(ar9Zoom,0);return `<div class="rp ar12h">${h}</div>`}}}catch(e){}return o.apply(this,arguments)})(shWorldSummary);
 function ar12Feed(W,mode){const CL=typeof cbpBbbList==='function'?cbpBbbList(W.bb||[]):[];if(!CL.length)return '';const inn=CL.find(x=>x.inning!=null)?.inning,rows=inn==null?CL:CL.filter(x=>x.inning===inn),g=[];rows.forEach(x=>{let q=g[g.length-1];if(!q||q.o!==x.o){q={o:x.o,r:0,i:[]};g.push(q)}q.i.push(x);q.r+=x.r||0});
  const M=ar12Model(W)[String(inn==null?'':inn)]||{},lim=mode==='all'?60:mode==='ovs'?12:mode==='bbb'?6:4,tm=(W.m.teams||[]).find(t=>t&&(t.name===(rows[0]||{}).team||t.short===(rows[0]||{}).team)),tn=tm?(tm.short||tm.name):'';
- const brief=(t,w)=>{const p=String(t).split(/(?<=[.!?])\s+/);if(p.length<2)return t;const keep=[p[0]];for(const q of p.slice(1)){if(w){if(keep.length<3)keep.push(q);continue}if(/\(\d+ balls?\)|strike rate|moving along|Score \d+\/\d+/i.test(q))continue;if(keep.length<2)keep.push(q)}return keep.join(' ')};
+ const brief=(t,w)=>{const p=String(t).split(/(?<=[.!?])\s+/);if(p.length<2)return t;const keep=[p[0]];for(const q of p.slice(1)){if(w){if(keep.length<4)keep.push(q);continue}if(/new batter|comes into|back into|partnership|need \d+ more|target is reached|reaches/i.test(q)){keep.push(q);continue}if(/\(\d+ balls?\)|strike rate|moving along|Score \d+\/\d+/i.test(q))continue;if(keep.length<2)keep.push(q)}return keep.join(' ')};
  const lineOf=x=>{const t=brief(String(x.txt||''),x.run==='W'),xx=/\bwide\b/i.test(t)?'Wd':/no.?ball/i.test(t)?'Nb':'',c=x.run==='W'?'rw':xx?'r0':x.r===4?'r4':x.r===6?'r6':+x.r>=1&&+x.r<=3?'r'+x.r:'r0';return `<div class="cl"><span class="o n">${esc(x.ov)}</span><span class="b ${c}"${xx?' style="font-size:10px"':''}>${esc(xx||(x.run===''||+x.run===0?'0':x.run))}</span><span>${esc(t)}</span></div>`},
   head=q=>{const s=M[+q.o],o=+q.o||0;return `<div class="ovh"><span>Over ${o+1} (R: ${s?s.runs:q.r})</span><span>${s?esc(tn)+' '+s.tr+'-'+s.tw:''}</span></div>`};
  if(mode==='comm'){const sc=(W.m.score||[]).length,note=inn!=null&&sc>+inn&&!W.m.ended?`<div class="cl" style="grid-template-columns:1fr!important;text-align:center;color:var(--gold);font-weight:700">Innings ${sc} is under way. Its commentary starts with the first ball. Earlier innings below.</div>`:'';
