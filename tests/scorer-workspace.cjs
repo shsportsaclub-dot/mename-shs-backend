@@ -1,7 +1,7 @@
 const {chromium}=require('playwright');
 const fs=require('node:fs'),http=require('node:http'),assert=require('node:assert/strict');
 // Wait for rendered text so a scheduled render cannot expose the previous panel state.
-const assertRenderedMatch=async(locator,pattern,message)=>{await locator.filter({hasText:pattern}).waitFor();assert.match(await locator.innerText(),pattern,message)};
+const assertRenderedMatch=async(locator,pattern,message)=>{await locator.filter({hasText:pattern}).waitFor({state:'attached'});assert.match(await locator.innerText(),pattern,message)};
 (async()=>{
  const html=fs.readFileSync('app-index.html'),server=http.createServer((q,r)=>{r.setHeader('content-type','text/html');r.end(html)});
  await new Promise(r=>server.listen(18979,'127.0.0.1',r));let browser;
