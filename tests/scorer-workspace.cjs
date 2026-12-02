@@ -55,7 +55,7 @@ const assertRenderedMatch=async(locator,pattern,message)=>{await locator.filter(
    await p.reload();await p.evaluate(()=>{UI.stage='app';UI.view='score';render()});
    assert.equal(await p.evaluate(()=>S.matches[0].innings[0].ev.filter(e=>!e.id).length),0,'delivery identities survive reload');
    await p.locator('.sh-match-workspace [data-a="shScorerWatch"]').click();
-   await p.evaluate(()=>{S.user={role:'viewer',name:'QA fan'};render()});
+   await p.evaluate(()=>{S.user={role:'viewer',name:'QA fan'};render()});await p.locator('.sh-match-workspace [data-a="scoreIt"]').waitFor({state:'detached'});
    assert.equal(await p.locator('.sh-match-workspace [data-a="scoreIt"]').count(),0);
    {const h=await p.locator('#app').innerHTML();assert(/Live video is not connected/.test(h)||/embed\/live_stream\?channel=UC/.test(h)||/youtube\.com\/@SHSPORTSCLUB/.test(h),'viewer sees the video state explicitly (own stream, default SH channel, or not connected)')}
    assert.equal(await p.locator('.sh-match-workspace').evaluate(e=>e.getBoundingClientRect().right>innerWidth+1||e.scrollWidth>e.clientWidth+1),false);
