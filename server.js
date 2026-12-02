@@ -1,3 +1,4 @@
+import {externalCatalogue} from './external-watch.mjs';
 import {resolveLanguage, languageCatalog} from './media-studio/languages.mjs';
 import {prepareMedia, publishDecision, normalizeLanguage} from './media-studio/media-engine.mjs';
 import {runPipeline, generateImage, renderNewsPoster, publicJob, buildImagePrompt, buildMatchImagePrompt, seedFor, sniff} from './media-studio/news-pipeline.mjs';
@@ -852,6 +853,13 @@ const gatesFor = base => { const g = db.streamGate || {}, out = []; if (g[base])
 const gateOk = (s, g) => { const c = (db.shared.pay || {})[g]; if (!c) return true; if (!s) return false; return s.u.role === 'admin' || c.owner === s.phone || (c.subs || []).some(x => x.by === s.phone && payLive(c, x)); };
 const streamEntitled = (s, base) => gatesFor(base).every(g => gateOk(s, g));
 const streamLockedBy = (s, base) => gatesFor(base).find(g => !gateOk(s, g));
+routes['GET /api/external-watch'] = async req => {
+  const session=grUser(req);let configured=[];
+  try { configured=JSON.parse(E.BROADCAST_FEEDS_JSON||'[]'); } catch { return [503,{ok:false,error:'Broadcast configuration invalid'}]; }
+  if(!Array.isArray(configured))return [503,{ok:false,error:'Broadcast configuration invalid'}];
+  return [200,{ok:true,items:externalCatalogue({streams:db.streams||{},configured,
+    territory:String(req.headers['cf-ipcountry']||req.headers['x-vercel-ip-country']||'').toUpperCase(),entitled:key=>streamEntitled(session,key)})}];
+};
 routes['GET /api/streams'] = async (req) => {
   const s = grUser(req), out = {}, locked = [];
   const lockedBy = {};
@@ -1839,7 +1847,7 @@ async function fbCached(key, ttl, fn) {
 let APP_PAGE = null;
 function appPage() {
   if (APP_PAGE) return APP_PAGE;
-  const html = Buffer.from(fs.readFileSync(new URL('./app-index.html', import.meta.url), 'utf8').replace('__SH_BUILD__', String(E.RENDER_GIT_COMMIT || '').slice(0, 7) || 'local').replace('</head>', '<style id="sh-main-live-reference">' + fs.readFileSync(new URL('./public/main-live-reference.css', import.meta.url), 'utf8') + '</style><script>' + fs.readFileSync(new URL('./public/match-market-display.js', import.meta.url), 'utf8') + '</script></head>'));
+  const html = Buffer.from(fs.readFileSync(new URL('./app-index.html', import.meta.url), 'utf8').replace('__SH_BUILD__', String(E.RENDER_GIT_COMMIT || '').slice(0, 7) || 'local').replace('</body>', '<script src="/external-watch-link.js" defer></script></body>').replace('</head>', '<style id="sh-main-live-reference">' + fs.readFileSync(new URL('./public/main-live-reference.css', import.meta.url), 'utf8') + '</style><script>' + fs.readFileSync(new URL('./public/match-market-display.js', import.meta.url), 'utf8') + '</script></head>'));
   return (APP_PAGE = { html, gz: zlib.gzipSync(html, { level: 9 }), br: zlib.brotliCompressSync(html, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 6 } }), etag: '"' + crypto.createHash('sha1').update(html).digest('hex').slice(0, 24) + '"' });
 }
 const hlCache = new Map(); let hlDay = { d: '', n: 0 }, tnDay = { d: '', n: 0 };
@@ -2791,6 +2799,12 @@ http.createServer(async (req, res) => {
   if (req.method === 'GET' && (path === '/install' || path === '/install.html')) {   // install guide: iPhone (Add to Home Screen) and Android (APK)
     try { const html = fs.readFileSync(new URL('./public/install.html', import.meta.url)); res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' }); return res.end(html); }
     catch { return out(404, { ok: false, error: 'Install page not available' }); }
+  }
+  if(req.method==='GET' && ['/watch','/external-watch.js','/external-watch.css','/external-watch-link.js'].includes(path)){
+    const file=path==='/watch'?'external-watch.html':path.slice(1);
+    try{const content=fs.readFileSync(new URL('./public/'+file,import.meta.url));
+      res.writeHead(200,{'content-type':file.endsWith('.js')?'text/javascript; charset=utf-8':file.endsWith('.css')?'text/css; charset=utf-8':'text/html; charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer','x-content-type-options':'nosniff'});return res.end(content);
+    }catch{return out(404,{ok:false,error:'Watch page unavailable'});}
   }
   if (req.method === 'GET' && path === '/live-score') {
     try { const html = fs.readFileSync(new URL('./public/live-score.html', import.meta.url)); res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); return res.end(html); }
