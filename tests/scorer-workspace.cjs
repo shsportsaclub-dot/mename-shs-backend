@@ -1,5 +1,7 @@
 const {chromium}=require('playwright');
 const fs=require('node:fs'),http=require('node:http'),assert=require('node:assert/strict');
+// Wait for rendered text so a scheduled render cannot expose the previous panel state.
+const assertRenderedMatch=async(locator,pattern,message)=>{await locator.filter({hasText:pattern}).waitFor();assert.match(await locator.innerText(),pattern,message)};
 (async()=>{
  const html=fs.readFileSync('app-index.html'),server=http.createServer((q,r)=>{r.setHeader('content-type','text/html');r.end(html)});
  await new Promise(r=>server.listen(18979,'127.0.0.1',r));let browser;
@@ -25,30 +27,30 @@ const fs=require('node:fs'),http=require('node:http'),assert=require('node:asser
    assert.equal(fresh,1,'duplicate innings submission cannot reset events');
    await p.locator('[data-a="ex"][data-v="nb"]').click();await p.locator('[data-a="run"][data-v="0"]').click();await p.evaluate(()=>{if(document.querySelector('.bf')&&UI.pr!=null)A.bfConfirm()});
    await p.locator('[data-a="ex"][data-v="wd"]').click();await p.locator('[data-a="run"][data-v="0"]').click();await p.evaluate(()=>{if(document.querySelector('.bf')&&UI.pr!=null)A.bfConfirm()});
-   assert.match(await p.locator('.sh-scorer-console .chips').first().innerText(),/Nb[\s\S]*Wd/,'extras visible before first legal ball');
-   assert.match(await p.locator('.sh-scorer-console').innerText(),/FREE HIT/);
+   await assertRenderedMatch(p.locator('.sh-scorer-console .chips').first(),/Nb[\s\S]*Wd/,'extras visible before first legal ball');
+   await assertRenderedMatch(p.locator('.sh-scorer-console'),/FREE HIT/);
    const free=await p.evaluate(()=>{const m=S.matches[0];ball(m,{w:'Caught',r:0});return {w:calc(m,0).wk,balls:calc(m,0).lg,pending:shFreeHitPending(m)}});
    assert.deepEqual(free,{w:0,balls:1,pending:false});
    await p.evaluate(()=>{const m=S.matches[0];const e=m.innings[0].ev.at(-1);window.undoEventId=e.id;undo(m);commit()});
    assert.ok(await p.evaluate(()=>{const m=S.matches[0];return shFreeHitPending(m)&&m.audit.at(-1).event.id===window.undoEventId}));
    await p.locator('[data-a="run"][data-v="1"]').click();await p.evaluate(()=>{if(document.querySelector('.bf')&&UI.pr!=null)A.bfConfirm()});
    await p.locator('.sh-match-workspace [data-a="shScorerWatch"]').click();
-   assert.equal(await p.locator('.sh-live-window').count(),1);assert.match(await p.locator('.sh-live-window').innerText(),/1nb/);assert.match(await p.locator('.sh-live-window').innerText(),/1wd/);assert.equal(await p.locator('.sh-scorer-console').count(),0);
+   assert.equal(await p.locator('.sh-live-window').count(),1);await assertRenderedMatch(p.locator('.sh-live-window'),/1nb/);await assertRenderedMatch(p.locator('.sh-live-window'),/1wd/);assert.equal(await p.locator('.sh-scorer-console').count(),0);
    await p.locator('.sh-match-workspace [data-a="scoreIt"]').click();
    for(const r of [4,6]){await p.locator('[data-a="run"][data-v="'+r+'"]').click();await p.evaluate(()=>{if(document.querySelector('.bf')&&UI.pr!=null)A.bfConfirm()});}
    await p.locator('.sh-match-workspace [data-a="shScorerWatch"]').click();
-   assert.match(await p.locator('.sh-live-window').innerText(),/SIX|6/);
+   await assertRenderedMatch(p.locator('.sh-live-window'),/SIX|6/);
    for(const tab of ['card','comm','xi','squads','ovr','graphs','info']){await p.locator('.cbp-tabs [data-a="tab"][data-v="'+tab+'"]').click();assert.equal(await p.evaluate(()=>UI.tab),tab)}
    await p.locator('.sh-match-workspace [data-a="scoreIt"]').click();
    await p.locator('[data-a="wicket"]').click();await p.locator('form[data-f="wicket"]').getByRole('button',{name:'Save wicket'}).click();
-   assert.match(await p.locator('.sh-scorer-console').innerText(),/New batter in/);
+   await assertRenderedMatch(p.locator('.sh-scorer-console'),/New batter in/);
    await p.locator('[data-a="pickBat"]').first().click();
    await p.locator('.sh-match-workspace [data-a="shScorerWatch"]').click();
    assert.equal(await p.locator('.sh-delivery-effect').count(),0);
    await p.locator('.sh-match-workspace [data-a="scoreIt"]').click();await p.locator('[data-a="undoBall"]').click();
    assert.equal(await p.evaluate(()=>calc(S.matches[0],0).wk),0);
    await p.evaluate(()=>{const m=S.matches[0];while(m.innings[0].lg<6)ball(m,{r:0});commit()});
-   assert.match(await p.locator('.sh-scorer-console').innerText(),/Next bowler/);assert.match(await p.locator('.sh-transition-score').innerText(),/Over 1/);
+   await assertRenderedMatch(p.locator('.sh-scorer-console'),/Next bowler/);await assertRenderedMatch(p.locator('.sh-transition-score'),/Over 1/);
    const fiveOver=await p.evaluate(()=>{const m=S.matches[0],old=m.overs;m.overs=5;const box=document.createElement('div');box.innerHTML=shPulsePanel(shLocalWorld(m));m.overs=old;return [...box.querySelectorAll('.cx3r>span')].find(e=>e.textContent.includes('Projected'))?.querySelector('b')?.textContent});assert.equal(fiveOver,'65','5-over projection uses 30 balls rather than T20 default');
    await p.reload();await p.evaluate(()=>{UI.stage='app';UI.view='score';render()});
    assert.equal(await p.evaluate(()=>S.matches[0].innings[0].ev.filter(e=>!e.id).length),0,'delivery identities survive reload');
@@ -58,11 +60,11 @@ const fs=require('node:fs'),http=require('node:http'),assert=require('node:asser
    {const h=await p.locator('#app').innerHTML();assert(/Live video is not connected/.test(h)||/embed\/live_stream\?channel=UC/.test(h)||/youtube\.com\/@SHSPORTSCLUB/.test(h),'viewer sees the video state explicitly (own stream, default SH channel, or not connected)')}
    assert.equal(await p.locator('.sh-match-workspace').evaluate(e=>e.getBoundingClientRect().right>innerWidth+1||e.scrollWidth>e.clientWidth+1),false);
    await p.evaluate(()=>{S.user={name:'QA scorer',role:'scorer',phone:'+910000000000'};const m=S.matches[0];while(calc(m,0).lg<36){if(!m.innings[0].cur.bl)m.innings[0].cur.bl='p12';ball(m,{r:0})}render()});
-   assert.match(await p.locator('.sh-fielding-phase').innerText(),/5 outside circle/);
-   await p.evaluate(()=>{S.matches[0].rules=S.matches[0].rules||{};S.matches[0].rules.slowOverRate=true;render()});assert.match(await p.locator('.sh-fielding-phase').innerText(),/4 outside circle/);
+   await assertRenderedMatch(p.locator('.sh-fielding-phase'),/5 outside circle/);
+   await p.evaluate(()=>{S.matches[0].rules=S.matches[0].rules||{};S.matches[0].rules.slowOverRate=true;render()});await assertRenderedMatch(p.locator('.sh-fielding-phase'),/4 outside circle/);
    await p.evaluate(()=>{const m=S.matches[0];m.status='done';m.result='Home XI won by 12 runs';render()});
-   assert.match(await p.locator('.sh-match-result').innerText(),/Home XI won by 12 runs/);
-   await p.evaluate(()=>commit());await p.reload();await p.evaluate(()=>{UI.stage='app';UI.view='score';render()});assert.match(await p.locator('#app').innerText(),/Match complete/);await p.locator('.sh-match-workspace [data-a="shScorerWatch"]').click();assert.match(await p.locator('.sh-match-result').innerText(),/Home XI won by 12 runs/,'result remains accessible after reload');
+   await assertRenderedMatch(p.locator('.sh-match-result'),/Home XI won by 12 runs/);
+   await p.evaluate(()=>commit());await p.reload();await p.evaluate(()=>{UI.stage='app';UI.view='score';render()});await assertRenderedMatch(p.locator('#app'),/Match complete/);await p.locator('.sh-match-workspace [data-a="shScorerWatch"]').click();await assertRenderedMatch(p.locator('.sh-match-result'),/Home XI won by 12 runs/,'result remains accessible after reload');
    assert.deepEqual(errors,[]);fs.mkdirSync('runtime-evidence',{recursive:true});await p.screenshot({path:'runtime-evidence/scorer-workspace-'+width+'.png',fullPage:true});
    results.push({width,inningsGuard:true,selectedMatch:true,freeHitAcrossWide:true,undoAudit:true,deliveryIds:true,extrasVisible:true,viewerNavigation:true,viewerReadOnly:true,fieldingProfile:true,finalResult:true});await p.close();
   }
