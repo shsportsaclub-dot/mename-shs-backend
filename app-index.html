@@ -6792,7 +6792,8 @@ document.addEventListener('click',e=>{const i=e.target.closest&&e.target.closest
 setTimeout(igSync,300);
 /* ---------------- HOME / MATCHES RANKING: Men | Women filter, viewer's country first (from IP), then most-watched matches ---------------- */
 {const st=document.createElement('style');st.textContent=`.mwf{display:flex;gap:8px;margin:8px 0 10px}.mwf button{background:var(--card);color:var(--tx);border:1px solid var(--bd);border-radius:99px;padding:7px 16px;font-weight:700;cursor:pointer}.mwf button.on{background:#e11d2e;border-color:#e11d2e;color:#fff}.ig-pin{display:inline-block;font-size:10px;font-weight:800;border-radius:99px;padding:2px 8px;margin-left:6px;background:#22c55e22;color:#22c55e;border:1px solid #22c55e}.ig-eye{display:inline-block;font-size:10px;font-weight:700;margin-left:6px;color:#ffc83d}`;document.head.appendChild(st)}
-const mwStore={get(){try{return localStorage.getItem('sh.mwf')||'all'}catch(e){return 'all'}},set(v){try{localStorage.setItem('sh.mwf',v)}catch(e){}}};
+/* the Men's/Women's choice is for this visit only: every time the app opens it starts on All, so live matches are never hidden by an old choice */
+const mwStore={get(){try{localStorage.removeItem('sh.mwf')}catch(e){}return 'all'},set(v){}};
 function mwGender(m){const g=String(m.gender||m.sex||'').toLowerCase();if(/^(f|female|women|woman|w)$/.test(g))return 'women';if(/^(m|male|men|man)$/.test(g))return 'men';
  const txt=[m.name,m.series,m.league,m.matchType,...((m.teams||[]).flatMap(t=>[t&&t.name,t&&t.short,t&&t.shortname]))].filter(Boolean).join(' | ');
  return /\b(women|womens|women's|ladies|girls|female)\b|[-\s(]W\)?(\s|\||$)|\bWBBL\b|\bWPL\b|\bWCPL\b|Women/i.test(txt)?'women':'men'}
@@ -7506,7 +7507,7 @@ render=(o=>function(){try{ar17Norm(UI.wm)}catch(e){}return o.apply(this,argument
    sync(this,t.content);
    if(Math.abs(window.scrollY-sy)>1||Math.abs(window.scrollX-sx)>1)window.scrollTo(sx,sy)}});
   addEventListener('touchstart',()=>{window.__shTouch=1},{passive:true,capture:true});
-  const tEnd=()=>{window.__shTouch=0;window.__shScrollAt=Date.now()};
+  const tEnd=()=>{window.__shTouch=0};
   addEventListener('touchend',tEnd,{passive:true,capture:true});addEventListener('touchcancel',tEnd,{passive:true,capture:true});
   addEventListener('scroll',()=>{window.__shScrollAt=Date.now()},{passive:true,capture:true});
  }
