@@ -169,11 +169,10 @@ export async function bbb(id, fetchImpl) {
   for (const l of d.commentary || []) {
     if (l.type !== 'ball') continue;
     const [o, b] = String(l.over || '').split('.').map(Number); if (!isFinite(o) || !isFinite(b) || !l.innings) continue;
-    const lead = String(l.text || '').replace(/^\d+\.\d+\s+/, ''), det = String(l.detail || '').trim(), full = det ? `${lead}. ${det}` : String(l.text || '');
     const v = String(l.value || ''), wide = /wd/i.test(v) || l.extra === 'wide', nb = /nb/i.test(v) || l.extra === 'no_ball', xt = /lb/i.test(v) ? 'lb' : /^[0-9]*b$/i.test(v) ? 'b' : '';
     rows.push({ id: l.id, inning: l.innings, over: o, ball: b, runs: num(l.runs), ...(wide ? {} : { bruns: xt || nb ? 0 : num(l.runs) }), wide, noball: nb, ...(xt ? { xtype: xt } : {}),
       wicket: !!l.wicket, ...(l.wicket ? { out: l.dismissal?.batter?.name || l.dismissal?.batter || l.batter || '', kind: l.dismissal?.kind || l.dismissal?.how || '', fielder: l.dismissal?.fielder?.name || l.dismissal?.fielder || '' } : {}),
-      four: !!l.four, six: !!l.six, batsman: l.batter || '', bowler: l.bowler || '', commentary: full, event: l.text || '', score: l.score || '', ...(lead ? { lead } : {}), ...(l.team ? { team: l.team } : {}) });
+      four: !!l.four, six: !!l.six, batsman: l.batter || '', bowler: l.bowler || '', commentary: '', event: l.text || '', score: l.score || '', ...(l.team ? { team: l.team } : {}) });
   }
   return rows.reverse();   // feed is newest first; the app wants oldest first
 }
