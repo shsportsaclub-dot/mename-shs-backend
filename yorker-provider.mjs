@@ -163,3 +163,8 @@ export async function bbb(id, fetchImpl) {
   }
   return rows.reverse();   // feed is newest first; the app wants oldest first
 }
+
+// Read-only pass-through of provider tables (rankings, series, points tables) so the app can show them in its own style. Whitelisted paths only.
+const OPEN = /^\/(rankings|series)(\/[a-z0-9_-]{1,60}){0,3}(\?[a-z0-9=&_,.-]{0,120})?$/i;
+export const isOpenPath = p => OPEN.test(String(p || ''));
+export async function openData(p, fetchImpl) { if (!isOpenPath(p)) throw new Error('BAD_PATH'); return call(p, 'info', fetchImpl); }
