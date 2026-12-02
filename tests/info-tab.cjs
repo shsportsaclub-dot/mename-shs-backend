@@ -13,7 +13,7 @@ await p.evaluate(()=>{window.pullLive=async()=>{};window.fetch=()=>new Promise((
   vs:{ok:true,n:13,rows:[{t:'odi',n:13,avgFirst:266,hi:371,batFirst:7,chase:6}],recent:[{d:'2026-10-31',tm:['NB','AUCK'],res:'AUCK won by 4 wickets'}]},
   sc:{scorecard:[]},bb:{bbb:[]},tab:'info'};UI.view='wmatch';render()});await p.waitForTimeout(400);
 const t=(await p.evaluate(()=>document.body.innerText.replace(/\s+/g,' '))).toLowerCase();
-for(const s of ['India won the toss and chose to bowl','India tour of New Zealand 2026','Playing XI','Recent form','Head to head','Venue stats','Match officials','Chris Brown','Paul Reiffel','Ranjan Madugalle','Won batting first','Average 1st innings'])ok(t.includes(s.toLowerCase()),'missing '+s);
+for(const s of ['India won the toss and chose to bowl','India tour of New Zealand 2026','Playing XI','Recent form','Head to head','Ground report','Match officials','Chris Brown','Paul Reiffel','Ranjan Madugalle','Set a total','Typical 1st-innings total','Chased down'])ok(t.includes(s.toLowerCase()),'missing '+s);
 await p.screenshot({path:'/tmp/claude-0/pt/info1.png',fullPage:true});
 await p.click('.ifx .ifx-xr');await p.waitForTimeout(200);
 let s=await p.evaluate(()=>document.querySelector('.ifxs')&&document.querySelector('.ifxs').innerText.replace(/\s+/g,' '));
