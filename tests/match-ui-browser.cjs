@@ -11,7 +11,8 @@ const {chromium}=require('playwright'),fs=require('node:fs'),http=require('node:
  await page.locator('.lc-head').waitFor();assert.equal(await page.locator('.lc-t').count(),2);await page.locator('.lc-t .sh-team-mark img').evaluateAll(es=>Promise.all(es.map(i=>i.decode())));assert.equal(await page.locator('.lc-t .sh-team-mark img').count(),2);
  const overflow=await page.locator('.lc-t,.sh-chart-row,.sh-compare,.sh-over-row').evaluateAll(els=>els.filter(el=>{const r=el.getBoundingClientRect();return r.left<-.5||r.right>innerWidth+.5||el.scrollWidth>el.clientWidth+1}).map(el=>({class:el.className,width:el.clientWidth,scroll:el.scrollWidth})));
  assert.deepEqual(overflow,[]);await page.screenshot({path:`runtime-evidence/match-${width}-${skin}.png`,fullPage:true});cases.push({width,skin,teams:2,flags:2,overflow});
- await page.evaluate(()=>{UI.wm.tab='ven';render()});assert.ok((await page.locator('#app').innerText()).includes('Fixture Stadium'));assert.ok((await page.locator('#app').innerText()).includes('Synthetic fixture note'));
+ // Wait for the requested venue content; render() may schedule its DOM update.
+ await page.evaluate(()=>{UI.wm.tab='ven';render()});await page.getByText('Synthetic fixture note',{exact:false}).first().waitFor();assert.ok((await page.locator('#app').innerText()).includes('Fixture Stadium'));assert.ok((await page.locator('#app').innerText()).includes('Synthetic fixture note'));
  }await page.close()}
  assert.deepEqual(errors,[]);fs.writeFileSync('runtime-evidence/match-ui.json',JSON.stringify({scope:'Synthetic fixtures; real app renderer; no live provider, OTP or production writes',cases,errors},null,2));console.log('PASS: 320/412/1280px, both skins, team names/flags, graphs, venue/pitch fixture and no chart overflow');
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r))}
