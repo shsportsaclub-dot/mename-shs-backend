@@ -746,10 +746,17 @@ routes['GET /api/cric'] = async (req, body, ip) => {
   if (YKP.isYk(id)) {   // Cricket Score API match: only what the test key really gives; everything else answers honestly with nothing
     const k = ep + id, hit = cricCache.get(k);
     if (hit && Date.now() - hit.t < 15e3) return [200, hit.d];
+    const done = YKP.isFinished(id), fk = id + '|' + ep;
+    if (done && ep !== 'players_info' && (db.ykFinal || {})[fk]) {   // finished match already saved on our own server: no call to the data provider at all
+      if (!matchJournal.view(id)) await restoreArchivedJournal(id);
+      const v = matchJournal.view(id), saved = !v ? null : ep === 'match_scorecard' ? v.sc : ep === 'match_info' ? v.mi : ep === 'match_squad' ? v.squads : (v.balls || []).length ? { bbb: v.balls.map(({ _key, ...b }) => b), source: 'Saved by Scoring Heroes' } : null;
+      if (saved) { const d = { ok: true, data: saved }; cricCache.set(k, { t: Date.now(), d }); return [200, d]; }
+    }
     try {
       const data = ep === 'match_scorecard' ? await YKP.scorecard(id) : ep === 'match_info' ? await YKP.matchInfo(id) : ep === 'match_squad' ? await YKP.squad(id) : ep === 'match_bbb' ? { bbb: await YKP.bbb(id), source: 'Cricket Score API' } : null;
       if (data == null) return [404, { ok: false, error: 'Player profiles are not in the current data plan' }];
       matchJournal.record(id, ep, data, { source: 'Cricket Score API' });
+      if (done && (Array.isArray(data) ? data.length : ep === 'match_bbb' ? data.bbb.length : true)) { (db.ykFinal = db.ykFinal || {})[fk] = 1; saveDb(); }   // final copy kept for good
       const d = { ok: true, data }; cricCache.set(k, { t: Date.now(), d }); return [200, d];
     } catch (e) { matchJournal.record(id, ep, null, { error: e.message }); return [e.message === 'NOT_CONFIGURED' ? 503 : 502, { ok: false, error: String(e.message || 'Cricket Score API unavailable') }]; }
   }

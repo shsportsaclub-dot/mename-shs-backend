@@ -12,6 +12,7 @@ let quota = null;
 export const isYk = id => /^yk[a-z0-9]{3,40}$/i.test(String(id || ''));
 const raw = id => String(id).replace(/^yk/i, '');
 export const quotaLeft = () => quota;
+export const isFinished = id => finished.has(raw(id));
 
 async function call(path, kind, fetchImpl = fetch) {
   if (!key()) throw new Error('NOT_CONFIGURED');
