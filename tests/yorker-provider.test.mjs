@@ -25,7 +25,7 @@ test('squad + info', async () => { const q = await P.squad('ykmabc123', f); asse
 test('bbb oldest first, balls only', async () => { const b = await P.bbb('ykmabc123', f); assert.equal(b.length, 2); assert.equal(b[0].ball, 5); assert.equal(b[1].over, 8); assert.equal(b[0].four, true); });
 test('BUSY (503) is retried once and then answered', async () => {
   let n = 0;
-  const f2 = async () => (++n < 2 ? { ok: false, status: 503, json: async () => ({ ok: false, error: { code: 'BUSY' } }) } : { ok: true, status: 200, json: async () => ({ ok: true, data: [item], meta: {} }) });
+  const f2 = async u => /state=live/.test(u) ? { ok: true, status: 200, json: async () => ({ ok: true, data: [], meta: {} }) } : (++n < 2 ? { ok: false, status: 503, json: async () => ({ ok: false, error: { code: 'BUSY' } }) } : { ok: true, status: 200, json: async () => ({ ok: true, data: [item], meta: {} }) });
   process.env.YORKER_LIST_LIMIT = '81'; const m = await P.liveMatches(f2); assert.equal(m.length, 1); assert.equal(n, 2);
 });
 test('finished match answers are kept for hours: one call, however many viewers', async () => {
@@ -49,4 +49,19 @@ test('player profile in the shape the app reads', async () => {
   const p = await P.playerInfo('ykp1', f);
   assert.equal(p.dateOfBirth, '1999-01-01'); assert.equal(p.battingStyle, 'Right-hand bat'); assert.equal(p.country, 'South Africa'); assert.equal(p.rankings[0].rank, 9); assert.equal(p.stats[0].runs, 120);
   assert.equal(p.playerImg, 'https://score.yorker99.com/assets/avatar-batter.svg');
+});
+
+test('provider-live matches always appear; India first, then T20, then big competitions', async () => {
+  const mk = (id, state, teams, format, series) => ({ id, state, format, series: { name: series }, gender: 'men', venue: { name: 'V' }, start_time: '2026-12-02T05:00:00.000Z', teams: teams.map((n, i) => ({ id: id + i, name: n })), innings: [] });
+  const live = [mk('mnew1', 'live', ['Rajasthan', 'Andhra'], 'T20', 'Syed Mushtaq Ali Trophy'), mk('mind1', 'live', ['India', 'Australia'], 'ODI', 'Australia tour of India'), mk('mt20', 'live', ['Sydney Sixers', 'Perth Scorchers'], 'T20', 'Big Bash League'), mk('mtest', 'live', ['Pakistan', 'Sri Lanka'], 'Test', 'Pakistan v Sri Lanka')];
+  const list = [mk('mind1', 'upcoming', ['India', 'Australia'], 'ODI', 'Australia tour of India'), mk('mgone', 'live', ['X', 'Y'], 'T20', 'Old cup')];
+  const f4 = async u => ({ ok: true, status: 200, json: async () => ({ ok: true, data: /state=live/.test(u) ? live : list, meta: {} }) });
+  process.env.YORKER_LIST_LIMIT = '83'; P.resetCache();
+  const m = await P.liveMatches(f4);
+  const ids = m.map(x => x.id);
+  assert.equal(ids[0], 'ykmind1');            // India first even though ODI
+  assert.ok(ids.indexOf('ykmt20') < ids.indexOf('ykmtest'));   // T20 before Test
+  assert.ok(ids.indexOf('ykmt20') < ids.indexOf('ykmnew1'));   // big league before a domestic cup
+  assert.equal(m.find(x => x.id === 'ykmnew1').started, true); // live at provider => live in the app
+  assert.equal(m.find(x => x.id === 'ykmgone').ended, true);   // stale "live" in the old list is closed
 });

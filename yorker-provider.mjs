@@ -4,7 +4,7 @@
 const base = () => (process.env.YORKER_BASE_URL || 'https://score.yorker99.com/v1').replace(/\/+$/, '');
 const key = () => String(process.env.YORKER_API_KEY || '').replace(/[\s"']+/g, '');
 const num = x => (isFinite(+x) ? +x : 0);
-const TTL = { list: 90e3, live: 8e3, commentary: 8e3, scorecard: 25e3, info: 120e3 };
+const TTL = { list: 10 * 60e3, liveList: 90e3, live: 8e3, commentary: 8e3, scorecard: 25e3, info: 120e3 };
 const cache = new Map(), inflight = new Map(), finished = new Set();
 const DONE_TTL = 6 * 3600e3;   // a finished match never changes: ask the feed once, keep the answer for hours
 const ttlFor = (path, kind) => { const m = /^\/matches\/([a-z0-9]+)/i.exec(path); return m && finished.has(m[1]) && kind !== 'list' ? DONE_TTL : TTL[kind]; };
@@ -21,6 +21,7 @@ const imgOf = p => {   // real photo when the feed has one (credit kept), else i
   return ph ? absUrl(ph.url) : absUrl(p?.avatar?.url);
 };
 const flagOf = t => absUrl(t?.flag?.url);
+export const resetCache = () => cache.clear();
 export const isFinished = id => finished.has(raw(id));
 
 async function call(path, kind, fetchImpl = fetch) {
@@ -67,13 +68,33 @@ function row(m) {
 }
 
 // All matches the feed knows (live, upcoming, finished within 30 days) in ONE call.
+// Market-based priority (lower = shown first): India first, then T20 formats, then the most-followed competitions.
+const BIG = /\b(ipl|indian premier|world cup|champions trophy|asia cup|t20i?|icc|wpl|women'?s premier)\b/i;
+const POP = /\b(big bash|bbl|wbbl|sa20|psl|pakistan super|cpl|caribbean|hundred|ilt20|international league|mlc|major league cricket|bpl|lpl|lanka premier|the ashes|ashes|border.gavaskar|test series|tour of)\b/i;
+export function priority(m) {
+  const names = (m.teams || []).map(t => String(t.name || '')), series = String(m.series?.name || m.series || '');
+  const india = names.some(n => /^india( women)?$/i.test(n.trim())), indiaAny = names.some(n => /^india\b/i.test(n.trim()));
+  const f = String(m.format || m.type || '').toLowerCase(), t20 = /t20|t10/.test(f), odi = /odi|one day/.test(f);
+  const tier = BIG.test(series) ? 0 : POP.test(series) ? 1 : (names.every(n => /\b(a|u19|u-19|emerging)\b/i.test(n)) ? 3 : 2);
+  return (india ? 0 : indiaAny ? 1 : 2) * 100 + (t20 ? 0 : odi ? 1 : 2) * 10 + tier;
+}
 export async function liveMatches(fetchImpl) {
   const lim = Math.min(300, Math.max(10, Number(process.env.YORKER_LIST_LIMIT || 80)));
-  const list = await call(`/matches?limit=${lim}`, 'list', fetchImpl);
+  const as = x => (Array.isArray(x) ? x : x?.matches || []);
+  // matches that are live right now come from their own short-cache call, so a match that just started always appears
+  const [liveRaw, listRaw] = await Promise.all([call('/matches?state=live&limit=100', 'liveList', fetchImpl).catch(() => null), call(`/matches?limit=${lim}`, 'list', fetchImpl)]);
+  const live = as(liveRaw).filter(m => m?.id), liveIds = new Set(live.map(m => m.id)), byId = new Map();
+  for (const m of as(listRaw)) if (m?.id) byId.set(m.id, m);
+  for (const m of live) byId.set(m.id, { ...(byId.get(m.id) || {}), ...m, state: 'live' });
+  let flipped = false;
+  for (const m of byId.values()) if (liveRaw && m.state === 'live' && !liveIds.has(m.id)) { m.state = 'finished'; flipped = true; } // old cached "live" that has ended
+  if (flipped) cache.delete(`/matches?limit=${lim}`);   // fetch the real final scores on the next refresh
+  for (const m of byId.values()) if (m.state === 'finished') finished.add(m.id);
   const ord = { live: 0, upcoming: 1, finished: 2 };
-  for (const m of Array.isArray(list) ? list : list?.matches || []) if (m?.id && m.state === 'finished') finished.add(m.id);
-  return (Array.isArray(list) ? list : list?.matches || []).filter(m => m && m.id && (m.teams || []).length >= 2)
-    .sort((a, b) => (ord[a.state] ?? 3) - (ord[b.state] ?? 3) || String(a.start_time).localeCompare(String(b.start_time))).map(row);
+  return [...byId.values()].filter(m => (m.teams || []).length >= 2)
+    .sort((a, b) => (ord[a.state] ?? 3) - (ord[b.state] ?? 3) || priority(a) - priority(b)
+      || (a.state === 'finished' ? String(b.start_time).localeCompare(String(a.start_time)) : String(a.start_time).localeCompare(String(b.start_time))))
+    .map(m => ({ ...row(m), prio: priority(m) }));
 }
 export async function matchInfo(id, fetchImpl) {
   const d = await call(`/matches/${raw(id)}`, 'info', fetchImpl);
