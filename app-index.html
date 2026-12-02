@@ -7469,11 +7469,22 @@ render=(o=>function(){try{ar17Norm(UI.wm)}catch(e){}return o.apply(this,argument
    // different screen/overlay => plain replace (keeps old behaviour for page switches)
    const k=UI.view+'|'+UI.stage+'|'+(S.user?1:0);
    if(last===null||last.k!==k){last={k,h:v};d.set.call(this,v);return}
+   // nothing changed => touch nothing (no repaint, no flicker)
+   if(last.h===v&&!window.__shMorphForce)return;
+   // finger is on the screen or the page is still gliding: wait for it to settle, then apply only the newest HTML
+   // (updating the page under a moving finger is what made the screen shiver up and down)
+   const R2=this,busy=window.__shTouch||Date.now()-(window.__shScrollAt||0)<350;
+   if(busy&&!window.__shMorphForce){window.__shMorphPend=v;if(!window.__shMorphT)window.__shMorphT=setTimeout(function tryAgain(){window.__shMorphT=0;const p=window.__shMorphPend;if(p==null)return;if(window.__shTouch||Date.now()-(window.__shScrollAt||0)<350){window.__shMorphT=setTimeout(tryAgain,250);return}window.__shMorphPend=null;const k2=UI.view+'|'+UI.stage+'|'+(S.user?1:0);if(last&&last.k===k2)R2.innerHTML=p},300);return}
+   window.__shMorphPend=null;
    last.h=v;
    const t=document.createElement('template');t.innerHTML=v;
    const sx=window.scrollX,sy=window.scrollY;
    sync(this,t.content);
-   if(window.scrollY!==sy||window.scrollX!==sx)window.scrollTo(sx,sy)}});
+   if(Math.abs(window.scrollY-sy)>1||Math.abs(window.scrollX-sx)>1)window.scrollTo(sx,sy)}});
+  addEventListener('touchstart',()=>{window.__shTouch=1},{passive:true,capture:true});
+  const tEnd=()=>{window.__shTouch=0;window.__shScrollAt=Date.now()};
+  addEventListener('touchend',tEnd,{passive:true,capture:true});addEventListener('touchcancel',tEnd,{passive:true,capture:true});
+  addEventListener('scroll',()=>{window.__shScrollAt=Date.now()},{passive:true,capture:true});
  }
 }
 /* ---------------- GRAPH FROM REAL OBSERVATIONS (no straight 0-to-total line) + plain Scorer tab ---------------- */
