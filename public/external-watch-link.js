@@ -141,3 +141,45 @@
       '</div><button type="button" data-a="cmv" data-v="ovs">Overs ›</button></div>';
   };
 })();
+
+
+// Compact provider Overs tab with balanced player columns and an innings selector.
+(() => {
+  'use strict';
+  const previous = cbpOverTab;
+  C.compactOverInnings = value => {
+    if (!UI.compactOvers) return;
+    UI.compactOvers.innings = value;
+    render();
+  };
+  cbpOverTab = function (W) {
+    if (window.__legacyLive || UI.view !== 'wmatch' || !W?.m) return previous.apply(this, arguments);
+    const model = ar12Model(W);
+    const innings = Object.keys(model).filter(key => Object.keys(model[key]).length);
+    if (!innings.length) return previous.apply(this, arguments);
+    if (UI.compactOvers?.id !== W.m.id) UI.compactOvers = {id:W.m.id, innings:innings.at(-1)};
+    const selected = innings.includes(UI.compactOvers.innings) ? UI.compactOvers.innings : innings.at(-1);
+    const options = innings.map(key => {
+      const recorded = W.sc?.scorecard?.[Number(key)-1]?.inning || W.m.score?.[Number(key)-1]?.inning;
+      const name = recorded ? shInningName(recorded) + ' · Innings ' + key : 'Innings ' + key;
+      return '<option value="' + esc(key) + '"' + (key === selected ? ' selected' : '') + '>' + esc(name) + '</option>';
+    }).join('');
+    const names = (cells, field) => [...new Set(cells.map(ball => ball[field]).filter(Boolean))].map(esc).join('<br>') || '—';
+    const groups = Object.values(model[selected]).sort((a,b) => b.o-a.o);
+    return '<div class="rp compact-overs"><label>Team / innings <select data-c="compactOverInnings">' + options + '</select></label>' +
+      groups.map(group => {
+        const chips = group.cells.map(ball => {
+          const result = ar9Ball({wicket:ball.w,wide:ball.wd,noball:ball.nb,runs:ball.runs,batRuns:ball.b});
+          return '<span class="b ' + esc(result.c) + '">' + esc(result.t) + '</span>';
+        }).join('');
+        return '<section class="compact-over"><div class="compact-over-meta"><strong>Over ' + (group.o+1) +
+          '</strong><strong>' + group.runs + ' runs</strong></div><div class="compact-over-row">' +
+          '<div><small>Batters</small><div>' + names(group.cells,'bt') + '</div></div>' +
+          '<div class="compact-over-balls" aria-label="Delivery results">' + chips + '</div>' +
+          '<div><small>Bowlers</small><div>' + names(group.cells,'bw') + '</div></div></div></section>';
+      }).join('') + '</div>';
+  };
+  const style = document.createElement('style');
+  style.textContent = '.compact-overs>label{display:flex;align-items:center;gap:8px;padding:6px 8px}.compact-overs select{width:auto;max-width:75%}.compact-over{margin:4px;padding:6px 8px;border:1px solid #2a4cb0;border-radius:7px;background:#081236}.compact-over-meta{display:flex;justify-content:space-between;gap:6px;margin-bottom:3px}.compact-over-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,1fr);gap:6px;align-items:center;font-size:12px;overflow-wrap:anywhere}.compact-over-row>div:last-child{text-align:right}.compact-over-row small{color:#aebddc}.compact-over-balls{display:flex;flex-wrap:wrap;justify-content:center;gap:3px}.compact-over-balls .b{min-width:20px;width:auto;height:20px;padding:0 3px;font-size:10px}';
+  document.head.appendChild(style);
+})();
