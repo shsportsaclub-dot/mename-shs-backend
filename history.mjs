@@ -174,7 +174,7 @@ export function createHistory({ dir, log = console.log }) {
         job.step = 'downloading'; tmp = F('download.tmp.zip');
         const r = await fetch(url);
         if (!r.ok || !r.body) throw new Error('Download failed: HTTP ' + r.status);
-        await pipeline(Readable.fromWeb(r.body), fs.createWriteStream(tmp));
+        job.bytes = 0; job.size = +r.headers.get('content-length') || 0; const src = Readable.fromWeb(r.body); src.on('data', c => { job.bytes += c.length; }); await pipeline(src, fs.createWriteStream(tmp));
         zipPath = tmp;
       }
       job.step = 'reading'; fd = fs.openSync(zipPath, 'r');
@@ -264,5 +264,8 @@ export function createHistory({ dir, log = console.log }) {
     return { n: L.length, a: { name: a, wins: wa }, b: { name: b, wins: wb }, nr, recent, from: L.reduce((x, m) => (!x || String(m.d) < x ? String(m.d) : x), ''), to: L.reduce((x, m) => (!x || String(m.d) > x ? String(m.d) : x), '') };
   };
   load();
-  return { status, importFrom, searchPlayers, player, searchMatches, venueStats, h2h, matchFacts, sameTeam: sameT, load };
+  // so a redeploy (ephemeral disk) does not need the big download again: the server keeps these three strings in the database
+  const exportBlobs = () => { try { return { meta: fs.readFileSync(F('meta.json'), 'utf8'), matches: fs.readFileSync(F('matches.ndjson'), 'utf8'), players: fs.readFileSync(F('players.json'), 'utf8') }; } catch { return null; } };
+  const restoreBlobs = b => { try { if (!b || !b.meta || !b.matches || !b.players) return false; JSON.parse(b.meta); const w = (n, t) => { fs.writeFileSync(F(n + '.tmp'), t); fs.renameSync(F(n + '.tmp'), F(n)); }; w('matches.ndjson', b.matches); w('players.json', b.players); w('meta.json', b.meta); load(); return status().ready; } catch { return false; } };
+  return { status, exportBlobs, restoreBlobs, importFrom, searchPlayers, player, searchMatches, venueStats, h2h, matchFacts, sameTeam: sameT, load };
 }
