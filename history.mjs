@@ -201,7 +201,7 @@ export function createHistory({ dir, log = console.log }) {
       M.sort((a, b) => String(b.d).localeCompare(String(a.d)));
       const arr = [...P.values()].map(p => { if (p.y0 === 9999) p.y0 = 0; return p; });
       const nm = {
-        built: new Date().toISOString(), source: HISTORY_SOURCE, licence: HISTORY_LICENCE, since,
+        ver: 2, built: new Date().toISOString(), source: HISTORY_SOURCE, licence: HISTORY_LICENCE, since,
         matches: M.length, players: arr.length, from: M[M.length - 1].d, to: M[0].d,
         note: 'Ball-by-ball data exists only from the years Cricsheet covers; earlier years are not available from this source.'
       };
