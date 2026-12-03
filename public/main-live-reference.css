@@ -18,3 +18,47 @@
 .sh-live-window .sh-fx-note{color:#aebddc!important}
 .sh-live-window .sh-fx-pitch{height:72px!important}
 @media(max-width:650px){.sh-live-window{margin:6px 0 9px!important}.sh-live-window .sh-pulse-event{padding:9px!important}.sh-live-window .sh-pulse-metrics>div{min-width:70px!important}.sh-live-window .sh-pulse-event h2{font-size:30px!important}}
+
+
+/* Keep the two live batting cards and wicket portraits inside the match panel. */
+.rp .bats {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 6px;
+}
+.rp .bats:has(> .bt:only-child) {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+.rp .bats > .bt,
+.rp .bats > .bt .top,
+.rp .bats > .bt .nm {
+  min-width: 0 !important;
+}
+.rp .bats > .bt .nm b {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.rp .bats > .bt .top {
+  padding: 4px 6px;
+  gap: 5px;
+}
+.rp .bats > .bt .st {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.rp .bats > .bt .st > div {
+  min-width: 0;
+  padding-inline: 2px;
+}
+.rp .wkc > .cav {
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+}
+.rp .wkc > .cav img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
