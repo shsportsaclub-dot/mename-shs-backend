@@ -245,11 +245,11 @@ export function createHistory({ dir, log = console.log }) {
     if (!L.length) return { n: 0 };
     const by = {};
     for (const m of L) {
-      const f = by[m.t] || (by[m.t] = { t: m.t, n: 0, first: 0, hi: 0, batFirst: 0, chase: 0, nr: 0, hiChase: 0, bd: 0, br: 0 });
-      f.n++; f.bd += m.bd || 0; f.br += m.br || 0; const a = m.sc[0].r; f.first += a; f.hi = Math.max(f.hi, ...m.sc.map(x => x.r));
+      const f = by[m.t] || (by[m.t] = { t: m.t, n: 0, first: 0, hi: 0, batFirst: 0, chase: 0, nr: 0, hiChase: 0, bd: 0, br: 0, lo: 9999, loDef: 9999, s2: 0, n2: 0, runs: 0, wk: 0 });
+      f.n++; for (const x of m.sc) { f.runs += x.r || 0; f.wk += x.w || 0; } f.lo = Math.min(f.lo, m.sc[0].r); if (m.sc[1]) { f.s2 += m.sc[1].r; f.n2++; } if (m.w && m.w === m.sc[0].t) f.loDef = Math.min(f.loDef, m.sc[0].r); f.bd += m.bd || 0; f.br += m.br || 0; const a = m.sc[0].r; f.first += a; f.hi = Math.max(f.hi, ...m.sc.map(x => x.r));
       if (m.w && m.w === m.sc[0].t) f.batFirst++; else if (m.w) { f.chase++; if (m.sc[1]) f.hiChase = Math.max(f.hiChase, m.sc[1].r); } else f.nr++;
     }
-    const rows = Object.values(by).map(f => ({ t: f.t, n: f.n, avgFirst: Math.round(f.first / f.n), hi: f.hi, hiChase: f.hiChase, batFirst: f.batFirst, chase: f.chase, nr: f.nr, bdp: f.br ? Math.round(100 * f.bd / f.br) : null, last5: (() => { const q = L.filter(m => m.t === f.t).sort((a, b) => String(b.d).localeCompare(String(a.d))).slice(0, 5).filter(m => m.w); return { n: q.length, bf: q.filter(m => m.w === m.sc[0].t).length }; })() })).sort((a, b) => b.n - a.n);
+    const rows = Object.values(by).map(f => ({ t: f.t, n: f.n, avgFirst: Math.round(f.first / f.n), hi: f.hi, hiChase: f.hiChase, avgSecond: f.n2 ? Math.round(f.s2 / f.n2) : null, lo: f.lo < 9999 ? f.lo : null, loDef: f.loDef < 9999 ? f.loDef : null, rpw: f.wk ? +(f.runs / f.wk).toFixed(1) : null, batFirst: f.batFirst, chase: f.chase, nr: f.nr, bdp: f.br ? Math.round(100 * f.bd / f.br) : null, last5: (() => { const q = L.filter(m => m.t === f.t).sort((a, b) => String(b.d).localeCompare(String(a.d))).slice(0, 5).filter(m => m.w); return { n: q.length, bf: q.filter(m => m.w === m.sc[0].t).length }; })() })).sort((a, b) => b.n - a.n);
     const recent = L.slice().sort((a, b) => String(b.d).localeCompare(String(a.d))).slice(0, 5).map(m => ({ d: m.d, t: m.t, tm: m.tm, res: m.w ? m.w + ' won' + (m.res && m.res !== 'won' ? ' by ' + m.res : '') : (m.res || 'No result'), sc: m.sc.map(x => x.r + '/' + x.w) }));
     return { n: L.length, venue: L[0].v, city: L[0].c, rows, recent, from: L.reduce((a, m) => (!a || String(m.d) < a ? String(m.d) : a), ''), to: L.reduce((a, m) => (!a || String(m.d) > a ? String(m.d) : a), '') };
   };
