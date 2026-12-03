@@ -112,3 +112,32 @@
       '</h3>' + body + '</div></div></div>';
   };
 })();
+
+
+// Keep the latest delivery visible without scrolling the score ribbon.
+(() => {
+  'use strict';
+  window.shRibbon = function (W, raw, current, innings) {
+    let label, result, position;
+    if (current?.length) {
+      const last = current.reduce((latest, ball) => {
+        const order = item => Number(item.over) * 100 + Number(item.ball ?? 0);
+        return order(ball) >= order(latest) ? ball : latest;
+      });
+      result = ar9Ball(last);
+      if (last.over != null && last.ball != null) position = last.over + '.' + last.ball;
+    } else if (typeof window.shTrackBalls === 'function' && Array.isArray(W?.bb?.notes)) {
+      const last = window.shTrackBalls(W.bb.notes).at(-1);
+      if (last && (!innings || Number(last.inn) === Number(innings))) {
+        result = {t:last.t,c:last.c};
+        position = last.over + '.' + last.ball;
+        label = last.title;
+      }
+    }
+    const description = 'Last ball' + (position ? ' · ' + position : '');
+    const chip = result ? '<span class="b ' + esc(result.c) + '"' + (label ? ' title="' + esc(label) + '"' : '') + '>' + esc(result.t) + '</span>' : '';
+    return '<div class="ribn"><div class="rs" style="overflow:hidden;gap:8px"><span class="ro">' +
+      esc(result ? description : 'Last ball · Awaiting delivery') + '</span>' + chip +
+      '</div><button type="button" data-a="cmv" data-v="ovs">Overs ›</button></div>';
+  };
+})();
