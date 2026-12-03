@@ -2666,6 +2666,12 @@ http.createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform', connection: 'keep-alive', 'x-accel-buffering': 'no', 'access-control-allow-origin': allow(origin), vary: 'origin' });
     res.write('retry: 2000\n\n'); sseClients.add(res); req.on('close', () => sseClients.delete(res)); return;
   }
+  if (req.method === 'GET' && path === '/api/series-matches') {   // all matches of one series from the provider (the main list is capped)
+    const q = new URL(req.url, 'http://x').searchParams.get('id') || '';
+    if (!YK()) { res.writeHead(400, { 'content-type': 'application/json' }); return res.end('{"ok":false,"error":"Bad request"}'); }
+    try { const d = await YKP.seriesMatches(q); res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'public, max-age=60' }); return res.end(JSON.stringify({ ok: true, matches: d })); }
+    catch (e) { res.writeHead(502, { 'content-type': 'application/json' }); return res.end(JSON.stringify({ ok: false, error: String(e.message || 'UPSTREAM').slice(0, 80) })); }
+  }
   if (req.method === 'GET' && path === '/api/yk-data') {   // provider tables (rankings / series / points tables), cached, whitelisted
     const q = new URL(req.url, 'http://x').searchParams.get('p') || '';
     if (!YK() || !YKP.isOpenPath(q)) { res.writeHead(400, { 'content-type': 'application/json' }); return res.end('{"ok":false,"error":"Bad request"}'); }

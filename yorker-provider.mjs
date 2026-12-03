@@ -179,5 +179,11 @@ export async function bbb(id, fetchImpl) {
 
 // Read-only pass-through of provider tables (rankings, series, points tables) so the app can show them in its own style. Whitelisted paths only.
 const OPEN = /^(\/(rankings|series)(\/[a-z0-9_-]{1,60}){0,3}|\/matches\/m[a-z0-9]{3,40}\/(live|scorecard|commentary))(\?[a-z0-9=&_,.-]{0,120})?$/i;
+// every match of one series (live, upcoming and finished), in the same shape as the main list: feeds fixtures, results and the computed table
+export async function seriesMatches(id, fetchImpl) {
+  if (!/^s[a-z0-9]{3,40}$/i.test(String(id || ''))) throw new Error('BAD_PATH');
+  const r = await call(`/series/${id}/matches`, 'list', fetchImpl);
+  return (Array.isArray(r) ? r : r?.matches || []).filter(m => m?.id && (m.teams || []).length >= 2).map(m => row(m));
+}
 export const isOpenPath = p => OPEN.test(String(p || ''));
 export async function openData(p, fetchImpl) { if (!isOpenPath(p)) throw new Error('BAD_PATH'); return call(p, 'info', fetchImpl); }
