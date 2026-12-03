@@ -1,4 +1,1014 @@
 {
-  "note": "Team logo library. Add a file in public/logos and one entry here: file + names (lowercase aliases). Typing any of these names in Start match shows this logo automatically.",
-  "logos": []
+  "logos": [
+    {
+      "file": "001_state_andhra.webp",
+      "category": "state",
+      "names": [
+        "Andhra",
+        "Andhra Pradesh"
+      ]
+    },
+    {
+      "file": "002_state_arunachal-pradesh.webp",
+      "category": "state",
+      "names": [
+        "Arunachal Pradesh"
+      ]
+    },
+    {
+      "file": "003_state_assam.webp",
+      "category": "state",
+      "names": [
+        "Assam"
+      ]
+    },
+    {
+      "file": "004_state_baroda.webp",
+      "category": "state",
+      "names": [
+        "Baroda"
+      ]
+    },
+    {
+      "file": "005_state_bengal.webp",
+      "category": "state",
+      "names": [
+        "Bengal",
+        "West Bengal"
+      ]
+    },
+    {
+      "file": "006_state_bihar.webp",
+      "category": "state",
+      "names": [
+        "Bihar"
+      ]
+    },
+    {
+      "file": "007_state_chandigarh.webp",
+      "category": "state",
+      "names": [
+        "Chandigarh"
+      ]
+    },
+    {
+      "file": "008_state_chhattisgarh.webp",
+      "category": "state",
+      "names": [
+        "Chhattisgarh"
+      ]
+    },
+    {
+      "file": "009_state_delhi.webp",
+      "category": "state",
+      "names": [
+        "Delhi",
+        "Delhi Cricket Team"
+      ]
+    },
+    {
+      "file": "010_state_goa.webp",
+      "category": "state",
+      "names": [
+        "Goa"
+      ]
+    },
+    {
+      "file": "011_state_gujarat.webp",
+      "category": "state",
+      "names": [
+        "Gujarat"
+      ]
+    },
+    {
+      "file": "012_state_haryana.webp",
+      "category": "state",
+      "names": [
+        "Haryana"
+      ]
+    },
+    {
+      "file": "013_state_himachal-pradesh.webp",
+      "category": "state",
+      "names": [
+        "Himachal Pradesh"
+      ]
+    },
+    {
+      "file": "014_state_hyderabad.webp",
+      "category": "state",
+      "names": [
+        "Hyderabad",
+        "Hyderabad (India)"
+      ]
+    },
+    {
+      "file": "015_state_jammu-and-kashmir.webp",
+      "category": "state",
+      "names": [
+        "Jammu & Kashmir",
+        "Jammu and Kashmir",
+        "J&K"
+      ]
+    },
+    {
+      "file": "016_state_jharkhand.webp",
+      "category": "state",
+      "names": [
+        "Jharkhand"
+      ]
+    },
+    {
+      "file": "017_state_karnataka.webp",
+      "category": "state",
+      "names": [
+        "Karnataka"
+      ]
+    },
+    {
+      "file": "018_state_kerala.webp",
+      "category": "state",
+      "names": [
+        "Kerala"
+      ]
+    },
+    {
+      "file": "019_state_madhya-pradesh.webp",
+      "category": "state",
+      "names": [
+        "Madhya Pradesh"
+      ]
+    },
+    {
+      "file": "020_state_maharashtra.webp",
+      "category": "state",
+      "names": [
+        "Maharashtra"
+      ]
+    },
+    {
+      "file": "021_state_manipur.webp",
+      "category": "state",
+      "names": [
+        "Manipur"
+      ]
+    },
+    {
+      "file": "022_state_meghalaya.webp",
+      "category": "state",
+      "names": [
+        "Meghalaya"
+      ]
+    },
+    {
+      "file": "023_state_mizoram.webp",
+      "category": "state",
+      "names": [
+        "Mizoram"
+      ]
+    },
+    {
+      "file": "024_state_mumbai.webp",
+      "category": "state",
+      "names": [
+        "Mumbai"
+      ]
+    },
+    {
+      "file": "025_state_nagaland.webp",
+      "category": "state",
+      "names": [
+        "Nagaland"
+      ]
+    },
+    {
+      "file": "026_state_odisha.webp",
+      "category": "state",
+      "names": [
+        "Odisha"
+      ]
+    },
+    {
+      "file": "027_state_puducherry.webp",
+      "category": "state",
+      "names": [
+        "Puducherry"
+      ]
+    },
+    {
+      "file": "028_state_punjab.webp",
+      "category": "state",
+      "names": [
+        "Punjab"
+      ]
+    },
+    {
+      "file": "029_state_railways.webp",
+      "category": "state",
+      "names": [
+        "Railways",
+        "Railways Cricket Team"
+      ]
+    },
+    {
+      "file": "030_state_rajasthan.webp",
+      "category": "state",
+      "names": [
+        "Rajasthan"
+      ]
+    },
+    {
+      "file": "031_state_saurashtra.webp",
+      "category": "state",
+      "names": [
+        "Saurashtra"
+      ]
+    },
+    {
+      "file": "032_state_services.webp",
+      "category": "state",
+      "names": [
+        "Services",
+        "Services Cricket Team"
+      ]
+    },
+    {
+      "file": "033_state_sikkim.webp",
+      "category": "state",
+      "names": [
+        "Sikkim"
+      ]
+    },
+    {
+      "file": "034_state_tamil-nadu.webp",
+      "category": "state",
+      "names": [
+        "Tamil Nadu"
+      ]
+    },
+    {
+      "file": "035_state_tripura.webp",
+      "category": "state",
+      "names": [
+        "Tripura"
+      ]
+    },
+    {
+      "file": "036_state_uttar-pradesh.webp",
+      "category": "state",
+      "names": [
+        "Uttar Pradesh",
+        "Uttar Pradesh Cricket Team"
+      ]
+    },
+    {
+      "file": "037_state_uttarakhand.webp",
+      "category": "state",
+      "names": [
+        "Uttarakhand"
+      ]
+    },
+    {
+      "file": "038_state_vidarbha.webp",
+      "category": "state",
+      "names": [
+        "Vidarbha"
+      ]
+    },
+    {
+      "file": "050_ilt20_gulf-giants.png",
+      "category": "ilt20",
+      "names": [
+        "Gulf Giants"
+      ]
+    },
+    {
+      "file": "051_ilt20_mi-emirates.png",
+      "category": "ilt20",
+      "names": [
+        "MI Emirates"
+      ]
+    },
+    {
+      "file": "052_ilt20_sharjah-warriorz.png",
+      "category": "ilt20",
+      "names": [
+        "Sharjah Warriorz"
+      ]
+    },
+    {
+      "file": "053_ipl_chennai-super-kings.png",
+      "category": "ipl",
+      "names": [
+        "Chennai Super Kings"
+      ]
+    },
+    {
+      "file": "054_ipl_mumbai-indians.png",
+      "category": "ipl",
+      "names": [
+        "Mumbai Indians"
+      ]
+    },
+    {
+      "file": "055_ipl_royal-challengers-bengaluru.png",
+      "category": "ipl",
+      "names": [
+        "Royal Challengers Bengaluru",
+        "Royal Challengers Bangalore",
+        "RCB"
+      ]
+    },
+    {
+      "file": "056_ipl_kolkata-knight-riders.png",
+      "category": "ipl",
+      "names": [
+        "Kolkata Knight Riders"
+      ]
+    },
+    {
+      "file": "057_ipl_sunrisers-hyderabad.png",
+      "category": "ipl",
+      "names": [
+        "Sunrisers Hyderabad"
+      ]
+    },
+    {
+      "file": "058_ipl_rajasthan-royals.png",
+      "category": "ipl",
+      "names": [
+        "Rajasthan Royals"
+      ]
+    },
+    {
+      "file": "059_ipl_delhi-capitals.png",
+      "category": "ipl",
+      "names": [
+        "Delhi Capitals"
+      ]
+    },
+    {
+      "file": "060_ipl_punjab-kings.png",
+      "category": "ipl",
+      "names": [
+        "Punjab Kings"
+      ]
+    },
+    {
+      "file": "061_ipl_gujarat-titans.png",
+      "category": "ipl",
+      "names": [
+        "Gujarat Titans"
+      ]
+    },
+    {
+      "file": "062_ipl_lucknow-super-giants.png",
+      "category": "ipl",
+      "names": [
+        "Lucknow Super Giants"
+      ]
+    },
+    {
+      "file": "063_bbl_adelaide-strikers.png",
+      "category": "bbl",
+      "names": [
+        "Adelaide Strikers",
+        "Adelaide Strikers Men",
+        "ADS"
+      ]
+    },
+    {
+      "file": "064_bbl_brisbane-heat.png",
+      "category": "bbl",
+      "names": [
+        "Brisbane Heat",
+        "Brisbane Heat Men",
+        "BRH"
+      ]
+    },
+    {
+      "file": "065_bbl_hobart-hurricanes.png",
+      "category": "bbl",
+      "names": [
+        "Hobart Hurricanes",
+        "Hobart Hurricanes Men",
+        "HOH"
+      ]
+    },
+    {
+      "file": "066_bbl_melbourne-renegades.png",
+      "category": "bbl",
+      "names": [
+        "Melbourne Renegades",
+        "Melbourne Renegades Men",
+        "MLR"
+      ]
+    },
+    {
+      "file": "067_bbl_melbourne-stars.png",
+      "category": "bbl",
+      "names": [
+        "Melbourne Stars",
+        "Melbourne Stars Men",
+        "MLS"
+      ]
+    },
+    {
+      "file": "068_bbl_perth-scorchers.png",
+      "category": "bbl",
+      "names": [
+        "Perth Scorchers",
+        "Perth Scorchers Men",
+        "PRS"
+      ]
+    },
+    {
+      "file": "069_bbl_sydney-sixers.png",
+      "category": "bbl",
+      "names": [
+        "Sydney Sixers",
+        "Sydney Sixers Men",
+        "SYS"
+      ]
+    },
+    {
+      "file": "070_bbl_sydney-thunder.png",
+      "category": "bbl",
+      "names": [
+        "Sydney Thunder",
+        "Sydney Thunder Men",
+        "SYT"
+      ]
+    },
+    {
+      "file": "071_sa20_mi-cape-town.png",
+      "category": "sa20",
+      "names": [
+        "MI Cape Town"
+      ]
+    },
+    {
+      "file": "072_sa20_joburg-super-kings.png",
+      "category": "sa20",
+      "names": [
+        "Joburg Super Kings"
+      ]
+    },
+    {
+      "file": "073_sa20_durbans-super-giants.png",
+      "category": "sa20",
+      "names": [
+        "Durban's Super Giants"
+      ]
+    },
+    {
+      "file": "074_sa20_pretoria-capitals.png",
+      "category": "sa20",
+      "names": [
+        "Pretoria Capitals"
+      ]
+    },
+    {
+      "file": "075_sa20_paarl-royals.png",
+      "category": "sa20",
+      "names": [
+        "Paarl Royals"
+      ]
+    },
+    {
+      "file": "076_sa20_sunrisers-eastern-cape.png",
+      "category": "sa20",
+      "names": [
+        "Sunrisers Eastern Cape"
+      ]
+    },
+    {
+      "file": "077_bpl_chattogram-royals.png",
+      "category": "bpl",
+      "names": [
+        "Chattogram Royals"
+      ]
+    },
+    {
+      "file": "078_bpl_dhaka-capitals.png",
+      "category": "bpl",
+      "names": [
+        "Dhaka Capitals"
+      ]
+    },
+    {
+      "file": "079_bpl_noakhali-express.png",
+      "category": "bpl",
+      "names": [
+        "Noakhali Express"
+      ]
+    },
+    {
+      "file": "080_bpl_rajshahi-warriors.png",
+      "category": "bpl",
+      "names": [
+        "Rajshahi Warriors"
+      ]
+    },
+    {
+      "file": "081_bpl_rangpur-riders.png",
+      "category": "bpl",
+      "names": [
+        "Rangpur Riders"
+      ]
+    },
+    {
+      "file": "082_bpl_sylhet-titans.png",
+      "category": "bpl",
+      "names": [
+        "Sylhet Titans"
+      ]
+    },
+    {
+      "file": "083_intl_india.png",
+      "category": "intl",
+      "names": [
+        "India"
+      ]
+    },
+    {
+      "file": "084_intl_australia.png",
+      "category": "intl",
+      "names": [
+        "Australia"
+      ]
+    },
+    {
+      "file": "085_intl_england.png",
+      "category": "intl",
+      "names": [
+        "England"
+      ]
+    },
+    {
+      "file": "086_intl_south-africa.png",
+      "category": "intl",
+      "names": [
+        "South Africa"
+      ]
+    },
+    {
+      "file": "087_intl_new-zealand.png",
+      "category": "intl",
+      "names": [
+        "New Zealand",
+        "Blackcaps"
+      ]
+    },
+    {
+      "file": "088_intl_pakistan.png",
+      "category": "intl",
+      "names": [
+        "Pakistan"
+      ]
+    },
+    {
+      "file": "089_intl_sri-lanka.png",
+      "category": "intl",
+      "names": [
+        "Sri Lanka"
+      ]
+    },
+    {
+      "file": "090_intl_west-indies.png",
+      "category": "intl",
+      "names": [
+        "West Indies",
+        "Windies"
+      ]
+    },
+    {
+      "file": "091_intl_bangladesh.png",
+      "category": "intl",
+      "names": [
+        "Bangladesh"
+      ]
+    },
+    {
+      "file": "092_intl_afghanistan.png",
+      "category": "intl",
+      "names": [
+        "Afghanistan"
+      ]
+    },
+    {
+      "file": "093_intl_zimbabwe.png",
+      "category": "intl",
+      "names": [
+        "Zimbabwe"
+      ]
+    },
+    {
+      "file": "094_intl_ireland.png",
+      "category": "intl",
+      "names": [
+        "Ireland"
+      ]
+    },
+    {
+      "file": "095_intl_netherlands.png",
+      "category": "intl",
+      "names": [
+        "Netherlands"
+      ]
+    },
+    {
+      "file": "096_intl_scotland.png",
+      "category": "intl",
+      "names": [
+        "Scotland"
+      ]
+    },
+    {
+      "file": "097_intl_nepal.png",
+      "category": "intl",
+      "names": [
+        "Nepal"
+      ]
+    },
+    {
+      "file": "098_intl_uae.png",
+      "category": "intl",
+      "names": [
+        "UAE",
+        "United Arab Emirates"
+      ]
+    },
+    {
+      "file": "099_intl_oman.png",
+      "category": "intl",
+      "names": [
+        "Oman"
+      ]
+    },
+    {
+      "file": "100_intl_usa.png",
+      "category": "intl",
+      "names": [
+        "USA",
+        "United States",
+        "United States of America"
+      ]
+    },
+    {
+      "file": "101_intl_namibia.png",
+      "category": "intl",
+      "names": [
+        "Namibia"
+      ]
+    },
+    {
+      "file": "102_intl_canada.png",
+      "category": "intl",
+      "names": [
+        "Canada"
+      ]
+    },
+    {
+      "file": "103_intl_papua-new-guinea.png",
+      "category": "intl",
+      "names": [
+        "Papua New Guinea",
+        "PNG"
+      ]
+    },
+    {
+      "file": "104_intl_hong-kong.png",
+      "category": "intl",
+      "names": [
+        "Hong Kong",
+        "Hong Kong China"
+      ]
+    },
+    {
+      "file": "105_intl_uganda.png",
+      "category": "intl",
+      "names": [
+        "Uganda"
+      ]
+    },
+    {
+      "file": "106_intl_italy.png",
+      "category": "intl",
+      "names": [
+        "Italy"
+      ]
+    },
+    {
+      "file": "107_intl_kenya.webp",
+      "category": "intl",
+      "names": [
+        "Kenya"
+      ]
+    },
+    {
+      "file": "108_intl_jersey.webp",
+      "category": "intl",
+      "names": [
+        "Jersey"
+      ]
+    },
+    {
+      "file": "109_intl_argentina.webp",
+      "category": "intl",
+      "names": [
+        "Argentina"
+      ]
+    },
+    {
+      "file": "110_intl_austria.webp",
+      "category": "intl",
+      "names": [
+        "Austria"
+      ]
+    },
+    {
+      "file": "111_intl_bahamas.webp",
+      "category": "intl",
+      "names": [
+        "Bahamas"
+      ]
+    },
+    {
+      "file": "112_intl_bahrain.webp",
+      "category": "intl",
+      "names": [
+        "Bahrain"
+      ]
+    },
+    {
+      "file": "113_intl_belgium.webp",
+      "category": "intl",
+      "names": [
+        "Belgium"
+      ]
+    },
+    {
+      "file": "114_intl_belize.webp",
+      "category": "intl",
+      "names": [
+        "Belize"
+      ]
+    },
+    {
+      "file": "115_intl_bermuda.webp",
+      "category": "intl",
+      "names": [
+        "Bermuda"
+      ]
+    },
+    {
+      "file": "116_intl_bhutan.webp",
+      "category": "intl",
+      "names": [
+        "Bhutan"
+      ]
+    },
+    {
+      "file": "117_intl_botswana.webp",
+      "category": "intl",
+      "names": [
+        "Botswana"
+      ]
+    },
+    {
+      "file": "118_intl_brazil.webp",
+      "category": "intl",
+      "names": [
+        "Brazil"
+      ]
+    },
+    {
+      "file": "119_intl_bulgaria.webp",
+      "category": "intl",
+      "names": [
+        "Bulgaria"
+      ]
+    },
+    {
+      "file": "120_intl_cambodia.webp",
+      "category": "intl",
+      "names": [
+        "Cambodia"
+      ]
+    },
+    {
+      "file": "121_intl_cameroon.webp",
+      "category": "intl",
+      "names": [
+        "Cameroon"
+      ]
+    },
+    {
+      "file": "122_intl_cayman-islands.webp",
+      "category": "intl",
+      "names": [
+        "Cayman Islands"
+      ]
+    },
+    {
+      "file": "123_intl_chile.webp",
+      "category": "intl",
+      "names": [
+        "Chile"
+      ]
+    },
+    {
+      "file": "124_intl_china.webp",
+      "category": "intl",
+      "names": [
+        "China"
+      ]
+    },
+    {
+      "file": "125_intl_cook-islands.webp",
+      "category": "intl",
+      "names": [
+        "Cook Islands"
+      ]
+    },
+    {
+      "file": "126_intl_costa-rica.webp",
+      "category": "intl",
+      "names": [
+        "Costa Rica"
+      ]
+    },
+    {
+      "file": "127_intl_cote-divoire.webp",
+      "category": "intl",
+      "names": [
+        "Côte d’Ivoire",
+        "Ivory Coast"
+      ]
+    },
+    {
+      "file": "128_intl_croatia.webp",
+      "category": "intl",
+      "names": [
+        "Croatia"
+      ]
+    },
+    {
+      "file": "129_intl_cyprus.webp",
+      "category": "intl",
+      "names": [
+        "Cyprus"
+      ]
+    },
+    {
+      "file": "130_intl_czech-republic.webp",
+      "category": "intl",
+      "names": [
+        "Czech Republic",
+        "Czechia"
+      ]
+    },
+    {
+      "file": "131_intl_denmark.webp",
+      "category": "intl",
+      "names": [
+        "Denmark"
+      ]
+    },
+    {
+      "file": "132_intl_east-timor.webp",
+      "category": "intl",
+      "names": [
+        "East Timor",
+        "Timor-Leste"
+      ]
+    },
+    {
+      "file": "133_intl_estonia.webp",
+      "category": "intl",
+      "names": [
+        "Estonia"
+      ]
+    },
+    {
+      "file": "134_intl_eswatini.webp",
+      "category": "intl",
+      "names": [
+        "Eswatini"
+      ]
+    },
+    {
+      "file": "135_intl_falkland-islands.webp",
+      "category": "intl",
+      "names": [
+        "Falkland Islands"
+      ]
+    },
+    {
+      "file": "136_intl_fiji.webp",
+      "category": "intl",
+      "names": [
+        "Fiji"
+      ]
+    },
+    {
+      "file": "137_intl_finland.webp",
+      "category": "intl",
+      "names": [
+        "Finland"
+      ]
+    },
+    {
+      "file": "138_intl_france.webp",
+      "category": "intl",
+      "names": [
+        "France"
+      ]
+    },
+    {
+      "file": "139_intl_gambia.webp",
+      "category": "intl",
+      "names": [
+        "Gambia"
+      ]
+    },
+    {
+      "file": "140_intl_germany.webp",
+      "category": "intl",
+      "names": [
+        "Germany"
+      ]
+    },
+    {
+      "file": "141_intl_ghana.webp",
+      "category": "intl",
+      "names": [
+        "Ghana"
+      ]
+    },
+    {
+      "file": "142_intl_gibraltar.webp",
+      "category": "intl",
+      "names": [
+        "Gibraltar"
+      ]
+    },
+    {
+      "file": "143_intl_greece.webp",
+      "category": "intl",
+      "names": [
+        "Greece"
+      ]
+    },
+    {
+      "file": "144_intl_guernsey.webp",
+      "category": "intl",
+      "names": [
+        "Guernsey"
+      ]
+    },
+    {
+      "file": "145_intl_hungary.webp",
+      "category": "intl",
+      "names": [
+        "Hungary"
+      ]
+    },
+    {
+      "file": "146_intl_indonesia.webp",
+      "category": "intl",
+      "names": [
+        "Indonesia"
+      ]
+    },
+    {
+      "file": "147_intl_iran.webp",
+      "category": "intl",
+      "names": [
+        "Iran"
+      ]
+    },
+    {
+      "file": "148_intl_isle-of-man.webp",
+      "category": "intl",
+      "names": [
+        "Isle of Man"
+      ]
+    },
+    {
+      "file": "149_intl_israel.webp",
+      "category": "intl",
+      "names": [
+        "Israel"
+      ]
+    },
+    {
+      "file": "150_intl_japan.webp",
+      "category": "intl",
+      "names": [
+        "Japan"
+      ]
+    }
+  ]
 }
