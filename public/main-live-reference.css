@@ -38,15 +38,45 @@
   overflow-wrap: anywhere;
 }
 .rp .bats > .bt .top {
-  padding: 4px 6px;
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr);
+  padding: 3px 5px;
   gap: 5px;
+  align-items: center;
+}
+.rp .bats > .bt .top .sph {
+  width: 32px !important;
+  height: 32px !important;
+}
+.rp .bats > .bt .top .pl {
+  width: fit-content;
+  max-width: 100%;
+  margin: 2px 0 0;
+  padding: 1px 4px;
+  font-size: 9px;
+  line-height: 1.15;
 }
 .rp .bats > .bt .st {
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  display: grid !important;
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  gap: 0;
+  margin-top: 3px;
 }
 .rp .bats > .bt .st > div {
-  min-width: 0;
-  padding-inline: 2px;
+  display: block !important;
+  width: auto !important;
+  min-width: 0 !important;
+  padding-inline: 1px;
+  text-align: center;
+}
+.rp .bats > .bt .st span {
+  font-size: 10px;
+}
+.rp .bats > .bt .st b {
+  font-size: clamp(9px, 1.6vw, 14px);
+  overflow-wrap: anywhere;
 }
 .rp .wkc > .cav {
   flex: 0 0 30px;
