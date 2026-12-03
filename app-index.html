@@ -6936,9 +6936,27 @@ cx3Panel=(o=>function(W){const h=o.apply(this,arguments);if(!h)return h;if(windo
 function ar9Zoom(){const w=document.documentElement.clientWidth,z=Math.max(.7,Math.min(1.7,w/470));document.querySelectorAll('.rp').forEach(e=>{e.style.zoom=z})}
 addEventListener('resize',ar9Zoom);
 function ar9Ball(x){const rn=x.wicket?'W':String(x.runs??x.bruns??0),c=x.wicket?'rw':x.wide||x.noball?'r0':(x.batRuns??x.bruns)===4||+rn===4?'r4':(x.batRuns??x.bruns)===6||+rn===6?'r6':+rn>=1&&+rn<=3?'r'+rn:'r0';const ex=Math.max(0,(+rn||0)-1);return {t:x.wide?(ex?'wd+'+ex:'wd'):x.noball?(ex?'nb+'+ex:'nb'):rn,c}}
+function matchCompetition(W){
+ const raw=[W.m?.series,W.mi?.series,W.mi?.seriesName,W.m?.league,W.m?.tournament]
+  .map(value=>typeof value==='string'?value.trim():typeof value?.name==='string'?value.name.trim():'')
+  .find(Boolean);
+ if(!raw)return '';
+ const key=raw.toLowerCase().replace(/[’']/g,'');
+ const competitions=[
+  [/\b(?:wbbl|womens big bash league|big bash league women)\b/,'wbbl'],
+  [/\b(?:bbl|big bash league)\b/,'bbl'],
+  [/\b(?:ilt20|international league t20)\b/,'ilt20'],
+  [/\b(?:ipl|indian premier league)\b/,'ipl'],
+  [/\b(?:bpl|bangladesh premier league)\b/,'bpl'],
+ ];
+ const league=competitions.find(([pattern])=>pattern.test(key))?.[1];
+ const title=raw.replace(/^Womens Big Bash League\b/i,'Women’s Big Bash League');
+ const logo=league?`<img src="/logos/league-${league}.webp" alt="" width="42" height="38" onerror="this.remove()">`:'';
+ return `<div class="match-competition">${logo}<span>${esc(title)}</span></div>`;
+}
 function ar9Header(W,tab){const t=W.m.teams||[],ttl=t.length>1?esc((t[0].short||t[0].name)+' v '+(t[1].short||t[1].name)):esc(W.m.name||'');
  const tabs=[['info','Info'],['live','Live'],['@score','Scorer'],['sc','Scorecard'],['ins','Insights'],['fan','Fantasy'],['sq','Squads'],['sh11','Heroes 11'],['ov','Overs'],['gr','Graphs']];
- return `<header><div class="hb"><button class="ic" data-a="wBack" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M20 12H4M11 5l-7 7 7 7"/></svg></button><h1>${ttl}</h1>${(n=>n>0?`<span class="wvw" title="Watching this match now">&#128065; ${n}<small> watching</small></span>`:'')(typeof mwViewers==='function'?mwViewers(W.m.id):0)}<button class="ic" data-a="voice" aria-label="Voice commentary ${voiceOn()?'on':'off'}" title="Voice commentary ${voiceOn()?'on':'off'}"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/>${voiceOn()?'<path d="M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/>':'<path d="M17 9l5 6M22 9l-5 6"/>'}</svg></button><select data-c="vlang" aria-label="Commentary language" style="background:#ffffff1f;color:#fff;border:0;border-radius:5px;padding:5px 4px;font:500 12px var(--f);max-width:70px">${Object.entries(VL).map(([k,v])=>`<option value="${k}" ${vlang()===k?'selected':''}>${esc(v.n)}</option>`).join('')}</select></div><nav role="tablist">${tabs.map(([k,l])=>k==='@score'?`<button role="tab" class="bx" data-a="go" data-v="score" aria-selected="false">${l}</button>`:`<button role="tab" class="${k==='sh11'?'bx':''}" data-a="wmTab" data-v="${k}" aria-selected="${tab===k}">${k==='sh11'&&typeof HELMET==='string'?`<img src="${HELMET}" alt="" width="16" height="16" style="vertical-align:-3px;margin-right:3px">`:''}${l}</button>`).join('')}</nav></header>`}
+ return `<header><div class="hb"><button class="ic" data-a="wBack" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M20 12H4M11 5l-7 7 7 7"/></svg></button><h1>${ttl}</h1>${(n=>n>0?`<span class="wvw" title="Watching this match now">&#128065; ${n}<small> watching</small></span>`:'')(typeof mwViewers==='function'?mwViewers(W.m.id):0)}<button class="ic" data-a="voice" aria-label="Voice commentary ${voiceOn()?'on':'off'}" title="Voice commentary ${voiceOn()?'on':'off'}"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/>${voiceOn()?'<path d="M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/>':'<path d="M17 9l5 6M22 9l-5 6"/>'}</svg></button><select data-c="vlang" aria-label="Commentary language" style="background:#ffffff1f;color:#fff;border:0;border-radius:5px;padding:5px 4px;font:500 12px var(--f);max-width:70px">${Object.entries(VL).map(([k,v])=>`<option value="${k}" ${vlang()===k?'selected':''}>${esc(v.n)}</option>`).join('')}</select></div>${matchCompetition(W)}<nav role="tablist">${tabs.map(([k,l])=>k==='@score'?`<button role="tab" class="bx" data-a="go" data-v="score" aria-selected="false">${l}</button>`:`<button role="tab" class="${k==='sh11'?'bx':''}" data-a="wmTab" data-v="${k}" aria-selected="${tab===k}">${k==='sh11'&&typeof HELMET==='string'?`<img src="${HELMET}" alt="" width="16" height="16" style="vertical-align:-3px;margin-right:3px">`:''}${l}</button>`).join('')}</nav></header>`}
 function ar9Panel(W){if(window.__legacyLive||(S.settings&&S.settings.mskin==='ca'))return '';const m=W.m||{},L=(W.sc&&W.sc.scorecard)||[],inn=L[L.length-1]||{},sc=(m.score||[]).slice(-1)[0]||(inn.totals?{inning:inn.inning,r:inn.totals.R,w:inn.totals.W,o:inn.totals.O}:null);if(!sc)return '';
  const r=+sc.r||0,w=sc.w??0,o=sc.o??0,t=m.teams||[],bn=shInningName(sc.inning||''),bat=t.find(x=>x&&bn.toLowerCase().includes(String(x.name||'').toLowerCase()))||t[0]||{},bowl=t.find(x=>x!==bat)||{};
  const balls=typeof cbpOv==='function'?cbpOv(o):0,crr=balls?(r*6/balls).toFixed(2):'—',total=m.overs>=900?null:(m.overs??(typeof cbpTot==='function'?shOvT(m):null)),limited=total&&!/test|first.?class/i.test(String(m.type||'')),two=m.score&&m.score.length>1,tg=m.target>0?+m.target:(two&&limited?+m.score[0].r+1:null),left=limited?Math.max(0,total*6-balls):null;
@@ -16954,6 +16972,13 @@ if(window.shTk){
  const style=document.createElement('style');
  style.textContent=`
   .rp.rph header nav[role=tablist]{display:none}
+  .match-competition{display:flex;align-items:center;gap:10px;min-height:44px;
+   padding:5px 12px;border-top:1px solid #ffffff24;background:#09142e;color:#fff;
+   font:700 13px/1.25 var(--ui,system-ui,sans-serif)}
+  .match-competition img{flex:none;display:block;width:42px;height:38px;object-fit:contain;
+   background:#f5f6fb;border-radius:5px;padding:2px;box-sizing:border-box}
+  .match-competition span{min-width:0;overflow-wrap:anywhere}
+
   .bnav.mc{display:flex!important;overflow-x:auto;overflow-y:hidden;gap:0;
    padding:0 0 env(safe-area-inset-bottom,0px);scrollbar-width:thin}
   .bnav.mc button{flex:0 0 auto;min-width:68px;min-height:48px;padding:6px 8px;
@@ -16967,6 +16992,9 @@ if(window.shTk){
    left:calc(var(--sh-sidebar-width) + var(--sh-page-gutter));right:var(--sh-page-gutter);
    width:auto;max-width:none;transform:none;border-radius:12px 12px 0 0}
   html[data-plat=desktop] .bnav.mc button{flex:1 0 68px}
+  html[data-plat=desktop] #app .msk>.rp.rph{
+   width:100%;max-width:none;margin-inline:0;zoom:1!important}
+  .rp.rph .hb h1{min-width:0;overflow-wrap:anywhere}
   html[data-plat=desktop] .match-center-layout{
    display:grid;grid-template-columns:minmax(0,2fr) minmax(280px,1fr);
    gap:20px;align-items:start;margin-top:12px}
