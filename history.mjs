@@ -85,7 +85,7 @@ export function processMatch(j, id, players) {
   };
   // matches played
   for (const [team, names] of Object.entries(info.players || {})) for (const nm of names) { const p = pl(nm, team); p.all.m++; slot(p, fmt).m++; }
-  const sc = []; let mbd = 0, mbr = 0; const mwp = [0, 0, 0], PH = normFmt(fmt) === 't20' ? [6, 15] : normFmt(fmt) === 'odi' ? [10, 40] : null;
+  const sc = [], mbw = new Map(), mbt = new Map(); let mbd = 0, mbr = 0; const mwp = [0, 0, 0], PH = normFmt(fmt) === 't20' ? [6, 15] : normFmt(fmt) === 'odi' ? [10, 40] : null;
   for (const inn of j.innings) {
     const bat = new Map(), bowl = new Map(); let runs = 0, wk = 0, legal = 0;
     const gb = n => { let x = bat.get(n); if (!x) { x = { r: 0, b: 0, f4: 0, f6: 0, out: false }; bat.set(n, x); } return x; };
@@ -121,6 +121,7 @@ export function processMatch(j, id, players) {
     }
     if (inn.super_over) continue; // super overs are not part of career figures
     for (const [nm, x] of bat) {
+      if (x.r >= 25) { const q = mbt.get(nm) || [nm, 0, 0]; q[1] += x.r; q[2] += x.b; mbt.set(nm, q); }
       const p = pl(nm), a = p.all, s = slot(p, fmt);
       for (const t of [a, s]) {
         t.bi++; t.r += x.r; t.b += x.b; t.f4 += x.f4; t.f6 += x.f6; if (!x.out) t.no++;
@@ -129,6 +130,7 @@ export function processMatch(j, id, players) {
       }
     }
     for (const [nm, x] of bowl) {
+      if (x.w > 0) { const q = mbw.get(nm) || [nm, 0, 0, 0]; q[1] += x.w; q[2] += x.r; q[3] += x.b; mbw.set(nm, q); }
       if (!x.b && !x.r) continue;
       const p = pl(nm), a = p.all, s = slot(p, fmt);
       for (const t of [a, s]) {
@@ -143,7 +145,7 @@ export function processMatch(j, id, players) {
   return {
     id, d: info.dates && info.dates[0], t: fmt, g: info.gender || '', tt: info.team_type || '',
     ev: (info.event && info.event.name) || '', v: info.venue || '', c: info.city || '', tm: info.teams.slice(0, 2),
-    w: oc.winner || '', res, sc, bd: mbd, br: mbr, wp: PH ? mwp : undefined, pom: info.player_of_match || [], y: year,
+    w: oc.winner || '', res, sc, bd: mbd, br: mbr, wp: PH ? mwp : undefined, bw: [...mbw.values()], bt: [...mbt.values()], pom: info.player_of_match || [], y: year,
     ...factsOf(info, year)
   };
 }
@@ -201,7 +203,7 @@ export function createHistory({ dir, log = console.log }) {
       M.sort((a, b) => String(b.d).localeCompare(String(a.d)));
       const arr = [...P.values()].map(p => { if (p.y0 === 9999) p.y0 = 0; return p; });
       const nm = {
-        ver: 2, built: new Date().toISOString(), source: HISTORY_SOURCE, licence: HISTORY_LICENCE, since,
+        ver: 3, built: new Date().toISOString(), source: HISTORY_SOURCE, licence: HISTORY_LICENCE, since,
         matches: M.length, players: arr.length, from: M[M.length - 1].d, to: M[0].d,
         note: 'Ball-by-ball data exists only from the years Cricsheet covers; earlier years are not available from this source.'
       };
@@ -253,11 +255,11 @@ export function createHistory({ dir, log = console.log }) {
     if (!L.length) return { n: 0 };
     const by = {};
     for (const m of L) {
-      const ft = normFmt(m.t), f = by[ft] || (by[ft] = { t: ft, n: 0, first: 0, hi: 0, batFirst: 0, chase: 0, nr: 0, hiChase: 0, bd: 0, br: 0, wp: [0, 0, 0], wpn: 0, lo: 9999, loDef: 9999, s2: 0, n2: 0, runs: 0, wk: 0 });
-      f.n++; if (m.wp) { f.wp[0] += m.wp[0]; f.wp[1] += m.wp[1]; f.wp[2] += m.wp[2]; f.wpn++; } for (const x of m.sc) { f.runs += x.r || 0; f.wk += x.w || 0; } f.lo = Math.min(f.lo, m.sc[0].r); if (m.sc[1]) { f.s2 += m.sc[1].r; f.n2++; } if (m.w && m.w === m.sc[0].t) f.loDef = Math.min(f.loDef, m.sc[0].r); f.bd += m.bd || 0; f.br += m.br || 0; const a = m.sc[0].r; f.first += a; f.hi = Math.max(f.hi, ...m.sc.map(x => x.r));
+      const ft = normFmt(m.t), f = by[ft] || (by[ft] = { t: ft, n: 0, first: 0, hi: 0, batFirst: 0, chase: 0, nr: 0, hiChase: 0, bd: 0, br: 0, wp: [0, 0, 0], wpn: 0, lo: 9999, loDef: 9999, s2: 0, n2: 0, runs: 0, wk: 0, bwm: new Map(), btm: new Map() });
+      f.n++; for (const q of m.bw || []) { const o = f.bwm.get(q[0]) || { n: q[0], w: 0, m: 0, r: 0, b: 0 }; o.w += q[1]; o.r += q[2]; o.b += q[3]; o.m++; f.bwm.set(q[0], o); } for (const q of m.bt || []) { const o = f.btm.get(q[0]) || { n: q[0], r: 0, b: 0, m: 0 }; o.r += q[1]; o.b += q[2]; o.m++; f.btm.set(q[0], o); } if (m.wp) { f.wp[0] += m.wp[0]; f.wp[1] += m.wp[1]; f.wp[2] += m.wp[2]; f.wpn++; } for (const x of m.sc) { f.runs += x.r || 0; f.wk += x.w || 0; } f.lo = Math.min(f.lo, m.sc[0].r); if (m.sc[1]) { f.s2 += m.sc[1].r; f.n2++; } if (m.w && m.w === m.sc[0].t) f.loDef = Math.min(f.loDef, m.sc[0].r); f.bd += m.bd || 0; f.br += m.br || 0; const a = m.sc[0].r; f.first += a; f.hi = Math.max(f.hi, ...m.sc.map(x => x.r));
       if (m.w && m.w === m.sc[0].t) f.batFirst++; else if (m.w) { f.chase++; if (m.sc[1]) f.hiChase = Math.max(f.hiChase, m.sc[1].r); } else f.nr++;
     }
-    const rows = Object.values(by).map(f => ({ t: f.t, n: f.n, avgFirst: Math.round(f.first / f.n), hi: f.hi, hiChase: f.hiChase, avgSecond: f.n2 ? Math.round(f.s2 / f.n2) : null, lo: f.lo < 9999 ? f.lo : null, loDef: f.loDef < 9999 ? f.loDef : null, rpw: f.wk ? +(f.runs / f.wk).toFixed(1) : null, ph: (f.wp[0] + f.wp[1] + f.wp[2]) && f.wpn >= 3 ? (() => { const t = f.wp[0] + f.wp[1] + f.wp[2]; return { pp: Math.round(100 * f.wp[0] / t), mid: Math.round(100 * f.wp[1] / t), death: Math.round(100 * f.wp[2] / t), n: f.wpn }; })() : null, batFirst: f.batFirst, chase: f.chase, nr: f.nr, bdp: f.br ? Math.round(100 * f.bd / f.br) : null, last5: (() => { const q = L.filter(m => normFmt(m.t) === f.t).sort((a, b) => String(b.d).localeCompare(String(a.d))).slice(0, 5).filter(m => m.w); return { n: q.length, bf: q.filter(m => m.w === m.sc[0].t).length }; })() })).sort((a, b) => b.n - a.n);
+    const rows = Object.values(by).map(f => ({ bow: [...f.bwm.values()].sort((a, b) => b.w - a.w || a.r - b.r).slice(0, 60).map(o => ({ n: o.n, w: o.w, m: o.m, e: o.b ? +(o.r * 6 / o.b).toFixed(1) : null })), bat: [...f.btm.values()].sort((a, b) => b.r - a.r).slice(0, 60).map(o => ({ n: o.n, r: o.r, m: o.m })), t: f.t, n: f.n, avgFirst: Math.round(f.first / f.n), hi: f.hi, hiChase: f.hiChase, avgSecond: f.n2 ? Math.round(f.s2 / f.n2) : null, lo: f.lo < 9999 ? f.lo : null, loDef: f.loDef < 9999 ? f.loDef : null, rpw: f.wk ? +(f.runs / f.wk).toFixed(1) : null, ph: (f.wp[0] + f.wp[1] + f.wp[2]) && f.wpn >= 3 ? (() => { const t = f.wp[0] + f.wp[1] + f.wp[2]; return { pp: Math.round(100 * f.wp[0] / t), mid: Math.round(100 * f.wp[1] / t), death: Math.round(100 * f.wp[2] / t), n: f.wpn }; })() : null, batFirst: f.batFirst, chase: f.chase, nr: f.nr, bdp: f.br ? Math.round(100 * f.bd / f.br) : null, last5: (() => { const q = L.filter(m => normFmt(m.t) === f.t).sort((a, b) => String(b.d).localeCompare(String(a.d))).slice(0, 5).filter(m => m.w); return { n: q.length, bf: q.filter(m => m.w === m.sc[0].t).length }; })() })).sort((a, b) => b.n - a.n);
     const recent = L.slice().sort((a, b) => String(b.d).localeCompare(String(a.d))).slice(0, 5).map(m => ({ d: m.d, t: m.t, tm: m.tm, res: m.w ? m.w + ' won' + (m.res && m.res !== 'won' ? ' by ' + m.res : '') : (m.res || 'No result'), sc: m.sc.map(x => x.r + '/' + x.w) }));
     return { n: L.length, via, venue: L[0].v, city: L[0].c, rows, recent, from: L.reduce((a, m) => (!a || String(m.d) < a ? String(m.d) : a), ''), to: L.reduce((a, m) => (!a || String(m.d) > a ? String(m.d) : a), '') };
   };
