@@ -46,6 +46,8 @@ export function zipRead(fd, ent) {
 // ---------- per-match processing ----------
 const WK_BOWLER = new Set(['bowled', 'caught', 'lbw', 'stumped', 'caught and bowled', 'hit wicket']);
 const FMT = t => String(t || 'Other');
+// Cricsheet writes T20 / IT20 / ODI / ODM / Test / MDM; the app asks for t20 / odi / test
+export const normFmt = t => { const x = String(t || '').toLowerCase(); return x === 't20' || x === 'it20' ? 't20' : x === 'odi' || x === 'odm' ? 'odi' : x === 'test' || x === 'mdm' ? 'test' : x; };
 const blank = () => ({ m: 0, bi: 0, r: 0, b: 0, f4: 0, f6: 0, no: 0, hs: 0, hsn: 0, n50: 0, n100: 0, bo: 0, bb: 0, br: 0, w: 0, w5: 0, bw: '', ct: 0, st: 0, ro: 0 });
 const newPlayer = (id, name) => ({ id, n: name, all: blank(), f: {}, y0: 9999, y1: 0, teams: {} });
 const slot = (p, fmt) => p.f[fmt] || (p.f[fmt] = blank());
@@ -83,12 +85,13 @@ export function processMatch(j, id, players) {
   };
   // matches played
   for (const [team, names] of Object.entries(info.players || {})) for (const nm of names) { const p = pl(nm, team); p.all.m++; slot(p, fmt).m++; }
-  const sc = []; let mbd = 0, mbr = 0;
+  const sc = []; let mbd = 0, mbr = 0; const mwp = [0, 0, 0], PH = normFmt(fmt) === 't20' ? [6, 15] : normFmt(fmt) === 'odi' ? [10, 40] : null;
   for (const inn of j.innings) {
     const bat = new Map(), bowl = new Map(); let runs = 0, wk = 0, legal = 0;
     const gb = n => { let x = bat.get(n); if (!x) { x = { r: 0, b: 0, f4: 0, f6: 0, out: false }; bat.set(n, x); } return x; };
     const gw = n => { let x = bowl.get(n); if (!x) { x = { b: 0, r: 0, w: 0 }; bowl.set(n, x); } return x; };
     for (const ov of inn.overs || []) for (const d of ov.deliveries || []) {
+      const ovn = +ov.over || 0;
       const ex = d.extras || {}, rr = d.runs || {};
       const wide = ex.wides > 0, nb = ex.noballs > 0;
       runs += rr.total || 0;
@@ -104,6 +107,7 @@ export function processMatch(j, id, players) {
       w.r += (rr.total || 0) - (ex.byes || 0) - (ex.legbyes || 0) - (ex.penalty || 0);
       for (const k of d.wickets || []) {
         wk++;
+        if (PH && !inn.super_over && !/^retired/.test(k.kind || '')) mwp[ovn < PH[0] ? 0 : ovn < PH[1] ? 1 : 2]++;
         const o = gb(k.player_out); o.out = true;
         if (WK_BOWLER.has(k.kind)) w.w++;
         for (const f of k.fielders || []) {
@@ -139,7 +143,7 @@ export function processMatch(j, id, players) {
   return {
     id, d: info.dates && info.dates[0], t: fmt, g: info.gender || '', tt: info.team_type || '',
     ev: (info.event && info.event.name) || '', v: info.venue || '', c: info.city || '', tm: info.teams.slice(0, 2),
-    w: oc.winner || '', res, sc, bd: mbd, br: mbr, pom: info.player_of_match || [], y: year,
+    w: oc.winner || '', res, sc, bd: mbd, br: mbr, wp: PH ? mwp : undefined, pom: info.player_of_match || [], y: year,
     ...factsOf(info, year)
   };
 }
@@ -225,7 +229,7 @@ export function createHistory({ dir, log = console.log }) {
   const player = id => players.get(String(id)) || null;
   const searchMatches = ({ q, type, year, team, gender, limit = 30, offset = 0 }) => {
     q = String(q || '').toLowerCase(); team = String(team || '').toLowerCase();
-    const L = matches.filter(m => (!type || m.t === type) && (!year || m.y === +year) && (!gender || m.g === gender) &&
+    const L = matches.filter(m => (!type || normFmt(m.t) === normFmt(type)) && (!year || m.y === +year) && (!gender || m.g === gender) &&
       (!team || m.tm.some(t => t.toLowerCase().includes(team))) &&
       (!q || (m.ev + ' ' + m.v + ' ' + m.c + ' ' + m.tm.join(' ')).toLowerCase().includes(q)));
     return { total: L.length, rows: L.slice(offset, offset + Math.min(100, limit)) };
@@ -241,22 +245,22 @@ export function createHistory({ dir, log = console.log }) {
   const venueStats = (name, type) => {
     const k = String(name || '').split(',')[0].trim().toLowerCase();
     if (k.length < 4) return { n: 0 };
-    const L = matches.filter(m => (m.v + ' ' + m.c).toLowerCase().includes(k) && m.sc && m.sc.length >= 1 && (!type || m.t === type));
+    const L = matches.filter(m => (m.v + ' ' + m.c).toLowerCase().includes(k) && m.sc && m.sc.length >= 1 && (!type || normFmt(m.t) === normFmt(type)));
     if (!L.length) return { n: 0 };
     const by = {};
     for (const m of L) {
-      const f = by[m.t] || (by[m.t] = { t: m.t, n: 0, first: 0, hi: 0, batFirst: 0, chase: 0, nr: 0, hiChase: 0, bd: 0, br: 0, lo: 9999, loDef: 9999, s2: 0, n2: 0, runs: 0, wk: 0 });
-      f.n++; for (const x of m.sc) { f.runs += x.r || 0; f.wk += x.w || 0; } f.lo = Math.min(f.lo, m.sc[0].r); if (m.sc[1]) { f.s2 += m.sc[1].r; f.n2++; } if (m.w && m.w === m.sc[0].t) f.loDef = Math.min(f.loDef, m.sc[0].r); f.bd += m.bd || 0; f.br += m.br || 0; const a = m.sc[0].r; f.first += a; f.hi = Math.max(f.hi, ...m.sc.map(x => x.r));
+      const ft = normFmt(m.t), f = by[ft] || (by[ft] = { t: ft, n: 0, first: 0, hi: 0, batFirst: 0, chase: 0, nr: 0, hiChase: 0, bd: 0, br: 0, wp: [0, 0, 0], wpn: 0, lo: 9999, loDef: 9999, s2: 0, n2: 0, runs: 0, wk: 0 });
+      f.n++; if (m.wp) { f.wp[0] += m.wp[0]; f.wp[1] += m.wp[1]; f.wp[2] += m.wp[2]; f.wpn++; } for (const x of m.sc) { f.runs += x.r || 0; f.wk += x.w || 0; } f.lo = Math.min(f.lo, m.sc[0].r); if (m.sc[1]) { f.s2 += m.sc[1].r; f.n2++; } if (m.w && m.w === m.sc[0].t) f.loDef = Math.min(f.loDef, m.sc[0].r); f.bd += m.bd || 0; f.br += m.br || 0; const a = m.sc[0].r; f.first += a; f.hi = Math.max(f.hi, ...m.sc.map(x => x.r));
       if (m.w && m.w === m.sc[0].t) f.batFirst++; else if (m.w) { f.chase++; if (m.sc[1]) f.hiChase = Math.max(f.hiChase, m.sc[1].r); } else f.nr++;
     }
-    const rows = Object.values(by).map(f => ({ t: f.t, n: f.n, avgFirst: Math.round(f.first / f.n), hi: f.hi, hiChase: f.hiChase, avgSecond: f.n2 ? Math.round(f.s2 / f.n2) : null, lo: f.lo < 9999 ? f.lo : null, loDef: f.loDef < 9999 ? f.loDef : null, rpw: f.wk ? +(f.runs / f.wk).toFixed(1) : null, batFirst: f.batFirst, chase: f.chase, nr: f.nr, bdp: f.br ? Math.round(100 * f.bd / f.br) : null, last5: (() => { const q = L.filter(m => m.t === f.t).sort((a, b) => String(b.d).localeCompare(String(a.d))).slice(0, 5).filter(m => m.w); return { n: q.length, bf: q.filter(m => m.w === m.sc[0].t).length }; })() })).sort((a, b) => b.n - a.n);
+    const rows = Object.values(by).map(f => ({ t: f.t, n: f.n, avgFirst: Math.round(f.first / f.n), hi: f.hi, hiChase: f.hiChase, avgSecond: f.n2 ? Math.round(f.s2 / f.n2) : null, lo: f.lo < 9999 ? f.lo : null, loDef: f.loDef < 9999 ? f.loDef : null, rpw: f.wk ? +(f.runs / f.wk).toFixed(1) : null, ph: (f.wp[0] + f.wp[1] + f.wp[2]) && f.wpn >= 3 ? (() => { const t = f.wp[0] + f.wp[1] + f.wp[2]; return { pp: Math.round(100 * f.wp[0] / t), mid: Math.round(100 * f.wp[1] / t), death: Math.round(100 * f.wp[2] / t), n: f.wpn }; })() : null, batFirst: f.batFirst, chase: f.chase, nr: f.nr, bdp: f.br ? Math.round(100 * f.bd / f.br) : null, last5: (() => { const q = L.filter(m => normFmt(m.t) === f.t).sort((a, b) => String(b.d).localeCompare(String(a.d))).slice(0, 5).filter(m => m.w); return { n: q.length, bf: q.filter(m => m.w === m.sc[0].t).length }; })() })).sort((a, b) => b.n - a.n);
     const recent = L.slice().sort((a, b) => String(b.d).localeCompare(String(a.d))).slice(0, 5).map(m => ({ d: m.d, t: m.t, tm: m.tm, res: m.w ? m.w + ' won' + (m.res && m.res !== 'won' ? ' by ' + m.res : '') : (m.res || 'No result'), sc: m.sc.map(x => x.r + '/' + x.w) }));
     return { n: L.length, venue: L[0].v, city: L[0].c, rows, recent, from: L.reduce((a, m) => (!a || String(m.d) < a ? String(m.d) : a), ''), to: L.reduce((a, m) => (!a || String(m.d) > a ? String(m.d) : a), '') };
   };
   // head to head of two teams from the archive: wins for each side, ties/no result, and the latest meetings (no estimates)
   const h2h = (a, b, type, gender) => {
     if (!a || !b || String(a).length < 3 || String(b).length < 3) return { n: 0 };
-    const L = matches.filter(m => m.tm && m.tm.length === 2 && ((sameT(m.tm[0], a) && sameT(m.tm[1], b)) || (sameT(m.tm[0], b) && sameT(m.tm[1], a))) && (!type || m.t === type) && (!gender || m.g === gender));
+    const L = matches.filter(m => m.tm && m.tm.length === 2 && ((sameT(m.tm[0], a) && sameT(m.tm[1], b)) || (sameT(m.tm[0], b) && sameT(m.tm[1], a))) && (!type || normFmt(m.t) === normFmt(type)) && (!gender || m.g === gender));
     if (!L.length) return { n: 0 };
     let wa = 0, wb = 0, nr = 0;
     for (const m of L) { if (m.w && sameT(m.w, a)) wa++; else if (m.w && sameT(m.w, b)) wb++; else nr++; }
