@@ -4824,11 +4824,16 @@ XV.wmatch=function(){const W=UI.wm;if(!W)return '<div class="empty">Open a match
  const m=W.m,live=m.started&&!m.ended,tab=W.tab||'live',tm=(m.teams||[]).slice(0,2),sp=wSplit(m),ttl=tm.map(t=>t.short||t.name).join(' v ')||m.name;
  const sum=shWorldSummary(W);
  let body='';
- if(tab==='live')body=shPulsePanel(W)+sum+streamCard('w'+m.id,live)+(!live&&!m.ended?'<div class="cbp-cd cbp-note"><b>Match not started</b>Live score, batters and bowlers appear here when play begins.</div>':'');
- else if(tab==='cm')body=sum+cbpBbb(W);
- else if(tab==='sc')body=sum+cbpCard(W);
- else if(tab==='gr')body=sum+cbpGraphs(W);
- else if(tab==='ov')body=sum+cbpOverTab(W);
+ const withSummary=content=>`<div class="match-center-layout"><div class="match-center-summary">${sum}</div><div class="match-center-content">${content}</div></div>`;
+ if(tab==='live'){
+  const stream=streamCard('w'+m.id,live);
+  const waiting=!live&&!m.ended?'<div class="cbp-cd cbp-note"><b>Match not started</b>Live score, batters and bowlers appear here when play begins.</div>':'';
+  body=`<div class="match-center-layout"><div class="match-center-content">${shPulsePanel(W)}</div><div class="match-center-summary">${sum}${stream}${waiting}</div></div>`;
+ }
+ else if(tab==='cm')body=withSummary(cbpBbb(W));
+ else if(tab==='sc')body=withSummary(cbpCard(W));
+ else if(tab==='gr')body=withSummary(cbpGraphs(W));
+ else if(tab==='ov')body=withSummary(cbpOverTab(W));
  else if(tab==='pr')body=sum+cbpPredict(W);
  else if(tab==='po')body=sum+shPollsHTML(W);
  else if(tab==='rp')body=sum+cbpReport(W);
@@ -16962,6 +16967,14 @@ if(window.shTk){
    left:calc(var(--sh-sidebar-width) + var(--sh-page-gutter));right:var(--sh-page-gutter);
    width:auto;max-width:none;transform:none;border-radius:12px 12px 0 0}
   html[data-plat=desktop] .bnav.mc button{flex:1 0 68px}
+  html[data-plat=desktop] .match-center-layout{
+   display:grid;grid-template-columns:minmax(0,2fr) minmax(280px,1fr);
+   gap:20px;align-items:start;margin-top:12px}
+  html[data-plat=desktop] .match-center-content{grid-area:1 / 1;min-width:0}
+  html[data-plat=desktop] .match-center-summary{grid-area:1 / 2;min-width:0}
+  html[data-plat=desktop] .match-center-content>.rp,
+  html[data-plat=desktop] .match-center-content>.sh-live-window{margin-top:0}
+
  `;
  document.head.appendChild(style);
 }
