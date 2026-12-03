@@ -83,7 +83,7 @@ export function processMatch(j, id, players) {
   };
   // matches played
   for (const [team, names] of Object.entries(info.players || {})) for (const nm of names) { const p = pl(nm, team); p.all.m++; slot(p, fmt).m++; }
-  const sc = [];
+  const sc = []; let mbd = 0, mbr = 0;
   for (const inn of j.innings) {
     const bat = new Map(), bowl = new Map(); let runs = 0, wk = 0, legal = 0;
     const gb = n => { let x = bat.get(n); if (!x) { x = { r: 0, b: 0, f4: 0, f6: 0, out: false }; bat.set(n, x); } return x; };
@@ -96,6 +96,7 @@ export function processMatch(j, id, players) {
       const b = gb(d.batter); gb(d.non_striker);
       if (!wide) { b.b++; }
       b.r += rr.batter || 0;
+      if (!inn.super_over) { mbr += rr.batter || 0; if (rr.batter === 4 && !rr.non_boundary) mbd += 4; else if (rr.batter === 6) mbd += 6; }
       if (rr.batter === 4 && !rr.non_boundary) b.f4++;
       if (rr.batter === 6) b.f6++;
       const w = gw(d.bowler);
@@ -138,7 +139,7 @@ export function processMatch(j, id, players) {
   return {
     id, d: info.dates && info.dates[0], t: fmt, g: info.gender || '', tt: info.team_type || '',
     ev: (info.event && info.event.name) || '', v: info.venue || '', c: info.city || '', tm: info.teams.slice(0, 2),
-    w: oc.winner || '', res, sc, pom: info.player_of_match || [], y: year,
+    w: oc.winner || '', res, sc, bd: mbd, br: mbr, pom: info.player_of_match || [], y: year,
     ...factsOf(info, year)
   };
 }
@@ -244,11 +245,11 @@ export function createHistory({ dir, log = console.log }) {
     if (!L.length) return { n: 0 };
     const by = {};
     for (const m of L) {
-      const f = by[m.t] || (by[m.t] = { t: m.t, n: 0, first: 0, hi: 0, batFirst: 0, chase: 0, nr: 0, hiChase: 0 });
-      f.n++; const a = m.sc[0].r; f.first += a; f.hi = Math.max(f.hi, ...m.sc.map(x => x.r));
+      const f = by[m.t] || (by[m.t] = { t: m.t, n: 0, first: 0, hi: 0, batFirst: 0, chase: 0, nr: 0, hiChase: 0, bd: 0, br: 0 });
+      f.n++; f.bd += m.bd || 0; f.br += m.br || 0; const a = m.sc[0].r; f.first += a; f.hi = Math.max(f.hi, ...m.sc.map(x => x.r));
       if (m.w && m.w === m.sc[0].t) f.batFirst++; else if (m.w) { f.chase++; if (m.sc[1]) f.hiChase = Math.max(f.hiChase, m.sc[1].r); } else f.nr++;
     }
-    const rows = Object.values(by).map(f => ({ t: f.t, n: f.n, avgFirst: Math.round(f.first / f.n), hi: f.hi, hiChase: f.hiChase, batFirst: f.batFirst, chase: f.chase, nr: f.nr })).sort((a, b) => b.n - a.n);
+    const rows = Object.values(by).map(f => ({ t: f.t, n: f.n, avgFirst: Math.round(f.first / f.n), hi: f.hi, hiChase: f.hiChase, batFirst: f.batFirst, chase: f.chase, nr: f.nr, bdp: f.br ? Math.round(100 * f.bd / f.br) : null, last5: (() => { const q = L.filter(m => m.t === f.t).sort((a, b) => String(b.d).localeCompare(String(a.d))).slice(0, 5).filter(m => m.w); return { n: q.length, bf: q.filter(m => m.w === m.sc[0].t).length }; })() })).sort((a, b) => b.n - a.n);
     const recent = L.slice().sort((a, b) => String(b.d).localeCompare(String(a.d))).slice(0, 5).map(m => ({ d: m.d, t: m.t, tm: m.tm, res: m.w ? m.w + ' won' + (m.res && m.res !== 'won' ? ' by ' + m.res : '') : (m.res || 'No result'), sc: m.sc.map(x => x.r + '/' + x.w) }));
     return { n: L.length, venue: L[0].v, city: L[0].c, rows, recent, from: L.reduce((a, m) => (!a || String(m.d) < a ? String(m.d) : a), ''), to: L.reduce((a, m) => (!a || String(m.d) > a ? String(m.d) : a), '') };
   };

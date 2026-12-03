@@ -116,7 +116,13 @@ async function restoreArchivedJournal(id){let row;try{row=JSON.parse(fs.readFile
 const matchJournal=createMatchJournal({state:journalState,save:saveMatchJournal,load:id=>{try{return JSON.parse(fs.readFileSync(path.join(JOURNAL_FILE+'.matches',id+'.json'),'utf8'))}catch{return null}}});
 const matchWatch=new Map(),matchWatchBusy=new Set();
 async function pollMatchJournal(id){if(matchWatchBusy.has(id))return;const watch=matchWatch.get(id);if(!watch)return;matchWatchBusy.add(id);try{const n=Date.now(),j=matchJournal.view(id),eps=['match_scorecard'];if(!watch.infoAt||n-watch.infoAt>=60000){eps.push('match_info');watch.infoAt=n}if(!watch.squadAt||n-watch.squadAt>=300000){eps.push('match_squad');watch.squadAt=n}if(!watch.ballAt||n-watch.ballAt>=(j?.balls?.length?20000:60000)){eps.push('match_bbb');watch.ballAt=n}await Promise.allSettled(eps.map(ep=>routes['GET /api/cric']({}, {ep,id},'journal-monitor-'+id)))}finally{matchWatchBusy.delete(id)}}
-setInterval(()=>{const now=Date.now();for(const [id,w]of matchWatch){if(w.until<now||matchJournal.view(id)?.ended){matchWatch.delete(id);continue}pollMatchJournal(id)}},20000).unref();
+setInterval(()=>{const now=Date.now();for(const [id,w]of matchWatch){if(w.until<now||matchJournal.view(id)?.ended){matchWatch.delete(id);continue}if(w.auto&&!(w.viewed&&now-w.viewed<90000)&&now-(w.autoAt||0)<44000)continue;w.autoAt=now;pollMatchJournal(id)}},20000).unref();
+// Auto-record: every live match (and one about to start, for the toss) is journalled without anyone opening it, so the full history exists from the first ball
+const AUTO_REC_MAX=Math.max(0,Math.min(25,parseInt(E.AUTO_RECORD_MAX,10)||12));
+async function autoRecordTick(){try{if(!AUTO_REC_MAX)return;const d=await liveMatches(),ms=(d&&d.matches)||[],now=Date.now(),t0=m=>{const s=String(m.dateTimeGMT||m.time||''),x=Date.parse(s+(/Z|[+-]\d\d:?\d\d$/.test(s)?'':'Z'));return isFinite(x)?x:0};
+ const cand=ms.filter(m=>m&&m.id&&!m.ended&&(m.started||(t0(m)&&t0(m)-now<40*60000&&t0(m)-now>-6*3600000))).sort((a,b)=>(b.started?1:0)-(a.started?1:0)||t0(a)-t0(b)).slice(0,AUTO_REC_MAX);
+ for(const m of cand){const id=String(m.id);if(!/^(sm)?[0-9a-z-]{1,40}$/i.test(id))continue;const w=matchWatch.get(id)||{};w.until=Math.max(w.until||0,now+25*60000);if(!matchWatch.has(id)){w.auto=1;matchWatch.set(id,w)}}}catch(e){}}
+setTimeout(autoRecordTick,15000).unref();setInterval(autoRecordTick,60000).unref();
 
 
 const pending = new Map();   // phone -> {hash,salt,exp,tries,mode,profile,linkToken}
@@ -934,7 +940,7 @@ setInterval(() => { const n = Date.now(); for (const [k, v] of moPending) if (v.
 
 // ---- 30-year history store (matches + player career totals from Cricsheet-format data) ----
 const HISTORY_URL = E.HISTORY_URL || 'https://cricsheet.org/downloads/all_json.zip';
-const HISTORY_YEARS = Math.min(60, Math.max(1, parseInt(E.HISTORY_YEARS, 10) || 30));
+const HISTORY_YEARS = Math.min(60, Math.max(1, parseInt(E.HISTORY_YEARS, 10) || 8));
 const history = createHistory({ dir: E.HISTORY_DIR || './history-data', log: m => console.log(m) });
 const recent = createRecent({ dir: path.join(E.HISTORY_DIR || './history-data', 'recent'), log: m => console.log(m) });
 if (E.RECENT_OPEN_DATA !== '0') { setTimeout(() => recent.refresh(), 25e3); setInterval(() => recent.refresh(), 3 * 3600e3); }
@@ -1002,11 +1008,11 @@ routes['POST /api/polls/vote'] = async (req, body, ip) => {
   p.votes[voter] = opt; saveDb();
   return [200, { ok: true, polls: pollView(id, voter) }];
 };
-routes['GET /api/match-journal']=async(req,body,ip)=>{const id=String(body.id||'');if(!/^(sm)?[0-9a-z-]{1,40}$/i.test(id))return [400,{ok:false,error:'Bad match id'}];if(limited('journal-read:'+ip,1800,36e5))return [429,{ok:false,error:'Too many journal reads'}];let j=matchJournal.view(id);if(!j){await restoreArchivedJournal(id);j=matchJournal.view(id)}if(!j)return [404,{ok:false,error:'Match history is not recorded yet. Open the match to start collection.'}];hydrateJournalProfiles(j);for(const inn of j.sc?.scorecard||[]){for(const b of inn.batting||[])b.batsman=journalProfile(b.batsman||{});for(const b of inn.bowling||[])b.bowler=journalProfile(b.bowler||{})}if(!j.ended){if(matchWatch.has(id)||matchWatch.size<8){const w=matchWatch.get(id)||{};w.until=Date.now()+30*60000;matchWatch.set(id,w);if(!w.tryAt||Date.now()-w.tryAt>19000){w.tryAt=Date.now();pollMatchJournal(id)}}}return [200,{ok:true,journal:j,context:matchContext(id,j),storage:{...journalStorage,retention:'Latest 12 matches in memory; saved matches replay from archive. Up to 6000 delivery records and 6000 updates per match',durability:neonOk?'Database and server file':'Server file; free-host redeploy can clear history'}}]};
+routes['GET /api/match-journal']=async(req,body,ip)=>{const id=String(body.id||'');if(!/^(sm)?[0-9a-z-]{1,40}$/i.test(id))return [400,{ok:false,error:'Bad match id'}];if(limited('journal-read:'+ip,1800,36e5))return [429,{ok:false,error:'Too many journal reads'}];let j=matchJournal.view(id);if(!j){await restoreArchivedJournal(id);j=matchJournal.view(id)}if(!j)return [404,{ok:false,error:'Match history is not recorded yet. Match history starts recording automatically once the match is live.'}];hydrateJournalProfiles(j);for(const inn of j.sc?.scorecard||[]){for(const b of inn.batting||[])b.batsman=journalProfile(b.batsman||{});for(const b of inn.bowling||[])b.bowler=journalProfile(b.bowler||{})}if(!j.ended){if(matchWatch.has(id)||matchWatch.size<40){const w=matchWatch.get(id)||{};w.until=Date.now()+30*60000;w.viewed=Date.now();matchWatch.set(id,w);if(!w.tryAt||Date.now()-w.tryAt>19000){w.tryAt=Date.now();pollMatchJournal(id)}}}return [200,{ok:true,journal:j,context:matchContext(id,j),storage:{...journalStorage,retention:'Latest 12 matches in memory; saved matches replay from archive. Up to 6000 delivery records and 6000 updates per match',durability:neonOk?'Database and server file':'Server file; free-host redeploy can clear history'}}]};
 
 const histSince = () => new Date().getUTCFullYear() - HISTORY_YEARS;
 const startHistory = () => history.importFrom({ url: HISTORY_URL, sinceYear: histSince() }).catch(e => console.error(e.message));
-if (E.HISTORY_AUTOIMPORT === '1' && !history.status().ready) setTimeout(startHistory, 20000);
+if (E.HISTORY_AUTOIMPORT !== '0' && !history.status().ready) setTimeout(startHistory, 20000);
 routes['GET /api/history/status'] = async () => [200, { ok: true, ...history.status(), url: HISTORY_URL, years: HISTORY_YEARS }];
 routes['GET /api/history/players'] = async (req, body, ip) => {
   if (limited('hp:' + ip, 600, 36e5)) return [429, { ok: false, error: 'Too many requests' }];
@@ -1126,7 +1132,7 @@ function svcStatus() {
     sms: { provider: SMS_PROVIDER, ready: smsKey, sent: db.smsSent || 0, cap: SMS_TOTAL_BUDGET || 0, problem: need(SMS_PROVIDER, smsKey, ['SMS_PROVIDER=textbee + TEXTBEE_API_KEY + TEXTBEE_DEVICE_ID', 'SMS_PROVIDER=msg91 + MSG91_AUTHKEY + MSG91_TEMPLATE_ID']), last: svcLast.sms },
     live: { ready: !!(CRIC_KEY || SM), provider: SM && CRIC_KEY ? 'cricketdata + sportmonks' : SM ? 'sportmonks' : 'cricketdata', problem: (CRIC_KEY || SM) ? '' : 'Set CRIC_API_KEY (CricketData) or SPORTMONKS_TOKEN (Sportmonks)' },
     ai: { ready: !!NEWS_AI_KEY, model: NEWS_AI_KEY ? NEWS_AI_MODEL : '', problem: NEWS_AI_KEY ? '' : 'Optional: set ANTHROPIC_API_KEY for AI-polished articles (articles are still written without it)' },
-    history: { autoimport: E.HISTORY_AUTOIMPORT === '1' },
+    history: { autoimport: E.HISTORY_AUTOIMPORT !== '0' },
     recent: { enabled: E.RECENT_OPEN_DATA !== '0', ...recent.status() },
     tracker: { enabled: E.TRACKER !== '0', seconds: TRACK_SECONDS, maxMatches: TRACK_MAX, callsToday: trackStat.calls, dailyBudget: TRACK_DAILY, saved: Object.keys(db.track).length, note: trackStat.note }
   };
