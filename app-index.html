@@ -11268,8 +11268,10 @@ document.addEventListener('input',e=>{const el=e.target;if(!el||!/^qt-n-[ab]$/.t
   if(name.length<2)return '';
   const exact=names.get(name);
   if(exact)return LB+'/logos/'+exact.file;
-  const base=names.get(name.replace(/\s+(?:women|womens|men|mens|under 19|u ?19|xi)$/,''));
-  return base?.category==='intl'?LB+'/logos/'+base.file:'';
+  const club=names.get(name.replace(/\s+(?:women|womens|men|mens)$/,''));
+  if(club?.category==='bbl')return LB+'/logos/'+club.file;
+  const country=names.get(name.replace(/(?:\s+(?:women|womens|men|mens|under ?19|u ?19|a|xi))+$/,''));
+  return country?.category==='intl'?LB+'/logos/'+country.file:'';
  };
  window.shLogoFor=find;
  window.shCricketLogoFor=find;
