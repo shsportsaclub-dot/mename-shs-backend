@@ -1009,6 +1009,82 @@
       "names": [
         "Japan"
       ]
+    },
+    {
+      "file": "039_psl_peshawar-zalmi.webp",
+      "category": "psl",
+      "names": [
+        "Peshawar Zalmi"
+      ]
+    },
+    {
+      "file": "040_psl_lahore-qalandars.webp",
+      "category": "psl",
+      "names": [
+        "Lahore Qalandars"
+      ]
+    },
+    {
+      "file": "041_psl_islamabad-united.webp",
+      "category": "psl",
+      "names": [
+        "Islamabad United"
+      ]
+    },
+    {
+      "file": "042_psl_karachi-kings.webp",
+      "category": "psl",
+      "names": [
+        "Karachi Kings"
+      ]
+    },
+    {
+      "file": "043_psl_quetta-gladiators.webp",
+      "category": "psl",
+      "names": [
+        "Quetta Gladiators"
+      ]
+    },
+    {
+      "file": "044_psl_multan-sultans.webp",
+      "category": "psl",
+      "names": [
+        "Multan Sultans"
+      ]
+    },
+    {
+      "file": "045_psl_hyderabad-kingsmen.webp",
+      "category": "psl",
+      "names": [
+        "Hyderabad Kingsmen"
+      ]
+    },
+    {
+      "file": "046_psl_rawalpindi-pindiz.webp",
+      "category": "psl",
+      "names": [
+        "Rawalpindi Pindiz",
+        "Rawalpindiz"
+      ]
+    },
+    {
+      "file": "pak-region-abbottabad.webp",
+      "category": "pak-domestic",
+      "names": [
+        "Abbottabad Region",
+        "Abbottabad"
+      ]
+    },
+    {
+      "file": "pak-region-peshawar.webp",
+      "category": "pak-domestic",
+      "names": [
+        "Peshawar Region",
+        "Peshawar Region White",
+        "Peshawar Region Whites",
+        "Peshawar Region Blue",
+        "Peshawar Region Blues"
+      ]
     }
   ]
 }
