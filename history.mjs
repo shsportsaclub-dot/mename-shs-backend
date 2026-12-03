@@ -245,7 +245,11 @@ export function createHistory({ dir, log = console.log }) {
   const venueStats = (name, type) => {
     const k = String(name || '').split(',')[0].trim().toLowerCase();
     if (k.length < 4) return { n: 0 };
-    const L = matches.filter(m => (m.v + ' ' + m.c).toLowerCase().includes(k) && m.sc && m.sc.length >= 1 && (!type || normFmt(m.t) === normFmt(type)));
+    let L = matches.filter(m => (m.v + ' ' + m.c).toLowerCase().includes(k) && m.sc && m.sc.length >= 1 && (!type || normFmt(m.t) === normFmt(type))), via = '';
+    if (!L.length) {   // no record under the ground's own name: use matches in the same city (named after the comma), clearly marked as such
+      const city = String(name || '').split(',').slice(1).join(',').trim().toLowerCase();
+      if (city.length >= 4) { L = matches.filter(m => String(m.c || '').toLowerCase() === city && m.sc && m.sc.length >= 1 && (!type || normFmt(m.t) === normFmt(type))); if (L.length) via = 'city'; }
+    }
     if (!L.length) return { n: 0 };
     const by = {};
     for (const m of L) {
@@ -255,7 +259,7 @@ export function createHistory({ dir, log = console.log }) {
     }
     const rows = Object.values(by).map(f => ({ t: f.t, n: f.n, avgFirst: Math.round(f.first / f.n), hi: f.hi, hiChase: f.hiChase, avgSecond: f.n2 ? Math.round(f.s2 / f.n2) : null, lo: f.lo < 9999 ? f.lo : null, loDef: f.loDef < 9999 ? f.loDef : null, rpw: f.wk ? +(f.runs / f.wk).toFixed(1) : null, ph: (f.wp[0] + f.wp[1] + f.wp[2]) && f.wpn >= 3 ? (() => { const t = f.wp[0] + f.wp[1] + f.wp[2]; return { pp: Math.round(100 * f.wp[0] / t), mid: Math.round(100 * f.wp[1] / t), death: Math.round(100 * f.wp[2] / t), n: f.wpn }; })() : null, batFirst: f.batFirst, chase: f.chase, nr: f.nr, bdp: f.br ? Math.round(100 * f.bd / f.br) : null, last5: (() => { const q = L.filter(m => normFmt(m.t) === f.t).sort((a, b) => String(b.d).localeCompare(String(a.d))).slice(0, 5).filter(m => m.w); return { n: q.length, bf: q.filter(m => m.w === m.sc[0].t).length }; })() })).sort((a, b) => b.n - a.n);
     const recent = L.slice().sort((a, b) => String(b.d).localeCompare(String(a.d))).slice(0, 5).map(m => ({ d: m.d, t: m.t, tm: m.tm, res: m.w ? m.w + ' won' + (m.res && m.res !== 'won' ? ' by ' + m.res : '') : (m.res || 'No result'), sc: m.sc.map(x => x.r + '/' + x.w) }));
-    return { n: L.length, venue: L[0].v, city: L[0].c, rows, recent, from: L.reduce((a, m) => (!a || String(m.d) < a ? String(m.d) : a), ''), to: L.reduce((a, m) => (!a || String(m.d) > a ? String(m.d) : a), '') };
+    return { n: L.length, via, venue: L[0].v, city: L[0].c, rows, recent, from: L.reduce((a, m) => (!a || String(m.d) < a ? String(m.d) : a), ''), to: L.reduce((a, m) => (!a || String(m.d) > a ? String(m.d) : a), '') };
   };
   // head to head of two teams from the archive: wins for each side, ties/no result, and the latest meetings (no estimates)
   const h2h = (a, b, type, gender) => {
