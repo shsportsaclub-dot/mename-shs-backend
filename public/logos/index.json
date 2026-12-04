@@ -1085,6 +1085,379 @@
         "Peshawar Region Blue",
         "Peshawar Region Blues"
       ]
+    },
+    {
+      "file": "151_intl_kuwait.webp",
+      "category": "intl",
+      "names": [
+        "Kuwait"
+      ]
+    },
+    {
+      "file": "152_intl_lesotho.webp",
+      "category": "intl",
+      "names": [
+        "Lesotho"
+      ]
+    },
+    {
+      "file": "153_intl_luxembourg.webp",
+      "category": "intl",
+      "names": [
+        "Luxembourg"
+      ]
+    },
+    {
+      "file": "154_intl_malawi.webp",
+      "category": "intl",
+      "names": [
+        "Malawi"
+      ]
+    },
+    {
+      "file": "155_intl_malaysia.webp",
+      "category": "intl",
+      "names": [
+        "Malaysia"
+      ]
+    },
+    {
+      "file": "156_intl_maldives.webp",
+      "category": "intl",
+      "names": [
+        "Maldives"
+      ]
+    },
+    {
+      "file": "157_intl_mali.webp",
+      "category": "intl",
+      "names": [
+        "Mali"
+      ]
+    },
+    {
+      "file": "158_intl_malta.webp",
+      "category": "intl",
+      "names": [
+        "Malta"
+      ]
+    },
+    {
+      "file": "159_intl_mauritius.webp",
+      "category": "intl",
+      "names": [
+        "Mauritius"
+      ]
+    },
+    {
+      "file": "160_intl_mexico.webp",
+      "category": "intl",
+      "names": [
+        "Mexico"
+      ]
+    },
+    {
+      "file": "161_intl_mongolia.webp",
+      "category": "intl",
+      "names": [
+        "Mongolia"
+      ]
+    },
+    {
+      "file": "162_intl_mozambique.webp",
+      "category": "intl",
+      "names": [
+        "Mozambique"
+      ]
+    },
+    {
+      "file": "163_intl_myanmar.webp",
+      "category": "intl",
+      "names": [
+        "Myanmar"
+      ]
+    },
+    {
+      "file": "164_intl_nigeria.webp",
+      "category": "intl",
+      "names": [
+        "Nigeria"
+      ]
+    },
+    {
+      "file": "165_intl_norway.webp",
+      "category": "intl",
+      "names": [
+        "Norway"
+      ]
+    },
+    {
+      "file": "166_intl_panama.webp",
+      "category": "intl",
+      "names": [
+        "Panama"
+      ]
+    },
+    {
+      "file": "167_intl_peru.webp",
+      "category": "intl",
+      "names": [
+        "Peru"
+      ]
+    },
+    {
+      "file": "168_intl_philippines.webp",
+      "category": "intl",
+      "names": [
+        "Philippines"
+      ]
+    },
+    {
+      "file": "169_intl_portugal.webp",
+      "category": "intl",
+      "names": [
+        "Portugal"
+      ]
+    },
+    {
+      "file": "170_intl_qatar.webp",
+      "category": "intl",
+      "names": [
+        "Qatar"
+      ]
+    },
+    {
+      "file": "171_intl_romania.webp",
+      "category": "intl",
+      "names": [
+        "Romania"
+      ]
+    },
+    {
+      "file": "172_intl_rwanda.webp",
+      "category": "intl",
+      "names": [
+        "Rwanda"
+      ]
+    },
+    {
+      "file": "173_intl_saint-helena.webp",
+      "category": "intl",
+      "names": [
+        "Saint Helena"
+      ]
+    },
+    {
+      "file": "174_intl_samoa.webp",
+      "category": "intl",
+      "names": [
+        "Samoa"
+      ]
+    },
+    {
+      "file": "175_intl_saudi-arabia.webp",
+      "category": "intl",
+      "names": [
+        "Saudi Arabia"
+      ]
+    },
+    {
+      "file": "176_intl_serbia.webp",
+      "category": "intl",
+      "names": [
+        "Serbia"
+      ]
+    },
+    {
+      "file": "177_intl_seychelles.webp",
+      "category": "intl",
+      "names": [
+        "Seychelles"
+      ]
+    },
+    {
+      "file": "178_intl_sierra-leone.webp",
+      "category": "intl",
+      "names": [
+        "Sierra Leone"
+      ]
+    },
+    {
+      "file": "179_intl_singapore.webp",
+      "category": "intl",
+      "names": [
+        "Singapore"
+      ]
+    },
+    {
+      "file": "180_intl_slovenia.webp",
+      "category": "intl",
+      "names": [
+        "Slovenia"
+      ]
+    },
+    {
+      "file": "181_intl_south-korea.webp",
+      "category": "intl",
+      "names": [
+        "South Korea"
+      ]
+    },
+    {
+      "file": "182_intl_spain.webp",
+      "category": "intl",
+      "names": [
+        "Spain"
+      ]
+    },
+    {
+      "file": "183_intl_suriname.webp",
+      "category": "intl",
+      "names": [
+        "Suriname"
+      ]
+    },
+    {
+      "file": "184_intl_sweden.webp",
+      "category": "intl",
+      "names": [
+        "Sweden"
+      ]
+    },
+    {
+      "file": "185_intl_switzerland.webp",
+      "category": "intl",
+      "names": [
+        "Switzerland"
+      ]
+    },
+    {
+      "file": "186_intl_tajikistan.webp",
+      "category": "intl",
+      "names": [
+        "Tajikistan"
+      ]
+    },
+    {
+      "file": "187_intl_tanzania.webp",
+      "category": "intl",
+      "names": [
+        "Tanzania"
+      ]
+    },
+    {
+      "file": "188_intl_thailand.webp",
+      "category": "intl",
+      "names": [
+        "Thailand"
+      ]
+    },
+    {
+      "file": "189_intl_turkey.webp",
+      "category": "intl",
+      "names": [
+        "Turkey",
+        "Türkiye",
+        "Turkiye"
+      ]
+    },
+    {
+      "file": "190_intl_turks-and-caicos-islands.webp",
+      "category": "intl",
+      "names": [
+        "Turks and Caicos Islands",
+        "Turks & Caicos Islands"
+      ]
+    },
+    {
+      "file": "191_intl_uzbekistan.webp",
+      "category": "intl",
+      "names": [
+        "Uzbekistan"
+      ]
+    },
+    {
+      "file": "192_intl_vanuatu.webp",
+      "category": "intl",
+      "names": [
+        "Vanuatu"
+      ]
+    },
+    {
+      "file": "193_intl_zambia.webp",
+      "category": "intl",
+      "names": [
+        "Zambia"
+      ]
+    },
+    {
+      "file": "194_cpl_antigua-and-barbuda-falcons.webp",
+      "category": "cpl",
+      "names": [
+        "Antigua & Barbuda Falcons",
+        "Antigua and Barbuda Falcons"
+      ]
+    },
+    {
+      "file": "195_cpl_barbados-royals.webp",
+      "category": "cpl",
+      "names": [
+        "Barbados Royals"
+      ]
+    },
+    {
+      "file": "196_cpl_guyana-amazon-warriors.webp",
+      "category": "cpl",
+      "names": [
+        "Guyana Amazon Warriors"
+      ]
+    },
+    {
+      "file": "197_cpl_saint-lucia-kings.webp",
+      "category": "cpl",
+      "names": [
+        "Saint Lucia Kings",
+        "St Lucia Kings",
+        "St. Lucia Kings"
+      ]
+    },
+    {
+      "file": "198_cpl_st-kitts-and-nevis-patriots.webp",
+      "category": "cpl",
+      "names": [
+        "St Kitts & Nevis Patriots",
+        "St Kitts and Nevis Patriots"
+      ]
+    },
+    {
+      "file": "199_cpl_trinbago-knight-riders.webp",
+      "category": "cpl",
+      "names": [
+        "Trinbago Knight Riders"
+      ]
+    },
+    {
+      "file": "200_mlc_los-angeles-knight-riders.webp",
+      "category": "mlc",
+      "names": [
+        "Los Angeles Knight Riders",
+        "LA Knight Riders",
+        "LAKR"
+      ]
+    },
+    {
+      "file": "cpl-barbados-tridents.webp",
+      "category": "cpl",
+      "names": [
+        "Barbados Tridents"
+      ]
+    },
+    {
+      "file": "cpl-jamaica-kingsmen.webp",
+      "category": "cpl",
+      "names": [
+        "Jamaica Kingsmen"
+      ]
     }
   ]
 }
