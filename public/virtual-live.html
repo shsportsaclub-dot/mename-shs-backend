@@ -294,7 +294,9 @@ const P={
   hat:['{w} is on a hat-trick! The fielders are closing in.'],pship:['The partnership is now worth {n}, a really important stand.'],
   free:['Free hit coming up, the batter cannot be out except run out.'],newbat:['New batter {a} walks out to the middle.','{a} comes in, a big job ahead.'],
   inn:['That is the end of the innings. {t} finish on {s}. The target is {n}.'],toss:['{t} won the toss and chose to {c} first.'],bat:['bat'],bowl:['bowl'],
-  pom:['Player of the match: {a}.'],close:['It is getting tight now, the crowd is on edge!']},
+  pom:['Player of the match: {a}.'],close:['It is getting tight now, the crowd is on edge!'],
+  recBat:['{a} comes in with {r} runs in {m} {f} matches, averaging {v} at a strike rate of {s}.','A quick look at the record: {a} has {r} {f} runs, average {v}, strike rate {s}.'],
+  recBowl:['{w} has {k} wickets in {m} {f} matches, economy {e}.','{w} into the attack: {k} {f} wickets so far, going at {e} an over.']},
  te:{
   welcome:['స్కోరింగ్ హీరోస్ లైవ్‌కి స్వాగతం.'],
   bowled:['బౌల్డ్! {w} బంతి డిఫెన్స్‌ను ఛేదించింది, {o} వెనుదిరగాల్సిందే.','వికెట్లు ఎగిరిపోయాయి! {w} బౌలింగ్‌లో {o} బౌల్డ్.','బ్యాట్, ప్యాడ్ మధ్య నుంచి దూసుకెళ్లింది! {o} బౌల్డ్.'],
@@ -322,7 +324,9 @@ const P={
   hat:['{w} హ్యాట్రిక్ ముంగిట ఉన్నాడు! ఫీల్డర్లు దగ్గరకు వచ్చారు.'],pship:['ఈ భాగస్వామ్యం ఇప్పుడు {n} పరుగులు, చాలా కీలకమైన జోడీ.'],
   free:['తర్వాతి బంతి ఫ్రీ హిట్, రనౌట్ తప్ప బ్యాటర్ అవుట్ కాడు.'],newbat:['కొత్త బ్యాటర్ {a} క్రీజులోకి వస్తున్నాడు.','{a} బరిలోకి దిగాడు, పెద్ద బాధ్యత ఉంది.'],
   inn:['ఇన్నింగ్స్ ముగిసింది. {t} స్కోరు {s}. లక్ష్యం {n}.'],toss:['{t} టాస్ గెలిచి ముందుగా {c} ఎంచుకుంది.'],bat:['బ్యాటింగ్'],bowl:['బౌలింగ్'],
-  pom:['ప్లేయర్ ఆఫ్ ది మ్యాచ్: {a}.'],close:['మ్యాచ్ ఉత్కంఠగా మారింది, ప్రేక్షకులు ఊపిరి బిగబట్టారు!']},
+  pom:['ప్లేయర్ ఆఫ్ ది మ్యాచ్: {a}.'],close:['మ్యాచ్ ఉత్కంఠగా మారింది, ప్రేక్షకులు ఊపిరి బిగబట్టారు!'],
+  recBat:['{a} {f}లో {m} మ్యాచ్‌ల్లో {r} పరుగులు చేశాడు, సగటు {v}, స్ట్రైక్ రేట్ {s}.','రికార్డు చూస్తే: {a} {f}లో {r} పరుగులు, సగటు {v}, స్ట్రైక్ రేట్ {s}.'],
+  recBowl:['{w} {f}లో {m} మ్యాచ్‌ల్లో {k} వికెట్లు తీశాడు, ఎకానమీ {e}.','{w} బౌలింగ్‌కి వచ్చాడు: {f}లో {k} వికెట్లు, ఓవర్‌కి {e} పరుగులు.']},
  hi:{
   welcome:['स्कोरिंग हीरोज़ लाइव में आपका स्वागत है।'],
   bowled:['बोल्ड! {w} ने डिफेंस तोड़ दिया, {o} को जाना होगा।','गिल्लियां बिखर गईं! {w} की गेंद पर {o} बोल्ड।','बल्ले और पैड के बीच से! {o} बोल्ड।'],
@@ -350,7 +354,9 @@ const P={
   hat:['{w} हैट्रिक पर हैं! फील्डर पास आ गए हैं।'],pship:['यह साझेदारी अब {n} रन की हो गई है, बेहद अहम।'],
   free:['अगली गेंद फ्री हिट, रन आउट के अलावा बल्लेबाज़ आउट नहीं होगा।'],newbat:['नए बल्लेबाज़ {a} मैदान में उतरे।','{a} क्रीज़ पर आए, बड़ी ज़िम्मेदारी है।'],
   inn:['पारी समाप्त। {t} का स्कोर {s}। लक्ष्य {n}।'],toss:['{t} ने टॉस जीतकर पहले {c} चुनी।'],bat:['बल्लेबाज़ी'],bowl:['गेंदबाज़ी'],
-  pom:['प्लेयर ऑफ़ द मैच: {a}।'],close:['मुकाबला रोमांचक हो गया है, दर्शकों की सांसें थमी हैं!']}};
+  pom:['प्लेयर ऑफ़ द मैच: {a}।'],close:['मुकाबला रोमांचक हो गया है, दर्शकों की सांसें थमी हैं!'],
+  recBat:['{a} ने {f} में {m} मैचों में {r} रन बनाए हैं, औसत {v}, स्ट्राइक रेट {s}।','रिकॉर्ड पर नज़र: {a} के {f} में {r} रन, औसत {v}, स्ट्राइक रेट {s}।'],
+  recBowl:['{w} ने {f} में {m} मैचों में {k} विकेट लिए हैं, इकॉनमी {e}।','{w} गेंदबाज़ी पर: {f} में {k} विकेट, {e} रन प्रति ओवर।']}};
 const RECENT={};
 const T=(key,v,k)=>{const L=P[LANG][key]||P.en[key],R=RECENT[key]=RECENT[key]||[];let i=seed(k||key+Math.random())%L.length;for(let n=0;n<L.length&&R.includes(i);n++)i=(i+1)%L.length;R.push(i);while(R.length>Math.max(0,L.length-1))R.shift();
   return L[i].replace(/\{(\w)\}/g,(x,c)=>v&&v[c]!=null?v[c]:'')};
@@ -374,7 +380,7 @@ async function tick(){
     if(m)S.m=m;if(sc&&sc.ok&&sc.data)S.sc=normSc(sc.data);
     const raw=bb&&bb.ok&&bb.data?(Array.isArray(bb.data.bbb)?bb.data.bbb:Array.isArray(bb.data)?bb.data:null):null,balls=raw?normBalls(raw):null;
     if(balls)ingest(balls);
-    scoreEvents();meters();tossCard();
+    scoreEvents();meters();tossCard();recordsAgent();
     if(S.m&&S.m.ended){if(!S.ended){S.ended=true;S.switchAt=Date.now()+DELAY+90000;S.queue.push({t:Date.now()+DELAY,result:true})}}
     paint();
   }catch(e){/* network blip: keep what is on screen */}
@@ -464,15 +470,16 @@ function tiger(k){const t=TIG[k];if(!t)return;const el=$('tiger');el.className='
 function flash(cls,text){const b=$('box');b.className='';void b.offsetWidth;$('fx').textContent=text;b.className='ev '+cls;clearTimeout(b._t);b._t=setTimeout(()=>{b.className='';paint()},2600)}
 let capT=0;function caption(t){const c=$('cap');c.textContent=t;c.classList.add('on');clearTimeout(capT);capT=setTimeout(()=>c.classList.remove('on'),6500)}
 function ballScore(b){const m=/(\d{1,3})\s*[\/-]\s*(\d{1,2})/.exec(String(b&&b.score||''));return m?m[1]+'/'+m[2]:''}
-function play(b,quiet){if(!b)return;const line=lineFor(b),bs=ballScore(b);caption(line);if(bs){S.shown=bs;S.shownInn=+b.inning||0}if(quiet){paint();return}
+function play(b,quiet){if(!b)return;const own=lineFor(b),bs=ballScore(b);if(bs){S.shown=bs;S.shownInn=+b.inning||0}if(quiet){caption(own);paint();return}
+  const big=b.wicket||b.six||b.four;tvLine(b).then(t=>{const line=t||own;caption(line);say(line,big)});
   if(b.wicket){flash('wkt','OUT');roar('wkt');tiger('wkt');holdBoard(wicketCard(b))}
   else if(b.six){flash('six','SIX');roar('six');tiger('six')}
   else if(b.four){flash('four','FOUR');roar('four');tiger('four')}
   else if(b.wide)tiger('wide');else if(b.noball)tiger('noball');
   else if(+b.runs>=2&&AC)roar('run');
   if(b.six)fxSix();else if(b.four)fxFour();else if(b.wicket)fxWicket();
-  say(line,b.wicket||b.six||b.four);
   milestone(b);context(b);
+  if(legal(b)){const k=b.inning+'|'+first(b.bowler);if(!C.bowlSeen.has(k)){C.bowlSeen.add(k);const l=recLine(b.bowler,'bowl');if(l)setTimeout(say,6200,l,0,1)}}
   if(+b.ball===6&&!b.wide&&!b.noball)setTimeout(overDone,3200,b)}
 function holdBoard(h,ms){if(!h)return;S.holdUntil=Date.now()+(ms||9000);showBoard(h,'evt')}
 function wicketCard(b){const I=inn(),who=b.out||b.batsman,r=I&&I.batting.find(x=>first(x.batsman.name)===first(who)),sc=ballScore(b)||(I?`${I.totals.r}/${I.totals.w}`:'');
@@ -483,8 +490,43 @@ function milestone(b){const I=inn();if(!I)return;
   for(const x of I.batting){for(const n of [50,100,150,200]){const k=I.inning+x.batsman.name+n;if(x.r>=n&&x.r-(+b.runs||0)<n&&!said.has(k)){said.add(k);setTimeout(()=>{flash('ms',n===50?'FIFTY':n+'!');roar('six');tiger('six');fxGold();say(T(n===50?'fifty':'hundred',{a:first(x.batsman.name)}),1);holdBoard(`<div class="card"><div class="ch" style="background:linear-gradient(90deg,#a16207,#facc15);color:#1b1300">Milestone<small>${n}</small></div><div class="cb"><div class="msg">${esc(x.batsman.name)} ${x.r} (${x.b})<small>${x['4s']} fours · ${x['6s']} sixes · SR ${(+x.sr||0).toFixed(1)}</small></div></div></div>`)},3000)}}}
   for(const n of [50,100,150,200,250,300]){const k=I.inning+'T'+n;if(I.totals.r>=n&&I.totals.r-(+b.runs||0)<n&&!said.has(k)){said.add(k);setTimeout(()=>say(T('team',{n,t:String(I.inning).replace(/ Inning.*/,'')})),5000)}}}
 
+/* ---------- records agent: career numbers of the batters at the crease and the bowler, fetched as they appear ---------- */
+const REC={},RECQ=new Set();
+const fmtKey=()=>{const t=String(S.m&&S.m.type||'').toLowerCase();return t.startsWith('t20')||t.startsWith('t10')?'t20':t==='odi'?'odi':t==='test'?'test':''};
+function normRec(d){const f=fmtKey();if(!d||!f)return null;const rows=Array.isArray(d.stats)?d.stats:[],G={};
+  for(const x of rows){const fn=String(x.fn||'').trim().toLowerCase(),mt=String(x.matchtype||'').trim().toLowerCase(),key=fn+'|'+mt;G[key]=G[key]||{fn,mt};
+    if(x.stat!=null)G[key][String(x.stat).trim().toLowerCase()]=String(x.value||'').trim();else Object.assign(G[key],x)}
+  const want=f==='t20'?['t20i','t20']:f==='odi'?['odi','list a']:['test','first-class'],lab=f==='t20'?'T20':f==='odi'?'ODI':'Test';
+  const get=fn=>{for(const w of want){const g=Object.values(G).find(v=>v.fn===fn&&v.mt===w);if(g)return {...g,lab:w==='t20i'?'T20I':w==='odi'?'ODI':w==='test'?'Test':lab}}return null};
+  const n=v=>{const x=parseFloat(String(v==null?'':v).replace(/,/g,''));return isFinite(x)?x:null};
+  const b=get('batting'),w=get('bowling'),o={};
+  if(b){const m=n(b.m??b.matches),r=n(b.runs),av=n(b.avg),sr=n(b.sr);if(m&&r!=null)o.bat={m,r,avg:av,sr,hs:b.hs||'',f:b.lab,h100:n(b['100s']??b.hundreds),h50:n(b['50s']??b.fifties)}}
+  if(w){const m=n(w.m??w.matches),k=n(w.wkts??w.wickets),e=n(w.econ??w.eco);if(m&&k!=null)o.bowl={m,k,econ:e,avg:n(w.avg),best:w.bbi||w.best||'',f:w.lab}}
+  return o.bat||o.bowl?o:null}
+async function recordsAgent(){const I=inn();if(!I)return;const lb=S.balls[S.balls.length-1];
+  const want=[...I.batting.filter(b=>String(b['dismissal-text']).toLowerCase()==='not out').slice(-2).map(b=>b.batsman),...(lb?I.bowling.filter(x=>first(x.bowler.name)===first(lb.bowler)).map(x=>x.bowler):[])];
+  for(const p of want.slice(0,3)){if(!p||!p.id||RECQ.has(p.name))continue;RECQ.add(p.name);
+    try{const j=await J('/api/cric?ep=players_info&id='+encodeURIComponent(p.id));const r=j&&j.ok?normRec(j.data):null;if(r)REC[p.name]=r}catch(e){}}}
+const recOf=name=>{const k=Object.keys(REC).find(n=>first(n)===first(name)&&n.toLowerCase().includes(String(name||'').toLowerCase().split(' ')[0]))||Object.keys(REC).find(n=>first(n)===first(name));return k?REC[k]:null};
+const recLine=(name,kind)=>{const r=recOf(name);if(!r)return '';if(kind==='bat'&&r.bat)return T('recBat',{a:first(name),r:r.bat.r.toLocaleString('en-IN'),m:r.bat.m,f:r.bat.f,v:r.bat.avg!=null?r.bat.avg.toFixed(1):'-',s:r.bat.sr!=null?r.bat.sr.toFixed(1):'-'});
+  if(kind==='bowl'&&r.bowl)return T('recBowl',{w:first(name),k:r.bowl.k,m:r.bowl.m,f:r.bowl.f,e:r.bowl.econ!=null?r.bowl.econ.toFixed(2):'-'});return ''};
+const recShort=name=>{const r=recOf(name);if(!r)return '';const x=r.bat;return x?`${x.f}: ${x.r.toLocaleString('en-IN')} runs · avg ${x.avg!=null?x.avg.toFixed(1):'-'} · SR ${x.sr!=null?x.sr.toFixed(1):'-'}${x.h100?` · ${x.h100} hundred${x.h100===1?'':'s'}`:''}`:r.bowl?`${r.bowl.f}: ${r.bowl.k} wickets · econ ${r.bowl.econ!=null?r.bowl.econ.toFixed(2):'-'}`:''};
+
+/* ---------- TV-style commentator: writes each call from the ball, the situation and the records (shared server cache); own lines when it is off ---------- */
+function facts(b){const I=inn(),q=quota(),S1=S.sc&&S.sc.scorecard,lg=legal(b);const bt=I&&I.batting.find(x=>first(x.batsman.name)===first(b.batsman)),bw=I&&I.bowling.find(x=>first(x.bowler.name)===first(b.bowler));
+  const o=+b.over+1,ph=!q?'':o<=(q===20?6:q===50?10:0)?'powerplay':o>(q===20?15:q===50?40:99)?'death overs':'middle overs';
+  const f={event:b.wicket?'wicket':b.six?'six':b.four?'four':b.wide?'wide':b.noball?'no ball':+b.runs?'runs':'dot ball',runs:+b.runs||0,batter:b.batsman,bowler:b.bowler,out:b.wicket?(b.out||b.batsman):'',how:b.kind||'',
+    batterScore:bt?`${bt.r} (${bt.b})`:'',bowlerFigures:bw?`${bw.w}-${bw.r} (${bw.o})`:'',team:I?String(I.inning).replace(/ Inning.*/,''):'',score:ballScore(b)||(I?I.totals.r+'/'+I.totals.w:''),overs:b.over+'.'+b.ball,format:fmtKey(),
+    dotsInRow:lg&&!b.wicket&&!(+b.runs)?C.dots+1:0,boundariesInRow:b.four||b.six?C.bnd+1:0,phase:ph,series:S.m&&S.m.series||'',venue:S.m&&S.m.venue||'',crr:I?String(I.totals.rr):'',rec:{}};
+  if(S1&&S1.length>=2&&q&&I){const tgt=S1[0].totals.r+1,left=q*6-ovB(I.totals.o);Object.assign(f,{target:tgt,need:tgt-I.totals.r,ballsLeft:left,rrr:left>0?((tgt-I.totals.r)*6/left).toFixed(2):''})}
+  const rb=recOf(b.batsman),rw=recOf(b.bowler);if(rb&&rb.bat)f.rec.batter={format:rb.bat.f,matches:rb.bat.m,runs:rb.bat.r,avg:rb.bat.avg,sr:rb.bat.sr,hundreds:rb.bat.h100,fifties:rb.bat.h50};if(rw&&rw.bowl)f.rec.bowler={format:rw.bowl.f,matches:rw.bowl.m,wickets:rw.bowl.k,econ:rw.bowl.econ};
+  return f}
+async function tvLine(b){if(Q.get('ai')==='0'||S.aiOff>Date.now())return '';const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),3500);
+  try{const r=await fetch('/api/vl-commentary',{method:'POST',signal:ac.signal,headers:{'content-type':'application/json'},body:JSON.stringify({id:S.id,ball:String(b.id||`${b.inning}-${b.over}-${b.ball}-${b.runs}-${b.wicket?1:0}`),lang:LANG,facts:facts(b)})});
+    const j=await r.json();if(j&&j.ok&&j.text)return j.text;if(j&&(j.reason==='off'||j.reason==='daily-cap'))S.aiOff=Date.now()+10*60e3;return ''}catch(e){return ''}finally{clearTimeout(tm)}}
+
 /* ---------- the match situation, spoken by the second (expert) voice ---------- */
-const C={dots:0,bnd:0,inn:0,near:new Set(),ps:new Set(),bats:null,innN:0};
+const C={dots:0,bnd:0,inn:0,near:new Set(),ps:new Set(),bats:null,innN:0,bowlSeen:new Set()};
 const legal=b=>!b.wide&&!b.noball;
 function context(b){const I=inn();if(+b.inning!==C.inn){C.inn=+b.inning;C.dots=0;C.bnd=0}
   const v={a:first(b.batsman),w:first(b.bowler)};
@@ -512,7 +554,7 @@ function scoreEvents(){const sc=S.sc&&S.sc.scorecard;if(!sc||!sc.length)return;c
     S.queue.push({t:Date.now()+DELAY,fn:()=>{holdBoard(innCard(P1,tgt),14000);fxGold();roar('six');say(T('inn',{t:tn,s:P1.totals.r+'/'+P1.totals.w,n:tgt}),1,1)}});C.bats=null}
   C.innN=sc.length;
   if(C.bats){const fresh=names.filter(n=>!C.bats.includes(n));for(const n of fresh){const x=I.batting.find(y=>y.batsman.name===n);
-    S.queue.push({t:Date.now()+DELAY+4500,fn:()=>{holdBoard(`<div class="card"><div class="ch">New batter<small>${esc(String(I.inning).replace(/ Inning.*/,''))}</small></div><div class="intro"><img src="${esc(x.batsman.img||'/sh-icon.png')}" alt="" onerror="this.src='/sh-icon.png'"><div><b>${esc(n)}</b><span>walks in at ${I.totals.r}/${I.totals.w} (${I.totals.o} ov)</span></div></div></div>`);say(T('newbat',{a:first(n)}),0,1)}})}}
+    S.queue.push({t:Date.now()+DELAY+4500,fn:()=>{holdBoard(`<div class="card"><div class="ch">New batter<small>${esc(String(I.inning).replace(/ Inning.*/,''))}</small></div><div class="intro"><img src="${esc(x.batsman.img||'/sh-icon.png')}" alt="" onerror="this.src='/sh-icon.png'"><div><b>${esc(n)}</b><span>walks in at ${I.totals.r}/${I.totals.w} (${I.totals.o} ov)</span>${recShort(n)?`<span style="display:block;margin-top:6px;color:#ffd23f">${esc(recShort(n))}</span>`:''}</div></div></div>`);say(T('newbat',{a:first(n)}),0,1);const rl=recLine(n,'bat');if(rl)setTimeout(say,2500,rl,0,1)}})}}
   C.bats=names}
 function innCard(P1,tgt){const top=P1.batting.slice().sort((a,b)=>b.r-a.r).slice(0,3),bw=P1.bowling.slice().sort((a,b)=>b.w-a.w||a.r-b.r).slice(0,3);
   return `<div class="card"><div class="ch">Innings break<small>${esc(String(P1.inning).replace(/ Inning.*/,''))} ${P1.totals.r}/${P1.totals.w} (${P1.totals.o})</small></div><div class="cb"><div class="two"><div><h5>Top batters</h5>${top.map(x=>`<div class="kv"><span>${esc(x.batsman.name)}</span><b>${x.r} (${x.b})</b></div>`).join('')}</div><div><h5>Top bowlers</h5>${bw.map(x=>`<div class="kv"><span>${esc(x.bowler.name)}</span><b>${x.w}-${x.r}</b></div>`).join('')}</div></div><div class="msg" style="padding:12px 0 0">Target ${tgt}</div></div></div>`}
@@ -543,7 +585,7 @@ async function playResult(){const m=S.m;if(!m)return;roar('six');if(AC)horn(AC.c
 if(Q.get('auto')==='1')audioStart();
 tick();setInterval(tick,8000);
 setTimeout(rotate,2500);
-window.__vl=S;window.__vlfx={fxSix,fxFour,fxWicket,fxGold,fxSweep};   // test hooks
+window.__vl=S;window.__vlrec=REC;window.__vlfx={fxSix,fxFour,fxWicket,fxGold,fxSweep};   // test hooks
 })();
 </script>
 </body></html>

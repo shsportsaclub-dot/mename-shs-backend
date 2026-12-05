@@ -745,6 +745,10 @@ routes['GET /api/scoreboard-market'] = async (req, body) => {
   const display = oddsOrWinningProbability({ odds: entry.odds, probabilities: entry.probabilities });
   return [200, { ok: true, sport, id, display: display?.mode === 'unavailable' ? null : display }];
 };
+routes['POST /api/vl-commentary'] = async (req, body, ip) => {   // TV-style commentary line for the virtual broadcast, written from the ball's facts (cached per match + ball + language)
+  if (limited('vlc:' + ip, 1500, 36e5)) return [429, { ok: false, error: 'Too many requests' }];
+  return (await import('./broadcast-commentary.mjs')).line(body || {});
+};
 routes['GET /api/yorker/score'] = async (req, body) => (await import('./yorker-score.mjs')).yorker('score', body.id);
 routes['GET /api/yorker/commentary'] = async (req, body) => (await import('./yorker-score.mjs')).yorker('commentary', body.id);
 routes['GET /api/cric'] = async (req, body, ip) => {

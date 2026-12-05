@@ -16,6 +16,11 @@ Built only from what the data provider sends. Nothing is invented: no shot direc
 | Freelance AI YouTube streams | Ball-by-ball text to speech with a static scoreboard; YouTube demonetises templated, repeating AI streams | Context-aware lines (pressure, streaks, chase maths, milestones, hat-trick, free hit, powerplay, death overs); no line repeats until every variant has been used |
 | Virtual Eye / Hawk-Eye / CricViz (TV) | Ball tracking, wagon wheels, fireworks, win predictor | Fireworks, ball flight, stump-shatter and light effects drawn live; win % only from betting markets (percentage only, hidden when there is no market) |
 
+## Commentary agents
+
+- Records agent (page): fetches the career figures of the two batters at the crease and the bowler as soon as they appear (`/api/cric?ep=players_info`, cached a day on the server). New batter card shows the format record; the expert voice reads it for each new batter and each new bowler.
+- TV commentator (server, `broadcast-commentary.mjs`, `POST /api/vl-commentary`): Gemini writes each call from the ball, the match situation and those records only, in English, Telugu or Hindi. One call per ball per language, shared by every viewer and stream. Uses GOOGLE_API_KEY (or GEMINI_API_KEY); model COMMENTARY_MODEL (default gemini-2.5-flash-lite); daily cap COMMENTARY_AI_DAILY (default 4000 calls); COMMENTARY_AI=0 turns it off. When off, capped or slow (3.5 s) the page uses its own lines.
+
 ## Screens in order
 
 | # | Moment | Screen / effect | Status |
