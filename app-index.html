@@ -17019,7 +17019,7 @@ if(window.shTk){
  const sc0=streamCard;
  streamCard=function(key,live){
   const h=sc0.apply(this,arguments),k=String(key),id=k.slice(1);
-  if(k[0]!=='w'||!/^yk[a-z0-9]{3,40}$/i.test(id)||!live||h.indexOf('class="swin')>=0)return h;
+  if(k[0]!=='w'||!/^[a-z0-9_-]{3,64}$/i.test(id)||!live||h.indexOf('class="swin')>=0)return h;
   const b=(typeof apiBase==='function'&&apiBase())||'',vlg=String((S.prefs&&S.prefs.lang)||'en').toLowerCase().split('-')[0],src=b+'/virtual-live?id='+encodeURIComponent(id)+'&lang='+(['te','hi'].includes(vlg)?vlg:'en'),adm=S.user&&S.user.role==='admin';
   const rest=h.replace(/<div class="mu sm" style="margin:8px 0">Live video is not connected[^<]*<\/div>/,'');
   return `<div class="card sh-vlive" style="margin:10px 0"><div class="row" style="justify-content:space-between"><b>Watch live</b><span class="pill live pulse">LIVE</span></div>

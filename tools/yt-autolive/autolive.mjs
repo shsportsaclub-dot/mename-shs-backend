@@ -47,7 +47,7 @@ async function liveNow() {
   try {
     const r = await fetch(APP + '/api/live', { signal: AbortSignal.timeout(30000) });   // the first call may wake a sleeping free server
     const d = await r.json();
-    return (d.matches || []).filter(m => /^yk/i.test(m.id) && m.started && !m.ended);
+    return (d.matches || []).filter(m => m && m.id && m.started && !m.ended);   // every provider's live cricket match
   } catch (e) { log('live list not reachable:', e.message); return null; }
 }
 

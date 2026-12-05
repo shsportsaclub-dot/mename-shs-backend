@@ -362,22 +362,37 @@ function lineFor(b){const v={a:first(b.batsman),w:first(b.bowler),o:first(b.out|
 /* ================= data ================= */
 const S={id:AUTO?'':Q.get('id'),m:null,sc:null,balls:[],last:null,boot:true,queue:[],board:0,ended:false};
 const J=async u=>{const r=await fetch(u,{cache:'no-store'});return r.json()};
-async function pickMatch(){const d=await J('/api/live');const L=(d&&d.matches||[]).filter(m=>/^yk/i.test(m.id));
-  const live=L.filter(m=>m.started&&!m.ended).sort((a,b)=>(a.prio??999)-(b.prio??999));return live[0]||null}
+const prioOf=m=>{if(m.prio!=null)return m.prio;const nm=(m.teams||[]).map(t=>String(t.name||'')),india=nm.some(n=>/^india( women)?$/i.test(n.trim()))?0:nm.some(n=>/^india\b/i.test(n.trim()))?1:2,t=String(m.type||m.matchType||'').toLowerCase();return india*100+(/t20|t10/.test(t)?0:t==='odi'?1:2)*10};
+async function pickMatch(){const d=await J('/api/live');const L=(d&&d.matches||[]).filter(m=>m&&m.id);
+  const live=L.filter(m=>m.started&&!m.ended).sort((a,b)=>prioOf(a)-prioOf(b));return live[0]||null}
 async function loadList(){const d=await J('/api/live');return (d&&d.matches||[]).find(m=>m.id===S.id)||null}
 async function tick(){
   try{
     if(AUTO&&(!S.id||(S.ended&&Date.now()>(S.switchAt||0)))){const m=await pickMatch();if(m&&m.id!==S.id){Object.assign(S,{id:m.id,m,sc:null,balls:[],last:null,boot:true,ended:false,tossDone:0,closeSaid:0});Object.assign(C,{dots:0,bnd:0,inn:0,bats:null,innN:0});tension(false)}else if(!m){showIdle();return}}
     if(!S.id){showIdle();return}
     const [m,sc,bb]=await Promise.all([loadList().catch(()=>S.m),J('/api/cric?ep=match_scorecard&id='+encodeURIComponent(S.id)).catch(()=>null),J('/api/cric?ep=match_bbb&id='+encodeURIComponent(S.id)).catch(()=>null)]);
-    if(m)S.m=m;if(sc&&sc.ok)S.sc=sc.data;
-    const balls=bb&&bb.ok&&bb.data&&Array.isArray(bb.data.bbb)?bb.data.bbb:null;
+    if(m)S.m=m;if(sc&&sc.ok&&sc.data)S.sc=normSc(sc.data);
+    const raw=bb&&bb.ok&&bb.data?(Array.isArray(bb.data.bbb)?bb.data.bbb:Array.isArray(bb.data)?bb.data:null):null,balls=raw?normBalls(raw):null;
     if(balls)ingest(balls);
     scoreEvents();meters();tossCard();
     if(S.m&&S.m.ended){if(!S.ended){S.ended=true;S.switchAt=Date.now()+DELAY+90000;S.queue.push({t:Date.now()+DELAY,result:true})}}
     paint();
   }catch(e){/* network blip: keep what is on screen */}
 }
+const nm=x=>x&&typeof x==='object'?String(x.name||x.fullName||''):String(x||'');
+const ovToB=o=>{const x=+o||0,w=Math.floor(x);return w*6+Math.round((x-w)*10)};
+function normSc(d){const sc=(d.scorecard||[]).filter(Boolean),rows=d.score||[];
+  const out=sc.map((I,i)=>{const lab=String(I.inning||'');let t=I.totals;
+    if(!t){const r=rows.find(x=>String(x.inning||'').toLowerCase()===lab.toLowerCase())||rows[i]||{};const b=ovToB(r.o);t={r:+r.r||0,w:+r.w||0,o:+r.o||0,rr:b?+(r.r*6/b).toFixed(2):0}}
+    const bat=(I.batting||[]).map(x=>({...x,batsman:typeof x.batsman==='object'&&x.batsman?{...x.batsman,name:nm(x.batsman)}:{name:nm(x.batsman||x.name),img:''},r:+x.r||0,b:+x.b||0,'4s':+x['4s']||0,'6s':+x['6s']||0,sr:+x.sr||0,'dismissal-text':/^(batting|not out)?$/i.test(String(x['dismissal-text']||'').trim())?'not out':x['dismissal-text']}));
+    const bow=(I.bowling||[]).map(x=>({...x,bowler:typeof x.bowler==='object'&&x.bowler?{...x.bowler,name:nm(x.bowler)}:{name:nm(x.bowler||x.name),img:''},o:+x.o||0,m:+x.m||0,r:+x.r||0,w:+x.w||0,eco:+x.eco||0}));
+    return {...I,inning:lab,totals:t,batting:bat,bowling:bow,partnerships:I.partnerships||[]}});
+  return {...d,scorecard:out}}
+const innIdx={};
+function normBalls(L){return L.filter(b=>b&&b.over!=null).map(b=>{let inn=b.inning;if(typeof inn!=='number'){const k=String(inn||'1');if(/^\d+$/.test(k))inn=+k;else{if(!(k in innIdx))innIdx[k]=Object.keys(innIdx).length+1;inn=innIdx[k]}}
+  const runs=+(b.runs??b.total_runs)||0,br=b.bruns!=null?+b.bruns:runs,ext=b.wide||b.noball||b.xtype||(b.extras&&+b.extras>0);
+  return {...b,inning:inn,over:+b.over,ball:+b.ball,runs,batsman:nm(b.batsman),bowler:nm(b.bowler),out:nm(b.out||(b.dismissal&&b.dismissal.batter)||''),kind:b.kind||(b.dismissal&&(b.dismissal.kind||b.dismissal.how))||'',
+    four:b.four!=null?!!b.four:(br===4&&!b.wide),six:b.six!=null?!!b.six:(br===6&&!b.wide),wicket:!!(b.wicket||b.dismissal||b.out)}})}
 function ingest(balls){
   const key=b=>b.id||`${b.inning}-${b.over}-${b.ball}-${b.runs}`;
   if(S.boot){S.balls=balls;S.last=balls.length?key(balls[balls.length-1]):null;S.boot=false;if(balls.length)S.queue.push({t:Date.now()+DELAY,quiet:true,b:balls[balls.length-1]});return}
