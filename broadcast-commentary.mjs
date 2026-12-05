@@ -7,7 +7,7 @@ const cache = new Map(), inflight = new Map();
 let day = '', used = 0;
 const LANG = { en: 'English', te: 'Telugu (Telugu script)', hi: 'Hindi (Devanagari script)' };
 const clip = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f<>{}`]/g, ' ').slice(0, n);
-const num = v => (Number.isFinite(+v) ? +v : null);
+const num = v => (v == null || v === "" ? null : Number.isFinite(+v) ? +v : null);
 
 // only short, known fields reach the model: names, numbers and a few fixed words
 export function cleanFacts(b) {
@@ -18,13 +18,29 @@ export function cleanFacts(b) {
     batterScore: clip(f.batterScore, 20), bowlerFigures: clip(f.bowlerFigures, 24), team: clip(f.team, 40), score: clip(f.score, 20), overs: clip(f.overs, 10),
     format: clip(f.format, 10), target: num(f.target), need: num(f.need), ballsLeft: num(f.ballsLeft), rrr: clip(f.rrr, 8), crr: clip(f.crr, 8),
     dotsInRow: num(f.dotsInRow), boundariesInRow: num(f.boundariesInRow), partnership: clip(f.partnership, 30), phase: clip(f.phase, 20),
+    thisOver: clip(f.thisOver, 40), lastFiveOvers: num(f.lastFiveOvers), projected: num(f.projected), wicketsLeft: num(f.wicketsLeft), otherBatter: clip(f.otherBatter, 60), nearMilestone: clip(f.nearMilestone, 40), result: clip(f.result, 120),
     batterRecord: rec(r.batter), bowlerRecord: rec(r.bowler), series: clip(f.series, 60), venue: clip(f.venue, 60)
   };
 }
 
-export function prompt(lang, facts) {
+const STYLE = {
+  en: 'Sound like a seasoned, eloquent TV commentator on a big Indian broadcast: vivid imagery, warm storytelling, crisp phrasing, quick on the big moments.',
+  te: 'Sound like a popular Telugu TV cricket commentator: natural spoken Telugu, energetic, with common cricket words as Telugu viewers say them (ఫోర్, సిక్స్, వికెట్, బౌండరీ, రన్ రేట్, పార్ట్‌నర్‌షిప్). Rhythmic, emotional phrases that lift on fours, sixes and wickets. Numbers in digits. Never a word-for-word translation of English.',
+  hi: 'Sound like a popular Hindi TV cricket commentator: natural spoken Hindi, energetic, with common cricket words as Hindi viewers say them (चौका, छक्का, विकेट, रन रेट, साझेदारी). Add flair: a witty desi one-liner or a rhyming flourish now and then, plus sharp analysis. Numbers in digits. Never a word-for-word translation of English.'
+};
+export function prompt(lang, facts, role) {
+  if (role === 'expert') return [
+    `You are the expert co-commentator (a former international cricketer) on a live TV broadcast. Speak in ${LANG[lang] || 'English'}.`,
+    STYLE[lang] || STYLE.en,
+    'Between deliveries, give ONE sharp insight about the match situation: 1 or 2 sentences, at most 32 words.',
+    'Pick the most interesting angle from the facts: the chase equation, the run rate, the partnership, a batter close to a milestone, the bowler\'s spell, the phase of the innings, or a career record. Do not just read the score out.',
+    'Use ONLY the facts given. Never invent shots, injuries, weather, history or numbers that are not in the facts. Do not describe a ball.',
+    'Plain text only: no quotes, no emoji, no hashtags, no markdown, no speaker labels. Keep player names in English letters.',
+    'Facts: ' + JSON.stringify(facts)
+  ].join('\n');
   return [
     `You are the lead TV cricket commentator on a live broadcast. Commentate in ${LANG[lang] || 'English'}.`,
+    STYLE[lang] || STYLE.en,
     'Write ONE short commentary call for the ball below: 1 or 2 sentences, at most 28 words, the way a top TV commentator speaks live.',
     'Use ONLY the facts given. Never invent shots, field positions, speeds, distances, history or numbers that are not in the facts.',
     'When a career record is given and fits the moment, you may weave one figure in naturally; do not list several numbers.',
@@ -40,7 +56,7 @@ export async function line(body, fetchImpl = fetch, env = process.env) {
   const lang = ['en', 'te', 'hi'].includes(body.lang) ? body.lang : 'en';
   const id = clip(body.id, 64), ball = clip(body.ball, 40);
   if (!id || !ball) return [400, { ok: false, error: 'id and ball are required' }];
-  const k = id + '|' + ball + '|' + lang, hit = cache.get(k);
+  const role = body.role === 'expert' ? 'expert' : 'lead', k = id + '|' + ball + '|' + lang + '|' + role, hit = cache.get(k);
   if (hit) return [200, { ok: true, text: hit, cached: true }];
   if (inflight.has(k)) return inflight.get(k);
   const today = new Date().toISOString().slice(0, 10);
@@ -53,12 +69,12 @@ export async function line(body, fetchImpl = fetch, env = process.env) {
       const model = env.COMMENTARY_MODEL || 'gemini-2.5-flash-lite';
       const r = await fetchImpl((env.GOOGLE_API_BASE || 'https://generativelanguage.googleapis.com') + '/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
         method: 'POST', signal: AbortSignal.timeout(6000), headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt(lang, cleanFacts(body.facts)) }] }], generationConfig: { temperature: 0.9, maxOutputTokens: 120, thinkingConfig: { thinkingBudget: 0 } } })
+        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt(lang, cleanFacts(body.facts), role) }] }], generationConfig: { temperature: 0.9, maxOutputTokens: role === 'expert' ? 160 : 120, thinkingConfig: { thinkingBudget: 0 } } })
       });
       const j = await r.json().catch(() => ({}));
       let t = (j.candidates?.[0]?.content?.parts || []).map(x => x.text || '').join(' ').replace(/[*_#`"“”]/g, '').replace(/\s+/g, ' ').trim();
       if (!r.ok || !t) return [200, { ok: false, reason: 'model', status: r.status }];
-      if (t.length > 260) t = t.slice(0, 260).replace(/\s+\S*$/, '') + '.';
+      if (t.length > 300) t = t.slice(0, 300).replace(/\s+\S*$/, '') + '.';
       cache.set(k, t); if (cache.size > 6000) cache.delete(cache.keys().next().value);
       return [200, { ok: true, text: t }];
     } catch (e) { return [200, { ok: false, reason: 'unreachable' }]; }
@@ -67,3 +83,43 @@ export async function line(body, fetchImpl = fetch, env = process.env) {
   return p;
 }
 export const usage = () => ({ day, used });
+
+// ---- commentator voices: Gemini text-to-speech, one natural voice per role and language, cached so every viewer and streamer shares one call ----
+// Original voices with a broadcast style per language (no imitation of any real commentator). TTS_MODEL / VL_TTS=0 / TTS_DAILY control it.
+const VOICE = {
+  en: { lead: ['Fenrir', 'Say this like an eloquent, warm English-language TV cricket commentator: articulate, rhythmic, rising with genuine excitement on big moments:'], expert: ['Sadaltager', 'Say this like a calm, insightful former fast bowler on TV: deep, steady, conversational:'] },
+  hi: { lead: ['Fenrir', 'Say this in Hindi like a flamboyant TV cricket commentator: dramatic flair, punchy rhythm, big energy on fours, sixes and wickets:'], expert: ['Algenib', 'Say this in Hindi like a sharp, witty cricket expert on TV: conversational, confident, a little playful:'] },
+  te: { lead: ['Fenrir', 'Say this in Telugu like an energetic Telugu TV cricket commentator: fast, emotional, the voice rising on big moments:'], expert: ['Orus', 'Say this in Telugu like a composed cricket analyst on TV: clear, warm, confident:'] }
+};
+const tcache = new Map(), tflight = new Map(); let tday = '', tused = 0;
+const wav = (pcm, rate) => { const h = Buffer.alloc(44); h.write('RIFF', 0); h.writeUInt32LE(36 + pcm.length, 4); h.write('WAVE', 8); h.write('fmt ', 12); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(rate, 24); h.writeUInt32LE(rate * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(pcm.length, 40); return Buffer.concat([h, pcm]); };
+export async function speech(body, fetchImpl = fetch, env = process.env) {
+  const key = String(env.GOOGLE_API_KEY || env.GEMINI_API_KEY || '').trim();
+  if (!key || env.VL_TTS === '0') return { ok: false, reason: 'off' };
+  const lang = ['en', 'te', 'hi'].includes(body.lang) ? body.lang : 'en', role = body.role === 'expert' ? 'expert' : 'lead';
+  const text = String(body.text || '').replace(/[\u0000-\u001f<>{}`*_#]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 320);
+  if (text.length < 2) return { ok: false, reason: 'empty' };
+  const k = lang + '|' + role + '|' + text; if (tcache.has(k)) return { ok: true, bytes: tcache.get(k) };
+  if (tflight.has(k)) return tflight.get(k);
+  const today = new Date().toISOString().slice(0, 10); if (today !== tday) { tday = today; tused = 0; }
+  if (tused >= Number(env.TTS_DAILY || 3000)) return { ok: false, reason: 'daily-cap' };
+  tused++;
+  const [voice, style] = VOICE[lang][role];
+  const p = (async () => {
+    try {
+      const model = env.TTS_MODEL || 'gemini-2.5-flash-preview-tts';
+      const r = await fetchImpl((env.GOOGLE_API_BASE || 'https://generativelanguage.googleapis.com') + '/v1beta/models/' + encodeURIComponent(model) + ':generateContent', {
+        method: 'POST', signal: AbortSignal.timeout(12000), headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: style + ' ' + text }] }], generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } } })
+      });
+      const j = await r.json().catch(() => ({}));
+      const d = (j.candidates?.[0]?.content?.parts || []).map(x => x.inlineData || x.inline_data).find(Boolean);
+      if (!r.ok || !d || !d.data) return { ok: false, reason: 'model', status: r.status };
+      const raw = Buffer.from(d.data, 'base64'), mt = String(d.mimeType || d.mime_type || ''), rate = +((/rate=(\d+)/.exec(mt) || [])[1]) || 24000;
+      const bytes = /wav|mpeg|mp3|ogg/.test(mt) ? raw : wav(raw, rate);
+      tcache.set(k, bytes); let size = 0; for (const v of tcache.values()) size += v.length; while (size > 160e6 && tcache.size) { const f = tcache.keys().next().value; size -= tcache.get(f).length; tcache.delete(f); }
+      return { ok: true, bytes };
+    } catch (e) { return { ok: false, reason: 'unreachable' }; }
+  })().finally(() => tflight.delete(k));
+  tflight.set(k, p); return p;
+}

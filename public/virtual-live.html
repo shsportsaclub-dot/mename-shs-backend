@@ -418,7 +418,7 @@ function audioStart(){if(started)return;started=true;sndUi();
 }
 const SNDL={en:['Sound on','Sound off'],te:['సౌండ్ ఆన్','సౌండ్ ఆఫ్'],hi:['आवाज़ चालू','आवाज़ बंद']}[LANG];
 function sndUi(){const on=started&&!MUTED;$('tap').className=on?'':'off';$('tapi').textContent=on?'🔊':'🔇';$('tapt').textContent=on?SNDL[0]:SNDL[1]}
-$('tap').addEventListener('click',e=>{e.stopPropagation();if(!started){audioStart();return}MUTED=!MUTED;if(OUT&&AC){MASTER&&MASTER.gain.setTargetAtTime(MUTED?0:.85,AC.currentTime,.05);if(!MUTED&&AC.state==='suspended')AC.resume()}if(MUTED){VQ.length=0;try{speechSynthesis.cancel()}catch(x){}speaking=false}else say(filler(),1);sndUi()});sndUi();if(Q.get('auto')==='1')$('tap').classList.add('gone');
+$('tap').addEventListener('click',e=>{e.stopPropagation();if(!started){audioStart();return}MUTED=!MUTED;if(OUT&&AC){MASTER&&MASTER.gain.setTargetAtTime(MUTED?0:.85,AC.currentTime,.05);if(!MUTED&&AC.state==='suspended')AC.resume()}if(MUTED){VQ.length=0;try{speechSynthesis.cancel()}catch(x){}try{S.ttsSrc&&S.ttsSrc.stop()}catch(x){}speaking=false}else say(filler(),1);sndUi()});sndUi();if(Q.get('auto')==='1')$('tap').classList.add('gone');
 // a roar: a burst of filtered noise that swells and fades; bigger for a six, a gasp-then-roar for a wicket
 function roar(kind){if(!AC)return;const t=AC.currentTime,big=kind==='six'?1:kind==='wkt'?.95:kind==='four'?.8:.55,len=kind==='six'?5:kind==='wkt'?4.5:3.6;
   const s=AC.createBufferSource();s.buffer=noiseBuf(len);const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.setValueAtTime(700,t);f.frequency.linearRampToValueAtTime(1500,t+.6);f.frequency.linearRampToValueAtTime(900,t+len);f.Q.value=.5;
@@ -433,9 +433,17 @@ function drum(t,n){for(let i=0;i<n;i++){const o=AC.createOscillator(),g=AC.creat
 const VQ=[];let speaking=false;   // queue items: {t:text, v:0 lead voice | 1 expert voice}
 function voicesFor(){const L=speechSynthesis.getVoices();if(LANG==='en'){const a=L.filter(v=>/en-IN/i.test(v.lang)),b=L.filter(v=>/en-GB|en-AU/i.test(v.lang)),c=L.filter(v=>/^en/i.test(v.lang));return [...a,...b,...c]}return L.filter(v=>new RegExp('^'+LANG+'([-_]|$)','i').test(v.lang)||new RegExp(LANG==='te'?'telugu':'hindi','i').test(v.name))}
 function pickVoice(who){const L=voicesFor();if(!L.length)return null;if(!who)return L[0];return L.find(v=>v.name!==L[0].name)||L[0]}
-function say(text,prio,who){if(!WANT_VOICE||!started||MUTED||!('speechSynthesis'in window)||!text)return;const it={t:text,v:who?1:0};if(prio)VQ.unshift(it);else VQ.push(it);if(VQ.length>4)VQ.length=4;if(!speaking)nextSay()}
+function say(text,prio,who){if(!WANT_VOICE||!started||MUTED||!text)return;const it={t:text,v:who?1:0};if(prio)VQ.unshift(it);else VQ.push(it);if(VQ.length>4)VQ.length=4;if(!speaking)nextSay()}
+// natural commentator voices from the server (one voice per role and language); the device voice is the fallback
+async function ttsPlay(it){if(!AC||S.ttsOff>Date.now()||Q.get('tts')==='0')return false;
+  try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),9000);const r=await fetch(`/api/vl-tts?lang=${LANG}&role=${it.v?'expert':'lead'}&text=${encodeURIComponent(it.t)}`,{signal:ac.signal});clearTimeout(tm);
+    if(!r.ok||!/audio/.test(r.headers.get('content-type')||'')){const j=await r.json().catch(()=>null);if(j&&/off|daily-cap|model/.test(j.reason||''))S.ttsOff=Date.now()+(j.reason==='model'?3:10)*60e3;return false}
+    const buf=await AC.decodeAudioData(await r.arrayBuffer());if(MUTED)return true;
+    return await new Promise(res=>{const src=AC.createBufferSource(),g=AC.createGain();src.buffer=buf;g.gain.value=1.2;src.connect(g);g.connect(OUT);src.onended=()=>{S.ttsSrc=null;res(true)};S.ttsSrc=src;src.start();S.tts=(S.tts||0)+1})}catch(e){return false}}
 function nextSay(){const it=VQ.shift();if(!it){speaking=false;if(duck&&AC)duck.gain.setTargetAtTime(1,AC.currentTime,.4);return}
-  speaking=true;const u=new SpeechSynthesisUtterance(it.t),v=pickVoice(it.v);if(v)u.voice=v;S.voice=v?v.name+' '+v.lang:'default';S.said=(S.said||0)+1;u.lang=LANG==='te'?'te-IN':LANG==='hi'?'hi-IN':'en-IN';u.rate=(LANG==='en'?1.02:.95)*(it.v?.96:1);u.pitch=it.v?(v&&pickVoice(0)&&v.name===pickVoice(0).name?.82:1):1;u.volume=1;
+  speaking=true;if(duck&&AC)duck.gain.setTargetAtTime(.45,AC.currentTime,.15);
+  ttsPlay(it).then(ok=>{if(ok){lastSpoke=Date.now();setTimeout(nextSay,250);return}if(!('speechSynthesis'in window)){setTimeout(nextSay,0);return}devSay(it)})}
+function devSay(it){const u=new SpeechSynthesisUtterance(it.t),v=pickVoice(it.v);if(v)u.voice=v;S.voice=v?v.name+' '+v.lang:'default';S.said=(S.said||0)+1;u.lang=LANG==='te'?'te-IN':LANG==='hi'?'hi-IN':'en-IN';u.rate=(LANG==='en'?1.02:.95)*(it.v?.96:1);u.pitch=it.v?(v&&pickVoice(0)&&v.name===pickVoice(0).name?.82:1):1;u.volume=1;
   if(duck&&AC)duck.gain.setTargetAtTime(.45,AC.currentTime,.15);
   u.onend=u.onerror=()=>{lastSpoke=Date.now();setTimeout(nextSay,250)};lastSpoke=Date.now();speechSynthesis.speak(u)}
 
@@ -635,7 +643,7 @@ const LOGN=new Map(),nk=x=>String(x||'').toLowerCase().normalize('NFD').replace(
 fetch('/logos/index.json').then(r=>r.json()).then(j=>{for(const l of (j&&j.logos)||[])for(const n of l.names||[])LOGN.set(nk(n),l);paintAll()}).catch(()=>{});
 const logoOf=t=>{const n=nk(t&&t.name);if(n.length<2)return '';const e=LOGN.get(n);if(e)return '/logos/'+e.file;const c=LOGN.get(n.replace(/\s+(?:women|womens|men|mens)$/,''));if(c&&c.category==='bbl')return '/logos/'+c.file;const k=LOGN.get(n.replace(/(?:\s+(?:women|womens|men|mens|under ?19|u ?19|a|xi))+$/,''));return k&&k.category==='intl'?'/logos/'+k.file:''};
 const crest=(t,col)=>{const l=logoOf(t);return l?`<img src="${l}" alt="" style="width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 6px #0009)">`:badge(col)};
-const pimg=(p,kind)=>{const n=p&&p.name||'';return p&&p.img?p.img:n?'/api/yk-photo?name='+encodeURIComponent(n):SIL[kind]};
+const pimg=(p,kind)=>{const n=p&&p.name||'',im=p&&p.img||'';return im&&!/icon512|placeholder|default|no[-_]?image/i.test(im)?im:n?'/api/player-pic?name='+encodeURIComponent(n):SIL[kind]};
 const sideOf=nmx=>{const T2=(S.m&&S.m.teams)||[],n=String(nmx||'').toLowerCase();return T2.findIndex(t=>t&&t.name&&n.startsWith(String(t.name).toLowerCase()))};
 const setH=(el,h)=>{if(el&&el._h!==h){el._h=h;el.innerHTML=h;return true}return false};
 const setT=(el,t,anim)=>{if(el&&el.textContent!==String(t)){el.textContent=t;if(anim){el.classList.remove('chg');void el.offsetWidth;el.classList.add('chg')}}};
@@ -778,6 +786,13 @@ function facts(b){const I=inn(),q=quota(),S1=S.sc&&S.sc.scorecard,lg=legal(b);co
     batterScore:bt?`${bt.r} (${bt.b})`:'',bowlerFigures:bw?`${bw.w}-${bw.r} (${bw.o})`:'',team:I?String(I.inning).replace(/ Inning.*/,''):'',score:ballScore(b)||(I?I.totals.r+'/'+I.totals.w:''),overs:b.over+'.'+b.ball,format:fmtKey(),
     dotsInRow:lg&&!b.wicket&&!(+b.runs)?C.dots+1:0,boundariesInRow:b.four||b.six?C.bnd+1:0,phase:ph,series:S.m&&S.m.series||'',venue:S.m&&S.m.venue||'',crr:I?String(I.totals.rr):'',rec:{}};
   if(S1&&S1.length>=2&&q&&I){const tgt=S1[0].totals.r+1,left=q*6-ovB(I.totals.o);Object.assign(f,{target:tgt,need:tgt-I.totals.r,ballsLeft:left,rrr:left>0?((tgt-I.totals.r)*6/left).toFixed(2):''})}
+  if(I){const p=(I.partnerships||[]).slice(-1)[0];if(p&&p.runs)f.partnership=`${p.runs} off ${p.balls}`;
+    const ov=S.balls.filter(x=>x.inning===b.inning&&x.over===b.over);f.thisOver=ov.map(x=>x.wicket?'W':x.wide?'wd':x.noball?'nb':String(+x.runs||0)).join(' ');
+    f.lastFiveOvers=S.balls.filter(x=>x.inning===b.inning&&+x.over>+b.over-5).reduce((a,x)=>a+(+x.runs||0),0);f.wicketsLeft=10-I.totals.w;
+    if(q&&!(S1&&S1.length>=2)){const lft=q*6-ovB(I.totals.o);f.projected=Math.round(I.totals.r+(+I.totals.rr||0)*Math.max(0,lft)/6)}
+    const ob=I.batting.find(x=>String(x['dismissal-text']).toLowerCase()==='not out'&&first(x.batsman.name)!==first(b.batsman));if(ob)f.otherBatter=`${ob.batsman.name} ${ob.r} (${ob.b})`;
+    const nm=I.batting.find(x=>String(x['dismissal-text']).toLowerCase()==='not out'&&((x.r>=40&&x.r<50)||(x.r>=90&&x.r<100)));if(nm)f.nearMilestone=`${nm.batsman.name} on ${nm.r}`}
+  if(S.m&&S.m.ended)f.result=String(S.m.status||'');
   const rb=recOf(b.batsman),rw=recOf(b.bowler);if(rb&&rb.bat)f.rec.batter={format:rb.bat.f,matches:rb.bat.m,runs:rb.bat.r,avg:rb.bat.avg,sr:rb.bat.sr,hundreds:rb.bat.h100,fifties:rb.bat.h50};if(rw&&rw.bowl)f.rec.bowler={format:rw.bowl.f,matches:rw.bowl.m,wickets:rw.bowl.k,econ:rw.bowl.econ};
   return f}
 async function tvLine(b){if(Q.get('ai')==='0'||S.aiOff>Date.now())return '';const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),3500);
@@ -860,7 +875,13 @@ function filler(){const I=inn();if(!S.m||!I)return T('fIdle');const tn=String(I.
   if(bw){const l=recLine(bw.bowler.name,'bowl');if(l)opts.push(()=>l)}
   if(!S.m.ended)opts.push(()=>T('fWait'));
   FT=(FT+1)%opts.length;return opts[FT]()}
-setInterval(()=>{if(!started||MUTED||!WANT_VOICE||speaking||VQ.length)return;if(Date.now()-lastSpoke<(S.m&&S.m.ended?40000:10000))return;const t=filler();if(t){say(t,0,FT%2);if(!speaking)lastSpoke=Date.now()}},3000);
+let XN=0,xBusy=false;
+async function expertLine(){const lb=S.cur||S.balls[S.balls.length-1],I=inn();if(!lb||!I||Q.get('ai')==='0'||S.aiOff>Date.now())return '';
+  const key=`an-${lb.inning}-${I.totals.o}-${I.totals.r}-${I.totals.w}-${XN%2}`,ac=new AbortController(),tm=setTimeout(()=>ac.abort(),4500);
+  try{const f=facts(lb);f.event='between balls';const r=await fetch('/api/vl-commentary',{method:'POST',signal:ac.signal,headers:{'content-type':'application/json'},body:JSON.stringify({id:S.id,ball:key,lang:LANG,role:'expert',facts:f})});const j=await r.json();
+    if(j&&(j.reason==='off'||j.reason==='daily-cap'))S.aiOff=Date.now()+10*60e3;return j&&j.ok&&j.text||''}catch(e){return ''}finally{clearTimeout(tm)}}
+setInterval(async()=>{if(!started||MUTED||!WANT_VOICE||speaking||VQ.length||xBusy)return;if(Date.now()-lastSpoke<(S.m&&S.m.ended?40000:10000))return;
+  xBusy=true;try{XN++;let t='';if(XN%2&&S.m&&!S.m.ended)t=await expertLine();if(!t)t=filler();if(t&&!speaking&&!VQ.length){say(t,0,1);caption(t);if(!speaking)lastSpoke=Date.now()}}finally{xBusy=false}},3000);
 
 if(Q.get('auto')==='1')audioStart();
 tick();setInterval(tick,8000);

@@ -2730,6 +2730,24 @@ http.createServer(async (req, res) => {
       return res.end(rec.bytes);
     } catch (e) { return out(500, { ok: false, error: 'Photo failed' }); }
   }
+  if (req.method === 'GET' && path === '/api/player-pic') {   // player picture agent for the broadcast: admin photo -> AI avatar -> licensed Wikimedia photo; 404 = the page draws its own figure
+    const name = String(new URL(req.url, 'http://x').searchParams.get('name') || '').trim().slice(0, 80), fk = faceKey(name);
+    if (fk.length < 2) return out(400, { ok: false });
+    const fromData = d => { const m = /^data:(image\/(?:png|jpeg|webp));base64,(.+)$/.exec(String(d || '')); return m ? { mime: m[1], bytes: Buffer.from(m[2], 'base64') } : null; };
+    let pic = fromData(db.faces && db.faces[fk] && db.faces[fk].img) || fromData(db.avatars && db.avatars[fk] && db.avatars[fk].img);
+    if (!pic) {
+      if (limited('ppic:' + (req.socket.remoteAddress || ''), 1200, 36e5)) return out(429, { ok: false });
+      const k = name.toLowerCase(); let rec = ykPhotos.get(k);
+      if (!rec || Date.now() - rec.t > (rec.ok ? 30 * 864e5 : 3 * 864e5)) {
+        while (ykPhotoBusy >= 2) await new Promise(z => setTimeout(z, 250));
+        ykPhotoBusy++; try { const r = await findPlayerPhoto(name); rec = { t: Date.now(), ...r }; } catch { rec = { t: Date.now(), ok: false }; } finally { ykPhotoBusy--; }
+        ykPhotos.set(k, rec); if (ykPhotos.size > 3000) ykPhotos.clear();
+      }
+      if (rec.ok) pic = { mime: rec.mime, bytes: rec.bytes };
+    }
+    if (!pic) { res.writeHead(404, { 'content-type': 'application/json', 'cache-control': 'public, max-age=21600' }); return res.end('{"ok":false}'); }
+    res.writeHead(200, { 'content-type': pic.mime, 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*' }); return res.end(pic.bytes);
+  }
   if (req.method === 'GET' && path === '/api/news-poster') {   // news poster as an image URL: AI picture behind the caption, or the original graphic when no picture exists
     try {
       const id = String(new URL(req.url, 'http://x').searchParams.get('job') || '').slice(0, 40), job = (db.newsJobs || {})[id];
@@ -2856,6 +2874,13 @@ http.createServer(async (req, res) => {
     try { if (await YTL.page(path, new URL(req.url, 'http://x').searchParams, res) !== false) return; } catch (e) { return out(500, { ok: false, error: 'YouTube connection failed' }); }
   }
   if (req.method === 'GET' && path === '/api/yt/token') { const [c, b] = await YTL.api(new URL(req.url, 'http://x').searchParams); return out(c, b); }
+  if (req.method === 'GET' && path === '/api/vl-tts') {   // commentator voice for one line (Gemini TTS, cached); {ok:false} = the page uses the device voice
+    const q = new URL(req.url, 'http://x').searchParams;
+    if (limited('vlt:' + (req.socket.remoteAddress || ''), 1500, 36e5)) return out(429, { ok: false });
+    const r = await (await import('./broadcast-commentary.mjs')).speech({ text: q.get('text'), lang: q.get('lang'), role: q.get('role') });
+    if (!r.ok) return out(200, { ok: false, reason: r.reason });
+    res.writeHead(200, { 'content-type': 'audio/wav', 'cache-control': 'public, max-age=86400', 'access-control-allow-origin': '*', 'x-content-type-options': 'nosniff' }); return res.end(r.bytes);
+  }
   if (req.method === 'GET' && path === '/api/vl-bg') {   // photo-real stadium backdrops for the virtual broadcast: free AI picture (fixed seed = same picture every time), cached in memory and on disk
     const k = String(new URL(req.url, 'http://x').searchParams.get('k') || '');
     if (!VLBG.prompts[k.split('-')[0]] || !/^(day|dusk|night)-(h|v)$/.test(k)) return out(400, { ok: false, error: 'bad k' });
