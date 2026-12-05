@@ -58,8 +58,8 @@ export async function create(canvas, o) {
   function shotOf(e) { const k = e.k, list = k === '4' ? SHOTS['4'] : k === '6' ? SHOTS['6'] : (+k >= 1 && +k <= 3) ? SHOTS.r : k === 'W' && e.ot === 'CAUGHT' ? SHOTS['6'] : SHOTS['0']; return list[Math.floor(hs(e.seed + 's') * list.length) % list.length] }
   function dur(e) { return e.k === '6' ? 6.2 : e.k === '4' ? 5.6 : e.k === 'W' ? 5 : (+e.k >= 1 ? 4.6 + +e.k * .6 : 4) }
   function frame() {
-    if (!running) return; requestAnimationFrame(frame);
-    const now = performance.now(); if (!ev && now - endAt > 800) { last = now; return } if (now - last < 32) return;
+    if (!running) return; setTimeout(frame, 30);
+    const now = performance.now(); if (!ev && now - endAt > 800) { last = now; return } 
     const dt = Math.min(.05, (now - last) / 1000); last = now;
     const t = ev ? (now - t0) / 1000 : 0, k = ev ? ev.k : '0';
     const sh = ev ? shotOf(ev) : ['STANCE', 0], th = sh[1] + (ev ? (hs(ev.seed + 'a') - .5) * .3 : 0);
@@ -104,15 +104,15 @@ export async function create(canvas, o) {
     // camera: TV end-on behind the bowler, then a wide follow for big hits
     const big = ev && (k === '4' || k === '6') && tt > .25, h = big ? sm(.25, 1.1, tt) : 0;
     const bx = ball ? ball.x : 0, byy = ball ? ball.y : 1, bzz = ball ? ball.z : 0;
-    cam.position.set(-(0 + h * bx * .25), 6 + h * 24, 33 - h * 5);
-    cam.lookAt(-(h * bx), 1.1 + h * (byy * .5), .5 + h * (bzz - .5));
-    cam.fov = 15 + h * 30; cam.updateProjectionMatrix();
+    cam.position.set(-(0 + h * bx * .25), 4.6 + h * 25, 29 - h * 2);
+    cam.lookAt(-(h * bx), 1.0 + h * (byy * .5), 1.5 + h * (bzz - 1.5));
+    cam.fov = 22 + h * 24; cam.updateProjectionMatrix();
     const r0 = performance.now(); ren.render(scene, cam); stats.n++; stats.ms = performance.now() - r0; stats.frame = performance.now() - now;
     if (ev && t > dur(ev)) { ev = null; endAt = now; const d = done; done = null; d && d() }
   }
   return {
     play(e) { return new Promise(res => { if (done) done(); ev = Object.assign({ seed: String(Math.random()) }, e); t0 = performance.now(); done = res }) },
-    start() { if (running) return; running = true; last = performance.now(); requestAnimationFrame(frame) },
+    start() { if (running) return; running = true; last = performance.now(); setTimeout(frame, 30) },
     stop() { running = false },
     busy() { return !!ev },
     stats
