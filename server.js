@@ -2725,7 +2725,7 @@ http.createServer(async (req, res) => {
       return res.end(m.posterSvg);
     } catch (e) { return out(500, { ok: false, error: 'Poster failed' }); }
   }
-  const STATIC = { '/manifest.webmanifest': 'application/manifest+json', '/sw.js': 'application/javascript', '/icon-192.png': 'image/png', '/icon-512.png': 'image/png', '/icon-maskable.png': 'image/png', '/apple-touch-icon.png': 'image/png' };
+  const STATIC = { '/manifest.webmanifest': 'application/manifest+json', '/sw.js': 'application/javascript', '/icon-192.png': 'image/png', '/icon-512.png': 'image/png', '/icon-maskable.png': 'image/png', '/apple-touch-icon.png': 'image/png', '/sh-icon.png': 'image/png' };
   if (req.method === 'GET' && /^\/players\/[a-z0-9_]+\.webp$/.test(path)) { try { const f = fs.readFileSync(new URL('./public' + path, import.meta.url)); res.writeHead(200, { 'content-type': 'image/webp', 'cache-control': 'public, max-age=604800', 'access-control-allow-origin': '*' }); return res.end(f); } catch { /* fall through */ } }
   if (req.method === 'GET' && /^\/balls\/[a-z0-9_]+\.webp$/.test(path)) { try { const f = fs.readFileSync(new URL('./public' + path, import.meta.url)); res.writeHead(200, { 'content-type': 'image/webp', 'cache-control': 'public, max-age=604800', 'access-control-allow-origin': '*' }); return res.end(f); } catch { /* fall through */ } }
   if (req.method === 'GET' && /^\/posters\/[a-z0-9-]+\.webp$/.test(path)) { try { const f = fs.readFileSync(new URL('./public' + path, import.meta.url)); res.writeHead(200, { 'content-type': 'image/webp', 'cache-control': 'public, max-age=604800', 'access-control-allow-origin': '*' }); return res.end(f); } catch { /* fall through */ } }
@@ -2824,6 +2824,10 @@ http.createServer(async (req, res) => {
   if (req.method === 'GET' && path === '/live-score') {
     try { const html = fs.readFileSync(new URL('./public/live-score.html', import.meta.url)); res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); return res.end(html); }
     catch { return out(404, { ok: false, error: 'Live score page not installed' }); }
+  }
+  if (req.method === 'GET' && (path === '/virtual-live' || path === '/virtual-live.html')) {   // virtual broadcast: provider live data drawn as TV graphics with own commentary, AI voice and crowd sound (in-app Watch live and the YouTube auto-streamer)
+    try { const html = fs.readFileSync(new URL('./public/virtual-live.html', import.meta.url)); res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' }); return res.end(html); }
+    catch { return out(404, { ok: false, error: 'Virtual broadcast not installed' }); }
   }
   if (req.method === 'GET' && path === '/live-studio') {
     try { const html = fs.readFileSync(new URL('./public/live-studio.html', import.meta.url)); res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); return res.end(html); }

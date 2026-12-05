@@ -17013,6 +17013,27 @@ if(window.shTk){
   const known=MT.map(x=>x[0]),cur=known.includes(UI.wm.tab)?UI.wm.tab:'info',I=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${MI[k]||MI.info}</svg>`;
   setTimeout(()=>{try{const a=document.querySelector('.bnav.mc button.on');if(a&&a.scrollIntoView)a.scrollIntoView({inline:'center',block:'nearest'})}catch(e){}},0);
   return `<nav class="bnav mc" aria-label="Match sections"><button class="hm" data-a="mcHome" aria-label="Home">${ic('home')}Home</button>${MT.map(([k,l])=>k==='@score'?`<button data-a="go" data-v="score">${I('sco')}${l}</button>`:`<button class="${cur===k?'on':''}" data-a="wmTab" data-v="${k}">${I(k)}${l}</button>`).join('')}</nav>`}}
+
+/* ---------------- 130 VIRTUAL BROADCAST ON EVERY PROVIDER MATCH: Watch live opens the Scoring Heroes broadcast (provider live data, own graphics and commentary, AI voice, crowd sound) whenever no video server is set for that match ---------------- */
+{
+ const sc0=streamCard;
+ streamCard=function(key,live){
+  const h=sc0.apply(this,arguments),k=String(key),id=k.slice(1);
+  if(k[0]!=='w'||!/^yk[a-z0-9]{3,40}$/i.test(id)||!live||h.indexOf('class="swin')>=0)return h;
+  const b=(typeof apiBase==='function'&&apiBase())||'',vlg=String((S.prefs&&S.prefs.lang)||'en').toLowerCase().split('-')[0],src=b+'/virtual-live?id='+encodeURIComponent(id)+'&lang='+(['te','hi'].includes(vlg)?vlg:'en'),adm=S.user&&S.user.role==='admin';
+  const rest=h.replace(/<div class="mu sm" style="margin:8px 0">Live video is not connected[^<]*<\/div>/,'');
+  return `<div class="card sh-vlive" style="margin:10px 0"><div class="row" style="justify-content:space-between"><b>Watch live</b><span class="pill live pulse">LIVE</span></div>
+   <div class="vlw"><iframe src="${esc(src)}" allow="autoplay; fullscreen" allowfullscreen title="Scoring Heroes live broadcast" loading="lazy"></iframe></div>
+   <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button type="button" class="btn sm" data-a="vlFull">Full screen</button><a class="btn sm ghost" href="${esc(src)}" target="_blank" rel="noopener">Open in new tab</a><a class="btn sm ghost" href="${esc(src+'&fmt=v')}" target="_blank" rel="noopener">Vertical</a></div>
+   <div class="mu sm" style="margin-top:6px">Scoring Heroes broadcast: live score graphics, commentary and crowd sound. Tap the picture once to turn the sound on.</div>
+   ${adm?`<details style="margin-top:8px"><summary class="mu sm" style="cursor:pointer">YouTube broadcast links (admin)</summary><div class="mu sm" style="margin-top:6px;overflow-wrap:anywhere">This match: ${esc(src)}<br>Always the top live match: ${esc(b+'/virtual-live?id=auto')} (add &amp;lang=te or &amp;lang=hi for Telugu or Hindi)</div><button type="button" class="btn sm ghost" style="margin-top:6px" data-a="vlCopy" data-v="${esc(b+'/virtual-live?id=auto')}">Copy auto link</button></details>`:''}
+  </div>`+rest};
+ Object.assign(A,{
+  vlFull(){const w=document.querySelector('.vlw');if(!w)return;const f=w.requestFullscreen||w.webkitRequestFullscreen;if(f)f.call(w);else w.classList.toggle('th')},
+  async vlCopy(d){try{await navigator.clipboard.writeText(d.v);toast('Link copied')}catch(e){toast(d.v,6000)}}});
+ const st=document.createElement('style');st.textContent='.vlw{position:relative;width:100%;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#000;margin-top:8px}.vlw iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.vlw:fullscreen{border-radius:0}.vlw.th{position:fixed;inset:0;z-index:80;aspect-ratio:auto;border-radius:0}';
+ document.head.appendChild(st);
+}
 </script>
 </body>
 </html>

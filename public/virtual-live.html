@@ -1,0 +1,369 @@
+<!doctype html>
+<html lang="en" translate="no" class="notranslate"><head><meta charset="utf-8">
+<meta name="google" content="notranslate">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Scoring Heroes | Live Broadcast</title>
+<style>
+/* Scoring Heroes virtual broadcast: provider live data -> own graphics, own commentary, AI voice, crowd sound.
+   ?id=yk...  one match   ?id=auto  top live match, moves on by itself   ?fmt=v  vertical 9:16   ?bg=0  transparent (overlay)
+   ?delay=0..30 seconds   ?c1=#hex&c2=#hex  bar colours   ?voice=0 / ?crowd=0   ?auto=1  start sound without a tap (streamer) */
+*{box-sizing:border-box;margin:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;font-family:"Segoe UI",Roboto,system-ui,Arial,sans-serif;color:#fff}
+body.clear{background:transparent}
+#stage{position:absolute;left:50%;top:50%;width:1280px;height:720px;transform-origin:center;overflow:hidden}
+body.v #stage{width:720px;height:1280px}
+/* ---------- stadium backdrop (drawn, no footage) ---------- */
+#bgc{position:absolute;inset:0;width:100%;height:100%}
+body.clear #bgc{display:none}
+/* ---------- top bugs ---------- */
+.logo{position:absolute;left:22px;top:18px;height:54px;filter:drop-shadow(0 2px 6px #000a);z-index:5}
+.tr{position:absolute;right:22px;top:20px;display:flex;gap:8px;align-items:center;z-index:5}
+.live{background:#e11d2e;font:800 15px/1 inherit;letter-spacing:2px;padding:7px 12px;border-radius:4px;display:flex;align-items:center;gap:7px}
+.live i{width:9px;height:9px;border-radius:50%;background:#fff;animation:blink 1.2s infinite}
+.ser{background:rgba(6,16,40,.78);border:1px solid rgba(255,255,255,.18);padding:6px 12px;border-radius:4px;font:600 14px inherit;max-width:520px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@keyframes blink{50%{opacity:.25}}
+/* ---------- centre board (rotates) ---------- */
+#board{position:absolute;left:50%;top:96px;width:760px;transform:translateX(-50%);z-index:4}
+body.v #board{width:660px;top:150px}
+.card{background:linear-gradient(160deg,rgba(9,22,58,.94),rgba(22,10,34,.94));border:1px solid rgba(255,255,255,.16);border-radius:16px;overflow:hidden;box-shadow:0 18px 50px #000a;animation:cin .7s cubic-bezier(.2,1.2,.3,1) both}
+.card.out{animation:cout .45s ease-in both}
+@keyframes cin{from{opacity:0;transform:translateY(40px) rotateX(35deg)}to{opacity:1;transform:none}}
+@keyframes cout{to{opacity:0;transform:translateY(-30px) scale(.96)}}
+.ch{display:flex;align-items:center;gap:12px;padding:14px 20px;background:linear-gradient(90deg,var(--c1),var(--c2));font:800 20px inherit;letter-spacing:1.5px;text-transform:uppercase}
+.ch small{margin-left:auto;font:600 13px inherit;opacity:.85;letter-spacing:.5px;text-transform:none}
+.cb{padding:14px 20px 18px}
+.row{display:grid;grid-template-columns:44px 1fr 70px 60px 50px 50px 70px;align-items:center;gap:8px;padding:9px 0;border-top:1px solid rgba(255,255,255,.1);font-size:19px}
+.row:first-child{border-top:0}
+.row.hd{font:700 12px inherit;letter-spacing:1px;color:#9fb4d8;text-transform:uppercase}
+.row b{font-size:24px}.row .n{text-align:right;font-variant-numeric:tabular-nums}
+.av{width:40px;height:40px;border-radius:50%;object-fit:cover;background:#1d3364;border:2px solid rgba(255,255,255,.35)}
+.st{color:#ffd23f}
+.big{display:flex;justify-content:space-around;text-align:center;padding:8px 0}
+.big div b{display:block;font:900 54px/1.05 inherit;font-variant-numeric:tabular-nums}
+.big div span{font:700 13px inherit;letter-spacing:1.4px;color:#9fb4d8;text-transform:uppercase}
+.bars{display:flex;align-items:flex-end;gap:10px;height:170px;padding:10px 6px 0}
+.bars div{flex:1;background:linear-gradient(0deg,var(--c1),var(--c2));border-radius:6px 6px 0 0;position:relative;min-height:6px;animation:grow .9s cubic-bezier(.2,1.3,.4,1) both}
+.bars div span{position:absolute;top:-24px;left:0;right:0;text-align:center;font:800 17px inherit}
+.bars div em{position:absolute;bottom:-24px;left:0;right:0;text-align:center;font:600 12px inherit;font-style:normal;color:#9fb4d8}
+.bars div.w{background:linear-gradient(0deg,#7a0a18,#ff3048)}
+@keyframes grow{from{transform:scaleY(0);transform-origin:bottom}}
+.kv{display:flex;justify-content:space-between;gap:20px;padding:10px 0;border-top:1px solid rgba(255,255,255,.1);font-size:19px}
+.kv:first-child{border-top:0}.kv span{color:#9fb4d8}.kv b{text-align:right}
+.pship{display:flex;align-items:center;gap:16px;padding:8px 0}
+.pship .side{flex:1;text-align:center}.pship .side b{display:block;font:800 34px inherit}.pship .side span{font-size:16px;color:#cfe0ff}
+.pship .mid{text-align:center}.pship .mid b{display:block;font:900 58px/1 inherit;color:#ffd23f}.pship .mid span{font:700 13px inherit;letter-spacing:1.4px;color:#9fb4d8}
+.msg{text-align:center;padding:22px 10px;font:800 30px/1.3 inherit}
+.msg small{display:block;font:600 18px/1.5 inherit;color:#cfe0ff;margin-top:8px}
+/* ---------- commentary caption ---------- */
+#cap{position:absolute;left:50%;bottom:132px;transform:translateX(-50%);max-width:1100px;width:max-content;background:rgba(0,0,0,.62);padding:9px 18px;border-radius:8px;font:600 21px/1.35 inherit;text-align:center;z-index:6;opacity:0;transition:opacity .35s}
+#cap.on{opacity:1}
+body.v #cap{max-width:660px;bottom:200px;font-size:22px}
+/* ---------- bottom score bar: always on screen ---------- */
+#bar{position:absolute;left:0;right:0;bottom:0;height:112px;z-index:7;display:flex;align-items:stretch;background:linear-gradient(90deg,var(--c1),var(--c2));box-shadow:0 -6px 24px #0008}
+body.v #bar{height:190px;flex-wrap:wrap}
+#bar .tm{display:flex;align-items:center;gap:12px;padding:0 18px;background:rgba(0,0,0,.28);min-width:230px}
+#bar .tm img{width:56px;height:56px;border-radius:50%;object-fit:cover;background:#fff2}
+#bar .tm b{font:900 30px inherit;letter-spacing:1px}
+#box{position:relative;display:flex;flex-direction:column;justify-content:center;padding:0 22px;min-width:220px;overflow:hidden;background:rgba(0,0,0,.18)}
+#box .sc{font:900 46px/1 inherit;font-variant-numeric:tabular-nums}
+#box .ov{font:700 17px inherit;opacity:.88;margin-top:4px}
+#box .fx{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font:900 52px/1 inherit;letter-spacing:3px}
+#box.ev .sc,#box.ev .ov{visibility:hidden}
+#box.ev .fx{display:flex}
+#box.four .fx{background:linear-gradient(90deg,#0f8f5a,#27d17f);animation:fxp 2.6s both}
+#box.six .fx{background:linear-gradient(90deg,#5b21b6,#c026d3);animation:fxp 2.6s both}
+#box.wkt .fx{background:linear-gradient(90deg,#7f0d1c,#ff2943);animation:fxs 2.6s both}
+#box.ms .fx{background:linear-gradient(90deg,#a16207,#facc15);color:#1b1300;animation:fxp 2.6s both}
+@keyframes fxp{0%{transform:scale(.3);opacity:0}12%{transform:scale(1.15);opacity:1}22%{transform:scale(1)}50%{filter:brightness(1.5)}60%{filter:none}88%{opacity:1}100%{opacity:0}}
+@keyframes fxs{0%{transform:translateX(-100%)}10%{transform:translateX(6%)}16%{transform:translateX(-4%)}22%{transform:none}88%{opacity:1}100%{opacity:0}}
+#bar .bt{flex:1;display:flex;flex-direction:column;justify-content:center;gap:6px;padding:0 20px;min-width:0}
+#bar .bt div{display:flex;justify-content:space-between;gap:12px;font:600 20px inherit;white-space:nowrap}
+#bar .bt div span{overflow:hidden;text-overflow:ellipsis}
+#bar .bt div.on span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:#ffd23f;margin-right:8px;vertical-align:middle}
+#bar .bw{display:flex;flex-direction:column;justify-content:center;gap:8px;padding:0 20px;background:rgba(0,0,0,.25);min-width:300px}
+#bar .bw .nm{font:700 19px inherit;display:flex;justify-content:space-between;gap:12px;white-space:nowrap}
+.balls{display:flex;gap:6px}
+.balls i{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:800 13px inherit;font-style:normal;background:rgba(255,255,255,.18)}
+.balls i.f{background:#16a35f}.balls i.s{background:#9333ea}.balls i.w{background:#e11d2e}.balls i.x{background:#b7791f}
+#bar .eq{display:flex;flex-direction:column;justify-content:center;align-items:flex-end;padding:0 20px;font:700 17px/1.5 inherit;min-width:190px;background:rgba(0,0,0,.3)}
+#bar .eq b{font:900 22px inherit;color:#ffd23f}
+body.v #box .sc{font-size:62px}body.v #box .ov{font-size:20px}body.v #bar .tm b{font-size:36px}body.v #bar .bt div{font-size:24px}body.v #board{top:120px}body.v #bar .tm{min-width:0;flex:1}body.v #box{flex:1}body.v #bar .bt{flex-basis:100%;order:3;padding:6px 20px}
+body.v #bar .bw,body.v #bar .eq{display:none}
+/* ---------- tiger mascot ---------- */
+#tiger{position:absolute;right:40px;bottom:120px;height:300px;z-index:5;background-repeat:no-repeat;background-size:auto 100%;opacity:0;pointer-events:none}
+#tiger.on{animation:tin 3.2s both}
+@keyframes tin{0%{opacity:0;transform:translateY(80px) scale(.6)}12%{opacity:1;transform:none}85%{opacity:1}100%{opacity:0;transform:translateY(30px)}}
+body.v #tiger{right:10px;bottom:200px;height:260px}
+/* ---------- tap for sound ---------- */
+#tap{position:fixed;inset:0;display:grid;place-items:center;z-index:50;background:rgba(0,0,0,.35);cursor:pointer}
+#tap div{background:linear-gradient(90deg,#0a1f5c,#e11d2e);padding:12px 22px;border-radius:40px;font:800 clamp(12px,3.4vw,18px) inherit;box-shadow:0 8px 30px #0009}
+#tap.gone{display:none}
+</style></head>
+<body>
+<div id="stage">
+  <canvas id="bgc"></canvas>
+  <img class="logo" src="/sh-icon.png" alt="">
+  <div class="tr"><span class="ser" id="ser">Scoring Heroes</span><span class="live" id="lv"><i></i>LIVE</span></div>
+  <div id="board"></div>
+  <div id="tiger"></div>
+  <div id="cap"></div>
+  <div id="bar">
+    <div class="tm"><img id="flag" alt=""><b id="tn">—</b></div>
+    <div id="box"><div class="sc" id="sc">0/0</div><div class="ov" id="ov">0.0 ov</div><div class="fx" id="fx"></div></div>
+    <div class="bt" id="bt"></div>
+    <div class="bw"><div class="nm" id="bwn"></div><div class="balls" id="balls"></div></div>
+    <div class="eq" id="eq"></div>
+  </div>
+</div>
+<div id="tap"><div id="tapt">Tap for sound &amp; commentary</div></div>
+<script>
+(()=>{
+'use strict';
+const Q=new URLSearchParams(location.search);
+const LANG=['en','te','hi'].includes(Q.get('lang'))?Q.get('lang'):'en';document.documentElement.lang=LANG;
+const VERT=Q.get('fmt')==='v',CLEAR=Q.get('bg')==='0',AUTO=Q.get('id')==='auto'||!Q.get('id');
+const DELAY=Math.max(0,Math.min(30,+Q.get('delay')||0))*1000;
+const hex=v=>/^#?[0-9a-f]{3,8}$/i.test(v||'')?(v[0]==='#'?v:'#'+v):'';
+const C1=hex(Q.get('c1'))||'#0a1f5c',C2=hex(Q.get('c2'))||'#c8102e';
+document.documentElement.style.setProperty('--c1',C1);document.documentElement.style.setProperty('--c2',C2);
+if(VERT)document.body.classList.add('v');if(CLEAR)document.body.classList.add('clear');
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const stage=$('stage');
+function fit(){const W=VERT?720:1280,H=VERT?1280:720,k=Math.min(innerWidth/W,innerHeight/H);stage.style.transform=`translate(-50%,-50%) scale(${k})`}
+addEventListener('resize',fit);fit();
+
+/* ================= stadium backdrop (canvas, animated crowd lights) ================= */
+const cv=$('bgc'),cx=cv.getContext('2d');let dots=[];
+function bgInit(){cv.width=VERT?720:1280;cv.height=VERT?1280:720;dots=Array.from({length:420},()=>({x:Math.random(),y:Math.random()*.42,p:Math.random()*6.28,s:.5+Math.random()*1.6}))}
+function bgDraw(t){if(CLEAR)return;const W=cv.width,H=cv.height;
+  const g=cx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#050a1a');g.addColorStop(.45,'#0b1838');g.addColorStop(1,'#06120d');cx.fillStyle=g;cx.fillRect(0,0,W,H);
+  for(const [lx,ly] of [[.08,.06],[.92,.06],[.3,.02],[.7,.02]]){const r=cx.createRadialGradient(lx*W,ly*H,0,lx*W,ly*H,W*.35);r.addColorStop(0,'rgba(255,250,220,.32)');r.addColorStop(1,'rgba(255,250,220,0)');cx.fillStyle=r;cx.fillRect(0,0,W,H)}
+  for(const d of dots){const a=.25+.35*Math.sin(t/700*d.s+d.p);cx.fillStyle=`rgba(${d.x<.5?'120,170,255':'255,120,140'},${a})`;cx.fillRect(d.x*W,H*.12+d.y*H*.55,2,2)}
+  const fy=H*(VERT?.62:.66),rx=W*.62,ry=H*(VERT?.2:.3);
+  const fg=cx.createRadialGradient(W/2,fy,10,W/2,fy,rx);fg.addColorStop(0,'#2f9a52');fg.addColorStop(.7,'#1d6e3a');fg.addColorStop(1,'#0f3d22');
+  cx.fillStyle=fg;cx.beginPath();cx.ellipse(W/2,fy,rx,ry,0,0,6.29);cx.fill();
+  cx.strokeStyle='rgba(255,255,255,.35)';cx.lineWidth=2;cx.beginPath();cx.ellipse(W/2,fy,rx*.55,ry*.55,0,0,6.29);cx.stroke();
+  for(let i=0;i<9;i++){cx.fillStyle=i%2?'rgba(255,255,255,.035)':'rgba(0,0,0,.05)';cx.beginPath();cx.ellipse(W/2,fy,rx*(1-i/9),ry*(1-i/9),0,0,6.29);cx.fill()}
+  cx.fillStyle='#c9b07a';cx.fillRect(W/2-14,fy-ry*.34,28,ry*.68);
+  cx.fillStyle='rgba(0,0,0,.55)';cx.fillRect(0,0,W,H*.02)}
+bgInit();(function loop(t){bgDraw(t);requestAnimationFrame(loop)})(0);
+
+/* ================= sound: crowd bed, roars, voice ================= */
+let AC=null,crowd=null,duck=null,started=false,OUT=null;
+const WANT_CROWD=Q.get('crowd')!=='0',WANT_VOICE=Q.get('voice')!=='0';
+function noiseBuf(sec){const n=AC.sampleRate*sec,b=AC.createBuffer(2,n,AC.sampleRate);for(let c=0;c<2;c++){const d=b.getChannelData(c);let b0=0,b1=0,b2=0;for(let i=0;i<n;i++){const w=Math.random()*2-1;b0=.99765*b0+w*.099046;b1=.963*b1+w*.2965164;b2=.57*b2+w*1.0526913;d[i]=(b0+b1+b2+w*.1848)*.16}}return b}
+function audioStart(){if(started)return;started=true;$('tap').classList.add('gone');
+  try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){AC=null}
+  if(AC){const c=AC.createDynamicsCompressor();c.threshold.value=-14;c.knee.value=8;c.ratio.value=6;c.attack.value=.01;c.release.value=.3;const g=AC.createGain();g.gain.value=.85;c.connect(g);g.connect(AC.destination);OUT=c}
+  if(AC&&WANT_CROWD){
+    const src=AC.createBufferSource();src.buffer=noiseBuf(6);src.loop=true;
+    const bp=AC.createBiquadFilter();bp.type='bandpass';bp.frequency.value=900;bp.Q.value=.6;
+    const lfo=AC.createOscillator(),lg=AC.createGain();lfo.frequency.value=.13;lg.gain.value=.05;
+    crowd=AC.createGain();crowd.gain.value=.16;duck=AC.createGain();duck.gain.value=1;
+    lfo.connect(lg);lg.connect(crowd.gain);src.connect(bp);bp.connect(crowd);crowd.connect(duck);duck.connect(OUT);src.start();lfo.start()}
+  if(WANT_VOICE&&'speechSynthesis'in window){speechSynthesis.getVoices();say(T('welcome'),1)}
+}
+$('tap').addEventListener('click',audioStart);$('tapt').textContent=LANG==='te'?'సౌండ్, కామెంటరీ కోసం ట్యాప్ చేయండి':LANG==='hi'?'आवाज़ और कमेंट्री के लिए टैप करें':'Tap for sound & commentary';
+// a roar: a burst of filtered noise that swells and fades; bigger for a six, a gasp-then-roar for a wicket
+function roar(kind){if(!AC)return;const t=AC.currentTime,big=kind==='six'?1:kind==='wkt'?.95:kind==='four'?.8:.55,len=kind==='six'?5:kind==='wkt'?4.5:3.6;
+  const s=AC.createBufferSource();s.buffer=noiseBuf(len);const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.setValueAtTime(700,t);f.frequency.linearRampToValueAtTime(1500,t+.6);f.frequency.linearRampToValueAtTime(900,t+len);f.Q.value=.5;
+  const g=AC.createGain(),st=kind==='wkt'?.35:0;g.gain.setValueAtTime(0,t);if(kind==='wkt'){g.gain.linearRampToValueAtTime(.25,t+.12);g.gain.linearRampToValueAtTime(.08,t+.3)}
+  g.gain.linearRampToValueAtTime(big*.8,t+st+.45);g.gain.exponentialRampToValueAtTime(.01,t+len);s.connect(f);f.connect(g);g.connect(OUT);s.start(t);s.stop(t+len);
+  if(kind==='six'||kind==='four')horn(t+.2,kind==='six'?3:2);
+  if(kind==='wkt')drum(t+.4,4)}
+function horn(t,n){for(let i=0;i<n;i++)for(const fr of [233,294,349]){const o=AC.createOscillator(),g=AC.createGain();o.type='sawtooth';o.frequency.value=fr*(i%2?1.12:1);g.gain.setValueAtTime(0,t+i*.42);g.gain.linearRampToValueAtTime(.045,t+i*.42+.04);g.gain.linearRampToValueAtTime(0,t+i*.42+.36);const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1800;o.connect(lp);lp.connect(g);g.connect(OUT);o.start(t+i*.42);o.stop(t+i*.42+.4)}}
+function drum(t,n){for(let i=0;i<n;i++){const o=AC.createOscillator(),g=AC.createGain(),tt=t+i*.28;o.type='sine';o.frequency.setValueAtTime(150,tt);o.frequency.exponentialRampToValueAtTime(45,tt+.25);g.gain.setValueAtTime(.55,tt);g.gain.exponentialRampToValueAtTime(.001,tt+.3);o.connect(g);g.connect(OUT);o.start(tt);o.stop(tt+.32)}}
+const VQ=[];let speaking=false;
+function pickVoice(){const L=speechSynthesis.getVoices(),lc=LANG==='en'?'en':LANG;if(LANG==='en')return L.find(v=>/en-IN/i.test(v.lang))||L.find(v=>/en-GB/i.test(v.lang))||L.find(v=>/^en/i.test(v.lang))||null;return L.find(v=>new RegExp('^'+lc+'([-_]|$)','i').test(v.lang))||L.find(v=>new RegExp(lc==='te'?'telugu':'hindi','i').test(v.name))||null}
+function say(text,prio){if(!WANT_VOICE||!started||!('speechSynthesis'in window))return;if(prio)VQ.unshift(text);else VQ.push(text);if(VQ.length>3)VQ.length=3;if(!speaking)nextSay()}
+function nextSay(){const t=VQ.shift();if(!t){speaking=false;if(duck&&AC)duck.gain.setTargetAtTime(1,AC.currentTime,.4);return}
+  speaking=true;const u=new SpeechSynthesisUtterance(t),v=pickVoice();if(v)u.voice=v;S.voice=v?v.name+' '+v.lang:'default';S.said=(S.said||0)+1;u.lang=LANG==='te'?'te-IN':LANG==='hi'?'hi-IN':'en-IN';u.rate=LANG==='en'?1.02:.95;u.pitch=1;u.volume=1;
+  if(duck&&AC)duck.gain.setTargetAtTime(.45,AC.currentTime,.15);
+  u.onend=u.onerror=()=>setTimeout(nextSay,250);speechSynthesis.speak(u)}
+
+/* ================= own commentary engine (no provider wording, no bold names) ================= */
+const seed=s=>{let h=0;for(const c of String(s))h=(h*31+c.charCodeAt(0))|0;return Math.abs(h)};
+const pick=(a,k)=>a[seed(k)%a.length];
+const first=n=>String(n||'').trim().split(/\s+/).slice(-1)[0]||(LANG==='te'?'బ్యాటర్':LANG==='hi'?'बल्लेबाज़':'the batter');
+// own commentary text, three languages; {a}=batter {w}=bowler {o}=out batter {r}=runs {n}=number {t}=team {s}=score
+const P={
+ en:{
+  welcome:['Welcome to Scoring Heroes live.'],
+  bowled:['Bowled him! {w} crashes through the defence and {o} has to go.','Timber! The stumps are rearranged, {o} is bowled by {w}.','Through the gate! {w} hits the top of off and {o} is gone.'],
+  lbw:['Plumb in front! {o} is given out leg before to {w}.','Trapped on the crease, the finger goes up, {o} is out lbw.'],
+  run:['Run out! A direct hit and {o} is short of the crease.','Mix-up in the middle and {o} pays the price, run out.'],
+  stump:['Stumped! Quick hands behind the wicket, {o} was out of the crease.'],
+  out:['Out! {o} picks out the fielder and {w} strikes.','Taken! {w} gets the breakthrough, {o} has to walk back.','Gone! A big wicket for {w}, {o} is caught.'],
+  six:['That is huge! {a} launches {w} into the stands for six.','Out of the ground! {a} clears the rope with ease, six runs.','Maximum! {a} picks the length early and sends it miles.','Six! Clean as you like from {a}, the crowd is on its feet.'],
+  four:['Four! {a} finds the gap and it races away.','Cracking shot from {a}, no need to run, that is four.','Through the field for four, {a} times it beautifully.','Boundary! {w} drifts a touch and {a} punishes it.'],
+  wide:['Wide called, {w} strays down the leg side.','That is too wide, an extra to the total.'],
+  nb:['No ball! Overstepped, and that means a free hit.','{w} oversteps, no ball called.'],
+  dot:['Dot ball, {w} keeps it tight.','Defended back to {w}, no run.','Good length, {a} lets it go.','Beaten! {w} goes past the outside edge.'],
+  one:['Pushed into the gap, they take a single.','{a} works it away for one.','Quick single, smart cricket.'],
+  two:['Good running, they come back for two.','Placed into the outfield, two runs.'],
+  more:['{r} runs, excellent running between the wickets.'],
+  fifty:['That is a fifty for {a}! What an innings.'],hundred:['That is a hundred for {a}! What an innings.'],
+  team:['And that brings up {n} for {t}.'],
+  over:['End of the over. {r} runs from it. {t} {s}.'],overw:['End of the over. {r} runs and {n} wicket from it. {t} {s}.'],
+  end:['That is the end of the match.']},
+ te:{
+  welcome:['స్కోరింగ్ హీరోస్ లైవ్‌కి స్వాగతం.'],
+  bowled:['బౌల్డ్! {w} బంతి డిఫెన్స్‌ను ఛేదించింది, {o} వెనుదిరగాల్సిందే.','వికెట్లు ఎగిరిపోయాయి! {w} బౌలింగ్‌లో {o} బౌల్డ్.','బ్యాట్, ప్యాడ్ మధ్య నుంచి దూసుకెళ్లింది! {o} బౌల్డ్.'],
+  lbw:['ఎల్బీడబ్ల్యూ! {w} బౌలింగ్‌లో {o} అవుట్.','క్రీజులోనే ఇరుక్కుపోయాడు, అంపైర్ వేలు పైకెత్తాడు, {o} ఎల్బీడబ్ల్యూ.'],
+  run:['రనౌట్! డైరెక్ట్ హిట్, {o} క్రీజుకు చేరలేకపోయాడు.','ఇద్దరి మధ్య గందరగోళం, {o} రనౌట్.'],
+  stump:['స్టంప్డ్! కీపర్ చురుకుదనం, {o} క్రీజు బయట ఉన్నాడు.'],
+  out:['అవుట్! {o} ఫీల్డర్ చేతికి క్యాచ్ ఇచ్చాడు, {w}కి వికెట్.','క్యాచ్ పట్టారు! {w} బ్రేక్‌త్రూ ఇచ్చాడు, {o} పెవిలియన్‌కి.','పెద్ద వికెట్! {w} బౌలింగ్‌లో {o} క్యాచ్ అవుట్.'],
+  six:['భారీ సిక్స్! {a} బంతిని స్టాండ్స్‌లోకి పంపించాడు.','మైదానం బయటకు! {a} సులభంగా బౌండరీ దాటించాడు, ఆరు పరుగులు.','సిక్సర్! {a} అద్భుతమైన షాట్, ప్రేక్షకులు లేచి నిలబడ్డారు.','సిక్స్! {w} బంతిని {a} చాలా దూరం కొట్టాడు.'],
+  four:['ఫోర్! {a} గ్యాప్ వెతికాడు, బంతి బౌండరీకి దూసుకెళ్లింది.','చక్కటి షాట్, పరుగెత్తాల్సిన అవసరం లేదు, నాలుగు పరుగులు.','ఫీల్డర్ల మధ్య నుంచి ఫోర్, {a} అద్భుతమైన టైమింగ్.','బౌండరీ! {w} కాస్త దారి తప్పాడు, {a} శిక్షించాడు.'],
+  wide:['వైడ్ బాల్, {w} లెగ్ సైడ్ వేశాడు.','చాలా వెడల్పుగా ఉంది, ఒక ఎక్స్‌ట్రా పరుగు.'],
+  nb:['నో బాల్! గీత దాటాడు, తర్వాతి బంతి ఫ్రీ హిట్.','{w} గీత దాటాడు, నో బాల్.'],
+  dot:['డాట్ బాల్, {w} కట్టుదిట్టంగా వేశాడు.','{a} డిఫెండ్ చేశాడు, పరుగు లేదు.','మంచి లెంగ్త్, {a} వదిలేశాడు.','బీట్ అయ్యాడు! {w} బంతి బ్యాట్ అంచు దాటిపోయింది.'],
+  one:['గ్యాప్‌లోకి నెట్టి ఒక పరుగు తీశారు.','{a} సింగిల్ తీశాడు.','వేగంగా ఒక పరుగు, తెలివైన ఆట.'],
+  two:['చక్కటి రన్నింగ్, రెండు పరుగులు.','ఔట్‌ఫీల్డ్‌లోకి కొట్టి రెండు పరుగులు తీశారు.'],
+  more:['{r} పరుగులు, వికెట్ల మధ్య అద్భుతమైన రన్నింగ్.'],
+  fifty:['{a} అర్ధ సెంచరీ పూర్తి చేశాడు! అద్భుతమైన ఇన్నింగ్స్.'],hundred:['{a} సెంచరీ సాధించాడు! అద్భుతమైన ఇన్నింగ్స్.'],
+  team:['{t} స్కోరు {n} పరుగులకు చేరింది.'],
+  over:['ఓవర్ ముగిసింది. ఈ ఓవర్‌లో {r} పరుగులు. {t} {s}.'],overw:['ఓవర్ ముగిసింది. {r} పరుగులు, {n} వికెట్. {t} {s}.'],
+  end:['మ్యాచ్ ముగిసింది.']},
+ hi:{
+  welcome:['स्कोरिंग हीरोज़ लाइव में आपका स्वागत है।'],
+  bowled:['बोल्ड! {w} ने डिफेंस तोड़ दिया, {o} को जाना होगा।','गिल्लियां बिखर गईं! {w} की गेंद पर {o} बोल्ड।','बल्ले और पैड के बीच से! {o} बोल्ड।'],
+  lbw:['एलबीडब्ल्यू! {w} की गेंद पर {o} आउट।','क्रीज़ में फंस गए, अंपायर की उंगली उठी, {o} एलबीडब्ल्यू।'],
+  run:['रन आउट! सीधा थ्रो, {o} क्रीज़ से दूर रह गए।','दोनों बल्लेबाज़ों में गड़बड़, {o} रन आउट।'],
+  stump:['स्टंप्ड! विकेटकीपर की फुर्ती, {o} क्रीज़ से बाहर थे।'],
+  out:['आउट! {o} ने फील्डर को कैच थमा दिया, {w} को विकेट।','कैच! {w} ने दिलाई सफलता, {o} पवेलियन लौटे।','बड़ा विकेट! {w} की गेंद पर {o} कैच आउट।'],
+  six:['ज़बरदस्त छक्का! {a} ने गेंद स्टैंड्स में पहुंचा दी।','मैदान के बाहर! {a} ने आसानी से छक्का जड़ा।','छक्का! {a} का शानदार शॉट, दर्शक खड़े हो गए।','सिक्स! {w} की गेंद को {a} ने बहुत दूर भेजा।'],
+  four:['चौका! {a} ने गैप ढूंढा और गेंद बाउंड्री पार।','शानदार शॉट, दौड़ने की ज़रूरत नहीं, चार रन।','फील्डरों के बीच से चौका, {a} की बेहतरीन टाइमिंग।','बाउंड्री! {w} भटके और {a} ने सज़ा दी।'],
+  wide:['वाइड, {w} ने लेग साइड पर डाली।','बहुत बाहर, एक अतिरिक्त रन।'],
+  nb:['नो बॉल! लाइन पार, अगली गेंद फ्री हिट।','{w} ने लाइन पार की, नो बॉल।'],
+  dot:['डॉट बॉल, {w} की कसी हुई गेंद।','{a} ने डिफेंड किया, कोई रन नहीं।','अच्छी लेंथ, {a} ने छोड़ दी।','बीट! {w} की गेंद बल्ले के किनारे से निकल गई।'],
+  one:['गैप में धकेलकर एक रन।','{a} ने एक रन लिया।','तेज़ सिंगल, समझदारी भरा खेल।'],
+  two:['अच्छी दौड़, दो रन।','आउटफील्ड में खेलकर दो रन।'],
+  more:['{r} रन, विकेटों के बीच शानदार दौड़।'],
+  fifty:['{a} का अर्धशतक पूरा! शानदार पारी।'],hundred:['{a} का शतक! शानदार पारी।'],
+  team:['{t} का स्कोर {n} रन पहुंचा।'],
+  over:['ओवर खत्म। इस ओवर में {r} रन। {t} {s}।'],overw:['ओवर खत्म। {r} रन और {n} विकेट। {t} {s}।'],
+  end:['मैच समाप्त।']}};
+const T=(key,v,k)=>{const L=P[LANG][key]||P.en[key];return pick(L,k||key+Math.random()).replace(/\{(\w)\}/g,(x,c)=>v&&v[c]!=null?v[c]:'')};
+function lineFor(b){const v={a:first(b.batsman),w:first(b.bowler),o:first(b.out||b.batsman),r:+b.runs||0},k=b.id||b.over+'.'+b.ball;
+  if(b.wicket){const how=String(b.kind||'').toLowerCase();return T(/bowled/.test(how)?'bowled':/lbw/.test(how)?'lbw':/run/.test(how)?'run':/stump/.test(how)?'stump':'out',v,k)}
+  if(b.six)return T('six',v,k);if(b.four)return T('four',v,k);if(b.wide)return T('wide',v,k);if(b.noball)return T('nb',v,k);
+  const r=+b.runs||0;return T(r===0?'dot':r===1?'one':r===2?'two':'more',v,k)}
+
+/* ================= data ================= */
+const S={id:AUTO?'':Q.get('id'),m:null,sc:null,balls:[],last:null,boot:true,queue:[],board:0,ended:false};
+const J=async u=>{const r=await fetch(u,{cache:'no-store'});return r.json()};
+async function pickMatch(){const d=await J('/api/live');const L=(d&&d.matches||[]).filter(m=>/^yk/i.test(m.id));
+  const live=L.filter(m=>m.started&&!m.ended).sort((a,b)=>(a.prio??999)-(b.prio??999));return live[0]||null}
+async function loadList(){const d=await J('/api/live');return (d&&d.matches||[]).find(m=>m.id===S.id)||null}
+async function tick(){
+  try{
+    if(AUTO&&(!S.id||(S.ended&&Date.now()>(S.switchAt||0)))){const m=await pickMatch();if(m&&m.id!==S.id){Object.assign(S,{id:m.id,m,sc:null,balls:[],last:null,boot:true,ended:false})}else if(!m){showIdle();return}}
+    if(!S.id){showIdle();return}
+    const [m,sc,bb]=await Promise.all([loadList().catch(()=>S.m),J('/api/cric?ep=match_scorecard&id='+encodeURIComponent(S.id)).catch(()=>null),J('/api/cric?ep=match_bbb&id='+encodeURIComponent(S.id)).catch(()=>null)]);
+    if(m)S.m=m;if(sc&&sc.ok)S.sc=sc.data;
+    const balls=bb&&bb.ok&&bb.data&&Array.isArray(bb.data.bbb)?bb.data.bbb:null;
+    if(balls)ingest(balls);
+    if(S.m&&S.m.ended){if(!S.ended){S.ended=true;S.switchAt=Date.now()+DELAY+90000;S.queue.push({t:Date.now()+DELAY,result:true})}}
+    paint();
+  }catch(e){/* network blip: keep what is on screen */}
+}
+function ingest(balls){
+  const key=b=>b.id||`${b.inning}-${b.over}-${b.ball}-${b.runs}`;
+  if(S.boot){S.balls=balls;S.last=balls.length?key(balls[balls.length-1]):null;S.boot=false;if(balls.length)S.queue.push({t:Date.now()+DELAY,quiet:true,b:balls[balls.length-1]});return}
+  let i=balls.findIndex(b=>key(b)===S.last);const fresh=i<0?balls.slice(-1):balls.slice(i+1);
+  S.balls=balls;if(!fresh.length)return;S.last=key(fresh[fresh.length-1]);
+  const step=Math.min(6000,12000/fresh.length);fresh.slice(-6).forEach((b,n)=>S.queue.push({t:Date.now()+DELAY+n*step,b}));
+}
+// play queued events in order, after the chosen delay
+setInterval(()=>{const now=Date.now();while(S.queue.length&&S.queue[0].t<=now){const e=S.queue.shift();if(e.result)playResult();else play(e.b,e.quiet)}},300);
+
+/* ================= painting ================= */
+function inn(){const s=S.sc&&S.sc.scorecard;return s&&s.length?s[s.length-1]:null}
+function teamOf(name){const T=(S.m&&S.m.teams)||[],n=String(name||'').toLowerCase();return T.find(t=>n.startsWith(String(t.name||'').toLowerCase()))||T[0]||{}}
+function quota(){const t=String(S.m&&S.m.type||'').toLowerCase();return t.startsWith('t10')?10:t.startsWith('t20')?20:t==='odi'?50:0}
+const ovB=o=>{const x=+o||0,w=Math.floor(x);return w*6+Math.round((x-w)*10)};
+function paint(){
+  const m=S.m,I=inn();
+  $('ser').textContent=m?(m.series||m.name):'Scoring Heroes';
+  $('lv').style.display=m&&m.started&&!m.ended?'':'none';
+  if(I){const tn=String(I.inning||'').replace(/ Inning.*/,''),t=teamOf(tn);
+    $('tn').textContent=t.short||tn.slice(0,3).toUpperCase();$('flag').src=t.img||'/sh-icon.png';
+    if(!$('box').classList.contains('ev')){const tot=`${I.totals.r}/${I.totals.w}`;let disp=tot;if(S.shown&&S.shownInn===S.sc.scorecard.length){const [a,w]=S.shown.split('/').map(Number);if(DELAY||a>I.totals.r||(a===I.totals.r&&w>I.totals.w))disp=S.shown}$('sc').textContent=disp;$('ov').textContent=`${I.totals.o} ov · RR ${(I.totals.rr||0).toFixed?(+I.totals.rr||0).toFixed(2):I.totals.rr}`}
+    const at=I.batting.filter(b=>b.strike||String(b['dismissal-text']).toLowerCase()==='not out').slice(-2);
+    $('bt').innerHTML=at.map(b=>`<div class="${b.strike==='S'?'on':''}"><span>${esc(b.batsman.name)}</span><b>${b.r} (${b.b})</b></div>`).join('')||'<div><span>Innings break</span></div>';
+    const lb=S.balls.length?S.balls[S.balls.length-1]:null,bw=lb&&I.bowling.find(x=>first(x.bowler.name)===first(lb.bowler))||I.bowling[I.bowling.length-1];
+    $('bwn').innerHTML=bw?`<span>${esc(bw.bowler.name)}</span><span>${bw.w}-${bw.r} (${bw.o})</span>`:'';
+    const ov=lb?S.balls.filter(b=>b.inning===lb.inning&&b.over===lb.over):[];
+    $('balls').innerHTML=ov.slice(-8).map(b=>`<i class="${b.wicket?'w':b.six?'s':b.four?'f':b.wide||b.noball?'x':''}">${b.wicket?'W':b.wide?'wd':b.noball?'nb':b.runs}</i>`).join('');
+    const S1=S.sc.scorecard,q=quota();let eq='';
+    if(S1.length>=2&&q&&!(m&&m.ended)){const tgt=S1[0].totals.r+1,need=tgt-I.totals.r,left=q*6-ovB(I.totals.o);eq=need>0?`Target <b>${tgt}</b>Need ${need} off ${left}<br>RRR ${left>0?(need*6/left).toFixed(2):'-'}`:`Target <b>${tgt}</b>`}
+    else if(q)eq=`Projected <b>${Math.round((+I.totals.rr||0)*q)}</b>${q} overs`;
+    $('eq').innerHTML=eq;
+  }else if(m){$('tn').textContent=(m.teams&&m.teams[0]&&m.teams[0].short)||'';$('flag').src=(m.teams&&m.teams[0]&&m.teams[0].img)||'/sh-icon.png';$('sc').textContent=m.started?'—':'vs';$('ov').textContent=m.status||'';$('bt').innerHTML='';$('eq').innerHTML=''}
+}
+function showIdle(){if($('board').dataset.k==='idle')return;$('board').dataset.k='idle';$('board').innerHTML=`<div class="card"><div class="ch">Scoring Heroes Live</div><div class="cb"><div class="msg">No live match right now<small>The broadcast switches on by itself when the next match goes live.</small></div></div></div>`;$('lv').style.display='none'}
+
+/* ---------- rotating boards ---------- */
+const BOARDS=['bat','bowl','pship','overs','equation','info'];
+function boardHTML(k){const I=inn(),m=S.m;if(!m)return '';
+  if(!I)return `<div class="card"><div class="ch">${esc(m.name)}<small>${esc(m.type||'').toUpperCase()}</small></div><div class="cb"><div class="kv"><span>Status</span><b>${esc(m.status)}</b></div><div class="kv"><span>Venue</span><b>${esc(m.venue||'-')}</b></div><div class="kv"><span>Start</span><b>${esc(String(m.time||'').replace('T',' ').slice(0,16))} GMT</b></div></div></div>`;
+  const tn=String(I.inning).replace(/ Inning.*/,'');
+  if(k==='bat'){const at=I.batting.filter(b=>b.strike||String(b['dismissal-text']).toLowerCase()==='not out').slice(-2);if(!at.length)return '';
+    return `<div class="card"><div class="ch">Batting<small>${esc(tn)}</small></div><div class="cb"><div class="row hd"><span></span><span>Batter</span><span class="n">R</span><span class="n">B</span><span class="n">4s</span><span class="n">6s</span><span class="n">SR</span></div>${at.map(b=>`<div class="row"><img class="av" src="${esc(b.batsman.img||'/sh-icon.png')}" alt="" onerror="this.src='/sh-icon.png'"><span class="${b.strike==='S'?'st':''}">${esc(b.batsman.name)}${b.strike==='S'?' *':''}</span><b class="n">${b.r}</b><span class="n">${b.b}</span><span class="n">${b['4s']}</span><span class="n">${b['6s']}</span><span class="n">${(+b.sr||0).toFixed(1)}</span></div>`).join('')}</div></div>`}
+  if(k==='bowl'){const L=I.bowling.slice().sort((a,b)=>b.w-a.w||a.eco-b.eco).slice(0,4);if(!L.length)return '';
+    return `<div class="card"><div class="ch">Bowling<small>${esc(tn)} innings</small></div><div class="cb"><div class="row hd"><span></span><span>Bowler</span><span class="n">O</span><span class="n">M</span><span class="n">R</span><span class="n">W</span><span class="n">ECON</span></div>${L.map(b=>`<div class="row"><img class="av" src="${esc(b.bowler.img||'/sh-icon.png')}" alt="" onerror="this.src='/sh-icon.png'"><span>${esc(b.bowler.name)}</span><span class="n">${b.o}</span><span class="n">${b.m}</span><span class="n">${b.r}</span><b class="n">${b.w}</b><span class="n">${(+b.eco||0).toFixed(2)}</span></div>`).join('')}</div></div>`}
+  if(k==='pship'){const p=(I.partnerships||[]).slice(-1)[0];if(!p||!p.batters||p.batters.length<2)return '';
+    return `<div class="card"><div class="ch">Partnership<small>${esc(tn)}</small></div><div class="cb"><div class="pship"><div class="side"><b>${p.batters[0].runs}</b><span>${esc(p.batters[0].name)} (${p.batters[0].balls})</span></div><div class="mid"><b>${p.runs}</b><span>${p.balls} BALLS</span></div><div class="side"><b>${p.batters[1].runs}</b><span>${esc(p.batters[1].name)} (${p.batters[1].balls})</span></div></div></div></div>`}
+  if(k==='overs'){const lb=S.balls[S.balls.length-1];if(!lb)return '';const by={};S.balls.filter(b=>b.inning===lb.inning).forEach(b=>{const o=b.over;(by[o]=by[o]||{r:0,w:0});by[o].r+=+b.runs||0;if(b.wicket)by[o].w++});
+    const ks=Object.keys(by).map(Number).sort((a,b)=>a-b).slice(-8);if(ks.length<2)return '';const mx=Math.max(...ks.map(o=>by[o].r),6);
+    return `<div class="card"><div class="ch">Runs per over<small>last ${ks.length} overs</small></div><div class="cb" style="padding-bottom:34px"><div class="bars">${ks.map(o=>`<div class="${by[o].w?'w':''}" style="height:${Math.max(4,by[o].r/mx*100)}%"><span>${by[o].r}</span><em>Ov ${o+1}</em></div>`).join('')}</div></div></div>`}
+  if(k==='equation'){const S1=S.sc.scorecard,q=quota();
+    if(S1.length>=2&&q){const tgt=S1[0].totals.r+1,need=tgt-I.totals.r,left=q*6-ovB(I.totals.o);if(need<=0||left<=0)return '';
+      return `<div class="card"><div class="ch">The chase<small>${esc(tn)}</small></div><div class="cb"><div class="big"><div><b>${need}</b><span>runs needed</span></div><div><b>${left}</b><span>balls left</span></div><div><b>${(need*6/left).toFixed(2)}</b><span>required rate</span></div></div></div></div>`}
+    return `<div class="card"><div class="ch">Run rate<small>${esc(tn)}</small></div><div class="cb"><div class="big"><div><b>${(+I.totals.rr||0).toFixed(2)}</b><span>current rate</span></div><div><b>${I.totals.w}</b><span>wickets</span></div>${q?`<div><b>${Math.round((+I.totals.rr||0)*q)}</b><span>projected</span></div>`:''}</div></div></div>`}
+  if(k==='info')return `<div class="card"><div class="ch">Match centre<small>${esc(m.type||'').toUpperCase()}</small></div><div class="cb"><div class="kv"><span>Match</span><b>${esc(m.name)}</b></div><div class="kv"><span>Venue</span><b>${esc(m.venue||'-')}</b></div><div class="kv"><span>Status</span><b>${esc(m.status||'')}</b></div>${S.sc.scorecard.length>1?`<div class="kv"><span>${esc(String(S.sc.scorecard[0].inning).replace(/ Inning.*/,''))}</span><b>${S.sc.scorecard[0].totals.r}/${S.sc.scorecard[0].totals.w} (${S.sc.scorecard[0].totals.o})</b></div>`:''}</div></div>`;
+  return ''}
+function showBoard(html,k){const B=$('board'),old=B.firstElementChild;B.dataset.k=k;
+  const put=()=>{B.innerHTML=html};if(old){old.classList.add('out');setTimeout(put,430)}else put()}
+function rotate(){if(!S.m||S.holdUntil>Date.now())return;for(let n=0;n<BOARDS.length;n++){S.board=(S.board+1)%BOARDS.length;const h=boardHTML(BOARDS[S.board]);if(h){showBoard(h,BOARDS[S.board]);return}}const h=boardHTML('info');if(h)showBoard(h,'info')}
+setInterval(rotate,11000);
+
+/* ---------- one ball: score-box flash, tiger, crowd, voice, caption ---------- */
+const TIG={four:['shfour',5],six:['shsix',4],wkt:['shwkt',4],wide:['shwide',8],noball:['shnoball',8]};
+function tiger(k){const t=TIG[k];if(!t)return;const el=$('tiger');el.className='';el.style.backgroundImage=`url(/mascots/${t[0]}.webp)`;
+  const img=new Image();img.onload=()=>{const fh=el.offsetHeight||300,fw=img.width/t[1]*fh/img.height;el.style.width=fw+'px';el.style.backgroundSize=`${fw*t[1]}px ${fh}px`;let f=0;clearInterval(el._i);el._i=setInterval(()=>{el.style.backgroundPosition=`${-fw*(f%t[1])}px 0`;f++;if(f>t[1]*3)clearInterval(el._i)},180);void el.offsetWidth;el.className='on'};img.src=`/mascots/${t[0]}.webp`}
+function flash(cls,text){const b=$('box');b.className='';void b.offsetWidth;$('fx').textContent=text;b.className='ev '+cls;clearTimeout(b._t);b._t=setTimeout(()=>{b.className='';paint()},2600)}
+let capT=0;function caption(t){const c=$('cap');c.textContent=t;c.classList.add('on');clearTimeout(capT);capT=setTimeout(()=>c.classList.remove('on'),6500)}
+function ballScore(b){const m=/(\d{1,3})\s*[\/-]\s*(\d{1,2})/.exec(String(b&&b.score||''));return m?m[1]+'/'+m[2]:''}
+function play(b,quiet){if(!b)return;const line=lineFor(b),bs=ballScore(b);caption(line);if(bs){S.shown=bs;S.shownInn=+b.inning||0}if(quiet){paint();return}
+  if(b.wicket){flash('wkt','OUT');roar('wkt');tiger('wkt');holdBoard(wicketCard(b))}
+  else if(b.six){flash('six','SIX');roar('six');tiger('six')}
+  else if(b.four){flash('four','FOUR');roar('four');tiger('four')}
+  else if(b.wide)tiger('wide');else if(b.noball)tiger('noball');
+  else if(+b.runs>=2&&AC)roar('run');
+  say(line,b.wicket||b.six||b.four);
+  milestone(b);
+  if(+b.ball===6&&!b.wide&&!b.noball)setTimeout(overDone,3200,b)}
+function holdBoard(h){if(!h)return;S.holdUntil=Date.now()+9000;showBoard(h,'evt')}
+function wicketCard(b){const I=inn(),who=b.out||b.batsman,r=I&&I.batting.find(x=>first(x.batsman.name)===first(who)),sc=ballScore(b)||(I?`${I.totals.r}/${I.totals.w}`:'');
+  const figs=r&&String(r['dismissal-text']).toLowerCase()!=='not out'?` ${r.r} (${r.b})`:'';
+  return `<div class="card"><div class="ch" style="background:linear-gradient(90deg,#7f0d1c,#ff2943)">Wicket<small>${esc(b.kind||'out')}</small></div><div class="cb"><div class="msg">${esc(who)}${figs}<small>${esc(b.kind?b.kind+(b.bowler?' · bowler '+b.bowler:''):'b '+(b.bowler||''))}${sc?' · '+esc(sc):''}</small></div></div></div>`}
+const said=new Set();
+function milestone(b){const I=inn();if(!I)return;
+  for(const x of I.batting){for(const n of [50,100,150,200]){const k=I.inning+x.batsman.name+n;if(x.r>=n&&x.r-(+b.runs||0)<n&&!said.has(k)){said.add(k);setTimeout(()=>{flash('ms',n===50?'FIFTY':n+'!');roar('six');tiger('six');say(T(n===50?'fifty':'hundred',{a:first(x.batsman.name)}),1);holdBoard(`<div class="card"><div class="ch" style="background:linear-gradient(90deg,#a16207,#facc15);color:#1b1300">Milestone<small>${n}</small></div><div class="cb"><div class="msg">${esc(x.batsman.name)} ${x.r} (${x.b})<small>${x['4s']} fours · ${x['6s']} sixes · SR ${(+x.sr||0).toFixed(1)}</small></div></div></div>`)},3000)}}}
+  for(const n of [50,100,150,200,250,300]){const k=I.inning+'T'+n;if(I.totals.r>=n&&I.totals.r-(+b.runs||0)<n&&!said.has(k)){said.add(k);setTimeout(()=>say(T('team',{n,t:String(I.inning).replace(/ Inning.*/,'')})),5000)}}}
+function overDone(b){const ov=S.balls.filter(x=>x.inning===b.inning&&x.over===b.over),r=ov.reduce((s,x)=>s+(+x.runs||0),0),w=ov.filter(x=>x.wicket).length,I=inn();
+  say(T(w?'overw':'over',{r,n:w,t:I?String(I.inning).replace(/ Inning.*/,''):'',s:I?I.totals.r+'/'+I.totals.w:''}));
+  const h=boardHTML('overs');if(h)holdBoard(h)}
+function playResult(){const m=S.m;if(!m)return;roar('six');if(AC)horn(AC.currentTime,4);
+  holdBoard(`<div class="card"><div class="ch">Result</div><div class="cb"><div class="msg">${esc(m.status)}<small>${esc(m.name)}</small></div></div></div>`);say(LANG==='en'&&m.status?m.status:T('end'),1);}
+
+if(Q.get('auto')==='1')audioStart();
+tick();setInterval(tick,8000);
+setTimeout(rotate,2500);
+window.__vl=S;   // test hook
+})();
+</script>
+</body></html>
