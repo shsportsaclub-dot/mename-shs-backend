@@ -67,7 +67,7 @@ async function devices() {
 function openBroadcast(c) {
   const url = `${APP}/virtual-live?id=auto&auto=1&lang=${c.lang}${VERT ? '&fmt=v' : ''}${DELAY ? '&delay=' + DELAY : ''}`;
   c.browser = run(CHROME, ['--kiosk', `--app=${url}`, `--window-size=${W},${H}`, '--window-position=0,0',
-    '--autoplay-policy=no-user-gesture-required', '--enable-speech-dispatcher', '--no-first-run', '--no-default-browser-check', '--disable-infobars',
+    '--autoplay-policy=no-user-gesture-required', '--enable-speech-dispatcher', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-first-run', '--no-default-browser-check', '--disable-infobars',
     '--hide-scrollbars', '--disable-translate', '--disable-features=Translate,MediaRouter', '--disable-session-crashed-bubble', '--noerrdialogs',
     '--no-sandbox', '--disable-dev-shm-usage', `--user-data-dir=/tmp/sh-autolive-${c.lang}`],
     { env: { ...E, DISPLAY: c.disp, PULSE_SINK: c.sink, SPEECHD_ADDRESS: 'unix_socket:' + c.sock }, stdio: 'ignore' });

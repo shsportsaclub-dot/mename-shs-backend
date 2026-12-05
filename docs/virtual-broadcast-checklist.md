@@ -2,6 +2,7 @@
 
 Page: `/virtual-live?id=<match>` (`id=auto` = top live match). Languages: `lang=en|te|hi`.
 The bottom score bar stays on screen the whole time, under every board.
+Backdrop: SH's own 3D stadium (public/vendor/shstadium.js, built in code: stands with crowd, roof, floodlights, mowed turf, pitch, rope and SH boards, big screen showing the live score), from a fixed broadcast camera behind the bowler. Effects are placed on the real 3D rope and stands. `flat=1` falls back to the drawn 2D ground.
 Built only from what the data provider sends. Nothing is invented: no shot direction, ball speed or betting odds are shown.
 
 ## What others do (researched Dec 2026) and what we add on top
