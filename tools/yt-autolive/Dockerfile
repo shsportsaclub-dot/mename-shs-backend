@@ -9,7 +9,7 @@ RUN set -e; A=$(dpkg --print-architecture); case "$A" in arm64) P=piper_linux_aa
     mkdir -p /opt/piper && curl -fsSL "https://github.com/rhasspy/piper/releases/download/2023.11.14-2/$P.tar.gz" | tar xz -C /opt \
     && ln -sf /opt/piper/piper /usr/local/bin/piper; \
     H=https://huggingface.co/rhasspy/piper-voices/resolve/main; \
-    for v in en/en_US/ryan/high/en_US-ryan-high en/en_GB/alan/medium/en_GB-alan-medium hi/hi_IN/rohan/medium/hi_IN-rohan-medium hi/hi_IN/pratham/medium/hi_IN-pratham-medium te/te_IN/venkatesh/medium/te_IN-venkatesh-medium te/te_IN/maya/medium/te_IN-maya-medium; do \
+    for v in en/en_US/ryan/high/en_US-ryan-high en/en_GB/alan/medium/en_GB-alan-medium hi/hi_IN/rohan/medium/hi_IN-rohan-medium hi/hi_IN/pratham/medium/hi_IN-pratham-medium te/te_IN/venkatesh/medium/te_IN-venkatesh-medium te/te_IN/padmavathi/medium/te_IN-padmavathi-medium; do \
       n=$(basename $v); curl -fsSL -o /opt/piper/$n.onnx "$H/$v.onnx" && curl -fsSL -o /opt/piper/$n.onnx.json "$H/$v.onnx.json" || echo "voice $n not downloaded"; done
 WORKDIR /app
 COPY autolive.mjs .

@@ -34,7 +34,7 @@ const MAX = Math.max(1, Math.min(12, +E.MAX_STREAMS || 4));
 const CHROME = E.CHROME_PATH || 'chromium';
 // ---- local commentator voices (Piper, open source, free): the broadcast page asks http://127.0.0.1:TTS_PORT/tts for each line ----
 const PIPER_DIR = E.PIPER_DIR || '/opt/piper', TTS_PORT = +E.TTS_PORT || 5005;
-const PV = { en: { lead: 'en_US-ryan-high', expert: 'en_GB-alan-medium' }, hi: { lead: 'hi_IN-rohan-medium', expert: 'hi_IN-pratham-medium' }, te: { lead: 'te_IN-venkatesh-medium', expert: 'te_IN-maya-medium' } };
+const PV = { en: { lead: 'en_US-ryan-high', expert: 'en_GB-alan-medium' }, hi: { lead: 'hi_IN-rohan-medium', expert: 'hi_IN-pratham-medium' }, te: { lead: 'te_IN-venkatesh-medium', expert: 'te_IN-padmavathi-medium' } };
 const LOCAL_TTS = fs.existsSync(PIPER_DIR + '/piper') && Object.values(PV).some(v => fs.existsSync(`${PIPER_DIR}/${v.lead}.onnx`));
 const tcache = new Map(); let tq = Promise.resolve();
 const piper = (model, text) => new Promise((res, rej) => { const out = `/tmp/tts-${crypto.randomUUID()}.wav`, p = spawn(PIPER_DIR + '/piper', ['--model', `${PIPER_DIR}/${model}.onnx`, '--output_file', out, '--length_scale', '0.9', '--sentence_silence', '0.15'], { stdio: ['pipe', 'ignore', 'ignore'] });

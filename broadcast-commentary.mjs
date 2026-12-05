@@ -98,7 +98,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 const PDIR = process.env.PIPER_DIR || '/tmp/sh-piper', PREL = 'https://github.com/rhasspy/piper/releases/download/2023.11.14-2/', PVOX = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/';
-const PV = { en: { lead: 'en/en_US/ryan/high/en_US-ryan-high', expert: 'en/en_GB/alan/medium/en_GB-alan-medium' }, hi: { lead: 'hi/hi_IN/rohan/medium/hi_IN-rohan-medium', expert: 'hi/hi_IN/pratham/medium/hi_IN-pratham-medium' }, te: { lead: 'te/te_IN/venkatesh/medium/te_IN-venkatesh-medium', expert: 'te/te_IN/maya/medium/te_IN-maya-medium' } };
+const PV = { en: { lead: 'en/en_US/ryan/high/en_US-ryan-high', expert: 'en/en_GB/alan/medium/en_GB-alan-medium' }, hi: { lead: 'hi/hi_IN/rohan/medium/hi_IN-rohan-medium', expert: 'hi/hi_IN/pratham/medium/hi_IN-pratham-medium' }, te: { lead: 'te/te_IN/venkatesh/medium/te_IN-venkatesh-medium', expert: 'te/te_IN/padmavathi/medium/te_IN-padmavathi-medium' } };
 const once = new Map(), run1 = (k, f) => { if (!once.has(k)) once.set(k, f().catch(e => { once.delete(k); throw e; })); return once.get(k); };
 const dl = async (url, file) => { const r = await fetch(url, { signal: AbortSignal.timeout(120000) }); if (!r.ok) throw new Error('download ' + r.status); fs.writeFileSync(file, Buffer.from(await r.arrayBuffer())); };
 const sh = (cmd, args) => new Promise((res, rej) => { const p = spawn(cmd, args, { stdio: 'ignore' }); p.on('error', rej); p.on('exit', c => c === 0 ? res() : rej(new Error(cmd + ' ' + c))); });
@@ -121,7 +121,7 @@ export async function speech(body, fetchImpl = fetch, env = process.env) {
     const text = String(body.text || '').replace(/[\u0000-\u001f<>{}`*_#]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 320);
     if (text.length < 2) return { ok: false, reason: 'empty' };
     const k = 'p|' + lang + '|' + role + '|' + text; if (tcache.has(k)) return { ok: true, bytes: tcache.get(k) };
-    try { const bytes = await piperSay(lang, role, text); tcache.set(k, bytes); if (tcache.size > 1500) tcache.delete(tcache.keys().next().value); return { ok: true, bytes }; }
+    try { const bytes = await piperSay(lang, role, text).catch(() => piperSay(lang, role === 'lead' ? 'expert' : 'lead', text)); tcache.set(k, bytes); if (tcache.size > 1500) tcache.delete(tcache.keys().next().value); return { ok: true, bytes }; }
     catch (e) { if (!key) return { ok: false, reason: 'piper' }; }
   }
   if (!key) return { ok: false, reason: 'off' };
