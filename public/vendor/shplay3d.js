@@ -51,6 +51,8 @@ export async function create(canvas, o) {
     P.mx.update(dt);
   }
 
+  const glow = new T.Mesh(new T.SphereGeometry(.16, 12, 8), new T.MeshBasicMaterial({ color: 0xffef9a, transparent: true, opacity: .55, depthWrite: false })); scene.add(glow); glow.visible = false;
+  const trail = [], trailGeo = new T.BufferGeometry(), trailLine = new T.Line(trailGeo, new T.LineBasicMaterial({ color: 0xffd23f, transparent: true, opacity: .8 })); scene.add(trailLine); trailLine.visible = false;
   /* ---- one delivery ---- */
   const RU = 1.4, DL = .62, TC = RU + DL;
   const SHOTS = { '4': [['DRV_CV', .55], ['DRV_ST', .05], ['PUL_FF', -1.2], ['CUT_SQ', 1.5], ['FL_ON', -.7]], '6': [['LOF_ST', 0], ['LOF_ON', -.6], ['SLOG', -.9], ['PUL_AIR', -1.3], ['LOF_CV', .6]], '0': [['FF_DEF', .1], ['BF_DEF', -.1], ['DF_LEAVE', 0]], 'r': [['TP_DAB', 1.1], ['TP_OPEN', .9], ['DRV_ON', -.4], ['FF_FLICK', -.9]] };
@@ -65,7 +67,7 @@ export async function create(canvas, o) {
     const sh = ev ? shotOf(ev) : ['STANCE', 0], th = sh[1] + (ev ? (hs(ev.seed + 'a') - .5) * .3 : 0);
     // bowler: run-up, delivery stride, follow through
     const bz = t < RU ? 34 - 13.5 * (t / RU) : 20.5 - Math.min(2.5, (t - RU) * 2.5);
-    place(bowl, .6, bz, Math.PI, t < RU + .3 ? 'run' : null, dt);
+    place(bowl, t < RU ? .6 : .6 + Math.min(3.2, (t - RU) * 3), t < RU ? bz : Math.max(15.5, bz), Math.PI, t < RU + .3 ? 'run' : null, dt);
     if (t > RU - .45 && t < RU + .5 && bowl.ra) bowl.ra.quaternion.premultiply(qd('x', -3.4 * sm(RU - .45, RU + .05, t) * (1 - sm(RU + .2, RU + .5, t))));
     // ball
     let ball = null; const tt = t - TC;
@@ -102,12 +104,12 @@ export async function create(canvas, o) {
     fld.forEach((P, i) => { const F = FPOS[i]; if (ev && i === near && tt > .1 && (k === '4' || +k >= 1 && +k <= 3)) { const q = Math.min(1, (tt - .1) / 2); place(P, F[0] + (fx * .9 - F[0]) * q, F[1] + (fz * .9 - F[1]) * q, null, q < 1 ? 'run' : null, dt) } else place(P, F[0], F[1], Math.atan2(F[0], -F[1]) + Math.PI, null, dt) });
     [bat, non, bowl, keep, ...fld].forEach(P => P.dress && P.dress.update && P.dress.update());
     // camera: TV end-on behind the bowler, then a wide follow for big hits
-    const big = ev && (k === '4' || k === '6') && tt > .25, h = big ? sm(.25, 1.1, tt) : 0;
+    const big = ev && (k === '4' || k === '6') && tt > .55, h = big ? sm(.55, 1.3, tt) : 0;
     const bx = ball ? ball.x : 0, byy = ball ? ball.y : 1, bzz = ball ? ball.z : 0;
-    cam.position.set(-(0 + h * bx * .25), 4.6 + h * 25, 29 - h * 2);
-    cam.lookAt(-(h * bx), 1.0 + h * (byy * .5), 1.5 + h * (bzz - 1.5));
-    cam.fov = 22 + h * 24; cam.updateProjectionMatrix();
-    const r0 = performance.now(); ren.render(scene, cam); stats.n++; stats.ms = performance.now() - r0; stats.frame = performance.now() - now;
+    cam.position.set(-(0 + h * bx * .25), 4.2 + h * 25, 30 - h * 3);
+    cam.lookAt(-(h * bx), 1.0 + h * (byy * .5), 2.5 + h * (bzz - 2.5));
+    cam.fov = 13 + h * 33; cam.updateProjectionMatrix();
+    const r0 = performance.now(); ren.render(scene, cam); stats.n++; stats.t = Math.round(t * 100) / 100; stats.k = ev ? ev.k : '-'; stats.h = Math.round(h * 100) / 100; stats.ms = performance.now() - r0; stats.frame = performance.now() - now;
     if (ev && t > dur(ev)) { ev = null; endAt = now; const d = done; done = null; d && d() }
   }
   return {
