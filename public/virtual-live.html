@@ -780,7 +780,7 @@ function fansUp(k){const f=$('fans');f.className=k>1?'up':'mid';clearTimeout(f._
 
 /* ---------- 3D ball-by-ball play in the stadium window (the app's 3D players: real strokes, fours along the grass, sixes into the stands) ---------- */
 let P3=null,P3ok=false;
-async function p3dInit(){if(P3||!PRO||Q.get('p3d')==='0'||CLEAR)return;P3=1;try{const M=await import('/vendor/shplay3d.js?v=20261206');P3=await M.create($('p3d'),{c1:C1,c2:C2,w:VERT?696:700,h:VERT?440:452});P3.start();P3ok=true}catch(e){console.warn('3d play',e);P3=null}}
+async function p3dInit(){if(P3||!PRO||Q.get('p3d')==='0'||CLEAR)return;P3=1;try{const M=await import('/vendor/shplay3d.js?v=20261206c');P3=await M.create($('p3d'),{c1:C1,c2:C2,w:VERT?696:700,h:VERT?440:452});P3.start();P3ok=true}catch(e){console.warn('3d play',e);P3=null}}
 const outKind=b=>{const t=String(b.kind||b.dismissal||'').toLowerCase();return /run ?out/.test(t)?'RUN_OUT':/stump/.test(t)?'STUMPED':/lbw/.test(t)?'LBW':/caught|^c /.test(t)?'CAUGHT':'BOWLED'};
 function p3dPlay(b){if(!P3ok||!document.body.classList.contains('photo'))return false;const k=b.wicket?'W':b.wide?'wd':b.noball?'nb':b.six?'6':b.four?'4':String(Math.min(3,+b.runs||0));
   const c=$('p3d');c.classList.add('on');document.body.classList.add('p3on');P3.play({k,ot:b.wicket?outKind(b):'',seed:String(b.inning)+'.'+b.over+'.'+b.ball}).then(()=>{if(!P3.busy())setTimeout(()=>{if(!P3.busy()){c.classList.remove('on');document.body.classList.remove('p3on')}},600)});return true}
