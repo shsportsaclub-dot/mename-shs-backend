@@ -17043,8 +17043,8 @@ if(window.shTk){
  A.dlFull=function(){const w=document.querySelector('.dlw');if(!w)return;const f=w.requestFullscreen||w.webkitRequestFullscreen;if(f)f.call(w)};
  // later blocks (some load after this one) replace these functions again: keep our layer on top of whatever is current
  const install=()=>{
-  if(!A.mskin.__dl){const ms3=A.mskin;const f=function(d,el){const W=UI.wm,live=W&&W.m&&W.m.started&&!W.m.ended;
-    if(d&&d.v==='cb'&&UI.view==='wmatch'&&live){UI.dlOn=UI.dlOn===W.m.id?null:W.m.id;render();try{window.scrollTo({top:0,behavior:'smooth'})}catch(e){}return}
+  if(!A.mskin.__dl){const ms3=A.mskin;const f=function(d,el){const W=UI.wm;   // any match state: the broadcast itself shows the start time, the live play or the result
+    if(d&&d.v==='cb'&&UI.view==='wmatch'&&W&&W.m&&W.m.id){UI.dlOn=UI.dlOn===W.m.id?null:W.m.id;render();try{window.scrollTo({top:0,behavior:'smooth'})}catch(e){}return}
     return ms3.apply(this,arguments)};f.__dl=1;A.mskin=f}
   if(!XV.wmatch.__dl){const w3=XV.wmatch;const f=function(){const h=w3.apply(this,arguments),id=dlId();if(!id)return h;
     const ui=h;

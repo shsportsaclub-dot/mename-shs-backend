@@ -382,7 +382,13 @@ const J=async u=>{const r=await fetch(u,{cache:'no-store'});return r.json()};
 const prioOf=m=>{if(m.prio!=null)return m.prio;const nm=(m.teams||[]).map(t=>String(t.name||'')),india=nm.some(n=>/^india( women)?$/i.test(n.trim()))?0:nm.some(n=>/^india\b/i.test(n.trim()))?1:2,t=String(m.type||m.matchType||'').toLowerCase();return india*100+(/t20|t10/.test(t)?0:t==='odi'?1:2)*10};
 async function pickMatch(){const d=await J('/api/live');const L=(d&&d.matches||[]).filter(m=>m&&m.id);
   const live=L.filter(m=>m.started&&!m.ended).sort((a,b)=>prioOf(a)-prioOf(b));return live[0]||null}
-async function loadList(){const d=await J('/api/live');return (d&&d.matches||[]).find(m=>m.id===S.id)||null}
+// the match from the live list; when it is not there (list cached, schedule-only, finished long ago) build it from the match info
+async function loadList(){const d=await J('/api/live');const m=(d&&d.matches||[]).find(m=>m.id===S.id);if(m)return m;if(S.m&&S.m._info&&Date.now()-S.m._at<120000)return S.m;
+  const j=await J('/api/cric?ep=match_info&id='+encodeURIComponent(S.id)).catch(()=>null),i=j&&j.ok&&j.data;if(!i)return S.m||null;
+  const sc=Array.isArray(i.score)?i.score:[],names=[...new Set(sc.map(x=>String(x.inning||'').replace(/ Inning.*/,'')).filter(Boolean))],tn=Array.isArray(i.teams)?i.teams:String(i.name||'').split(/\s+vs?\.?\s+|,/i).slice(0,2);
+  const teams=(tn.length>=2?tn:names).slice(0,2).map(t=>typeof t==='object'?t:{name:String(t).trim(),short:String(t).trim().slice(0,4).toUpperCase(),img:''});
+  const ended=!!i.matchWinner||/won|draw|tied|abandon|no result/i.test(String(i.status||i.note||''));
+  return {id:S.id,name:i.name||teams.map(t=>t.name).join(' vs '),type:i.matchType||'',series:i.series||'',venue:i.venue||'',status:i.status||i.note||'',time:i.dateTimeGMT||'',teams,score:sc,started:sc.length>0,ended,_info:1,_at:Date.now()}}
 async function tick(){
   try{
     if(AUTO&&(!S.id||(S.ended&&Date.now()>(S.switchAt||0)))){const m=await pickMatch();if(m&&m.id!==S.id){Object.assign(S,{id:m.id,m,sc:null,balls:[],last:null,boot:true,ended:false,tossDone:0,closeSaid:0});Object.assign(C,{dots:0,bnd:0,inn:0,bats:null,innN:0});tension(false)}else if(!m){showIdle();return}}
