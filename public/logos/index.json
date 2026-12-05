@@ -1738,6 +1738,107 @@
         "Leicestershire Foxes",
         "Leicestershire"
       ]
+    },
+    {
+      "file": "226_apl_balkh-zwanan.webp",
+      "category": "apl",
+      "names": [
+        "Balkh Zwanan"
+      ]
+    },
+    {
+      "file": "227_apl_kandahar-warriors.webp",
+      "category": "apl",
+      "names": [
+        "Kandahar Warriors"
+      ]
+    },
+    {
+      "file": "228_apl_nangarhar-cosmic.webp",
+      "category": "apl",
+      "names": [
+        "Nangarhar Cosmic",
+        "Cosmic Nangarhar"
+      ]
+    },
+    {
+      "file": "231_npl_chitwan-rhinos.webp",
+      "category": "npl",
+      "names": [
+        "Chitwan Rhinos"
+      ]
+    },
+    {
+      "file": "232_npl_janakpur-bolts.webp",
+      "category": "npl",
+      "names": [
+        "Janakpur Bolts"
+      ]
+    },
+    {
+      "file": "233_npl_karnali-yaks.webp",
+      "category": "npl",
+      "names": [
+        "Karnali Yaks"
+      ]
+    },
+    {
+      "file": "234_npl_kathmandu-gurkhas.webp",
+      "category": "npl",
+      "names": [
+        "Kathmandu Gurkhas",
+        "Kathmandu Gorkhas"
+      ]
+    },
+    {
+      "file": "235_npl_lumbini-lions.webp",
+      "category": "npl",
+      "names": [
+        "Lumbini Lions"
+      ]
+    },
+    {
+      "file": "238_aus_nsw-blues.webp",
+      "category": "aus",
+      "names": [
+        "Nsw Blues",
+        "NSW Men",
+        "New South Wales",
+        "NSW"
+      ]
+    },
+    {
+      "file": "239_aus_queensland-bulls.webp",
+      "category": "aus",
+      "names": [
+        "Queensland Bulls",
+        "Queensland"
+      ]
+    },
+    {
+      "file": "240_aus_south-australia.webp",
+      "category": "aus",
+      "names": [
+        "South Australia",
+        "South Australia Men"
+      ]
+    },
+    {
+      "file": "241_aus_tasmanian-tigers.webp",
+      "category": "aus",
+      "names": [
+        "Tasmanian Tigers",
+        "Tasmania",
+        "Tasmanian Tigers Men"
+      ]
+    },
+    {
+      "file": "242_aus_victoria.webp",
+      "category": "aus",
+      "names": [
+        "Victoria",
+        "Victoria Men"
+      ]
     }
   ]
 }
