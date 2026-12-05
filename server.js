@@ -81,7 +81,8 @@ const saveDb = () => {
   clearTimeout(neonTimer);
   neonTimer = setTimeout(() => neon('insert into kv(k,v) values($1,$2) on conflict(k) do update set v=excluded.v', ['db', JSON.stringify(db)]).catch(e => console.error('db save failed', e.message)), 1500);
 };
-const IDS = createIds({ db: () => db, save: () => saveDb(), tz: E.ID_TZ || 'Asia/Kolkata' });   // permanent Player / Match IDs
+const IDS = createIds({ db: () => db, save: () => saveDb(), tz: E.ID_TZ || 'Asia/Kolkata' });
+const YTL = (await import('./yt-live.mjs')).createYtLive({ db: () => db, save: () => saveDb() });   // YouTube channel connection for the automatic match streams   // permanent Player / Match IDs
 const userPid = (phone, u) => { if (!u) return null; if (u.shPid) return u.shPid; try { const em = String(phone).startsWith('e:'); const r = IDS.allocPlayer({ phone: em ? '' : phone, email: em ? String(phone).slice(2) : (u.email || ''), ref: 'u:' + phone, name: u.nick || u.name || '', verified: true }); u.shPid = r.public_player_id; saveDb(); return u.shPid; } catch (e) { console.error('player id', e.message); return null; } };
 if (DATABASE_URL) {
   try {
@@ -2829,6 +2830,10 @@ http.createServer(async (req, res) => {
     try { const html = fs.readFileSync(new URL('./public/live-score.html', import.meta.url)); res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); return res.end(html); }
     catch { return out(404, { ok: false, error: 'Live score page not installed' }); }
   }
+  if (req.method === 'GET' && (path === '/yt/connect' || path === '/yt/callback')) {   // one-time YouTube "Allow" for the automatic match streams
+    try { if (await YTL.page(path, new URL(req.url, 'http://x').searchParams, res) !== false) return; } catch (e) { return out(500, { ok: false, error: 'YouTube connection failed' }); }
+  }
+  if (req.method === 'GET' && path === '/api/yt/token') { const [c, b] = await YTL.api(new URL(req.url, 'http://x').searchParams); return out(c, b); }
   if (req.method === 'GET' && (path === '/virtual-live' || path === '/virtual-live.html')) {   // virtual broadcast: provider live data drawn as TV graphics with own commentary, AI voice and crowd sound (in-app Watch live and the YouTube auto-streamer)
     try { const html = fs.readFileSync(new URL('./public/virtual-live.html', import.meta.url)); res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' }); return res.end(html); }
     catch { return out(404, { ok: false, error: 'Virtual broadcast not installed' }); }
