@@ -134,6 +134,17 @@ body.mini #tiger{height:380px;bottom:150px}
 #tap.off div{background:linear-gradient(90deg,#0a1f5c,#e11d2e);animation:nudge 2.4s infinite}
 @keyframes nudge{50%{transform:scale(1.06)}}
 #tap.gone{display:none}
+/* crowd in front of the camera: sits during play, jumps up with arms in the air on fours, sixes, wickets and milestones */
+#fans{position:absolute;left:292px;top:470px;width:696px;height:84px;z-index:5;pointer-events:none;overflow:hidden;border-radius:0 0 12px 12px;display:none}
+body.pro.photo #fans{display:block}
+#fans i{position:absolute;left:0;right:0;bottom:0;height:84px;background-repeat:repeat-x;background-size:auto 84px;transition:transform .35s cubic-bezier(.2,1.6,.4,1)}
+#fans .a{opacity:0;bottom:6px}
+#fans.up .h{transform:translateY(-14px)}#fans.up .a{opacity:1;animation:wave .5s ease-in-out infinite alternate}
+#fans.mid .h{transform:translateY(-6px)}
+@keyframes wave{from{transform:translateY(-10px) rotate(-1.5deg)}to{transform:translateY(-18px) rotate(1.5deg)}}
+body.pro.v.photo #fans{left:14px;width:692px;top:706px}
+body.pro.mini.photo #fans{left:0;width:1280px;top:auto;bottom:238px;height:110px;border-radius:0}body.pro.mini #fans i{height:110px;background-size:auto 110px}
+
 #ctl{position:fixed;left:10px;bottom:10px;z-index:50;display:flex;gap:6px;align-items:center;font:800 clamp(11px,2.6vw,15px) "Segoe UI","Noto Sans Telugu","Noto Sans Devanagari",sans-serif}
 #lng{display:flex;background:rgba(6,14,36,.88);border:1px solid rgba(255,255,255,.3);border-radius:30px;overflow:hidden}
 #lng b,#mus{padding:6px 11px;cursor:pointer;color:#cfe0ff;user-select:none}#lng b.on{background:#ffd23f;color:#111}
@@ -291,6 +302,7 @@ body.pro.mini #take{left:140px;width:1000px;top:190px;height:280px}body.pro.mini
   <canvas id="bgc"></canvas><canvas id="s3d"></canvas><canvas id="fxc"></canvas>
   <div id="ph"></div>
   <div id="pw"><div id="pwi"></div><div class="tagl"><span>● LIVE</span><span id="pwt"></span></div></div>
+  <div id="fans"><i class="a" id="fa"></i><i class="h" id="fh"></i></div>
   <div id="pro">
     <div id="rib">
       <div class="tm tA" id="rA"><span class="bi" id="biA"></span><div class="nm"><b id="nA">—</b><small id="sA"></small></div><div class="sc" id="cA"><b></b><small></small></div></div>
@@ -424,16 +436,16 @@ function sndUi(){const on=started&&!MUTED,L2=SNDA[LANG];$('tap').className=on?''
   document.querySelectorAll('#lng b').forEach(b=>b.classList.toggle('on',b.dataset.l===LANG));const mb=$('mus');if(mb)mb.classList.toggle('on',musicOn)}
 /* ---------- stadium crowd (own synthesis, no recordings): rumble + murmur + chatter, crowd "ooh"s and rhythmic clapping ---------- */
 function crowdBed(){const mk=(type,f,q,g)=>{const s=AC.createBufferSource();s.buffer=noiseBuf(8);s.loop=true;s.loopStart=Math.random()*2;const b=AC.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=q;const gg=AC.createGain();gg.gain.value=g;s.connect(b);b.connect(gg);s.start(0,Math.random()*4);return gg};
-  crowd=AC.createGain();crowd.gain.value=.3;duck=AC.createGain();duck.gain.value=1;crowd.connect(duck);duck.connect(OUT);
-  const rum=mk('lowpass',320,.7,.55),mur=mk('bandpass',850,.55,.75),cha=mk('bandpass',2300,1.4,.22);[rum,mur,cha].forEach(n=>n.connect(crowd));
+  crowd=AC.createGain();crowd.gain.value=.2;duck=AC.createGain();duck.gain.value=1;crowd.connect(duck);duck.connect(OUT);
+  const rum=mk('lowpass',260,.7,.6),mur=mk('bandpass',620,.9,.6),cha=mk('bandpass',1100,2.2,.08);const warm=AC.createBiquadFilter();warm.type='lowpass';warm.frequency.value=1500;crowd.disconnect();crowd.connect(warm);warm.connect(duck);[rum,mur,cha].forEach(n=>n.connect(crowd));
   // slow random swells, like a real crowd breathing
-  setInterval(()=>{if(!AC)return;const t=AC.currentTime;mur.gain.setTargetAtTime(.55+Math.random()*.45,t,1.2);cha.gain.setTargetAtTime(.12+Math.random()*.22,t,.6)},2200);
+  setInterval(()=>{if(!AC)return;const t=AC.currentTime;mur.gain.setTargetAtTime(.55+Math.random()*.45,t,1.2);cha.gain.setTargetAtTime(.05+Math.random()*.08,t,.6)},2200);
   // voices in the chatter: quick random flutters
-  setInterval(()=>{if(!AC)return;const t=AC.currentTime;cha.gain.setValueAtTime(cha.gain.value,t);cha.gain.linearRampToValueAtTime(.3+Math.random()*.25,t+.08);cha.gain.linearRampToValueAtTime(.16,t+.35)},700);
+  setInterval(()=>{if(!AC)return;const t=AC.currentTime;cha.gain.setValueAtTime(cha.gain.value,t);cha.gain.linearRampToValueAtTime(.1+Math.random()*.08,t+.12);cha.gain.linearRampToValueAtTime(.06,t+.5)},900);
   setInterval(()=>{if(AC&&!MUTED&&Math.random()<.45)ooh(.5+Math.random()*.4)},17000);
   setInterval(()=>{if(AC&&!MUTED&&Math.random()<.5)chantClap()},26000)}
 // a crowd "oooh": many slightly detuned voices through a vowel formant, swelling and fading
-function ooh(k){const t=AC.currentTime,g=AC.createGain(),f1=AC.createBiquadFilter(),f2=AC.createBiquadFilter();f1.type='bandpass';f1.frequency.value=520;f1.Q.value=4;f2.type='bandpass';f2.frequency.value=900;f2.Q.value=5;
+function ooh(k){try{fansUp(1)}catch(e){}const t=AC.currentTime,g=AC.createGain(),f1=AC.createBiquadFilter(),f2=AC.createBiquadFilter();f1.type='bandpass';f1.frequency.value=520;f1.Q.value=4;f2.type='bandpass';f2.frequency.value=900;f2.Q.value=5;
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.05*k,t+.5);g.gain.linearRampToValueAtTime(.06*k,t+1.1);g.gain.exponentialRampToValueAtTime(.001,t+2.6);f1.connect(g);f2.connect(g);g.connect(duck||OUT);
   for(let i=0;i<14;i++){const o=AC.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(150+Math.random()*90,t);o.frequency.linearRampToValueAtTime(130+Math.random()*70,t+2.5);o.connect(i%2?f1:f2);o.start(t);o.stop(t+2.7)}}
 function chantClap(){const t=AC.currentTime;[0,.5,1,1.25,1.5].forEach((d,i)=>clap(t+d,1));[2.5,3,3.5,3.75,4].forEach(d=>clap(t+d,1))}
@@ -486,10 +498,12 @@ async function ttsFrom(base,it){
     const buf=await AC.decodeAudioData(await r.arrayBuffer());if(MUTED)return true;
     return await new Promise(res=>{const src=AC.createBufferSource(),g=AC.createGain();src.buffer=buf;g.gain.value=1.2;src.connect(g);g.connect(OUT);src.onended=()=>{S.ttsSrc=null;res(true)};S.ttsSrc=src;src.start();S.tts=(S.tts||0)+1})}catch(e){return false}}
 function nextSay(){const it=VQ.shift();if(!it){speaking=false;if(duck&&AC)duck.gain.setTargetAtTime(1,AC.currentTime,.4);return}
-  speaking=true;if(duck&&AC)duck.gain.setTargetAtTime(.45,AC.currentTime,.15);
+  speaking=true;if(duck&&AC)duck.gain.setTargetAtTime(.22,AC.currentTime,.15);
+  const dev=('speechSynthesis'in window)&&voicesFor().length>0&&LANG!=='te'&&Q.get('tts')!=='local';
+  if(dev){devSay(it);return}
   ttsPlay(it).then(ok=>{if(ok){lastSpoke=Date.now();setTimeout(nextSay,250);return}if(!('speechSynthesis'in window)){setTimeout(nextSay,0);return}devSay(it)})}
 function devSay(it){const u=new SpeechSynthesisUtterance(it.t),v=pickVoice(it.v);if(v)u.voice=v;S.voice=v?v.name+' '+v.lang:'default';S.said=(S.said||0)+1;u.lang=LANG==='te'?'te-IN':LANG==='hi'?'hi-IN':'en-IN';u.rate=(LANG==='en'?1.02:.95)*(it.v?.96:1);u.pitch=it.v?(v&&pickVoice(0)&&v.name===pickVoice(0).name?.82:1):1;u.volume=1;
-  if(duck&&AC)duck.gain.setTargetAtTime(.45,AC.currentTime,.15);
+  if(duck&&AC)duck.gain.setTargetAtTime(.22,AC.currentTime,.15);
   u.onend=u.onerror=()=>{lastSpoke=Date.now();setTimeout(nextSay,250)};lastSpoke=Date.now();speechSynthesis.speak(u)}
 
 /* ================= own commentary engine (no provider wording, no bold names) ================= */
@@ -748,6 +762,17 @@ function bgPhoto(){if(CLEAR||Q.get('photo')==='0')return Promise.resolve(false);
   return new Promise(res=>{const im=new Image(),to=setTimeout(()=>res(false),70000);im.onload=()=>{clearTimeout(to);$('ph').style.backgroundImage=`url("${u}")`;$('pwi').style.backgroundImage=`url("${u}")`;$('ph').classList.add('on');document.body.classList.add('photo');res(true)};im.onerror=()=>{clearTimeout(to);res(false)};im.src=u})}
 function proHide(){if(!PRO)return;const k=$('board').dataset.k;setTimeout(()=>{const B=$('board');if(B.dataset.k!==k||S.holdUntil>Date.now())return;const c=B.firstElementChild;if(!c)return;c.classList.add('out');setTimeout(()=>{if(B.dataset.k===k){B.innerHTML='';B.dataset.k=''}},450)},8000)}
 
+
+// fans: own silhouette drawing, shirts in both team colours
+function fansInit(){const sh=[C1,C2,'#f5f5f5',C1,'#ffd23f',C2,'#2563eb',C1],skin=['#8d5524','#c68642','#e0ac69','#f1c27d'];let h='',a='';
+  for(let i=0;i<10;i++){const x=i*24+(i%2?4:0),c=sh[i%sh.length],k=skin[i%4],y=i%3?0:4;
+    h+=`<path d="M${x-2} 76 Q${x-1} ${46+y} ${x+11} ${44+y} Q${x+23} ${46+y} ${x+24} 76Z" fill="${c}"/><circle cx="${x+11}" cy="${34+y}" r="8" fill="${k}"/><path d="M${x+3} ${31+y} Q${x+11} ${22+y} ${x+19} ${31+y}" fill="#1a1a1a"/>`;
+    a+=`<path d="M${x+2} 52 L${x-4} ${18+(i%3)*4} M${x+20} 52 L${x+27} ${16+(i%2)*6}" stroke="${k}" stroke-width="4.5" stroke-linecap="round"/>`+(i%4===1?`<path d="M${x+27} ${16} L${x+27} 0 L${x+44} 6 L${x+27} 12" fill="${i%8===1?C1:C2}" stroke="#fff" stroke-width=".6"/>`:'')}
+  const u=v=>`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='240' height='76' viewBox='0 0 240 76'>${v}</svg>`)}")`;
+  $('fh').style.backgroundImage=u(h);$('fa').style.backgroundImage=u(a)}
+fansInit();
+function fansUp(k){const f=$('fans');f.className=k>1?'up':'mid';clearTimeout(f._t);f._t=setTimeout(()=>{f.className=''},k>1?3600:1500)}
+
 /* ---------- rotating boards ---------- */
 const BOARDS=['bat','bowl','pship','overs','equation','proj','info'];
 function boardHTML(k){const I=inn(),m=S.m;if(!m)return '';
@@ -779,7 +804,7 @@ setInterval(rotate,11000);
 const TIG={four:['shfour',5],six:['shsix',4],wkt:['shwkt',4],wide:['shwide',8],noball:['shnoball',8]};
 function tiger(k){const t=TIG[k];if(!t)return;const el=$('tiger');el.className='';el.style.backgroundImage=`url(/mascots/${t[0]}.webp)`;
   const img=new Image();img.onload=()=>{const fh=el.offsetHeight||300,fw=img.width/t[1]*fh/img.height;el.style.width=fw+'px';el.style.backgroundSize=`${fw*t[1]}px ${fh}px`;let f=0;clearInterval(el._i);el._i=setInterval(()=>{el.style.backgroundPosition=`${-fw*(f%t[1])}px 0`;f++;if(f>t[1]*3)clearInterval(el._i)},180);void el.offsetWidth;el.className='on'};img.src=`/mascots/${t[0]}.webp`}
-function flash(cls,text){const b=$('box');b.className='';void b.offsetWidth;$('fx').textContent=text;b.className='ev '+cls;clearTimeout(b._t);b._t=setTimeout(()=>{b.className='';paint();paintAll()},2600);take(cls,text)}
+function flash(cls,text){const b=$('box');b.className='';void b.offsetWidth;$('fx').textContent=text;b.className='ev '+cls;clearTimeout(b._t);b._t=setTimeout(()=>{b.className='';paint();paintAll()},2600);take(cls,text);fansUp(2)}
 let capT=0;function caption(t){const c=$('cap');c.textContent=t;c.classList.add('on');clearTimeout(capT);capT=setTimeout(()=>c.classList.remove('on'),6500)}
 function ballScore(b){const m=/(\d{1,3})\s*[\/-]\s*(\d{1,2})/.exec(String(b&&b.score||''));return m?m[1]+'/'+m[2]:''}
 function play(b,quiet){if(!b)return;S.cur=b;if(!quiet)S.lastBallAt=Date.now();const own=lineFor(b),bs=ballScore(b);if(bs){S.shown=bs;S.shownInn=+b.inning||0}if(quiet){caption(own);paint();paintAll();return}
@@ -788,7 +813,7 @@ function play(b,quiet){if(!b)return;S.cur=b;if(!quiet)S.lastBallAt=Date.now();co
   else if(b.six){flash('six','SIX');roar('six');tiger('six')}
   else if(b.four){flash('four','FOUR');roar('four');tiger('four')}
   else if(b.wide)tiger('wide');else if(b.noball)tiger('noball');
-  else if(+b.runs>=2&&AC)roar('run');
+  else if(+b.runs>=2&&AC){roar('run');fansUp(1)}
   if(b.six)fxSix();else if(b.four)fxFour();else if(b.wicket)fxWicket();
   milestone(b);context(b);
   if(legal(b)){const k=b.inning+'|'+first(b.bowler);if(!C.bowlSeen.has(k)){C.bowlSeen.add(k);const l=recLine(b.bowler,'bowl');if(l)setTimeout(say,6200,l,0,1)}}

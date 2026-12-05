@@ -93,9 +93,38 @@ const VOICE = {
 };
 const tcache = new Map(), tflight = new Map(); let tday = '', tused = 0;
 const wav = (pcm, rate) => { const h = Buffer.alloc(44); h.write('RIFF', 0); h.writeUInt32LE(36 + pcm.length, 4); h.write('WAVE', 8); h.write('fmt ', 12); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(1, 22); h.writeUInt32LE(rate, 24); h.writeUInt32LE(rate * 2, 28); h.writeUInt16LE(2, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(pcm.length, 40); return Buffer.concat([h, pcm]); };
+// ---- free voices on the server: Piper (open source), downloaded on first use; English, Hindi and Telugu, two voices each ----
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import crypto from 'node:crypto';
+const PDIR = process.env.PIPER_DIR || '/tmp/sh-piper', PREL = 'https://github.com/rhasspy/piper/releases/download/2023.11.14-2/', PVOX = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/';
+const PV = { en: { lead: 'en/en_US/ryan/high/en_US-ryan-high', expert: 'en/en_GB/alan/medium/en_GB-alan-medium' }, hi: { lead: 'hi/hi_IN/rohan/medium/hi_IN-rohan-medium', expert: 'hi/hi_IN/pratham/medium/hi_IN-pratham-medium' }, te: { lead: 'te/te_IN/venkatesh/medium/te_IN-venkatesh-medium', expert: 'te/te_IN/maya/medium/te_IN-maya-medium' } };
+const once = new Map(), run1 = (k, f) => { if (!once.has(k)) once.set(k, f().catch(e => { once.delete(k); throw e; })); return once.get(k); };
+const dl = async (url, file) => { const r = await fetch(url, { signal: AbortSignal.timeout(120000) }); if (!r.ok) throw new Error('download ' + r.status); fs.writeFileSync(file, Buffer.from(await r.arrayBuffer())); };
+const sh = (cmd, args) => new Promise((res, rej) => { const p = spawn(cmd, args, { stdio: 'ignore' }); p.on('error', rej); p.on('exit', c => c === 0 ? res() : rej(new Error(cmd + ' ' + c))); });
+const piperBin = () => run1('bin', async () => { if (fs.existsSync(PDIR + '/piper/piper')) return; fs.mkdirSync(PDIR, { recursive: true }); const arch = process.arch === 'arm64' ? 'aarch64' : 'x86_64';
+  await dl(PREL + 'piper_linux_' + arch + '.tar.gz', PDIR + '/p.tgz'); await sh('tar', ['xzf', PDIR + '/p.tgz', '-C', PDIR]); fs.unlinkSync(PDIR + '/p.tgz'); });
+const piperVoice = path => run1(path, async () => { const n = path.split('/').pop(), f = `${PDIR}/${n}.onnx`; if (fs.existsSync(f) && fs.existsSync(f + '.json')) return f; fs.mkdirSync(PDIR, { recursive: true });
+  await dl(PVOX + path + '.onnx.json', f + '.json'); await dl(PVOX + path + '.onnx', f + '.part'); fs.renameSync(f + '.part', f); return f; });
+let pq = Promise.resolve();
+async function piperSay(lang, role, text) {
+  await piperBin(); const model = await piperVoice(PV[lang][role]);
+  const job = pq.then(() => new Promise((res, rej) => { const out = `${PDIR}/t-${crypto.randomUUID()}.wav`, p = spawn(PDIR + '/piper/piper', ['--model', model, '--output_file', out, '--length_scale', role === 'lead' ? '0.88' : '0.95', '--sentence_silence', '0.12'], { stdio: ['pipe', 'ignore', 'ignore'] });
+    const to = setTimeout(() => p.kill('SIGKILL'), 20000); p.on('error', rej); p.on('exit', c => { clearTimeout(to); try { const b = fs.readFileSync(out); fs.unlinkSync(out); c === 0 && b.length > 1000 ? res(b) : rej(new Error('piper ' + c)); } catch (e) { rej(e); } }); p.stdin.end(text); }));
+  pq = job.catch(() => {}); return job;
+}
 export async function speech(body, fetchImpl = fetch, env = process.env) {
-  const key = String(env.GOOGLE_API_KEY || env.GEMINI_API_KEY || '').trim();
-  if (!key || env.VL_TTS === '0') return { ok: false, reason: 'off' };
+  if (env.VL_TTS === '0') return { ok: false, reason: 'off' };
+  const key = String(env.GOOGLE_API_KEY || env.GEMINI_API_KEY || '').trim(), engine = env.TTS_ENGINE || 'piper';
+  if (engine === 'piper' || !key) {
+    const lang = ['en', 'te', 'hi'].includes(body.lang) ? body.lang : 'en', role = body.role === 'expert' ? 'expert' : 'lead';
+    const text = String(body.text || '').replace(/[\u0000-\u001f<>{}`*_#]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 320);
+    if (text.length < 2) return { ok: false, reason: 'empty' };
+    const k = 'p|' + lang + '|' + role + '|' + text; if (tcache.has(k)) return { ok: true, bytes: tcache.get(k) };
+    try { const bytes = await piperSay(lang, role, text); tcache.set(k, bytes); if (tcache.size > 1500) tcache.delete(tcache.keys().next().value); return { ok: true, bytes }; }
+    catch (e) { if (!key) return { ok: false, reason: 'piper' }; }
+  }
+  if (!key) return { ok: false, reason: 'off' };
   const lang = ['en', 'te', 'hi'].includes(body.lang) ? body.lang : 'en', role = body.role === 'expert' ? 'expert' : 'lead';
   const text = String(body.text || '').replace(/[\u0000-\u001f<>{}`*_#]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 320);
   if (text.length < 2) return { ok: false, reason: 'empty' };
