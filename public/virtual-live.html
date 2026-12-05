@@ -141,7 +141,7 @@ body.pro{--ff:"Barlow Condensed","Segoe UI",Roboto,"Noto Sans Telugu","Noto Sans
 #ph.on{opacity:1}
 body.pro #ph{filter:blur(4px) brightness(.5) saturate(1.1)}
 #pw{display:none}body.pro.photo #pw{display:block;position:absolute;left:290px;top:104px;width:700px;height:452px;z-index:2;border-radius:14px;overflow:hidden;border:2px solid rgba(255,255,255,.55);box-shadow:0 0 0 4px rgba(6,14,36,.85),0 0 0 6px #ffd23f55,0 20px 50px #000c}
-#pw div{position:absolute;inset:-6%;background:center/cover no-repeat;animation:kb 55s ease-in-out infinite alternate}
+#pw #pwi{position:absolute;inset:-6%;background:center/cover no-repeat;animation:kb 55s ease-in-out infinite alternate}
 #pw .tagl{position:absolute;left:12px;top:12px;z-index:2;display:flex;gap:6px;font:900 14px/1 "Barlow Condensed",sans-serif;letter-spacing:1.5px}
 #pw .tagl span{background:#e11d2e;padding:5px 9px;border-radius:4px}#pw .tagl span+span{background:rgba(6,14,36,.85)}
 body.pro.v.photo #pw{left:12px;width:696px;top:350px;height:440px}
@@ -662,7 +662,7 @@ function paintPro(){if(!PRO)return;const m=S.m;if(!m)return;const T2=m.teams||[]
   const lastO=lb?+lb.over:0,l5=S.balls.filter(b=>b.inning===(lb&&lb.inning)&&+b.over>lastO-5).reduce((a,b)=>a+(+b.runs||0),0);
   const tiles=[['CRR',(+I.totals.rr||0).toFixed(2)],["P'SHIP",p?`${p.runs} (${p.balls})`:'—'],chase?['RRR',lft>0?((tgt-I.totals.r)*6/lft).toFixed(2):'—']:['PROJ',q?String(Math.round(I.totals.r+(+I.totals.rr||0)*Math.max(0,lft)/6)):'—'],chase?['NEED',`${Math.max(0,tgt-I.totals.r)} (${Math.max(0,lft)})`]:q?['BALLS LEFT',String(Math.max(0,lft))]:['WKTS LEFT',String(10-I.totals.w)],['4s / 6s',`${f4} / ${f6}`],['LAST 5 OV',String(l5)]];
   const tg=$('tg');if(tg.children.length!==6)tg.innerHTML=tiles.map(()=>'<div class="gl"><small></small><b></b></div>').join('');
-  tiles.forEach(([k,v],i)=>{setT(tg.children[i].firstChild,k);setT(tg.children[i].lastChild,v,1)});
+  tiles.forEach(([k,v],i)=>{setT(tg.children[i].firstChild,k);setT(tg.children[i].lastChild,v,1);tg.children[i].lastChild.style.fontSize=String(v).length>7?'24px':''});
   // match centre
   const mo=$('mom'),pr=$('prs');if(mo&&mo.style.width)$('mom2').style.width=mo.style.width;if(pr&&pr.style.width)$('prs2').style.width=pr.style.width;
   if(S.win){$('wp').className='on';setT($('wpa'),`${S.win.a} ${S.win.pa.toFixed(0)}%`);setT($('wpb'),`${S.win.pb.toFixed(0)}% ${S.win.b}`);$('wpi').style.width=S.win.pa/(S.win.pa+S.win.pb)*100+'%';$('wpi').style.background=C1;$('wpj').style.width=S.win.pb/(S.win.pa+S.win.pb)*100+'%';$('wpj').style.background=C2}else $('wp').className='';
