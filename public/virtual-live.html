@@ -118,6 +118,17 @@ body.v #win{top:60px}body.v .wbar{width:200px}
 .intro b{display:block;font:900 34px inherit}.intro span{font:600 18px inherit;color:#cfe0ff}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:18px}.two h5{font:800 12px inherit;letter-spacing:1.4px;color:#9fb4d8;margin-bottom:6px;text-transform:uppercase}
 .two .kv{font-size:17px;padding:7px 0}
+
+/* small player inside the app page (phone width): like a TV picture with a big score strip; boards return in full screen */
+body.mini #board,body.mini #meters,body.mini #win{display:none}
+body.mini #bar{height:150px}
+body.mini #bar .tm{min-width:250px}body.mini #bar .tm img{width:80px;height:80px}body.mini #bar .tm b{font-size:44px}
+body.mini #box{min-width:300px}body.mini #box .sc{font-size:72px}body.mini #box .ov{font-size:26px}body.mini #box .fx{font-size:66px}
+body.mini #bar .bt div{font-size:30px}body.mini #bar .bw{min-width:330px}body.mini #bar .bw .nm{font-size:27px}body.mini .balls i{width:40px;height:40px;font-size:18px}
+body.mini #bar .eq{font-size:24px;min-width:230px}body.mini #bar .eq b{font-size:32px}
+body.mini #cap{bottom:172px;font-size:38px;max-width:1180px;padding:12px 24px}
+body.mini .logo{height:84px}body.mini .tr .live{font-size:26px;padding:10px 16px}body.mini .tr .ser{display:none}
+body.mini #tiger{height:380px;bottom:150px}
 #tap{position:fixed;inset:0;display:grid;place-items:center;z-index:50;background:rgba(0,0,0,.35);cursor:pointer}
 #tap div{background:linear-gradient(90deg,#0a1f5c,#e11d2e);padding:12px 22px;border-radius:40px;font:800 clamp(12px,3.4vw,18px) inherit;box-shadow:0 8px 30px #0009}
 #tap.gone{display:none}
@@ -155,7 +166,7 @@ if(VERT)document.body.classList.add('v');if(CLEAR)document.body.classList.add('c
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const stage=$('stage');
-function fit(){const W=VERT?720:1280,H=VERT?1280:720,k=Math.min(innerWidth/W,innerHeight/H);stage.style.transform=`translate(-50%,-50%) scale(${k})`}
+function fit(){const W=VERT?720:1280,H=VERT?1280:720,k=Math.min(innerWidth/W,innerHeight/H);stage.style.transform=`translate(-50%,-50%) scale(${k})`;document.body.classList.toggle('mini',!VERT&&k<.5)}
 addEventListener('resize',fit);fit();
 
 /* ================= stadium backdrop (canvas, animated crowd lights) ================= */

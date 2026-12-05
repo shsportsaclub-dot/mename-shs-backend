@@ -17034,6 +17034,26 @@ if(window.shTk){
  const st=document.createElement('style');st.textContent='.vlw{position:relative;width:100%;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#000;margin-top:8px}.vlw iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.vlw:fullscreen{border-radius:0}.vlw.th{position:fixed;inset:0;z-index:80;aspect-ratio:auto;border-radius:0}';
  document.head.appendChild(st);
 }
+
+/* ---------------- 131 DIRECT LIVE = SH BROADCAST ON TOP: on a live match, DIRECT LIVE pins the Scoring Heroes broadcast (3D ground, graphics, commentary, crowd) at the top of the match page, like a video player; the tabs and the whole live page stay underneath ---------------- */
+{
+ const dlId=()=>UI.view==='wmatch'&&UI.wm&&UI.wm.m&&UI.dlOn===UI.wm.m.id?UI.wm.m.id:'';
+ const dlSrc=id=>{const b=(typeof apiBase==='function'&&apiBase())||'',l=String((S.prefs&&S.prefs.lang)||'en').toLowerCase().split('-')[0];return b+'/virtual-live?id='+encodeURIComponent(id)+'&lang='+(['te','hi'].includes(l)?l:'en')};
+ A.dlClose=function(){UI.dlOn=null;render()};
+ A.dlFull=function(){const w=document.querySelector('.dlw');if(!w)return;const f=w.requestFullscreen||w.webkitRequestFullscreen;if(f)f.call(w)};
+ // later blocks (some load after this one) replace these functions again: keep our layer on top of whatever is current
+ const install=()=>{
+  if(!A.mskin.__dl){const ms3=A.mskin;const f=function(d,el){const W=UI.wm,live=W&&W.m&&W.m.started&&!W.m.ended;
+    if(d&&d.v==='cb'&&UI.view==='wmatch'&&live){UI.dlOn=UI.dlOn===W.m.id?null:W.m.id;render();try{window.scrollTo({top:0,behavior:'smooth'})}catch(e){}return}
+    return ms3.apply(this,arguments)};f.__dl=1;A.mskin=f}
+  if(!XV.wmatch.__dl){const w3=XV.wmatch;const f=function(){const h=w3.apply(this,arguments),id=dlId();if(!id)return h;
+    const ui=h;
+    return `<div class="dlw"><iframe src="${esc(dlSrc(id))}" allow="autoplay; fullscreen" allowfullscreen title="Scoring Heroes live"></iframe><div class="dlb"><button type="button" data-a="dlFull">⛶</button><button type="button" data-a="dlClose">✕</button></div></div>`+ui};f.__dl=1;XV.wmatch=f}
+  if(!streamCard.__dl){const sc3=streamCard;const f=function(key,live){const k=String(key);if(k[0]==='w'&&k.slice(1)===dlId())return '';return sc3.apply(this,arguments)};f.__dl=1;streamCard=f}};   // one player only: the pinned one
+ install();setInterval(install,1500);
+ const st=document.createElement('style');st.textContent='.dlw{position:sticky;top:0;z-index:40;width:100%;aspect-ratio:16/9;background:#000;margin:0 0 8px;box-shadow:0 6px 18px #0008}.dlw iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.dlw:fullscreen{aspect-ratio:auto}.dlb{position:absolute;right:6px;top:6px;display:flex;gap:6px;z-index:2}.dlb button{width:30px;height:30px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font:700 14px system-ui;cursor:pointer}';
+ document.head.appendChild(st);
+}
 </script>
 </body>
 </html>
