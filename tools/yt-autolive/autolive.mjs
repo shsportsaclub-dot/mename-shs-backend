@@ -16,6 +16,9 @@
 // PRIVACY public|unlisted|private (default public), CHECK_SECONDS (default 30), DELAY 0..30,
 // OUT_DIR (testing: write <slot>.flv files instead of YouTube), RUN_SECONDS (testing).
 import { spawn } from 'node:child_process';
+import http from 'node:http';
+import fs from 'node:fs';
+import crypto from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 const E = process.env;
@@ -29,6 +32,23 @@ const CHECK = Math.max(15, +E.CHECK_SECONDS || 30) * 1000;
 const DELAY = Math.max(0, Math.min(30, +E.DELAY || 0));
 const MAX = Math.max(1, Math.min(12, +E.MAX_STREAMS || 4));
 const CHROME = E.CHROME_PATH || 'chromium';
+// ---- local commentator voices (Piper, open source, free): the broadcast page asks http://127.0.0.1:TTS_PORT/tts for each line ----
+const PIPER_DIR = E.PIPER_DIR || '/opt/piper', TTS_PORT = +E.TTS_PORT || 5005;
+const PV = { en: { lead: 'en_US-ryan-high', expert: 'en_GB-alan-medium' }, hi: { lead: 'hi_IN-rohan-medium', expert: 'hi_IN-pratham-medium' }, te: { lead: 'te_IN-venkatesh-medium', expert: 'te_IN-maya-medium' } };
+const LOCAL_TTS = fs.existsSync(PIPER_DIR + '/piper') && Object.values(PV).some(v => fs.existsSync(`${PIPER_DIR}/${v.lead}.onnx`));
+const tcache = new Map(); let tq = Promise.resolve();
+const piper = (model, text) => new Promise((res, rej) => { const out = `/tmp/tts-${crypto.randomUUID()}.wav`, p = spawn(PIPER_DIR + '/piper', ['--model', `${PIPER_DIR}/${model}.onnx`, '--output_file', out, '--length_scale', '0.9', '--sentence_silence', '0.15'], { stdio: ['pipe', 'ignore', 'ignore'] });
+  p.on('error', rej); p.on('exit', c => { try { const b = fs.readFileSync(out); fs.unlinkSync(out); c === 0 && b.length > 1000 ? res(b) : rej(new Error('piper ' + c)); } catch (e) { rej(e); } }); p.stdin.end(text); });
+if (LOCAL_TTS) http.createServer(async (q, r) => {
+  const h = { 'access-control-allow-origin': '*', 'access-control-allow-private-network': 'true' };
+  if (q.method === 'OPTIONS') { r.writeHead(204, { ...h, 'access-control-allow-methods': 'GET' }); return r.end(); }
+  const u = new URL(q.url, 'http://x'), lang = PV[u.searchParams.get('lang')] ? u.searchParams.get('lang') : 'en', role = u.searchParams.get('role') === 'expert' ? 'expert' : 'lead';
+  let m = PV[lang][role]; if (!fs.existsSync(`${PIPER_DIR}/${m}.onnx`)) m = PV[lang][role === 'lead' ? 'expert' : 'lead'];
+  const text = String(u.searchParams.get('text') || '').replace(/\s+/g, ' ').trim().slice(0, 320);
+  if (!text || !fs.existsSync(`${PIPER_DIR}/${m}.onnx`)) { r.writeHead(404, { ...h, 'content-type': 'application/json' }); return r.end('{"ok":false}'); }
+  try { const k = m + '|' + text; let b = tcache.get(k); if (!b) { const job = tq.then(() => piper(m, text)); tq = job.catch(() => {}); b = await job; tcache.set(k, b); if (tcache.size > 500) tcache.delete(tcache.keys().next().value); }
+    r.writeHead(200, { ...h, 'content-type': 'audio/wav' }); r.end(b); } catch (e) { r.writeHead(500, h); r.end(); }
+}).listen(TTS_PORT, '127.0.0.1');
 const SECRET = String(E.YT_STREAMER_SECRET || '').trim();
 const PRIVACY = ['public', 'unlisted', 'private'].includes(E.PRIVACY) ? E.PRIVACY : 'public';
 const LANGS = { en: 'English', te: 'Telugu', hi: 'Hindi' };
@@ -101,10 +121,10 @@ async function startSlot(m, lang) {
   s.kids.push(run('Xvfb', [s.disp, '-screen', '0', `${W}x${H}x24`, '-nolisten', 'tcp'], { stdio: 'ignore' }));
   s.kids.push(spawn('speech-dispatcher', ['-d', '-c', 'unix_socket', '-S', s.sock, '-t', '0', '-P', `/tmp/spd-${i}.pid`], { stdio: 'ignore', env }));
   await sleep(1500);
-  const url = `${APP}/virtual-live?id=${encodeURIComponent(m.id)}&auto=1&lang=${lang}${VERT ? '&fmt=v' : ''}${DELAY ? '&delay=' + DELAY : ''}`;
+  const url = `${APP}/virtual-live?id=${encodeURIComponent(m.id)}&auto=1&lang=${lang}${VERT ? '&fmt=v' : ''}${DELAY ? '&delay=' + DELAY : ''}${LOCAL_TTS ? '&tts=local&ttsport=' + TTS_PORT : ''}`;
   s.browser = () => { const b = run(CHROME, ['--kiosk', `--app=${url}`, `--window-size=${W},${H}`, '--window-position=0,0', '--autoplay-policy=no-user-gesture-required', '--enable-speech-dispatcher',
     '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-first-run', '--no-default-browser-check', '--disable-infobars', '--hide-scrollbars',
-    '--disable-translate', '--disable-features=Translate,MediaRouter', '--disable-session-crashed-bubble', '--noerrdialogs', '--no-sandbox', '--disable-dev-shm-usage', `--user-data-dir=/tmp/sh-autolive-${i}`], { env, stdio: 'ignore' });
+    '--disable-translate', '--disable-features=Translate,MediaRouter,PrivateNetworkAccessSendPreflights,PrivateNetworkAccessRespectPreflightResults,BlockInsecurePrivateNetworkRequests,LocalNetworkAccessChecks', '--disable-session-crashed-bubble', '--noerrdialogs', '--no-sandbox', '--disable-dev-shm-usage', `--user-data-dir=/tmp/sh-autolive-${i}`], { env, stdio: 'ignore' });
     b.on('exit', () => { if (slots.get(s.key) === s && !s.stopping) { log(s.key, 'browser closed, reopening'); setTimeout(() => s.browser(), 3000); } }); s.kids.push(b); };
   s.encoder = () => { const f = run('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'warning', '-f', 'x11grab', '-video_size', `${W}x${H}`, '-framerate', String(FPS), '-draw_mouse', '0', '-i', s.disp + '.0', '-f', 'pulse', '-i', s.sink + '.monitor',
     '-c:v', 'libx264', '-preset', 'veryfast', '-tune', 'zerolatency', '-pix_fmt', 'yuv420p', '-b:v', '2500k', '-maxrate', '2500k', '-bufsize', '5000k', '-g', String(FPS * 2), '-keyint_min', String(FPS * 2),

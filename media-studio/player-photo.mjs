@@ -1,9 +1,9 @@
 // Licensed player photos from Wikimedia Commons, via the Wikipedia page of the player.
 // A photo is used only when ALL hold: exactly one Wikipedia page matches the exact name, its description says "cricketer",
-// the page image is on Commons with a free licence (CC BY, CC BY-SA, CC0 or public domain), and attribution is available.
+// the page image is on Commons with a free licence (CC BY, CC BY-SA, CC0, public domain or GODL-India), and attribution is available.
 // Otherwise there is no photo. Nothing here ever generates or guesses a face.
 const API = 'https://en.wikipedia.org/w/api.php', COMMONS = 'https://commons.wikimedia.org/w/api.php';
-const FREE = /^(CC BY(?:-SA)?(?: \d(?:\.\d)?)?|CC0(?: 1\.0)?|Public domain|PD)/i;
+const FREE = /^(CC BY(?:-SA)?(?: \d(?:\.\d)?)?|CC0(?: 1\.0)?|Public domain|PD|GODL-India)/i;   // GODL-India: Government Open Data Licence India, free reuse with attribution
 const strip = h => String(h || '').replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 const norm = n => String(n || '').toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z\s]/g, '').replace(/\s+/g, ' ').trim();
 async function getJson(url, f, ms) { const r = await f(url, { signal: AbortSignal.timeout(ms), headers: { 'user-agent': 'ScoringHeroes/1.0 (sports media; contact via site)' } }); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }
