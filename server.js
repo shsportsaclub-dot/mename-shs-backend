@@ -82,6 +82,28 @@ const saveDb = () => {
   neonTimer = setTimeout(() => neon('insert into kv(k,v) values($1,$2) on conflict(k) do update set v=excluded.v', ['db', JSON.stringify(db)]).catch(e => console.error('db save failed', e.message)), 1500);
 };
 const IDS = createIds({ db: () => db, save: () => saveDb(), tz: E.ID_TZ || 'Asia/Kolkata' });
+// stadium backdrops for the virtual broadcast (free Pollinations picture by default; VL_BG_PROVIDER=auto uses the paid image key instead)
+const VLBG = (() => {
+  const base = 'ultra realistic wide-angle broadcast photograph of a huge packed international cricket stadium, oval green outfield with neat mowing stripes, light brown pitch with white creases in the centre, white boundary rope, two tiers of colourful crowd, big floodlight towers, giant video screens, shot from a high camera behind the bowler end, sharp, 8k, natural colours, no text, no letters, no logos, no watermark';
+  const prompts = { day: base + ', bright sunny afternoon, blue sky with a few clouds, soft shadows', dusk: base + ', golden hour sunset, orange and purple sky, floodlights just switched on', night: base + ', night match under brilliant white floodlights, dark sky, glowing stands, light haze' };
+  const dir = path.join(path.dirname(DATA_FILE), 'vl-bg'), mem = new Map(), busy = new Map();
+  const seedOf = k => 7300 + ['day-h', 'day-v', 'dusk-h', 'dusk-v', 'night-h', 'night-v'].indexOf(k);
+  async function make(k) {
+    const [t, f] = k.split('-'), file = path.join(dir, k + '.img');
+    try { const b = fs.readFileSync(file); return { mime: b[0] === 0xff ? 'image/jpeg' : b[0] === 0x89 ? 'image/png' : 'image/webp', bytes: b }; } catch {}
+    const prov = E.VL_BG_PROVIDER || 'pollinations';
+    const r = await generateImage({ prompt: prompts[t], seed: seedOf(k), provider: prov, hfToken: E.HF_TOKEN || '', openaiKey: E.OPENAI_API_KEY || '', openaiModel: E.OPENAI_IMAGE_MODEL || '', googleKey: E.GOOGLE_API_KEY || E.GEMINI_API_KEY || '', googleModel: E.GOOGLE_IMAGE_MODEL || '', googleBase: E.GOOGLE_API_BASE || '', width: f === 'h' ? 1280 : 720, height: f === 'h' ? 720 : 1280, timeoutMs: 90000 });
+    if (!r || !r.ok || !r.bytes || r.bytes.length < 20000) return null;
+    try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file, r.bytes); } catch {}
+    return { mime: r.mime || 'image/jpeg', bytes: r.bytes };
+  }
+  async function get(k) {
+    const m = mem.get(k); if (m && m.bytes) return m; if (m && m.fail > Date.now()) return null;
+    if (!busy.has(k)) busy.set(k, make(k).then(v => { mem.set(k, v || { fail: Date.now() + 10 * 60e3 }); return v; }).catch(() => { mem.set(k, { fail: Date.now() + 10 * 60e3 }); return null; }).finally(() => busy.delete(k)));
+    return busy.get(k);
+  }
+  return { prompts, get };
+})();
 const YTL = (await import('./yt-live.mjs')).createYtLive({ db: () => db, save: () => saveDb() });   // YouTube channel connection for the automatic match streams   // permanent Player / Match IDs
 const userPid = (phone, u) => { if (!u) return null; if (u.shPid) return u.shPid; try { const em = String(phone).startsWith('e:'); const r = IDS.allocPlayer({ phone: em ? '' : phone, email: em ? String(phone).slice(2) : (u.email || ''), ref: 'u:' + phone, name: u.nick || u.name || '', verified: true }); u.shPid = r.public_player_id; saveDb(); return u.shPid; } catch (e) { console.error('player id', e.message); return null; } };
 if (DATABASE_URL) {
@@ -2834,6 +2856,13 @@ http.createServer(async (req, res) => {
     try { if (await YTL.page(path, new URL(req.url, 'http://x').searchParams, res) !== false) return; } catch (e) { return out(500, { ok: false, error: 'YouTube connection failed' }); }
   }
   if (req.method === 'GET' && path === '/api/yt/token') { const [c, b] = await YTL.api(new URL(req.url, 'http://x').searchParams); return out(c, b); }
+  if (req.method === 'GET' && path === '/api/vl-bg') {   // photo-real stadium backdrops for the virtual broadcast: free AI picture (fixed seed = same picture every time), cached in memory and on disk
+    const k = String(new URL(req.url, 'http://x').searchParams.get('k') || '');
+    if (!VLBG.prompts[k.split('-')[0]] || !/^(day|dusk|night)-(h|v)$/.test(k)) return out(400, { ok: false, error: 'bad k' });
+    try { const r = await VLBG.get(k); if (!r) return out(404, { ok: false, error: 'not ready' });
+      res.writeHead(200, { 'content-type': r.mime, 'cache-control': 'public, max-age=2592000, immutable', 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*' }); return res.end(r.bytes); }
+    catch { return out(502, { ok: false, error: 'image failed' }); }
+  }
   if (req.method === 'GET' && (path === '/virtual-live' || path === '/virtual-live.html')) {   // virtual broadcast: provider live data drawn as TV graphics with own commentary, AI voice and crowd sound (in-app Watch live and the YouTube auto-streamer)
     try { const html = fs.readFileSync(new URL('./public/virtual-live.html', import.meta.url)); res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' }); return res.end(html); }
     catch { return out(404, { ok: false, error: 'Virtual broadcast not installed' }); }

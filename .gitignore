@@ -11,3 +11,4 @@ android/app/build/
 *.jks
 local.properties
 .neon
+vl-bg/
