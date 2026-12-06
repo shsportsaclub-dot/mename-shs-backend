@@ -1,0 +1,124 @@
+/* Scoring Heroes overlay — drawn on a 1920×1080 stage, scaled to fit. Transparent by default (OBS). */
+.ov-root{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;container-type:inline-size}
+.ov-stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;font-family:"Arial Narrow","Roboto Condensed","Helvetica Neue",system-ui,sans-serif;font-stretch:condensed;color:#fff;--ca:#1d4ed8;--cb:#dc2626}
+.ov-stage *{box-sizing:border-box}
+.ov-hide{display:none!important}
+
+/* title chip */
+.ov-title{position:absolute;left:48px;top:40px;padding:12px 26px 12px 20px;background:rgba(8,12,24,.86);border-left:8px solid #ef4444;font-size:30px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;display:flex;gap:14px;align-items:center}
+.ov-title i{width:14px;height:14px;border-radius:50%;background:#ef4444;box-shadow:0 0 0 0 rgba(239,68,68,.7);animation:ovLive 1.6s infinite}
+@keyframes ovLive{70%{box-shadow:0 0 0 14px rgba(239,68,68,0)}100%{box-shadow:0 0 0 0 rgba(239,68,68,0)}}
+
+/* rotating stat card */
+.ov-stat{position:absolute;left:48px;bottom:250px;width:520px;padding:18px 24px;background:rgba(8,12,24,.88);border-top:5px solid var(--ca);transition:opacity .35s, transform .35s}
+.ov-stat.swap{opacity:0;transform:translateY(12px)}
+.ov-stat .k{font-size:22px;font-weight:700;color:#93c5fd;text-transform:uppercase;letter-spacing:1px}
+.ov-stat .v{font-size:46px;font-weight:900;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ov-stat .s{font-size:22px;color:#cbd5e1;margin-top:2px}
+.ov-stat .pg{position:absolute;right:16px;top:14px;font-size:18px;color:#64748b}
+
+/* poll */
+.ov-poll{position:absolute;right:48px;bottom:250px;width:540px;padding:18px 24px;background:rgba(8,12,24,.88);border-top:5px solid #ef4444}
+.ov-poll .k{font-size:20px;font-weight:700;color:#fca5a5;text-transform:uppercase;letter-spacing:1px;display:flex;justify-content:space-between}
+.ov-poll .q{font-size:30px;font-weight:800;margin:6px 0 10px}
+.ov-poll .o{margin-top:8px}
+.ov-poll .o .l{display:flex;justify-content:space-between;font-size:24px;font-weight:700}
+.ov-poll .o .tr{height:14px;background:rgba(255,255,255,.12);margin-top:4px;overflow:hidden}
+.ov-poll .o .fl{height:100%;transition:width .6s cubic-bezier(.2,.8,.2,1)}
+
+/* ===== score bar (always at the bottom) ===== */
+.ov-bar{position:absolute;left:48px;right:48px;bottom:40px}
+.ov-main{position:relative;display:grid;grid-template-columns:1fr auto 1fr;height:104px;overflow:hidden}
+.ov-team{display:flex;align-items:center;gap:18px;padding:0 26px;min-width:0}
+.ov-team.b{flex-direction:row-reverse}
+.ov-team .sw{width:18px;align-self:stretch}
+.ov-team .nm{font-size:40px;font-weight:800;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
+.ov-team.b .nm{text-align:right}
+.ov-team .sc{font-size:66px;font-weight:900;font-variant-numeric:tabular-nums}
+.ov-team .st{font-size:24px;font-weight:800;padding:2px 10px;border-radius:4px;background:rgba(255,255,255,.14)}
+.ov-mid{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 34px;min-width:230px}
+.ov-mid .c{font-size:44px;font-weight:900;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ov-mid .u{font-size:22px;font-weight:700;letter-spacing:1px;text-transform:uppercase;opacity:.9;white-space:nowrap}
+.ov-sub{display:flex;align-items:center;gap:10px;height:50px;padding:0 18px;overflow:hidden}
+.ov-chips{display:flex;gap:8px;flex:none}
+.ov-chip{min-width:40px;height:36px;padding:0 8px;display:grid;place-items:center;font-size:22px;font-weight:800;background:rgba(255,255,255,.14)}
+.ov-chip.w{background:#dc2626}.ov-chip.b{background:#2563eb}.ov-chip.x{background:#a16207}.ov-chip.y{background:#facc15;color:#111}
+.ov-chip.a{background:var(--ca)}.ov-chip.bb{background:var(--cb)}
+.ov-chip.on{width:22px;min-width:22px;height:22px;border-radius:50%;padding:0;background:#22c55e}
+.ov-chip.off{width:22px;min-width:22px;height:22px;border-radius:50%;padding:0;background:rgba(255,255,255,.18)}
+.ov-chip.sep{background:none;min-width:14px}
+.ov-tick{flex:1;overflow:hidden;white-space:nowrap;font-size:24px;font-weight:700;color:#e2e8f0}
+.ov-tick span{display:inline-block;padding-left:100%;animation:ovTick 22s linear infinite}
+.ov-tick.static span{padding-left:0;animation:none}
+@keyframes ovTick{to{transform:translateX(-100%)}}
+
+/* event flash — plays inside the score box, same size, then vanishes */
+.ov-flash{position:absolute;inset:0;display:grid;place-items:center;font-size:64px;font-weight:900;letter-spacing:4px;text-transform:uppercase;opacity:0;pointer-events:none;z-index:3}
+
+/* ---------- CRICKET skin: slanted blade, horizontal wipe ---------- */
+.sk-cricket .ov-main{background:linear-gradient(90deg,#0b1730,#14244a 50%,#0b1730);clip-path:polygon(2% 0,100% 0,98% 100%,0 100%)}
+.sk-cricket .ov-team .sw{background:var(--ca);transform:skewX(-12deg)}
+.sk-cricket .ov-team.b .sw{background:var(--cb)}
+.sk-cricket .ov-team.b .sc{font-size:40px;color:#fde047}
+.sk-cricket .ov-mid{background:#facc15;color:#111;clip-path:polygon(10% 0,100% 0,90% 100%,0 100%)}
+.sk-cricket .ov-sub{background:rgba(6,11,24,.92);clip-path:polygon(0 0,99% 0,100% 100%,1% 100%)}
+.sk-cricket .ov-flash{background:linear-gradient(90deg,var(--fc),#0b1730);clip-path:inset(0 100% 0 0)}
+.sk-cricket .ov-flash.go{animation:fxWipe 2.4s cubic-bezier(.7,0,.3,1) forwards}
+@keyframes fxWipe{0%{opacity:1;clip-path:inset(0 100% 0 0)}18%{clip-path:inset(0 0 0 0)}80%{opacity:1;clip-path:inset(0 0 0 0)}100%{opacity:1;clip-path:inset(0 0 0 100%)}}
+
+/* ---------- FOOTBALL skin: compact capsule, 3D flip ---------- */
+.sk-football .ov-bar{left:50%;right:auto;width:1180px;transform:translateX(-50%);perspective:900px}
+.sk-football .ov-main{background:#f8fafc;color:#0f172a;border-radius:56px;height:96px}
+.sk-football .ov-team .sw{width:56px;height:56px;align-self:center;border-radius:50%;background:var(--ca)}
+.sk-football .ov-team.b .sw{background:var(--cb)}
+.sk-football .ov-team .nm{font-size:36px}
+.sk-football .ov-mid{background:#0f172a;color:#fff;border-radius:40px;margin:12px 0;min-width:200px}
+.sk-football .ov-sub{margin:10px auto 0;width:max-content;max-width:100%;background:rgba(15,23,42,.92);border-radius:30px}
+.sk-football .ov-flash{background:var(--fc);color:#fff;border-radius:56px;transform:rotateX(90deg)}
+.sk-football .ov-flash.go{animation:fxFlip 2.4s ease forwards}
+@keyframes fxFlip{0%{opacity:1;transform:rotateX(90deg)}15%{transform:rotateX(0)}82%{opacity:1;transform:rotateX(0)}100%{opacity:1;transform:rotateX(-90deg)}}
+
+/* ---------- KABADDI skin: earthy mat band, ring pulse ---------- */
+.sk-kabaddi .ov-main{background:radial-gradient(circle at 50% 120%,#7c2d12,#431407 70%);border:4px solid #fb923c;border-radius:14px}
+.sk-kabaddi .ov-team .sw{width:60px;height:60px;align-self:center;clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);background:var(--ca)}
+.sk-kabaddi .ov-team.b .sw{background:var(--cb)}
+.sk-kabaddi .ov-mid{background:#fb923c;color:#1c0a03;clip-path:polygon(12% 0,88% 0,100% 50%,88% 100%,12% 100%,0 50%);padding:0 56px}
+.sk-kabaddi .ov-sub{justify-content:center;background:rgba(28,10,3,.9);border-radius:0 0 14px 14px;margin:0 160px}
+.sk-kabaddi .ov-flash{background:radial-gradient(circle,var(--fc) 0,var(--fc) 40%,transparent 41%);background-size:0 0;background-position:center;background-repeat:no-repeat}
+.sk-kabaddi .ov-flash.go{animation:fxRing 2.4s ease-out forwards}
+@keyframes fxRing{0%{opacity:1;background-size:0 0;color:transparent}25%{background-size:3000px 3000px;color:#fff}80%{opacity:1;background-size:3000px 3000px}100%{opacity:0;background-size:3000px 3000px}}
+
+/* ---------- VOLLEYBALL skin: two-tier split, bounce drop ---------- */
+.sk-volleyball .ov-main{background:transparent;grid-template-columns:1fr 260px 1fr;gap:10px;height:110px}
+.sk-volleyball .ov-team{background:linear-gradient(180deg,var(--ca),#0f172a 160%);border-radius:18px 18px 0 0}
+.sk-volleyball .ov-team.b{background:linear-gradient(180deg,var(--cb),#0f172a 160%)}
+.sk-volleyball .ov-team .sw{display:none}
+.sk-volleyball .ov-mid{background:#fde047;color:#0f172a;border-radius:50% 50% 0 0 / 40% 40% 0 0}
+.sk-volleyball .ov-sub{background:#0f172a;justify-content:center}
+.sk-volleyball .ov-flash{background:var(--fc);border-radius:18px 18px 0 0;transform:translateY(-140%)}
+.sk-volleyball .ov-flash.go{animation:fxBounce 2.4s forwards}
+@keyframes fxBounce{0%{opacity:1;transform:translateY(-140%)}14%{transform:translateY(0)}20%{transform:translateY(-14%)}26%{transform:translateY(0)}31%{transform:translateY(-5%)}36%{transform:translateY(0)}84%{opacity:1;transform:translateY(0)}100%{opacity:1;transform:translateY(140%)}}
+
+/* ---------- BASKETBALL skin: LED board, zoom punch ---------- */
+.sk-basketball .ov-main{background:#050505;border:4px solid #f97316;border-radius:8px;box-shadow:inset 0 0 40px rgba(249,115,22,.25)}
+.sk-basketball .ov-team .sw{width:10px;background:var(--ca)}
+.sk-basketball .ov-team.b .sw{background:var(--cb)}
+.sk-basketball .ov-team .sc,.sk-basketball .ov-mid .c{font-family:"Courier New",ui-monospace,monospace;color:#fb923c;text-shadow:0 0 12px rgba(251,146,60,.8)}
+.sk-basketball .ov-mid .c{color:#facc15}
+.sk-basketball .ov-sub{background:#050505;border:4px solid #f97316;border-top:0;margin:0 300px;justify-content:center}
+.sk-basketball .ov-flash{background:var(--fc);transform:scale(.2)}
+.sk-basketball .ov-flash.go{animation:fxZoom 2.4s cubic-bezier(.2,1.6,.4,1) forwards}
+@keyframes fxZoom{0%{opacity:1;transform:scale(.2)}16%{transform:scale(1)}82%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.25)}}
+
+/* ---------- BADMINTON skin: thin glass line, shuttle sweep ---------- */
+.sk-badminton .ov-main{background:rgba(255,255,255,.94);color:#0f172a;height:92px;border-bottom:6px solid #10b981}
+.sk-badminton .ov-team .sw{width:8px;background:var(--ca)}
+.sk-badminton .ov-team.b .sw{background:var(--cb)}
+.sk-badminton .ov-mid{color:#065f46}
+.sk-badminton .ov-sub{background:rgba(6,78,59,.92);justify-content:center}
+.sk-badminton .ov-flash{background:linear-gradient(100deg,transparent 0,var(--fc) 30%,var(--fc) 70%,transparent 100%);transform:translateX(-110%) skewX(-20deg)}
+.sk-badminton .ov-flash.go{animation:fxSweep 2.4s cubic-bezier(.6,0,.2,1) forwards}
+@keyframes fxSweep{0%{opacity:1;transform:translateX(-110%) skewX(-20deg)}20%{transform:translateX(0) skewX(0)}80%{opacity:1;transform:translateX(0) skewX(0)}100%{opacity:1;transform:translateX(110%) skewX(20deg)}}
+
+@media (prefers-reduced-motion:reduce){.ov-flash.go{animation-duration:.01s!important}.ov-tick span{animation:none;padding-left:0}}
+.ov-team .lg{width:72px;height:72px;object-fit:contain;flex:none;border-radius:50%;background:rgba(255,255,255,.9);padding:4px}

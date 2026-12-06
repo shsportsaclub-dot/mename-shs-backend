@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scoring Heroes — OBS Overlay</title>
+<link rel="stylesheet" href="css/overlay.css">
+<style>
+html,body{margin:0;height:100%;background:transparent;overflow:hidden}
+body.dark{background:#0b1220}body.green{background:#00b140}
+#ov{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100vw,177.78vh)}
+#dbg{position:fixed;right:8px;top:8px;font:12px system-ui;color:#fff;background:rgba(0,0,0,.6);padding:4px 8px;border-radius:6px;display:none}
+body.debug #dbg{display:block}
+</style>
+</head>
+<body>
+<div id="ov"></div><div id="dbg"></div>
+<script type="module">
+import { createOverlay } from './js/overlay-view.js';
+import { Bridge, getRoom } from './js/bridge.js';
+import { cleanState, applyFeed } from './js/store.js';
+const q = new URLSearchParams(location.search);
+const bg = q.get('bg'); if (bg === 'dark' || bg === 'green') document.body.classList.add(bg);
+if (q.has('debug')) document.body.classList.add('debug');
+const room = getRoom();
+const ov = createOverlay(document.getElementById('ov'));
+let latest = null;
+try { const s = JSON.parse(localStorage.getItem('shb-state-' + room)); if (s) { latest = cleanState(s, room); ov.push(latest); } } catch (e) {}
+const take = s => { const x = cleanState(s, room); if (!latest || x.seq >= latest.seq) { latest = x; ov.push(x); } };
+const bridge = new Bridge({ room, role: 'overlay',
+  onState: take,
+  // feed straight to the overlay (works even when no phone controller is open)
+  onFeed(p, id) { const x = applyFeed(JSON.parse(JSON.stringify(latest || cleanState(null, room))), p, id); latest = x; ov.push(x); },
+  onStatus(st) { document.getElementById('dbg').textContent = `room ${room} • relay ${st.relay} • ${st.peers} screens • ${st.relayMsg}`; } });
+window.pushLiveCricketUpdate = p => { bridge.onFeed(p, 'pl-' + Date.now()); return true; };
+bridge.start();
+</script>
+</body>
+</html>
