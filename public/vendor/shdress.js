@@ -114,18 +114,22 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
  const HO=real?new T.Vector3(0,.075,.005):new T.Vector3(0,.115,.015);   /* helmet/cap seat on the head bone */
  const hairM=[];root.traverse(m=>{if(m.isMesh&&m.material&&m.material.name==='Hair')hairM.push(m)});
  /* each player gets his own face: head proportions and resting face shapes from a per-player seed (same player, same face every time) */
- let sd=0;for(const c of String(o.seed||o.name||Math.random()))sd=(sd*31+c.charCodeAt(0))>>>0;const rr=i=>((Math.sin(sd*0.0001+i*12.9898)*43758.5453)%1+1)%1;
- const HS=real?[1+(rr(1)-.5)*.1,1+(rr(2)-.5)*.08,1+(rr(3)-.5)*.08]:[1,1,1];if(real&&bn.hd)bn.hd.scale.set(HS[0],HS[1],HS[2]);
- const BASE=real?{jawForward:rr(4)*.35,cheekPuff:rr(5)*.25,mouthDimpleLeft:rr(6)*.4,mouthDimpleRight:rr(6)*.4,noseSneerLeft:rr(7)*.2,noseSneerRight:rr(7)*.2,eyeSquintLeft:rr(8)*.25,eyeSquintRight:rr(8)*.25,browInnerUp:rr(9)*.2,mouthRollLower:rr(10)*.25,jawLeft:(rr(11)-.5)*.1}:{};
- if(real&&parts.head){parts.head.scale.setScalar((kit==='bat'?.92:.86)*Math.max(HS[0],HS[2]));hairM.forEach(m=>m.visible=false)}   /* the real head is smaller than the Xbot head; hair sits under the helmet, cap or hat */
+ const HS=[1,1,1],BASE={},HB=kit==='bat'?.92:.86;
+ const faceFrom=seed=>{if(!real)return;let sd=0;for(const c of String(seed))sd=(sd*31+c.charCodeAt(0))>>>0;const rr=i=>((Math.sin(sd*0.0001+i*12.9898)*43758.5453)%1+1)%1;
+   HS[0]=1+(rr(1)-.5)*.14;HS[1]=1+(rr(2)-.5)*.1;HS[2]=1+(rr(3)-.5)*.1;if(bn.hd)bn.hd.scale.set(HS[0],HS[1],HS[2]);
+   for(const k in BASE)delete BASE[k];Object.assign(BASE,{jawForward:rr(4)*.5,cheekPuff:rr(5)*.35,mouthDimpleLeft:rr(6)*.5,mouthDimpleRight:rr(6)*.5,noseSneerLeft:rr(7)*.3,noseSneerRight:rr(7)*.3,eyeSquintLeft:rr(8)*.3,eyeSquintRight:rr(8)*.3,browInnerUp:rr(9)*.3,browDownLeft:rr(12)*.25,browDownRight:rr(12)*.25,mouthRollLower:rr(10)*.3,mouthFrownLeft:rr(13)*.2,mouthFrownRight:rr(13)*.2,jawLeft:(rr(11)-.5)*.14});
+   if(parts.head)parts.head.scale.setScalar(HB*Math.max(HS[0],HS[2]))};
+ faceFrom(o.seed||o.name||Math.random());   /* each player gets his own face (head proportions + resting face shapes) from his name; re-seeded when the player at that place changes */
+ if(real&&parts.head){parts.head.scale.setScalar(HB*Math.max(HS[0],HS[2]));hairM.forEach(m=>m.visible=false)}   /* the real head is smaller than the Xbot head; hair sits under the helmet, cap or hat */
  const morphs=[];if(real)root.traverse(m=>{if(m.isMesh&&m.morphTargetDictionary&&m.material&&/^(Skin|Eyebrows|Eyelashes|Skin details)$/.test(m.material.name))morphs.push(m)});
  const EX={focus:{browDownLeft:.35,browDownRight:.35,eyeSquintLeft:.25,eyeSquintRight:.25,mouthPress:.4},smile:{mouthSmile:.85,eyeSquintLeft:.3,eyeSquintRight:.3,browInnerUp:.2},agg:{browDownLeft:.9,browDownRight:.9,jawOpen:.12,mouthStretch:.6,noseSneerLeft:.5,noseSneerRight:.5},shock:{eyeWideLeft:.9,eyeWideRight:.9,browInnerUp:.9,browOuterUpLeft:.7,browOuterUpRight:.7,jawOpen:.18,mouthFrown:.6}};
  const face=(st)=>{if(!morphs.length)return;const ex=EX[st.expr||'focus']||EX.focus,t=st.t||0,bl=(Math.sin(t*1.7)>0.985)?1:0;   /* real face: expression blend shapes plus a blink */
   for(const m of morphs){const d=m.morphTargetDictionary,w=m.morphTargetInfluences;for(const k in d){let v=ex[k]||BASE[k]||0;if(k==='eyeBlinkLeft'||k==='eyeBlinkRight')v=Math.max(v,bl);w[d[k]]+=(v-w[d[k]])*.25}}};
- const toneTo=(names,hex,ref)=>{if(!hex)return;const want=new T.Color(hex),base=new T.Color(ref),cl=v=>Math.min(1.8,Math.max(.2,v));   /* tint skin/hair toward the colour read from the player's photo; ref = how the stock texture reads in a photo */
+ const toneTo=(names,hex,ref)=>{if(!hex){root.traverse(m=>{if(m.isMesh&&m.userData.ownMat&&m.material&&names.includes(m.material.name))m.material.color.setRGB(1,1,1)});return}   /* no photo for this player: back to the stock tone */
+  const want=new T.Color(hex),base=new T.Color(ref),cl=v=>Math.min(1.8,Math.max(.2,v));   /* tint skin/hair toward the colour read from the player's photo; ref = how the stock texture reads in a photo */
   root.traverse(m=>{if(!m.isMesh||!m.material||!names.includes(m.material.name))return;if(!m.userData.ownMat){m.material=m.material.clone();m.userData.ownMat=1}
    m.material.color.setRGB(cl(want.r/base.r),cl(want.g/base.g),cl(want.b/base.b))})};
- return{setLook(skin,hair){toneTo(['Skin','Skin details'],skin,'#b07a5c');toneTo(['Hair','Eyebrows'],hair,'#2a211b')},
+ return{setFace:faceFrom,setLook(skin,hair){toneTo(['Skin','Skin details'],skin,'#b07a5c');toneTo(['Hair','Eyebrows'],hair,'#2a211b')},
   setHead(mode){if(!HG.helm)return;const on=mode!=='none';parts.head.visible=on;HG.helm.visible=mode==='helmet';HG.cap.visible=mode==='cap';hairM.forEach(m=>m.visible=!on)},
   update(st={}){g.updateMatrixWorld(true);g.getWorldQuaternion(gq);gq.invert();face(st);
   if(parts.face&&parts.face.userData.mo){const{brows,irises,mo}=parts.face.userData,ex=st.expr||'focus',t=st.t||0;   /* face reacts to the ball: focus, smile (four), aggressive (six), shock (out) */
