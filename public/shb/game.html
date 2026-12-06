@@ -341,7 +341,21 @@ function buildHuman(o){
 let badgeTex=canvasTex(256,256,(g,w,h)=>{g.fillStyle='#fde047';g.beginPath();g.moveTo(w/2,8);g.lineTo(w-14,40);g.lineTo(w-28,h-60);g.lineTo(w/2,h-8);g.lineTo(28,h-60);g.lineTo(14,40);g.closePath();g.fill();g.fillStyle='#0f172a';g.font='800 112px "Barlow Condensed",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('SH',w/2,h/2)});
 const badgeMat=new THREE.MeshStandardMaterial({map:badgeTex,roughness:.6,transparent:true});
 function attach(bone,mesh,pos,quat){bone.updateMatrixWorld(true);const m=new THREE.Matrix4().compose(pos,quat,V(1,1,1));bone.matrixWorld.clone().invert().multiply(m).decompose(mesh.position,mesh.quaternion,mesh.scale);bone.add(mesh);mesh.traverse(c=>{if(c.isMesh)c.castShadow=true})}
-function dressBatter(rig){
+// ---- jersey back: team name + shirt number, like a real kit ----
+const backs=[];
+function drawBack(g,w,h,num,label){g.clearRect(0,0,w,h);g.textAlign='center';g.textBaseline='middle';g.lineJoin='round';g.lineWidth=12;g.strokeStyle='rgba(0,0,0,.5)';g.fillStyle='#fff';
+  const t=String(label||'').toUpperCase().slice(0,12);g.font=`800 ${t.length>7?34:44}px "Barlow Condensed",sans-serif`;g.strokeText(t,w/2,44);g.fillText(t,w/2,44);
+  g.font='800 150px "Barlow Condensed",sans-serif';g.strokeText(String(num),w/2,160);g.fillText(String(num),w/2,160)}
+function addBack(rig,num,side){
+  const r=rig.root,keep=[r.position.clone(),r.quaternion.clone()];r.position.set(0,0,0);r.quaternion.identity();for(const [o,p,q] of rig.rest){o.position.copy(p);o.quaternion.copy(q)}r.updateMatrixWorld(true);
+  const nf=V(0,0,1).applyAxisAngle(UP,-rig.yaw0),q=new THREE.Quaternion().setFromAxisAngle(UP,-rig.yaw0+Math.PI);
+  const tex=canvasTex(256,256,(g,w,h)=>drawBack(g,w,h,num,''));
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(0.24,0.24),new THREE.MeshStandardMaterial({map:tex,transparent:true,roughness:.75,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
+  attach(rig.b.chest,m,wp(rig.b.chest).addScaledVector(nf,-(rig.isProc?0.118:0.14)).addScaledVector(UP,rig.isProc?0.02:0),q);m.castShadow=false;
+  r.position.copy(keep[0]);r.quaternion.copy(keep[1]);r.updateMatrixWorld(true);
+  const b={tex,num,side,mesh:m,rig};backs.push(b);return b}
+function refreshBacks(T){for(const b of backs){const nm=(T[b.side]&&T[b.side].name)||'';const lbl=nm.split(/\s+/)[0].length<=10?nm.split(/\s+/)[0]:nm.slice(0,3);const c=b.tex.image;drawBack(c.getContext('2d'),c.width,c.height,b.num,lbl);b.tex.needsUpdate=true}}
+function dressBatter(rig,num=18){
   const r=rig.root;r.position.set(0,0,0);r.quaternion.identity();for(const [o,p,q] of rig.rest){o.position.copy(p);o.quaternion.copy(q)}r.updateMatrixWorld(true);
   const nf=V(0,0,1).applyAxisAngle(UP,-rig.yaw0),qY=new THREE.Quaternion().setFromAxisAngle(UP,-rig.yaw0);
   const white=mat(0xf8fafc,.7),navy=mat(0x0f2a5c,.45,.2);
@@ -359,6 +373,7 @@ function dressBatter(rig){
   attach(rig.b.head,hel,hp,qY);
   const cp=wp(rig.b.chest).addScaledVector(nf,rig.isProc?0.112:0.13).addScaledVector(UP,rig.isProc?0.04:0.02);
   const badge=new THREE.Mesh(new THREE.PlaneGeometry(0.15,0.15),badgeMat);attach(rig.b.chest,badge,cp,qY);badge.castShadow=false;
+  if(rig.isProc)addBack(rig,num,'A');
 }
 
 // ---- bat ----
@@ -415,7 +430,8 @@ const fielders=FIELD.map(([name,x,z,kind])=>{const rig=buildHuman({shirt:kind===
   const home=V(x,0,z);return {name,kind,rig,home,pos:home.clone(),yaw:0,ph:0,state:'set',speed:kind==='k'?5.5:7.2,react:kind?0.18:0.55,lab:label(name)}});
 const bowler={rig:buildHuman({shirt:0x0b3d91,pants:0x0b3d91,sleeve:true}),name:'Bowler',kind:'b',speed:7,react:0.2,state:'set',pos:V(0.45,0,-31),yaw:0,ph:0};scene.add(bowler.rig.root);
 const extras=[{rig:buildHuman({shirt:0xf8fafc,pants:0x111827,hat:0x111827,coat:true,sleeve:true}),pos:V(0,0,-22.2),yaw:0},{rig:buildHuman({shirt:0xf8fafc,pants:0x111827,hat:0x111827,coat:true,sleeve:true}),pos:V(-20,0,-0.8),yaw:Math.PI/2},{rig:buildHuman({shirt:0x1d4ed8,pants:0xf1f5f9,sleeve:true,glove:true}),pos:V(-1.1,0,-19.6),yaw:0.2,ns:true}];
-extras.forEach(e=>{scene.add(e.rig.root);if(e.ns)dressBatter(e.rig)});
+extras.forEach(e=>{scene.add(e.rig.root);if(e.ns)dressBatter(e.rig,7)});
+[45,10,33,3,23,99,12,1,8,17].forEach((n,i)=>{if(fielders[i])addBack(fielders[i].rig,n,'B')});addBack(bowler.rig,11,'B');
 
 // ---- dugouts beyond the leg-side rope ----
 function makeDugout(x,z,yaw){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=yaw;const team=mat(0x1d4ed8,.55),dark=mat(0x1e293b,.7);
@@ -430,7 +446,7 @@ const dugA=makeDugout(-(BOUNDARY+5),CENTER.z+9,Math.PI/2),dugB=makeDugout(-(BOUN
 
 // ---- batter ----
 let batter=null;
-function setBatter(rig){if(batter)scene.remove(batter.root);batter=rig;scene.add(rig.root);dressBatter(rig);try{rig.shirtMat&&rig.shirtMat.color.set(teams.A.col)}catch(e){}}
+function setBatter(rig){if(batter){scene.remove(batter.root);for(let i=backs.length-1;i>=0;i--)if(backs[i].rig===batter)backs.splice(i,1)}batter=rig;scene.add(rig.root);dressBatter(rig);try{rig.shirtMat&&rig.shirtMat.color.set(teams.A.col);refreshBacks(teams)}catch(e){}}
 function procBatter(){const r=buildHuman({shirt:0x1d4ed8,pants:0xf1f5f9,sleeve:true,glove:true});r.isProc=true;return r}
 
 // Batter frame & poses (right-hander faces +x, front shoulder toward the bowler)
@@ -813,7 +829,7 @@ function applyTeams(){const a=new THREE.Color(teams.A.col),b=new THREE.Color(tea
   const batRigs=[batter,extras[2].rig];for(const r of batRigs)if(r&&r.shirtMat)r.shirtMat.color.copy(a);
   for(const f of [...fielders,bowler]){if(f.rig.shirtMat){f.rig.shirtMat.color.copy(b);f.rig.pantsMat.color.copy(b).multiplyScalar(f.kind==='k'?0.7:0.85)}}
   dugA.team.color.copy(a);dugA.sitters.forEach(m=>m.color.copy(a));dugB.team.color.copy(b);dugB.sitters.forEach(m=>m.color.copy(b));
-  relabel(dugA.lab,teams.A.name+' dugout');relabel(dugB.lab,teams.B.name+' dugout');
+  refreshBacks(teams);relabel(dugA.lab,teams.A.name+' dugout');relabel(dugB.lab,teams.B.name+' dugout');
   $('teamName').textContent=teams.A.name;$('teamIn').value=teams.A.name;$('teamBIn').value=teams.B.name;
   document.querySelectorAll('.jr').forEach(el=>el.querySelectorAll('.sw').forEach(sw=>sw.classList.toggle('on',sw.dataset.c===teams[el.dataset.t].col)));
   try{localStorage.setItem('crkTeams',JSON.stringify(teams))}catch(e){}}
