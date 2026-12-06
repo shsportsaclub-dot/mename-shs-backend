@@ -524,22 +524,43 @@ function ooh(k){try{fansUp(1)}catch(e){}const t=AC.currentTime,g=AC.createGain()
 function chantClap(){const t=AC.currentTime;[0,.5,1,1.25,1.5].forEach((d,i)=>clap(t+d,1));[2.5,3,3.5,3.75,4].forEach(d=>clap(t+d,1))}
 /* ---------- background music: our own composition, generated live (no copyright) ---------- */
 let MUS=null,musicOn=true,mStep=0,mNext=0,mT=null;
-function musicStart(){if(MUS||!AC)return;MUS=AC.createGain();MUS.gain.value=0;MUS.connect(OUT);musicLevel();mNext=AC.currentTime+.1;mT=setInterval(musicTick,90)}
+function musicStart(){if(MUS||!AC)return;songPick();MUS=AC.createGain();MUS.gain.value=0;MUS.connect(OUT);musicLevel();mNext=AC.currentTime+.1;mT=setInterval(musicTick,90)}
 function musicLevel(){if(!MUS||!AC)return;const brk=!S.m||!S.m.started||S.m.ended||(Date.now()-(S.lastBallAt||0)>45000);MUS.gain.setTargetAtTime(musicOn&&!MUTED?(speaking?.025:brk?.11:.045):0,AC.currentTime,.4)}
-const BPM=100,SPB=60/BPM/4,PROG=[[57,60,64],[53,57,60],[48,52,55],[55,59,62]],BASS=[45,41,36,43];
+// six songs of our own (generated live, no copyright). Each match gets its own order from its id, the song changes every few minutes,
+// and every song has its own tempo, key, chords, drum groove and melody
+const SONGS=[
+ {n:'Arena Pop',bpm:100,root:57,prog:[[0,3,7],[-4,0,3],[-9,-5,-2],[-2,2,5]],kick:[0,8,10],snare:[4,12],hat:2,lead:'pluck',swing:0},
+ {n:'Dhol Groove',bpm:96,root:55,prog:[[0,4,7],[5,9,12],[7,11,14],[5,9,12]],kick:[0,3,6,8,11,14],snare:[4,12],hat:4,lead:'tumbi',swing:.18},
+ {n:'Stadium Rock',bpm:122,root:52,prog:[[0,3,7],[-4,0,3],[3,7,10],[-2,2,5]],kick:[0,6,8],snare:[4,12],hat:2,lead:'power',swing:0},
+ {n:'Electro Anthem',bpm:126,root:53,prog:[[0,3,7],[-4,0,3],[-7,-3,0],[-2,2,5]],kick:[0,4,8,12],snare:[4,12],hat:1,lead:'arp',swing:0},
+ {n:'Chill Boundary',bpm:88,root:58,prog:[[0,4,7,11],[-3,0,4,7],[2,5,9,12],[-5,-1,2,5]],kick:[0,10],snare:[8],hat:2,lead:'flute',swing:.12},
+ {n:'Filmy Strings',bpm:108,root:50,prog:[[0,4,7],[-3,0,4],[5,9,12],[7,11,14]],kick:[0,8],snare:[4,12],hat:4,lead:'flute',swing:0}];
+let SONG=SONGS[0],SPB=60/SONG.bpm/4,songI=0,songAt=0,seedN=1;
+const mrnd=()=>{seedN=(seedN*16807)%2147483647;return seedN/2147483647};
+function songPick(){const id=String(S&&S.id||'sh');let h=7;for(const c of id)h=(h*31+c.charCodeAt(0))%9973;const mins=Math.floor(Date.now()/240000);songI=(h+mins)%SONGS.length;
+  if(SONG!==SONGS[songI]){SONG=SONGS[songI];SPB=60/SONG.bpm/4;seedN=h*97+mins+1;mStep=0}songAt=Date.now()}
 const hz=n=>440*Math.pow(2,(n-69)/12);
-function musicTick(){if(!AC||!MUS)return;while(mNext<AC.currentTime+.25){const st=mStep%16,bar=Math.floor(mStep/16)%4,t=mNext;
-  if(st===0||st===8||st===10)mKick(t);if(st===4||st===12)mSnare(t);if(st%2===0)mHat(t,st%4===2?.5:.3);
-  if(st%2===0)mBass(t,hz(BASS[bar]+(st===6||st===14?12:0)));if(st===0)mPad(t,PROG[bar]);
-  if(Math.floor(mStep/64)%2===1&&st%4===2)mPluck(t,hz(PROG[bar][(st/2)%3|0]+12));
+function musicTick(){if(!AC||!MUS)return;if(Date.now()-songAt>15000)songPick();while(mNext<AC.currentTime+.25){const st=mStep%16,bar=Math.floor(mStep/16)%4,ch=SONG.prog[bar],R=SONG.root,t=mNext+(st%2?SONG.swing*SPB:0);
+  if(SONG.kick.includes(st))mKick(t);if(SONG.snare.includes(st))mSnare(t);if(st%SONG.hat===0)mHat(t,st%4===2?.5:.3);
+  if(st%2===0)mBass(t,hz(R-12+ch[0]+(st===6||st===14?12:0)));if(st===0)mPad(t,ch.map(x=>R+x));
+  if(Math.floor(mStep/64)%2===1){const L=SONG.lead;
+    if(L==='arp')mPluck(t,hz(R+12+ch[st%ch.length]));
+    else if(st%4===2||(L!=='flute'&&st%2===0&&mrnd()<.35)){const n=R+12+ch[Math.floor(mrnd()*ch.length)]+(mrnd()<.3?12:0);if(L==='flute')mFlute(t,hz(n),SPB*3.5);else if(L==='power')mPower(t,hz(n-12));else mPluck(t,hz(n),L==='tumbi')}}
   mNext+=SPB;mStep++}}
+function mFlute(t,f0,d){const o=AC.createOscillator(),v=AC.createOscillator(),vg=AC.createGain(),g=AC.createGain();o.type='sine';o.frequency.value=f0;v.frequency.value=5.5;vg.gain.value=f0*.012;v.connect(vg);vg.connect(o.frequency);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.08,t+.08);g.gain.linearRampToValueAtTime(0,t+d);o.connect(g);g.connect(MUS);o.start(t);v.start(t);o.stop(t+d);v.stop(t+d)}
+function mPower(t,f0){for(const m of [1,1.5]){const o=AC.createOscillator(),g=AC.createGain(),lp=AC.createBiquadFilter();o.type='sawtooth';o.frequency.value=f0*m;lp.type='lowpass';lp.frequency.value=1400;env(g,t,.005,.07,SPB*1.9);o.connect(lp);lp.connect(g);g.connect(MUS);o.start(t);o.stop(t+SPB*2)}}
+// boundary and wicket music: short riffs in this song's key, on top of the crowd roar (only while music is on)
+function sting(kind){if(!AC||!musicOn||MUTED)return;const R=SONG.root+12,t=AC.currentTime+.15,seq=kind==='six'?[0,4,7,12,7,12,16,19]:kind==='four'?[0,4,7,12,7,12]:[0,-1,-5,-12],dt=kind==='wkt'?.22:.12;
+  seq.forEach((x,i)=>{const tt=t+i*dt,last=i===seq.length-1;for(const det of [0,7]){const o=AC.createOscillator(),g=AC.createGain(),lp=AC.createBiquadFilter();o.type=kind==='wkt'?'square':'sawtooth';o.frequency.value=hz(R+x)*(1+det/1200);lp.type='lowpass';lp.frequency.value=kind==='wkt'?900:2600;
+    g.gain.setValueAtTime(0,tt);g.gain.linearRampToValueAtTime(.05,tt+.02);g.gain.exponentialRampToValueAtTime(.001,tt+(last?(kind==='six'?1.1:.7):dt*1.6));o.connect(lp);lp.connect(g);g.connect(OUT);o.start(tt);o.stop(tt+(last?1.2:dt*1.7))}});
+  if(kind!=='wkt'){const s=AC.createBufferSource();s.buffer=noiseBuf(1.2);const f=AC.createBiquadFilter();f.type='highpass';f.frequency.value=5000;const g=AC.createGain();const tt=t+seq.length*dt-dt;g.gain.setValueAtTime(.16,tt);g.gain.exponentialRampToValueAtTime(.001,tt+1.1);s.connect(f);f.connect(g);g.connect(OUT);s.start(tt);s.stop(tt+1.2)}}
 function env(g,t,a,v,d){g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+a);g.gain.exponentialRampToValueAtTime(.0008,t+d)}
 function mKick(t){const o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(120,t);o.frequency.exponentialRampToValueAtTime(42,t+.18);env(g,t,.005,.9,.32);o.connect(g);g.connect(MUS);o.start(t);o.stop(t+.35)}
 function mSnare(t){const s=AC.createBufferSource();s.buffer=noiseBuf(.25);const f=AC.createBiquadFilter();f.type='highpass';f.frequency.value=1500;const g=AC.createGain();env(g,t,.003,.45,.2);s.connect(f);f.connect(g);g.connect(MUS);s.start(t);s.stop(t+.22)}
 function mHat(t,v){const s=AC.createBufferSource();s.buffer=noiseBuf(.06);const f=AC.createBiquadFilter();f.type='highpass';f.frequency.value=7000;const g=AC.createGain();env(g,t,.002,.18*v,.05);s.connect(f);f.connect(g);g.connect(MUS);s.start(t);s.stop(t+.06)}
 function mBass(t,f0){const o=AC.createOscillator(),g=AC.createGain(),lp=AC.createBiquadFilter();o.type='sawtooth';o.frequency.value=f0;lp.type='lowpass';lp.frequency.value=420;env(g,t,.01,.35,SPB*1.8);o.connect(lp);lp.connect(g);g.connect(MUS);o.start(t);o.stop(t+SPB*2)}
 function mPad(t,ch){const d=SPB*16;ch.forEach(n=>[-.08,.08].forEach(det=>{const o=AC.createOscillator(),g=AC.createGain(),lp=AC.createBiquadFilter();o.type='triangle';o.frequency.value=hz(n)*(1+det/100);lp.type='lowpass';lp.frequency.value=1600;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.06,t+.4);g.gain.linearRampToValueAtTime(.05,t+d-.3);g.gain.linearRampToValueAtTime(0,t+d);o.connect(lp);lp.connect(g);g.connect(MUS);o.start(t);o.stop(t+d+.05)}))}
-function mPluck(t,f0){const o=AC.createOscillator(),g=AC.createGain();o.type='square';o.frequency.value=f0;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2400;env(g,t,.004,.09,.25);o.connect(lp);lp.connect(g);g.connect(MUS);o.start(t);o.stop(t+.3)}
+function mPluck(t,f0,tumbi){const o=AC.createOscillator(),g=AC.createGain();o.type=tumbi?'sawtooth':'square';o.frequency.value=f0;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2400;env(g,t,.004,.09,.25);o.connect(lp);lp.connect(g);g.connect(MUS);o.start(t);o.stop(t+.3)}
 setInterval(musicLevel,1500);
 function setLang(l){if(!['en','te','hi'].includes(l)||l===LANG)return;LANG=l;document.documentElement.lang=l;try{localStorage.setItem('vlLang',l)}catch(e){}
   for(const k in RECENT)delete RECENT[k];VQ.length=0;try{speechSynthesis.cancel()}catch(e){}try{S.ttsSrc&&S.ttsSrc.stop()}catch(e){}speaking=false;sndUi();if(started&&!MUTED)say(T('welcome'),1)}
@@ -552,6 +573,7 @@ function roar(kind){if(!AC)return;const t=AC.currentTime,big=kind==='six'?1:kind
   const g=AC.createGain(),st=kind==='wkt'?.35:0;g.gain.setValueAtTime(0,t);if(kind==='wkt'){g.gain.linearRampToValueAtTime(.25,t+.12);g.gain.linearRampToValueAtTime(.08,t+.3)}
   g.gain.linearRampToValueAtTime(big*.8,t+st+.45);g.gain.exponentialRampToValueAtTime(.01,t+len);s.connect(f);f.connect(g);g.connect(OUT);s.start(t);s.stop(t+len);
   if(kind==='six'||kind==='four')horn(t+.2,kind==='six'?3:2);
+  sting(kind);
   if(kind==='wkt')drum(t+.4,4)}
 function horn(t,n){for(let i=0;i<n;i++)for(const fr of [233,294,349]){const o=AC.createOscillator(),g=AC.createGain();o.type='sawtooth';o.frequency.value=fr*(i%2?1.12:1);g.gain.setValueAtTime(0,t+i*.42);g.gain.linearRampToValueAtTime(.045,t+i*.42+.04);g.gain.linearRampToValueAtTime(0,t+i*.42+.36);const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1800;o.connect(lp);lp.connect(g);g.connect(OUT);o.start(t+i*.42);o.stop(t+i*.42+.4)}}
 function clap(t,n){if(!AC)return;for(let i=0;i<n;i++){const tt=t+i*.5,s=AC.createBufferSource();s.buffer=noiseBuf(.12);const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=1800;f.Q.value=1.2;const g=AC.createGain();g.gain.setValueAtTime(.5,tt);g.gain.exponentialRampToValueAtTime(.001,tt+.11);s.connect(f);f.connect(g);g.connect(OUT);s.start(tt);s.stop(tt+.12)}}
