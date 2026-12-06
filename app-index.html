@@ -17038,7 +17038,7 @@ if(window.shTk){
 /* ---------------- 131 DIRECT LIVE = SH BROADCAST ON TOP: on a live match, DIRECT LIVE pins the Scoring Heroes broadcast (3D ground, graphics, commentary, crowd) at the top of the match page, like a video player; the tabs and the whole live page stay underneath ---------------- */
 {
  const dlId=()=>UI.view==='wmatch'&&UI.wm&&UI.wm.m&&UI.dlOn===UI.wm.m.id?UI.wm.m.id:'';
- const dlSrc=id=>{const b=(typeof apiBase==='function'&&apiBase())||'',l=String((S.prefs&&S.prefs.lang)||'en').toLowerCase().split('-')[0];return b+'/virtual-live?id='+encodeURIComponent(id)+'&lang='+(['te','hi'].includes(l)?l:'en')};
+ const dlSrc=id=>{const b=(typeof apiBase==='function'&&apiBase())||'',l=String((()=>{try{return localStorage.getItem('vlLang')}catch(e){return ''}})()||(S.prefs&&S.prefs.lang)||'en').toLowerCase().split('-')[0];return b+'/virtual-live?id='+encodeURIComponent(id)+'&lang='+(['te','hi'].includes(l)?l:'en')};
  A.dlClose=function(){UI.dlOn=null;render()};
  A.dlFull=function(){const w=document.querySelector('.dlw');if(!w)return;const f=w.requestFullscreen||w.webkitRequestFullscreen;if(f)f.call(w)};
  // later blocks (some load after this one) replace these functions again: keep our layer on top of whatever is current
@@ -17056,13 +17056,21 @@ if(window.shTk){
  let host=null,hostSrc='';
  const follow=()=>{const slot=document.getElementById('dlslot'),id=dlId();
   if(!slot||!id){if(host){host.remove();host=null;hostSrc=''}return}
-  if(!host){host=document.createElement('div');host.id='dlhost';host.innerHTML='<iframe allow="autoplay; fullscreen" allowfullscreen title="Scoring Heroes live" style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe><div class="dlb"><button type="button" data-a="dlFull">⛶</button><button type="button" data-a="dlClose">✕</button></div>';document.body.appendChild(host)}
+  if(!host){host=document.createElement('div');host.id='dlhost';host.innerHTML='<iframe allow="autoplay; fullscreen" allowfullscreen title="Scoring Heroes live" style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe><div class="dlb"><button type="button" data-a="dlClose" aria-label="Close live player">✕</button></div>';document.body.appendChild(host)}
   const src=dlSrc(id);if(src!==hostSrc){hostSrc=src;host.firstChild.src=src}
-  const r=slot.getBoundingClientRect(),top=Math.max(0,r.top);if(document.fullscreenElement===host)return;host.style.cssText=`position:fixed;z-index:45;left:${r.left}px;top:${top}px;width:${r.width}px;height:${r.height}px;background:#000;border-radius:0 0 10px 10px;overflow:hidden;box-shadow:0 6px 18px #0008`;
+  if(host.classList.contains('dlmax')){host.style.cssText='position:fixed;left:0;top:0;width:100vw;height:100vh;height:100dvh;z-index:9999;background:#000';return}
+  const r=slot.getBoundingClientRect(),top=Math.max(0,r.top);if((document.fullscreenElement||document.webkitFullscreenElement)===host)return;host.style.cssText=`position:fixed;z-index:45;left:${r.left}px;top:${top}px;width:${r.width}px;height:${r.height}px;background:#000;border-radius:0 0 10px 10px;overflow:hidden;box-shadow:0 6px 18px #0008`;
   host.style.display=document.fullscreenElement&&document.fullscreenElement!==host?'none':''};
  const loop=()=>{try{follow()}catch(e){}requestAnimationFrame(loop)};requestAnimationFrame(loop);
- A.dlFull=function(){const f=host&&(host.requestFullscreen||host.webkitRequestFullscreen);if(f)f.call(host)};
- const st=document.createElement('style');st.textContent='.dlw{position:sticky;top:0;z-index:40;width:min(100%,calc(58vh * 16 / 9));aspect-ratio:16/9;background:#000;margin:0 auto 8px;box-shadow:0 6px 18px #0008;border-radius:0 0 10px 10px;overflow:hidden}.dlw iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.dlw:fullscreen{aspect-ratio:auto}.dlb{position:absolute;right:6px;top:6px;display:flex;gap:6px;z-index:2}.dlb button{width:30px;height:30px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font:700 14px system-ui;cursor:pointer}';
+ A.dlFull=function(){if(!host)return;const fe=document.fullscreenElement||document.webkitFullscreenElement;
+  if(fe){try{(document.exitFullscreen||document.webkitExitFullscreen).call(document)}catch(e){}return}
+  if(host.classList.contains('dlmax')){host.classList.remove('dlmax');document.documentElement.style.overflow='';return}
+  const max=()=>{host.classList.add('dlmax');document.documentElement.style.overflow='hidden'};
+  const f=host.requestFullscreen||host.webkitRequestFullscreen;
+  if(!f||document.fullscreenEnabled===false)return max();
+  try{const pr=f.call(host);if(pr&&pr.then)pr.then(()=>{try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}).catch(max)}catch(e){max()}};
+ A.dlClose=function(){if(host&&host.classList.contains('dlmax')){host.classList.remove('dlmax');document.documentElement.style.overflow=''}UI.dlOn=null;render()};
+ const st=document.createElement('style');st.textContent='.dlw{position:sticky;top:0;z-index:40;width:min(100%,calc(58vh * 16 / 9));aspect-ratio:16/9;background:#000;margin:0 auto 8px;box-shadow:0 6px 18px #0008;border-radius:0 0 10px 10px;overflow:hidden}.dlw iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.dlw:fullscreen{aspect-ratio:auto}.dlb{position:absolute;left:6px;top:6px;display:flex;gap:6px;z-index:2}.dlb button{width:30px;height:30px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font:700 14px system-ui;cursor:pointer}';
  document.head.appendChild(st);
 }
 
@@ -17076,6 +17084,8 @@ if(window.shTk){
  install();setInterval(install,1500);
  addEventListener('message',e=>{const d=e.data;if(!d||typeof d.vlSound!=='boolean')return;if(!frames().some(f=>f.contentWindow===e.source))return;
   if(voiceOn()!==d.vlSound){S.settings.voice=d.vlSound;try{if(!d.vlSound&&window.speechSynthesis)speechSynthesis.cancel()}catch(x){}commit()}});
+ addEventListener('message',e=>{const d=e.data;if(!d||!d.vlFull)return;const f=frames().find(x=>x.contentWindow===e.source);if(!f)return;
+  if(f.closest('#dlhost'))A.dlFull();else if(A.vlFull)A.vlFull()});
  // a player that opens later starts in the same state as the switch
  let seen=new WeakSet();setInterval(()=>{for(const f of frames()){if(seen.has(f))continue;seen.add(f);f.addEventListener('load',()=>{setTimeout(()=>tell(voiceOn()),400)})}},700);
 }

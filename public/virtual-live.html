@@ -163,7 +163,20 @@ body.pro{--ff:"Barlow Condensed","Segoe UI",Roboto,"Noto Sans Telugu","Noto Sans
 #sh3d{position:absolute;left:0;top:0;width:100%;height:100%;border:0;z-index:1;opacity:0;transition:opacity .8s;pointer-events:none;background:#06120a}
 body.sh3d #sh3d{opacity:1}
 body.sh3d #ph,body.sh3d #pw,body.sh3d #fans,body.sh3d #pcs,body.sh3d #bgc,body.sh3d #s3d,body.sh3d #p3d{display:none!important}
-body.pro.sh3d #cap{bottom:28px}body.pro.mini.sh3d #cap{bottom:36px}body.pro.sh3d #board{bottom:96px}
+body.pro.sh3d #cap{bottom:110px}body.pro.mini.sh3d #cap{bottom:168px}body.pro.sh3d #board{bottom:110px}
+/* live score ribbon sits at the BOTTOM of the screen; the other panels move up */
+body.pro #rib{top:auto!important;bottom:0}
+body.pro #lr,body.pro #rr{top:14px}body.pro.v #lr{top:12px}
+body.pro #pcs{bottom:102px}body.pro.v #pcs{bottom:140px}body.pro.mini #pcs{bottom:160px}
+body.pro.mini.photo #fans{bottom:398px}
+body.pro #take{top:110px}
+/* inside the app: no caption text on the picture, one clean control strip */
+body.inapp #cap{display:none!important}body.pro.inapp #lr,body.pro.inapp #rr{top:72px}
+#ictl{display:none}
+body.inapp #ictl{display:flex;position:fixed;top:8px;right:8px;z-index:60;gap:6px;align-items:center;font:800 13px/1 "Segoe UI","Noto Sans Telugu","Noto Sans Devanagari",sans-serif}
+body.inapp #ictl #tap{position:static}body.inapp #ictl #tap div{padding:8px 12px;font:800 13px/1 "Segoe UI",sans-serif;box-shadow:none}
+body.inapp #ictl #ctl{position:static;font-size:13px}body.inapp #ictl #lng b{padding:8px 10px}body.inapp #ictl #mus{display:none}
+#ifull{background:rgba(6,14,36,.88);border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:30px;padding:7px 12px;font:800 15px/1 system-ui;cursor:pointer}
 body.pro #ph{filter:blur(4px) brightness(.5) saturate(1.1)}
 #pw{display:none}body.pro.photo #pw{display:block;position:absolute;left:290px;top:104px;width:700px;height:452px;z-index:2;border-radius:14px;overflow:hidden;border:2px solid rgba(255,255,255,.55);box-shadow:0 0 0 4px rgba(6,14,36,.85),0 0 0 6px #ffd23f55,0 20px 50px #000c}
 #pw #pwi{position:absolute;inset:0;background:center/cover no-repeat}
@@ -699,7 +712,13 @@ function showIdle(){if($('board').dataset.k==='idle')return;$('board').dataset.k
 
 
 /* ================= SH PRO PACKAGE: ribbon, rails, player cards, takeovers, photo stadium ================= */
-const PRO=Q.get('skin')!=='classic';if(PRO){document.body.classList.add('pro');document.querySelector('#rib .md').appendChild($('tap'));document.querySelector('#rib .md').appendChild($('ctl'))}
+const PRO=Q.get('skin')!=='classic',INAPP=window.parent!==window&&Q.get('auto')!=='1';
+if(INAPP){   // inside the app's live player: sound, language and full screen in one strip at the top right
+  document.body.classList.add('inapp');const bar=document.createElement('div');bar.id='ictl';
+  const fb=document.createElement('button');fb.id='ifull';fb.type='button';fb.textContent='⛶';fb.setAttribute('aria-label','Full screen');
+  fb.addEventListener('click',e=>{e.stopPropagation();try{window.parent.postMessage({vlFull:1},'*')}catch(x){}});
+  bar.append($('tap'),$('ctl'),fb);document.body.appendChild(bar)}
+if(PRO){document.body.classList.add('pro');if(!INAPP){document.querySelector('#rib .md').appendChild($('tap'));document.querySelector('#rib .md').appendChild($('ctl'))}}
 const uid=()=>Math.random().toString(36).slice(2,8);
 // team badge: own crest shape in the team colour with a cricket ball (no flags)
 function badge(col){const i=uid();return `<svg viewBox="0 0 100 100" width="100%" height="100%"><defs><linearGradient id="s${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#9fb0d0"/></linearGradient><linearGradient id="f${i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${col}"/><stop offset="1" stop-color="#050b1c"/></linearGradient><radialGradient id="b${i}" cx=".34" cy=".3" r=".85"><stop offset="0" stop-color="#ff9b9b"/><stop offset=".42" stop-color="#d0142c"/><stop offset="1" stop-color="#3a0008"/></radialGradient></defs><path d="M50 3 89 17 V50 C89 73 72 88 50 97 C28 88 11 73 11 50 V17Z" fill="url(#f${i})" stroke="url(#s${i})" stroke-width="5"/><path d="M50 12 80 23 V49 C80 66 67 78 50 86 C33 78 20 66 20 49 V23Z" fill="none" stroke="#ffffff30" stroke-width="2"/><circle cx="50" cy="49" r="23" fill="url(#b${i})"/><path d="M34 34 C45 43 45 55 34 64 M66 34 C55 43 55 55 66 64" fill="none" stroke="#fff" stroke-width="2.6" stroke-dasharray="3.2 2.6"/><ellipse cx="42" cy="40" rx="7" ry="4" fill="#fff" opacity=".35"/></svg>`}
@@ -987,7 +1006,7 @@ function soundTo(on){on=!!on;const cur=started&&!MUTED;if(on===cur)return;
   else{MUTED=true;if(OUT&&AC&&MASTER)MASTER.gain.setTargetAtTime(0,AC.currentTime,.05);VQ.length=0;try{speechSynthesis.cancel()}catch(x){}try{S.ttsSrc&&S.ttsSrc.stop()}catch(x){}speaking=false}
   sndUi();try{localStorage.setItem('vlSnd',on?'1':'0')}catch(e){}}
 if(window.parent!==window){
-  addEventListener('message',e=>{if(e.source!==window.parent)return;const d=e.data;if(d&&typeof d.vlSound==='boolean')soundTo(d.vlSound)});
+  addEventListener('message',e=>{if(e.source!==window.parent)return;const d=e.data;if(d&&typeof d.vlSound==='boolean')soundTo(d.vlSound);if(d&&typeof d.vlLang==='string')setLang(d.vlLang)});
   $('tap').addEventListener('click',()=>{try{window.parent.postMessage({vlSound:started&&!MUTED},'*')}catch(e){}})}
 window.__vlSound=soundTo;
 
