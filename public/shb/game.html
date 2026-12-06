@@ -668,7 +668,7 @@ const DELIV={
  bouncer:()=>({x:rand(-0.15,0.1),z:rand(-10.8,-9.6),k:rand(140,146),name:'Bouncer'})
 };
 function bowl(){
-  if(sim.phase!=='idle')return;
+  if(sim.phase!=='idle'||ent)return;
   let type=$('delivery').value;if(type==='random'){const ks=Object.keys(DELIV);type=ks[Math.floor(Math.random()*ks.length)]}
   bw.del={...DELIV[type](),type,sw:rand(-0.7,0.7),seam:rand(-0.3,0.3)};bw.t=0;bw.rel=false;sim.phase='runup';if(batter)batter.face=null;replay.pending=null;recStart();$('comm').textContent='';nextLang();
   info('');$('bowl').disabled=true;
@@ -695,6 +695,7 @@ function commit(key,auto){
 }
 function batterPose(){
   if(wkc&&wkc.bat){wkcBatter();return}
+  if(ent){const w=entAt('bat');if(!w.done){wkcBatter(w);return}batter.yawOff=BAT_YAW_OFF}
   if(runs&&sim.phase!=='idle'&&sim.phase!=='runup'){runBatter();return}
   let P;const t=sim.t-bs.t0;
   if(bs.state==='stance'){P=lerpPose(bs.from||STANCE,STANCE,smooth(clamp(t/0.5,0,1)));P.pelvis.y+=Math.sin(sim.t*2.2)*0.006}
@@ -837,7 +838,7 @@ function planChase(){
 function turnTo(a,b,max){let d=((b-a+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;return a+clamp(d,-max,max)}
 function fielderMove(f,dt){
   const R=f.rig;let P;
-  if((f.state==='run'||f.state==='tostumps'||f.state==='walk')&&f.target){const d=f.target.clone().sub(f.pos);d.y=0;const L2=d.length();const sp=f.state==='walk'?2:f.speed;
+  if((f.state==='run'||f.state==='tostumps'||f.state==='walk')&&f.target){const d=f.target.clone().sub(f.pos);d.y=0;const L2=d.length();const sp=f.state==='walk'?(f.jog||2):f.speed;
     if(L2>0.05){f.yaw=turnTo(f.yaw,Math.atan2(d.x,d.z),9*dt);f.pos.addScaledVector(d,Math.min(1,sp*dt/L2));f.ph+=sp*dt*1.9;P=runPose(f.pos,f.yaw,f.ph,clamp(L2*2,0,1)*(sp>3?1:0.5))}
     else{f.state=f.state==='tostumps'?'atstumps':'wait';}}
   if(!P){const tgt=ball.held||(hold&&hold.f===f)?BATTER_POS:ball.p,dx=tgt.x-f.pos.x,dz=tgt.z-f.pos.z;if(dx*dx+dz*dz>1.5)f.yaw=turnTo(f.yaw,Math.atan2(dx,dz),6*dt);
@@ -897,6 +898,7 @@ function updateCam(dt){
   if(window.DCAM){camera.position.fromArray(DCAM[0]);camera.lookAt(...DCAM[1]);camera.fov=DCAM[2];camera.updateProjectionMatrix();return}
   if(camMode==='free'){controls.update();return}
   if(wkc&&camMode!=='free'&&wkcCam(dt))return;
+  if(ent&&camMode!=='free'&&entCam(dt))return;
   idleT=sim.phase==='idle'&&!replay.on?idleT+dt:0;droneT+=dt;
   // between balls the director lifts to the drone shot; it cuts back to the batter close-up when the bowler starts his run
   // between balls: a bowler close-up at his mark most of the time, the drone overview only every third ball
@@ -965,6 +967,7 @@ function tick(rdt){
   if(replay.pending&&sim.phase==='dead'&&sim.t>=replay.pending){startReplay();return}
   if(sim.phase==='dead'&&deadInfo&&deadInfo.r>=4&&!wkc&&bw.rel){const R=bowler.rig;if(!R.hipsAt)R.hipsAt=wp(R.b.hips).setY(0);const P=idlePose(R.hipsAt,Math.PI*0.9,0);R.body(P);const [sL,sR]=R.shoulders(),hp=wp(R.b.hips);R.arms(hp.clone().addScaledVector(P.Lf,0.24).add(V(0,0.02,0)),hp.clone().addScaledVector(P.Lf,-0.24).add(V(0,0.02,0)),P.Lf.clone(),P.Lf.clone().negate())}   // bowler: hands on hips after a boundary
   if(wkc)wkcTick(dt);
+  if(ent)entTick(dt);
   else if(sim.phase==='dead'&&!replay.pending&&sim.t>resultT+1.3){resetBall();if(autoNext)setTimeout(bowl,500)}
 }
 
@@ -988,10 +991,34 @@ function wkcStart(r){const how=r.how||'';const bowled=/Bowled|Played on/.test(ho
   let i=0;for(const f of fielders){if(f.pos.distanceTo(H)>48)continue;const a=0.4+i*0.75,rad=1.5+(i%3)*0.45;f.state='run';f.target=H.clone().add(V(Math.sin(a)*rad,0,Math.cos(a)*rad));i++}
   replay.pending=null;chase=null;hold=null;ball.v.set(0,0,0);ballMesh.visible=false;resultT=sim.t+99}
 function wkcT(){return sim.t-wkc.t0}
+// ---- innings start (Law-of-the-game order seen on every broadcast): umpires walk out first, the fielding side follows from its dugout, then the two openers walk in from theirs; no ball is bowled until everyone is in place ----
+let ent=null;
+function entStart(){if(wkc||sim.phase!=='idle')return false;const gB=V(-(BOUNDARY-2),0,CENTER.z-9),gA=V(-(BOUNDARY-2),0,CENTER.z+9);
+  ent={t0:sim.t,gA,gB,shot:-1};
+  fielders.forEach((f,i)=>{f.pos.copy(gB).add(V(2+(i%2)*1.1,0,-1.6+(i>>1)*1.1));f.state='walk';f.jog=5.2;f.target=f.home.clone()});
+  const ns=extras.find(e=>e.ns);ent.w={u0:[gB.clone().add(V(1,0,1.2)),extras[0].pos.clone(),0,3.2],u1:[gB.clone().add(V(1,0,2.2)),extras[1].pos.clone(),0.4,3.2],
+    bowl:[gB.clone().add(V(2.2,0,-2.8)),V(0.45,0,RUN0),0.8,5.2],bat:[gA.clone().add(V(1.5,0,-0.5)),BATTER_POS.clone(),3.5,4.2],ns:[gA.clone().add(V(1.5,0,0.6)),ns?ns.pos.clone():V(0.9,0,-20),3.7,4.2]};
+  postShot(null);return true}
+function entT(){return sim.t-ent.t0}
+function entAt(k){const [a,b,st,sp]=ent.w[k],d=b.clone().sub(a);d.y=0;const L=d.length(),s=Math.min(L,Math.max(0,entT()-st)*sp);d.normalize();   /* where each walker is now */
+  return {pos:a.clone().addScaledVector(d,s),yaw:Math.atan2(d.x,d.z),moving:entT()>st&&s<L,done:s>=L}}
+function walkRig(R,w,amp,endYaw){const P=w.moving?runPose(w.pos,w.yaw,sim.t*(amp>0.5?8:6.5),amp):idlePose(w.pos,endYaw??w.yaw,0);R.body(P);hangArms(R,P,w.moving?amp:0,sim.t*7);return P}
+function entTick(dt){const T=entT();
+  walkRig(extras[0].rig,entAt('u0'),0.35,extras[0].yaw);walkRig(extras[1].rig,entAt('u1'),0.35,extras[1].yaw);
+  const ns=extras.find(e=>e.ns);if(ns)walkRig(ns.rig,entAt('ns'),0.42,ns.yaw);
+  {const w=entAt('bowl');walkRig(bowler.rig,w,0.6,0);bowler.pos.copy(w.pos)}
+  const all=fielders.every(f=>f.state!=='walk')&&['u0','u1','bowl','bat','ns'].every(k=>entAt(k).done);
+  if(all||T>30){for(const f of fielders){f.pos.copy(f.home);f.state='set';f.jog=0}batter.yawOff=BAT_YAW_OFF;bs.state='stance';bs.from=mk(STANCE);bs.t0=sim.t;ent=null;postShot(null)}}
+function entCam(dt){const T=entT();let pos,tgt,fov,i;
+  if(T<3.5){i=0;pos=ent.gB.clone().add(V(9,2.2,-6));tgt=ent.gB.clone().add(V(3,1.4,0));fov=34}   /* umpires and the fielding side come out of the dugout */
+  else if(T<9){i=1;const c=V();let n=0;for(const f of fielders)if(f.state==='walk'){c.add(f.pos);n++}if(n)c.multiplyScalar(1/n);else c.copy(CENTER);pos=c.clone().add(V(-6,5,9));tgt=c.clone().add(V(0,1,0));fov=40}
+  else{const w=entAt('bat');i=2;pos=w.pos.clone().addScaledVector(V(Math.sin(w.yaw),0,Math.cos(w.yaw)),4.2).add(V(1.2,1.6,0));tgt=w.pos.clone().add(V(0,1.3,0));fov=32;if(w.done)return false}   /* openers walk in */
+  if(i!==ent.shot){ent.shot=i;camPos.copy(pos);camTgt.copy(tgt)}postShot(i===2?'in':null);
+  const k=1-Math.exp(-4*dt);camPos.lerp(pos,k);camTgt.lerp(tgt,k);camera.fov=lerp(camera.fov,fov,k);camera.position.copy(camPos);camera.lookAt(camTgt);camera.updateProjectionMatrix();camShot=null;return true}
 function armsUp(R,P,amp,ph){const [sL,sR]=R.shoulders();const b=amp*0.08*Math.sin(ph);R.arms(sL.clone().add(V(0,0.56+b,0)).addScaledVector(P.F,0.12).addScaledVector(P.Lf,0.12),sR.clone().add(V(0,0.56-b,0)).addScaledVector(P.F,0.12).addScaledVector(P.Lf,-0.12),P.F.clone().negate(),P.F.clone().negate())}
 function wkcWalker(){const T=wkcT();if(T<9){const d=Math.max(0,T-2.2)*1.45;return {pos:wkc.outFrom.clone().addScaledVector(wkc.pav,d),yaw:Math.atan2(wkc.pav.x,wkc.pav.z),moving:T>2.2,out:true}}
   const d=Math.max(0,16-(T-9)*2.4);return {pos:wkc.outFrom.clone().addScaledVector(wkc.pav,d),yaw:Math.atan2(-wkc.pav.x,-wkc.pav.z),moving:d>0,out:false}}
-function wkcBatter(){const w=wkcWalker();batter.yawOff=0;const P=w.moving?runPose(w.pos,w.yaw,sim.t*7.2,0.42):idlePose(w.pos,w.yaw,0);P.lean=w.out?0.22:0.08;batter.body(P);
+function wkcBatter(w0){const w=w0||wkcWalker();batter.yawOff=0;const P=w.moving?runPose(w.pos,w.yaw,sim.t*7.2,0.42):idlePose(w.pos,w.yaw,0);P.lean=w.out?0.22:0.08;batter.body(P);
   const [sL,sR]=batter.shoulders();const hr=sR.clone().add(V(0,-0.5,0)).addScaledVector(P.F,0.06).addScaledVector(P.Lf,-0.08);
   batter.arms(sL.clone().add(V(0,-0.5,0)).addScaledVector(P.F,0.05*Math.sin(sim.t*7.2)).addScaledVector(P.Lf,0.07),hr,P.F.clone().negate().add(V(0,-0.3,0)),P.F.clone().negate().add(V(0,-0.3,0)));
   const q=new THREE.Quaternion().setFromAxisAngle(P.Lf,w.out?0.25:-0.35).multiply(new THREE.Quaternion().setFromAxisAngle(UP,w.yaw));placeBat(batter.hand('armR'),q);
@@ -1161,7 +1188,7 @@ addEventListener('resize',resize);resize();
 setBatter(procBatter());
 setMood(new URLSearchParams(location.search).get('sky')||'auto');
 let last=performance.now();
-window.CRK={setLook,setBowlType,pushLive,teams,replay,audio,startReplay,score,bowler,fielders,bw,manual:false,tick,render:()=>{for(const u of kitUpdates)u();renderer.render(scene,camera)},realPlayers,setMood,setVenue,bowl,commit,setShot:k=>{selShot=k},set auto(v){autoTiming=v},state:()=>({phase:sim.phase,bs:bs.state,key:bs.committed,score:{...score},info:ui.info.textContent,toast:ui.toast.textContent,ball:ball.p.toArray().map(n=>+n.toFixed(2)),dead:deadInfo}),ball,sim,bs,setDelivery:v=>{$('delivery').value=v},loadSample,camModeSet:m=>{camMode=m;camShot=null},setLofted:v=>{lofted=!!v},setVoice:v=>{voiceOn=!!v},applyTeams,drawBoard,batterRig:()=>batter,extras,wicketShow:v=>{wkcOn=!!v},wkc:()=>wkc,target:v=>{want=v==null?null:String(v)},batYaw:v=>{BAT_YAW_OFF=v;if(batter)batter.yawOff=v},bat};
+window.CRK={entry:entStart,busy:()=>!!(ent||wkc),setLook,setBowlType,pushLive,teams,replay,audio,startReplay,score,bowler,fielders,bw,manual:false,tick,render:()=>{for(const u of kitUpdates)u();renderer.render(scene,camera)},realPlayers,setMood,setVenue,bowl,commit,setShot:k=>{selShot=k},set auto(v){autoTiming=v},state:()=>({phase:sim.phase,bs:bs.state,key:bs.committed,score:{...score},info:ui.info.textContent,toast:ui.toast.textContent,ball:ball.p.toArray().map(n=>+n.toFixed(2)),dead:deadInfo}),ball,sim,bs,setDelivery:v=>{$('delivery').value=v},loadSample,camModeSet:m=>{camMode=m;camShot=null},setLofted:v=>{lofted=!!v},setVoice:v=>{voiceOn=!!v},applyTeams,drawBoard,batterRig:()=>batter,extras,wicketShow:v=>{wkcOn=!!v},wkc:()=>wkc,target:v=>{want=v==null?null:String(v)},batYaw:v=>{BAT_YAW_OFF=v;if(batter)batter.yawOff=v},bat};
 function loop(now){requestAnimationFrame(loop);const dt=(now-last)/1000;last=now;if(!window.CRK.manual){tick(dt);for(const u of kitUpdates)u();renderer.render(scene,camera)}}
 drawBoard();applyTeams();requestAnimationFrame(loop);
 // photo of the current 3D frame (rendered and read in the same task, so no preserveDrawingBuffer cost)
