@@ -1,0 +1,112 @@
+// Scoring Heroes — links the 3D cricket match to the broadcast room.
+//   game.html?room=X                 → you play; every ball you play is sent to the room's overlay/controller
+//   game.html?mode=broadcast&room=X  → clean live window: no buttons, broadcast score bar, team names,
+//                                     colours and logos from the provider/controller, and each real ball
+//                                     event is acted out in 3D (after the same stream delay as the overlay)
+import { Bridge, getRoom } from './bridge.js';
+import { createOverlay } from './overlay-view.js';
+import { cleanState, applyFeed } from './store.js';
+
+const q = new URLSearchParams(location.search);
+const BC = q.get('mode') === 'broadcast';
+const room = getRoom();
+const wait = () => new Promise(r => { const t = setInterval(() => { if (window.CRK) { clearInterval(t); r(window.CRK); } }, 100); });
+
+const EMBED = q.get('mode') === 'embed';
+
+wait().then(CRK => {
+  let latest = null, lastEv = null, lastTeams = '';
+  const queue = [];
+  if (EMBED) return embed(CRK);
+  const ov = BC ? createOverlay(document.getElementById('bcov'), { extra: 4.5 }) : null;   // score bar changes after the 3D ball lands
+  if (BC) document.body.classList.add('bc');
+
+  // ---- team names / colours / logos into the 3D scene ----
+  function teamsTo3D(s) {
+    const key = JSON.stringify([s.teams.A.name, s.teams.A.col, s.teams.B.name, s.teams.B.col, s.games.cricket.bat]);
+    if (key === lastTeams) return; lastTeams = key;
+    const bat = s.games.cricket.bat === 'B' ? s.teams.B : s.teams.A, bowl = s.games.cricket.bat === 'B' ? s.teams.A : s.teams.B;
+    CRK.teams.A.name = bat.name.slice(0, 18); CRK.teams.A.col = bat.col;   // 3D "A" = batting side (batters, their dugout)
+    CRK.teams.B.name = bowl.name.slice(0, 18); CRK.teams.B.col = bowl.col; // 3D "B" = fielding side
+    CRK.applyTeams();
+  }
+
+  // ---- act a real ball event out in 3D ----
+  const PLAY = { four: ['full', 'cover', false], six: ['good', 'straight', true], wicket: ['yorker', 'leave', false], dot: ['good', 'defend', false], run: ['pads', 'flick', false], extra: ['shortwide', 'leave', false] };
+  function playNext() {
+    if (!queue.length || CRK.state().phase !== 'idle') return;
+    const ev = queue.shift(), m = PLAY[ev.k]; if (!m) return;
+    CRK.setDelivery(m[0]); CRK.setShot(m[1]); CRK.setLofted(m[2]); CRK.auto = true; CRK.bowl();
+  }
+  setInterval(playNext, 250);
+
+  function show(s, via) {
+    latest = s; teamsTo3D(s);
+    if (!BC) return;
+    ov.push(s);
+    const ev = s.ev;
+    if (lastEv === null) { lastEv = ev ? ev.id : ''; return; }   // never act out an old ball on load
+    if (ev && ev.id !== lastEv) {
+      const first = false; lastEv = ev.id;
+      if (!first && !ev.quiet && PLAY[ev.k] && s.sport === 'cricket') {
+        const d = (s.delay || 0) * 1000;   // same stream delay as the overlay
+        setTimeout(() => { queue.push(ev); if (queue.length > 3) queue.splice(0, queue.length - 3); }, d);
+      }
+    }
+  }
+
+  const bridge = new Bridge({ room, role: BC ? 'game-live' : 'game',
+    onState(s) { const x = cleanState(s, room); if (!latest || x.seq >= latest.seq) show(x); },
+    onFeed(p, id) { const x = applyFeed(JSON.parse(JSON.stringify(latest || cleanState(null, room))), p, id); x.seq = (latest ? latest.seq : 0); show(x); } });
+
+  // the 3D game's own pushLiveCricketUpdate still works; in broadcast mode it also drives the score bar
+  if (BC) { const orig = CRK.pushLive; window.pushLiveCricketUpdate = p => { bridge.onFeed(p, 'pl-' + Date.now()); return true; }; void orig; }
+
+  // when you play the game yourself, send each ball to the room
+  window.__shbOut = r => {
+    if (BC) return;   // broadcast window only shows; it never scores
+    const sc = CRK.score;
+    const k = r.w ? 'wicket' : r.r === 4 ? 'four' : r.r === 6 ? 'six' : r.r ? 'runs' : 'dot';
+    bridge.sendFeed({ sport: 'cricket', runs: sc.runs, wickets: sc.wk, balls: sc.balls, fours: sc.fours, sixes: sc.sixes, eventKey: k, eventRuns: r.r || 0, lastBall: (r.how || '').split(' ·')[0], teamA: CRK.teams.A.name, teamB: CRK.teams.B.name });
+  };
+  bridge.start();
+  window.SHB = { bridge, ov, queue, get latest() { return latest; } };
+});
+
+// ?mode=embed — the 3D ground inside the app's live player (virtual-live). The player keeps its own
+// graphics, commentary and crowd sound; this frame only draws the match, silently, from its messages:
+//   {shb3d:'teams', A:{name,col}, B:{name,col}}   A = batting side, B = fielding side
+//   {shb3d:'ball', k:'4'|'6'|'W'|'wd'|'nb'|'0'|'1'|'2'|'3'}
+function embed(CRK) {
+  document.body.classList.add('bc', 'embed');
+  try { CRK.audio.set(false); } catch (e) {}
+  try { CRK.setVoice(false); } catch (e) {}
+  CRK.replay.auto = false;
+  const K = { '4': ['full', 'cover', false], '6': ['good', 'straight', true], W: ['yorker', 'leave', false], wd: ['shortwide', 'leave', false], nb: ['good', 'defend', false], '0': ['good', 'defend', false], '1': ['pads', 'flick', false], '2': ['full', 'cover', false], '3': ['pads', 'flick', false] };
+  const queue = [];
+  // tell the player the moment bat meets ball (or the ball is dead), so its FOUR / SIX / OUT graphic lands on time on any phone speed
+  let lastPh = 'idle', told = true;
+  setInterval(() => {
+    const ph = CRK.state().phase;
+    if (ph === 'runup') told = false;
+    if (!told && (ph === 'hit' || ph === 'dead' || (ph === 'idle' && lastPh !== 'idle'))) { told = true; try { window.parent.postMessage({ shb3d: 'contact' }, '*'); } catch (e) {} }
+    lastPh = ph;
+  }, 50);
+  setInterval(() => {
+    if (!queue.length || CRK.state().phase !== 'idle') return;
+    const m = K[queue.shift()]; if (!m) return;
+    CRK.setDelivery(m[0]); CRK.setShot(m[1]); CRK.setLofted(m[2]); CRK.auto = true; CRK.bowl();
+  }, 200);
+  const col = c => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : null);
+  addEventListener('message', e => {
+    if (e.source !== window.parent) return;
+    const d = e.data; if (!d || typeof d !== 'object') return;
+    if (d.shb3d === 'teams') {
+      for (const k of ['A', 'B']) { const t = d[k]; if (!t) continue; if (typeof t.name === 'string' && t.name.trim()) CRK.teams[k].name = t.name.trim().slice(0, 18); if (col(t.col)) CRK.teams[k].col = t.col; }
+      CRK.applyTeams();
+    } else if (d.shb3d === 'ball' && K[String(d.k)]) { queue.push(String(d.k)); if (queue.length > 2) queue.splice(0, queue.length - 2); }
+    else if (d.shb3d === 'mute') { try { CRK.audio.set(false); CRK.setVoice(false); } catch (_) {} }
+  });
+  window.SHB = { queue, embed: true };
+  try { window.parent.postMessage({ shb3d: 'ready' }, '*'); } catch (e) {}
+}

@@ -160,6 +160,10 @@ body.pro #ctl{position:static;font-size:12px;gap:4px}body.pro #lng b,body.pro #m
 body.pro{--ff:"Barlow Condensed","Segoe UI",Roboto,"Noto Sans Telugu","Noto Sans Devanagari",system-ui,sans-serif;font-family:var(--ff)}
 #ph{position:absolute;inset:-4%;z-index:1;background:#050a1a center/cover no-repeat;opacity:0;transition:opacity 1.6s;animation:kb 70s ease-in-out infinite alternate}
 #ph.on{opacity:1}
+#sh3d{position:absolute;left:0;top:0;width:100%;height:100%;border:0;z-index:1;opacity:0;transition:opacity .8s;pointer-events:none;background:#06120a}
+body.sh3d #sh3d{opacity:1}
+body.sh3d #ph,body.sh3d #pw,body.sh3d #fans,body.sh3d #pcs,body.sh3d #bgc,body.sh3d #s3d,body.sh3d #p3d{display:none!important}
+body.pro.sh3d #cap{bottom:28px}body.pro.mini.sh3d #cap{bottom:36px}body.pro.sh3d #board{bottom:96px}
 body.pro #ph{filter:blur(4px) brightness(.5) saturate(1.1)}
 #pw{display:none}body.pro.photo #pw{display:block;position:absolute;left:290px;top:104px;width:700px;height:452px;z-index:2;border-radius:14px;overflow:hidden;border:2px solid rgba(255,255,255,.55);box-shadow:0 0 0 4px rgba(6,14,36,.85),0 0 0 6px #ffd23f55,0 20px 50px #000c}
 #pw #pwi{position:absolute;inset:0;background:center/cover no-repeat}
@@ -706,7 +710,8 @@ const SIL={bat:'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.
 const LOGN=new Map(),nk=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[’']/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 fetch('/logos/index.json').then(r=>r.json()).then(j=>{for(const l of (j&&j.logos)||[])for(const n of l.names||[])LOGN.set(nk(n),l);paintAll()}).catch(()=>{});
 const logoOf=t=>{const n=nk(t&&t.name);if(n.length<2)return '';const e=LOGN.get(n);if(e)return '/logos/'+e.file;const c=LOGN.get(n.replace(/\s+(?:women|womens|men|mens)$/,''));if(c&&c.category==='bbl')return '/logos/'+c.file;const k=LOGN.get(n.replace(/(?:\s+(?:women|womens|men|mens|under ?19|u ?19|a|xi))+$/,''));return k&&k.category==='intl'?'/logos/'+k.file:''};
-const crest=(t,col)=>{const l=logoOf(t);return l?`<img src="${l}" alt="" style="width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 6px #0009)">`:badge(col)};
+const provImg=t=>{const u=String(t&&t.img||'');return /^(https:\/\/|\/)[^\s"'<>]+$/.test(u)&&!/icon512|placeholder|default|no[-_]?image/i.test(u)?u:''};
+const crest=(t,col)=>{const l=logoOf(t)||provImg(t);return l?`<img src="${l}" alt="" style="width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 6px #0009)">`:badge(col)};
 const pimg=(p,kind)=>{const n=p&&p.name||'',im=p&&p.img||'';return im&&!/icon512|placeholder|default|no[-_]?image/i.test(im)?im:n?'/api/player-pic?name='+encodeURIComponent(n):SIL[kind]};
 const sideOf=nmx=>{const T2=(S.m&&S.m.teams)||[],n=String(nmx||'').toLowerCase();return T2.findIndex(t=>t&&t.name&&n.startsWith(String(t.name).toLowerCase()))};
 const setH=(el,h)=>{if(el&&el._h!==h){el._h=h;el.innerHTML=h;return true}return false};
@@ -783,9 +788,9 @@ function fansUp(k){const f=$('fans');f.className=k>1?'up':'mid';clearTimeout(f._
 let P3=null,P3ok=false;
 async function p3dInit(){if(P3||!PRO||Q.get('p3d')==='0'||CLEAR)return;P3=1;try{const M=await import('/vendor/shplay3d.js?v=20261206d');P3=await M.create($('p3d'),{c1:C1,c2:C2,w:VERT?696:700,h:VERT?440:452});P3.start();P3ok=true}catch(e){console.warn('3d play',e);P3=null}}
 const outKind=b=>{const t=String(b.kind||b.dismissal||'').toLowerCase();return /run ?out/.test(t)?'RUN_OUT':/stump/.test(t)?'STUMPED':/lbw/.test(t)?'LBW':/caught|^c /.test(t)?'CAUGHT':'BOWLED'};
-function p3dPlay(b,replay){if(!P3ok||!document.body.classList.contains('photo'))return false;$('pwt').dataset.r=replay?'1':'';const lt=document.querySelector('#pw .tagl span');if(lt)lt.textContent=replay?'↺ REPLAY':'● LIVE';const k=b.wicket?'W':b.wide?'wd':b.noball?'nb':b.six?'6':b.four?'4':String(Math.min(3,+b.runs||0));
+function p3dPlay(b,replay){if(SH3D.ok){sh3dPost({shb3d:'ball',k:b.wicket?'W':b.wide?'wd':b.noball?'nb':b.six?'6':b.four?'4':String(Math.min(3,+b.runs||0))});return true}if(!P3ok||!document.body.classList.contains('photo'))return false;$('pwt').dataset.r=replay?'1':'';const lt=document.querySelector('#pw .tagl span');if(lt)lt.textContent=replay?'↺ REPLAY':'● LIVE';const k=b.wicket?'W':b.wide?'wd':b.noball?'nb':b.six?'6':b.four?'4':String(Math.min(3,+b.runs||0));
   const c=$('p3d');c.classList.add('on');document.body.classList.add('p3on');P3.play({k,ot:b.wicket?outKind(b):'',seed:String(b.inning)+'.'+b.over+'.'+b.ball}).then(()=>{if(!P3.busy())setTimeout(()=>{if(!P3.busy()){c.classList.remove('on');document.body.classList.remove('p3on')}},600)});return true}
-setTimeout(p3dInit,4000);
+setTimeout(()=>{if(!SH3D.ok)p3dInit()},47000);
 // between balls the players never disappear: the last ball is shown again as a replay
 setInterval(()=>{if(!P3ok||P3.busy()||speaking&&Math.random()<.5)return;const lb=S.cur||S.balls[S.balls.length-1];if(!lb||S.m&&S.m.ended)return;if(Date.now()-(S.lastBallAt||0)<15000||Date.now()-(S.lastReplay||0)<24000)return;S.lastReplay=Date.now();p3dPlay(lb,1)},3000);window.__p3s=()=>({ok:P3ok,t:typeof P3});window.__p3=()=>P3;
 
@@ -823,7 +828,7 @@ function tiger(k){const t=TIG[k];if(!t)return;const el=$('tiger');el.className='
 function flash(cls,text){const b=$('box');b.className='';void b.offsetWidth;$('fx').textContent=text;b.className='ev '+cls;clearTimeout(b._t);b._t=setTimeout(()=>{b.className='';paint();paintAll()},2600);setTimeout(()=>take(cls,text),P3ok&&(cls==='four'||cls==='six')?1500:0);fansUp(2)}
 let capT=0;function caption(t){const c=$('cap');c.textContent=t;c.classList.add('on');clearTimeout(capT);capT=setTimeout(()=>c.classList.remove('on'),6500)}
 function ballScore(b){const m=/(\d{1,3})\s*[\/-]\s*(\d{1,2})/.exec(String(b&&b.score||''));return m?m[1]+'/'+m[2]:''}
-function play(b,quiet,now){if(!b)return;if(!quiet&&!now&&p3dPlay(b)){setTimeout(()=>play(b,false,1),2050);return}S.cur=b;if(!quiet)S.lastBallAt=Date.now();const own=lineFor(b),bs=ballScore(b);if(bs){S.shown=bs;S.shownInn=+b.inning||0}if(quiet){caption(own);paint();paintAll();return}
+function play(b,quiet,now){if(!b)return;if(!quiet&&!now&&p3dPlay(b)){if(SH3D.ok)sh3dWait(()=>play(b,false,1));else setTimeout(()=>play(b,false,1),2050);return}S.cur=b;if(!quiet)S.lastBallAt=Date.now();const own=lineFor(b),bs=ballScore(b);if(bs){S.shown=bs;S.shownInn=+b.inning||0}if(quiet){caption(own);paint();paintAll();return}
   paintAll();const big=b.wicket||b.six||b.four;tvLine(b).then(t=>{const line=t||own;caption(line);say(line,big)});
   if(b.wicket){flash('wkt','OUT');roar('wkt');tiger('wkt');const wc=wicketCard(b);setTimeout(()=>holdBoard(wc),PRO?3300:0)}
   else if(b.six){flash('six','SIX');roar('six');tiger('six')}
@@ -973,9 +978,32 @@ if(Q.get('auto')==='1')audioStart();
 // sound choice is remembered: after a reload the sound comes back on its own (or at the first touch anywhere, if the browser asks for one)
 {const K='vlSnd',get=()=>{try{return localStorage.getItem(K)}catch(e){return null}},set=v=>{try{localStorage.setItem(K,v)}catch(e){}};
  $('tap').addEventListener('click',()=>set(started&&!MUTED?'1':'0'));
- if(get()==='1'&&Q.get('auto')!=='1'){audioStart();const wake=()=>{if(AC&&AC.state==='suspended')AC.resume();sndUi()};
+ if(get()==='1'&&Q.get('auto')!=='1'&&Q.get('snd')!=='0'){audioStart();const wake=()=>{if(AC&&AC.state==='suspended')AC.resume();sndUi()};
   setTimeout(wake,300);['pointerdown','keydown','touchstart'].forEach(ev=>addEventListener(ev,wake,{passive:true}));
   setInterval(()=>{if(AC&&AC.state==='suspended'){$('tap').className='off';$('tapi').textContent='🔇'}},2000)}}
+// the app's sound button and this player's button are one switch
+function soundTo(on){on=!!on;const cur=started&&!MUTED;if(on===cur)return;
+  if(on){if(!started){audioStart();}else{MUTED=false;if(OUT&&AC){MASTER&&MASTER.gain.setTargetAtTime(.85,AC.currentTime,.05);if(AC.state==='suspended')AC.resume()}}}
+  else{MUTED=true;if(OUT&&AC&&MASTER)MASTER.gain.setTargetAtTime(0,AC.currentTime,.05);VQ.length=0;try{speechSynthesis.cancel()}catch(x){}try{S.ttsSrc&&S.ttsSrc.stop()}catch(x){}speaking=false}
+  sndUi();try{localStorage.setItem('vlSnd',on?'1':'0')}catch(e){}}
+if(window.parent!==window){
+  addEventListener('message',e=>{if(e.source!==window.parent)return;const d=e.data;if(d&&typeof d.vlSound==='boolean')soundTo(d.vlSound)});
+  $('tap').addEventListener('click',()=>{try{window.parent.postMessage({vlSound:started&&!MUTED},'*')}catch(e){}})}
+window.__vlSound=soundTo;
+
+/* ---------- SH 3D ground: the app's own 3D match (/shb/game.html) is the picture behind the graphics.
+   It is silent (sound and commentary stay here). If it cannot start, the stadium photo stays. ---------- */
+const SH3D={f:null,ok:false,key:'',wait:null};
+const sh3dPost=m=>{try{SH3D.f&&SH3D.f.contentWindow.postMessage(m,location.origin)}catch(e){}};
+function sh3dTeams(force){if(!SH3D.ok||!S.m)return;const T2=S.m.teams||[],I=inn(),bs=I?sideOf(String(I.inning).replace(/ Inning.*/,'')):0,b=bs===1?1:0;
+  const A={name:String((T2[b]||{}).name||''),col:b?C2:C1},B={name:String((T2[1-b]||{}).name||''),col:b?C1:C2},k=JSON.stringify([A,B]);if(!force&&k===SH3D.key)return;SH3D.key=k;sh3dPost({shb3d:'teams',A,B})}
+// the score graphic waits for the 3D bat-ball moment (max 8 s, so a slow phone never holds the score back)
+function sh3dWait(fn){const w={fn,done:false};const go=()=>{if(w.done)return;w.done=true;SH3D.wait=null;fn()};w.go=go;if(SH3D.wait)SH3D.wait.go();SH3D.wait=w;setTimeout(go,8000)}
+addEventListener('message',e=>{if(!SH3D.f||e.source!==SH3D.f.contentWindow||!e.data)return;if(e.data.shb3d==='ready'&&!SH3D.ok){SH3D.ok=true;document.body.classList.add('sh3d');sh3dTeams(true)}
+  if(e.data.shb3d==='contact'&&SH3D.wait){const w=SH3D.wait;setTimeout(()=>w.go(),700)}});
+if(!CLEAR&&Q.get('sh3d')!=='0'){const f=document.createElement('iframe');f.id='sh3d';f.setAttribute('aria-hidden','true');f.tabIndex=-1;f.src='/shb/game.html?mode=embed';$('ph').after(f);SH3D.f=f;
+  setTimeout(()=>{if(!SH3D.ok){f.remove();SH3D.f=null}},45000)}
+setInterval(()=>sh3dTeams(),3000);
 tick();setInterval(tick,8000);
 setTimeout(rotate,2500);
 window.__vl=S;window.__vlrec=REC;window.__vlfx={fxSix,fxFour,fxWicket,fxGold,fxSweep};   // test hooks

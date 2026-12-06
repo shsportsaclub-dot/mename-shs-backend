@@ -2897,6 +2897,13 @@ http.createServer(async (req, res) => {
       res.writeHead(200, { 'content-type': r.mime, 'cache-control': 'public, max-age=2592000, immutable', 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*' }); return res.end(r.bytes); }
     catch { return out(502, { ok: false, error: 'image failed' }); }
   }
+  if (req.method === 'GET' && /^\/shb\/(?:(?:index|overlay|game)\.html|css\/overlay\.css|js\/(?:sports|store|bridge|overlay-view|game-link)\.js)?$/.test(path)) {   // SH broadcast module: 3D ground (game.html), phone scorer, OBS overlay
+    try {
+      const f = path.slice('/shb/'.length) || 'index.html', body = fs.readFileSync(new URL('./public/shb/' + f, import.meta.url));
+      res.writeHead(200, { 'content-type': f.endsWith('.css') ? 'text/css; charset=utf-8' : f.endsWith('.js') ? 'text/javascript; charset=utf-8' : 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' });
+      return res.end(body);
+    } catch { return out(404, { ok: false, error: 'Broadcast module not installed' }); }
+  }
   if (req.method === 'GET' && (path === '/virtual-live' || path === '/virtual-live.html')) {   // virtual broadcast: provider live data drawn as TV graphics with own commentary, AI voice and crowd sound (in-app Watch live and the YouTube auto-streamer)
     try { const html = fs.readFileSync(new URL('./public/virtual-live.html', import.meta.url)); res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' }); return res.end(html); }
     catch { return out(404, { ok: false, error: 'Virtual broadcast not installed' }); }

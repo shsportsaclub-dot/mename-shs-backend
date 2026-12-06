@@ -17065,6 +17065,20 @@ if(window.shTk){
  const st=document.createElement('style');st.textContent='.dlw{position:sticky;top:0;z-index:40;width:min(100%,calc(58vh * 16 / 9));aspect-ratio:16/9;background:#000;margin:0 auto 8px;box-shadow:0 6px 18px #0008;border-radius:0 0 10px 10px;overflow:hidden}.dlw iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.dlw:fullscreen{aspect-ratio:auto}.dlb{position:absolute;right:6px;top:6px;display:flex;gap:6px;z-index:2}.dlb button{width:30px;height:30px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font:700 14px system-ui;cursor:pointer}';
  document.head.appendChild(st);
 }
+
+/* ---------------- 132 ONE SOUND SWITCH: the page's speaker button and the live player's sound button are the same switch. While the live player is open only the player talks (no second commentator from the page). ---------------- */
+{
+ const frames=()=>[...document.querySelectorAll('#dlhost iframe,.vlw iframe')];
+ const tell=on=>frames().forEach(f=>{try{f.contentWindow.postMessage({vlSound:!!on},'*')}catch(e){}});
+ const install=()=>{
+  if(A.voice&&!A.voice.__one){const v0=A.voice;const f=function(){const r=v0.apply(this,arguments);tell(voiceOn());return r};f.__one=1;A.voice=f}
+  if(typeof speak==='function'&&!speak.__one){const s0=speak;const f=function(){if(frames().length)return;return s0.apply(this,arguments)};f.__one=1;speak=f}};
+ install();setInterval(install,1500);
+ addEventListener('message',e=>{const d=e.data;if(!d||typeof d.vlSound!=='boolean')return;if(!frames().some(f=>f.contentWindow===e.source))return;
+  if(voiceOn()!==d.vlSound){S.settings.voice=d.vlSound;try{if(!d.vlSound&&window.speechSynthesis)speechSynthesis.cancel()}catch(x){}commit()}});
+ // a player that opens later starts in the same state as the switch
+ let seen=new WeakSet();setInterval(()=>{for(const f of frames()){if(seen.has(f))continue;seen.add(f);f.addEventListener('load',()=>{setTimeout(()=>tell(voiceOn()),400)})}},700);
+}
 </script>
 </body>
 </html>
