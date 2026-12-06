@@ -1589,42 +1589,48 @@
       "file": "219_super-smash_auckland-aces.webp",
       "category": "super-smash",
       "names": [
-        "Auckland Aces"
+        "Auckland Aces",
+        "Auckland"
       ]
     },
     {
       "file": "220_super-smash_canterbury-kings.webp",
       "category": "super-smash",
       "names": [
-        "Canterbury Kings"
+        "Canterbury Kings",
+        "Canterbury"
       ]
     },
     {
       "file": "221_super-smash_central-stags.webp",
       "category": "super-smash",
       "names": [
-        "Central Stags"
+        "Central Stags",
+        "Central Districts"
       ]
     },
     {
       "file": "222_super-smash_northern-brave.webp",
       "category": "super-smash",
       "names": [
-        "Northern Brave"
+        "Northern Brave",
+        "Northern Districts"
       ]
     },
     {
       "file": "223_super-smash_otago-volts.webp",
       "category": "super-smash",
       "names": [
-        "Otago Volts"
+        "Otago Volts",
+        "Otago"
       ]
     },
     {
       "file": "224_super-smash_wellington-firebirds.webp",
       "category": "super-smash",
       "names": [
-        "Wellington Firebirds"
+        "Wellington Firebirds",
+        "Wellington"
       ]
     },
     {

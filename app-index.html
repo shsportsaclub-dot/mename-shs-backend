@@ -11294,7 +11294,7 @@ document.addEventListener('input',e=>{const el=e.target;if(!el||!/^qt-n-[ab]$/.t
   const exact=names.get(name);
   if(exact)return LB+'/logos/'+exact.file;
   const club=names.get(name.replace(/\s+(?:women|womens|men|mens)$/,''));
-  if(club?.category==='bbl')return LB+'/logos/'+club.file;
+  if(club&&club.category!=='intl')return LB+'/logos/'+club.file;
   const country=names.get(name.replace(/(?:\s+(?:women|womens|men|mens|under ?19|u ?19|a|xi))+$/,''));
   return country?.category==='intl'?LB+'/logos/'+country.file:'';
  };
