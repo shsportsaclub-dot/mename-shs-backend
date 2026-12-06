@@ -265,6 +265,59 @@ function drawSight(g,w,h,venue){g.fillStyle='#0b1220';g.fillRect(0,0,w,h);g.stro
 const sightTex=canvasTex(1024,576,(g,w,h)=>drawSight(g,w,h,''));
 function setVenue(name){const c=sightTex.image;drawSight(c.getContext('2d'),c.width,c.height,name);sightTex.needsUpdate=true}
 for(const s of [1,-1]){const sc=new THREE.Mesh(new THREE.BoxGeometry(16,9,0.5),[mat(0x0d1526,.95),mat(0x0d1526,.95),mat(0x0d1526,.95),mat(0x0d1526,.95),new THREE.MeshStandardMaterial({map:sightTex,roughness:.95}),new THREE.MeshStandardMaterial({map:sightTex,roughness:.95})]);sc.position.set(0,4.5,CENTER.z+s*(BOUNDARY+13));scene.add(sc)}
+// ---- 3D spectators on the front terraces: they jump up and wave on fours, sixes and wickets ----
+const FANS=(()=>{const rows=5,sp=1.05,list=[];for(let r=0;r<rows;r++){const R=BOUNDARY+23.2+r*0.5*2,n=Math.floor(2*Math.PI*R/sp);for(let i=0;i<n;i++){if(Math.random()<0.12)continue;const a=i/n*Math.PI*2+r*0.37;list.push({a,R,y:(R-(BOUNDARY+22))*1.222-1.05,ph:Math.random()*6.28,k:0.5+Math.random()*0.8})}}
+  const torso=new THREE.BoxGeometry(0.44,0.56,0.26);torso.translate(0,0.28,0);const head=new THREE.SphereGeometry(0.115,8,6);head.translate(0,0.7,0);
+  const arm=new THREE.BoxGeometry(0.09,0.5,0.09);arm.translate(0,0.25,0);
+  const mk=(g,m)=>{const im=new THREE.InstancedMesh(g,m,list.length);im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);im.frustumCulled=false;scene.add(im);return im};
+  const T=mk(torso,new THREE.MeshStandardMaterial({roughness:.85})),H=mk(head,new THREE.MeshStandardMaterial({roughness:.8})),AL=mk(arm,new THREE.MeshStandardMaterial({roughness:.85})),AR=mk(arm,AL.material);
+  const SH=['#1d4ed8','#dc2626','#f8fafc','#facc15','#16a34a','#7c3aed','#f97316','#0ea5e9','#111827','#ec4899'],SK=['#8d5524','#c68b59','#e0ac69','#5c3a21','#f1c27d'],c=new THREE.Color(),d=new THREE.Object3D();
+  list.forEach((f,i)=>{c.set(SH[(i*7)%SH.length]);T.setColorAt(i,c);AL.setColorAt(i,c);AR.setColorAt(i,c);c.set(SK[(i*3)%SK.length]);H.setColorAt(i,c)});
+  const place=(lift,t)=>{list.forEach((f,i)=>{const up=lift*f.k*Math.max(0,Math.sin(t*9+f.ph)),x=CENTER.x+Math.cos(f.a)*f.R,z=CENTER.z+Math.sin(f.a)*f.R,yaw=Math.atan2(CENTER.x-x,CENTER.z-z),y=f.y+0.05+up*0.35;
+    d.position.set(x,y,z);d.rotation.set(0,yaw,0);d.scale.setScalar(1);d.updateMatrix();T.setMatrixAt(i,d.matrix);H.setMatrixAt(i,d.matrix);
+    const raise=Math.min(1,lift*1.4)*(0.6+0.4*Math.sin(t*7+f.ph));
+    for(const [M,s] of [[AL,1],[AR,-1]]){d.position.set(x+Math.cos(yaw)*0.27*s,y+0.5,z-Math.sin(yaw)*0.27*s);d.rotation.set(0,yaw,0);d.rotateZ(s*(0.15+raise*2.6));d.updateMatrix();
+      if(raise<0.05){d.position.y=y+0.06;d.rotation.set(0,yaw,0);d.updateMatrix()}M.setMatrixAt(i,d.matrix)}});
+    for(const M of [T,H,AL,AR])M.instanceMatrix.needsUpdate=true};
+  for(const M of [T,H,AL,AR])if(M.instanceColor)M.instanceColor.needsUpdate=true;place(0,0);
+  let was=false,fr=0;return {n:list.length,tick(lift,t){if(lift>0.02){if((fr++&1)===0)place(lift,t);was=true}else if(was){place(0,t);was=false}}}})();
+// ---- Scoring Heroes ground branding: rope-side LED boards, two big stand screens, logos painted on the outfield ----
+function tnm(k){try{return teams[k].name}catch(e){return k==='A'?'SH XI':'HAPUR XI'}}
+const SHLOGO=new Image();SHLOGO.crossOrigin='anonymous';let shLogoOk=false;
+const ADS={mode:'loop',until:0,tick:0,slide:0};
+const LED_W=4096,LED_H=128,LED_M=40;   // one texture repeat = 40 m of board
+function drawShMark(g,x,y,h){if(shLogoOk){const w=h*SHLOGO.width/SHLOGO.height;g.drawImage(SHLOGO,x,y,w,h);return w}
+  g.save();g.font=`900 ${h*.62}px "Barlow Condensed",sans-serif`;g.textBaseline='middle';g.textAlign='left';const a='SCORING',b=' HEROES',wa=g.measureText(a).width;g.fillStyle='#e11d48';g.fillText(a,x,y+h/2);g.fillStyle='#3b82f6';g.fillText(b,x+wa,y+h/2);const w=wa+g.measureText(b).width;g.restore();return w}
+function drawLed(g,w,h){const ev=ADS.mode;g.fillStyle='#04070f';g.fillRect(0,0,w,h);
+  if(ev==='loop'){const blocks=[()=>'logo',()=>'LIVE • BALL BY BALL',()=>'logo',()=>'SCORING HEROES 3D',()=>'logo',()=>(tnm('A')+'  v  '+tnm('B')).toUpperCase()];const bw=w/blocks.length;
+    blocks.forEach((f,i)=>{const x=i*bw,v=f();g.fillStyle=i%2?'#0b1736':'#120a26';g.fillRect(x+3,6,bw-6,h-12);
+      if(v==='logo'){const lh=h*.78,lw=shLogoOk?lh*SHLOGO.width/SHLOGO.height:bw*.8;drawShMark(g,x+(bw-Math.min(lw,bw*.9))/2,(h-lh)/2,shLogoOk?Math.min(lh,bw*.9/(SHLOGO.width/SHLOGO.height)):lh)}
+      else{g.font=`800 ${h*.5}px "Barlow Condensed",sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillStyle=i%4===1?'#facc15':'#e2e8f0';g.fillText(v.slice(0,30),x+bw/2,h/2,bw*.9)}});
+    return}
+  const C={four:['FOUR!','#2563eb','#93c5fd'],six:['SIX!','#7c3aed','#f0abfc'],out:['OUT!','#dc2626','#fecaca']}[ev]||['SCORING HEROES','#0f172a','#fff'];
+  const n=8,bw=w/n;for(let i=0;i<n;i++){g.fillStyle=i%2?C[1]:'#04070f';g.fillRect(i*bw,0,bw,h);g.font=`900 ${h*.7}px "Barlow Condensed",sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillStyle=i%2?'#fff':C[2];g.fillText(C[0],i*bw+bw/2,h/2+2)}}
+const ledTex=canvasTex(LED_W,LED_H,drawLed,[1,1]);ledTex.wrapS=THREE.RepeatWrapping;
+const LED_R=BOUNDARY+3.2;ledTex.repeat.set(-(2*Math.PI*LED_R)/LED_M,1);   // negative: read left-to-right from inside the ground
+const ledRing=new THREE.Mesh(new THREE.CylinderGeometry(LED_R,LED_R,0.9,160,1,true),new THREE.MeshBasicMaterial({map:ledTex,side:THREE.BackSide,toneMapped:false}));ledRing.position.set(CENTER.x,0.45,CENTER.z);scene.add(ledRing);
+const ledBack=new THREE.Mesh(new THREE.CylinderGeometry(LED_R+0.12,LED_R+0.25,0.95,96,1,true),mat(0x111827,.8));ledBack.position.copy(ledRing.position);ledBack.material.side=THREE.DoubleSide;scene.add(ledBack);
+// big screens high on the stands at both square boundaries
+function drawScreen(g,w,h){const ev=ADS.mode;const gr=g.createLinearGradient(0,0,w,h);gr.addColorStop(0,'#071230');gr.addColorStop(1,'#1a0b2e');g.fillStyle=gr;g.fillRect(0,0,w,h);g.textAlign='center';g.textBaseline='middle';
+  if(ev!=='loop'){const C={four:['FOUR','#3b82f6'],six:['SIX','#a855f7'],out:['OUT','#ef4444']}[ev];g.fillStyle=C[1];g.fillRect(0,h*.72,w,h*.28);g.font=`900 ${h*.5}px "Barlow Condensed",sans-serif`;g.fillStyle='#fff';g.fillText(C[0],w/2,h*.4);drawShMark(g,w*.3,h*.76,h*.2);return}
+  if(ADS.slide%2===0){const lh=h*.42,lw=shLogoOk?lh*SHLOGO.width/SHLOGO.height:w*.8;drawShMark(g,(w-Math.min(lw,w*.9))/2,h*.18,shLogoOk?Math.min(lh,w*.9/(SHLOGO.width/SHLOGO.height)):lh);g.font=`700 ${h*.1}px "Barlow Condensed",sans-serif`;g.fillStyle='#cbd5e1';g.fillText('LIVE CRICKET • BALL BY BALL IN 3D',w/2,h*.8)}
+  else{g.font=`800 ${h*.13}px "Barlow Condensed",sans-serif`;g.fillStyle='#facc15';g.fillText(tnm('A').toUpperCase().slice(0,22),w/2,h*.3);g.fillStyle='#94a3b8';g.font=`700 ${h*.09}px "Barlow Condensed",sans-serif`;g.fillText('V',w/2,h*.47);g.fillStyle='#facc15';g.font=`800 ${h*.13}px "Barlow Condensed",sans-serif`;g.fillText(tnm('B').toUpperCase().slice(0,22),w/2,h*.64);drawShMark(g,w*.36,h*.78,h*.13)}}
+const scrTex=canvasTex(768,432,drawScreen);const screens=[];
+for(const s of [1,-1]){const r=BOUNDARY+31,g=new THREE.Group();g.position.set(CENTER.x+s*r,15.5,CENTER.z);g.lookAt(CENTER.x,13,CENTER.z);
+  const fr=new THREE.Mesh(new THREE.BoxGeometry(15,8.8,0.6),mat(0x0b1020,.7));g.add(fr);const sc=new THREE.Mesh(new THREE.PlaneGeometry(14.2,8),new THREE.MeshBasicMaterial({map:scrTex,toneMapped:false}));sc.position.z=0.31;g.add(sc);
+  const leg=new THREE.Mesh(new THREE.BoxGeometry(0.6,6,0.6),mat(0x334155,.6));leg.position.set(0,-7,-0.5);g.add(leg);scene.add(g);screens.push(g)}
+// logos painted on the grass: both sides of the pitch and behind the keeper, readable from the TV camera
+const grassLogo=canvasTex(1024,370,(g,w,h)=>{g.clearRect(0,0,w,h)});grassLogo.colorSpace=THREE.SRGBColorSpace;
+const grassMat=new THREE.MeshStandardMaterial({map:grassLogo,transparent:true,opacity:.62,roughness:1,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
+for(const [x,z,w] of [[9,CENTER.z,10],[-9,CENTER.z,10],[0,9.5,13]]){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,w*.36),grassMat);m.rotation.set(-Math.PI/2,0,Math.PI);m.position.set(x,0.02,z);scene.add(m)}
+function redrawAds(){const a=ledTex.image.getContext('2d');drawLed(a,LED_W,LED_H);ledTex.needsUpdate=true;const b=scrTex.image.getContext('2d');drawScreen(b,768,432);scrTex.needsUpdate=true}
+SHLOGO.onload=()=>{shLogoOk=true;const c=grassLogo.image,g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);const h=c.height*.9;drawShMark(g,(c.width-h*SHLOGO.width/SHLOGO.height)/2,c.height*.05,h);grassLogo.needsUpdate=true;redrawAds()};
+SHLOGO.src=(window.SH_LOGO||'/logo-wide.png');
+function adsEvent(kind){ADS.mode=kind;ADS.until=sim.t+5;redrawAds()}
+function adsTick(dt){ledTex.offset.x-=dt*0.06;ADS.tick+=dt;if(ADS.mode!=='loop'&&sim.t>ADS.until){ADS.mode='loop';redrawAds()}else if(ADS.mode==='loop'&&ADS.tick>6){ADS.tick=0;ADS.slide++;const b=scrTex.image.getContext('2d');drawScreen(b,768,432);scrTex.needsUpdate=true}}
 // floodlight towers
 for(const a of [0.6,2.5,3.8,5.7]){const x=CENTER.x+Math.sin(a)*(BOUNDARY+34),z=CENTER.z+Math.cos(a)*(BOUNDARY+34);const pole=new THREE.Mesh(new THREE.CylinderGeometry(.6,.9,46,8),mat(0x334155));pole.position.set(x,23,z);scene.add(pole);const lamp=new THREE.Mesh(new THREE.BoxGeometry(9,5,1),new THREE.MeshBasicMaterial({color:0xfffbea}));lamps.push(lamp);lamp.position.set(x,47,z);lamp.lookAt(CENTER.x,0,CENTER.z);scene.add(lamp)}
 
@@ -640,6 +693,7 @@ function commit(key,auto){
   document.querySelectorAll('#shots .btn').forEach(b=>b.classList.toggle('hint',b.dataset.k===key));
 }
 function batterPose(){
+  if(wkc&&wkc.bat){wkcBatter();return}
   let P;const t=sim.t-bs.t0;
   if(bs.state==='stance'){P=lerpPose(bs.from||STANCE,STANCE,smooth(clamp(t/0.5,0,1)));P.pelvis.y+=Math.sin(sim.t*2.2)*0.006}
   else if(bs.state==='trigger')P=lerpPose(bs.from,BACKLIFT,smooth(clamp(t/0.24,0,1)));
@@ -806,7 +860,7 @@ function throwBall(){
 
 // ---- outcome & scoring ----
 function end(r,delay=0.9){
-  if(sim.phase==='dead')return;if(want!=null&&/^[0-46]$/.test(want)&&!r.w&&r.r!==+want){const n=+want;r={...r,r:n,how:n===6?'six':n===4?'four':n?'':'dot'}}want=null;if(batter)batter.face={expr:r.w?'shock':r.r===6?'agg':r.r===4?'smile':'focus',t:sim.t};sim.phase='dead';deadInfo=r;resultT=sim.t+delay;
+  if(sim.phase==='dead')return;const dataOut=want==='W';if(want!=null&&/^[0-46]$/.test(want)&&!r.w&&r.r!==+want){const n=+want;r={...r,r:n,how:n===6?'six':n===4?'four':n?'':'dot'}}want=null;if(batter)batter.face={expr:r.w?'shock':r.r===6?'agg':r.r===4?'smile':'focus',t:sim.t};sim.phase='dead';deadInfo=r;resultT=sim.t+delay;
   const legal=true;if(legal)score.balls++;score.runs+=r.r||0;if(r.w)score.wk++;if(r.r===4)score.fours++;if(r.r===6)score.sixes++;if(!r.r)score.dots++;
   {const bowled=r.w&&/Bowled|Played on/.test(r.how);if(r.w){say(bowled?'wicket':'out');if(/Caught/.test(r.how))audio.catchIt();else if(!bowled)audio.wicket()}else if(r.r===6){say('six');audio.six()}else if(r.r===4){say('four');audio.four()}else if(r.r>0){say('runs',r.r);audio.runs()}else say('dot');
    if(replay.auto&&(r.w||r.r>=4))replay.pending=sim.t+(r.r>=4?1.3:1.0)}
@@ -815,6 +869,9 @@ function end(r,delay=0.9){
   if(r.w&&r.how.includes('·'))info(`<b>${r.how}</b>`);if(r.how&&r.how.startsWith('Not out'))info(ui.info.innerHTML+` · <b>Not out</b>`);
   drawBoard();
   if(r.w||r.r>=4)crowdLift=r.r===6?1:0.8;
+  crowdShot=null;if(!r.w&&r.r>=4){const d=ball.p.clone().sub(CENTER).setY(0);if(d.lengthSq()>1){crowdShot={t:sim.t+1.5,dir:d.normalize()};resultT+=3}}
+  if(r.w)adsEvent('out');else if(r.r===6)adsEvent('six');else if(r.r===4)adsEvent('four');
+  if((r.w||dataOut)&&wkcOn)wkcStart(r);
   if(window.__shbOut)try{window.__shbOut(r)}catch(e){}
   if(score.wk>=10){setTimeout(()=>{toast('All out','#dc2626')},1500)}
 }
@@ -830,12 +887,19 @@ function povCam(){return {pos:V(-0.32,1.52,-1.62),tgt:V(0.15,0.95,-16),fov:Math.
 function boundaryCam(){return {pos:V(-36,9,-44),tgt:V(-0.5,0.8,-5),fov:Math.max(24,2*Math.atan(Math.tan(14*D2R)/camera.aspect)/D2R)}}
 // drone / spider-cam: high slow orbit over the whole ground (field placings, stands, rope)
 function topCam(t){const a=t*0.06,R=BOUNDARY*0.75,H=Math.max(40,BOUNDARY*1.0);return {pos:CENTER.clone().add(V(Math.sin(a)*R,H,Math.cos(a)*R)),tgt:CENTER.clone().add(V(0,0,1.5)),fov:Math.max(48,2*Math.atan(Math.tan(30*D2R)/camera.aspect)/D2R)}}
-let idleT=0,droneT=0;
+let idleT=0,droneT=0,crowdShot=null;
 function updateCam(dt){
   if(window.DCAM){camera.position.fromArray(DCAM[0]);camera.lookAt(...DCAM[1]);camera.fov=DCAM[2];camera.updateProjectionMatrix();return}
   if(camMode==='free'){controls.update();return}
+  if(wkc&&camMode!=='free'&&wkcCam(dt))return;
   idleT=sim.phase==='idle'&&!replay.on?idleT+dt:0;droneT+=dt;
   // between balls the director lifts to the drone shot; it cuts back to the batter close-up when the bowler starts his run
+  // between balls: a bowler close-up at his mark most of the time, the drone overview only every third ball
+  if(camMode==='auto'&&idleT>4.5&&score.balls%3!==2){const h=wp(bowler.rig.b.head),pos=h.clone().add(V(1.1,0.05,3.2-Math.min(1.2,(idleT-4.5)*0.12))),k=1-Math.exp(-3*dt);if(updateCam.shot!=='bf'){updateCam.shot='bf';camPos.copy(pos);camTgt.copy(h)}
+    camPos.lerp(pos,k);camTgt.lerp(h,k);camera.fov=lerp(camera.fov,20,k);camera.position.copy(camPos);camera.lookAt(camTgt);camera.updateProjectionMatrix();camShot=null;return}
+  if(camMode==='auto'&&sim.phase==='dead'&&crowdShot&&sim.t>crowdShot.t&&sim.t<crowdShot.t+3.2){const u=sim.t-crowdShot.t,dir=crowdShot.dir,side=V().crossVectors(UP,dir),pos=CENTER.clone().addScaledVector(dir,BOUNDARY-8).addScaledVector(side,-4+u*2.2).add(V(0,2.2,0)),tgt=CENTER.clone().addScaledVector(dir,BOUNDARY+30).addScaledVector(side,-4+u*2.6).add(V(0,7.5,0));
+    if(updateCam.shot!=='crowd'){updateCam.shot='crowd';camPos.copy(pos);camTgt.copy(tgt)}const k=1-Math.exp(-4*dt);camPos.lerp(pos,k);camTgt.lerp(tgt,k);camera.fov=lerp(camera.fov,42,k);camera.position.copy(camPos);camera.lookAt(camTgt);camera.updateProjectionMatrix();camShot=null;return}
+  updateCam.shot=null;
   const drone=camMode==='top'||(camMode==='auto'&&idleT>4.5);
   if(drone!==updateCam.wasDrone){updateCam.wasDrone=drone;camShot=null}
   if(drone){const w=topCam(droneT),k=1-Math.exp(-1.2*dt);if(!camShot){camPos.copy(w.pos);camTgt.copy(w.tgt);camera.fov=w.fov;camShot=1}
@@ -856,6 +920,7 @@ function updateCam(dt){
 function tick(rdt){
   if(replay.on){replayTick(rdt);return}
   const dt=Math.min(rdt,0.05)*sim.scale;sim.t+=dt;
+  FANS.tick(crowdLift,sim.t);
   if(crowdLift>0){crowdLift=Math.max(0,crowdLift-dt*0.35);stands.material.emissiveIntensity=MOODS[mood].crowd+crowdLift*.9;crowd.offset.y=Math.abs(Math.sin(sim.t*14))*0.02*crowdLift}
   bowlerUpdate(dt);
   if(ball.held&&sim.phase==='runup')ball.p.copy(bowler.rig.hand('armR')).add(V(0,0,0.05));
@@ -888,18 +953,58 @@ function tick(rdt){
   if(!ball.held&&!hold&&ball.mode!=='throw'&&sim.phase!=='idle')trailAdd(ball.p,ball.hit);
   for(const f of fielders)fielderMove(f,dt);
   extras.forEach(e=>{const P=idlePose(e.pos,e.yaw,e.ns?0.1:0);e.rig.body(P);hangArms(e.rig,P)});
-  tickStumps(stumpsBat,dt);
+  tickStumps(stumpsBat,dt);adsTick(dt);
   updateCam(Math.min(rdt,0.05));recFrame();
   if(replay.pending&&sim.phase==='dead'&&sim.t>=replay.pending){startReplay();return}
-  if(sim.phase==='dead'&&!replay.pending&&sim.t>resultT+1.3){resetBall();if(autoNext)setTimeout(bowl,500)}
+  if(wkc)wkcTick(dt);
+  else if(sim.phase==='dead'&&!replay.pending&&sim.t>resultT+1.3){resetBall();if(autoNext)setTimeout(bowl,500)}
 }
 
+
+// ---- wicket ceremony (ICC Law 2.13: the umpire gives a batter out by raising the index finger above the head) ----
+// appeal to the umpire -> finger up -> fielders gather round the bowler -> out batter walks to the pavilion -> new batter walks in -> fielders and bowler go back
+let wkc=null,wkcOn=true;
+function wkcStart(r){const how=r.how||'';const bowled=/Bowled|Played on/.test(how)&&!!r.w;const bp=wp(bowler.rig.b.hips).setY(0);
+  const H=bp.clone().add(V(0,0,2.4));const pav=V(-1,0,0.35).normalize();
+  wkc={t0:sim.t,bowled,bp,H,umpPos:extras[0].pos.clone(),pav,side:V().crossVectors(UP,pav),outFrom:BATTER_POS.clone(),bat:false,shot:-1,back:false,inc:false};
+  let i=0;for(const f of fielders){if(f.pos.distanceTo(H)>48)continue;const a=0.4+i*0.75,rad=1.5+(i%3)*0.45;f.state='run';f.target=H.clone().add(V(Math.sin(a)*rad,0,Math.cos(a)*rad));i++}
+  replay.pending=null;chase=null;hold=null;ball.v.set(0,0,0);ballMesh.visible=false;resultT=sim.t+99}
+function wkcT(){return sim.t-wkc.t0}
+function armsUp(R,P,amp,ph){const [sL,sR]=R.shoulders();const b=amp*0.08*Math.sin(ph);R.arms(sL.clone().add(V(0,0.56+b,0)).addScaledVector(P.F,0.12).addScaledVector(P.Lf,0.12),sR.clone().add(V(0,0.56-b,0)).addScaledVector(P.F,0.12).addScaledVector(P.Lf,-0.12),P.F.clone().negate(),P.F.clone().negate())}
+function wkcWalker(){const T=wkcT();if(T<9){const d=Math.max(0,T-2.2)*1.45;return {pos:wkc.outFrom.clone().addScaledVector(wkc.pav,d),yaw:Math.atan2(wkc.pav.x,wkc.pav.z),moving:T>2.2,out:true}}
+  const d=Math.max(0,16-(T-9)*2.4);return {pos:wkc.outFrom.clone().addScaledVector(wkc.pav,d),yaw:Math.atan2(-wkc.pav.x,-wkc.pav.z),moving:d>0,out:false}}
+function wkcBatter(){const w=wkcWalker();batter.yawOff=0;const P=w.moving?runPose(w.pos,w.yaw,sim.t*7.2,0.42):idlePose(w.pos,w.yaw,0);P.lean=w.out?0.22:0.08;batter.body(P);
+  const [sL,sR]=batter.shoulders();const hr=sR.clone().add(V(0,-0.5,0)).addScaledVector(P.F,0.06).addScaledVector(P.Lf,-0.08);
+  batter.arms(sL.clone().add(V(0,-0.5,0)).addScaledVector(P.F,0.05*Math.sin(sim.t*7.2)).addScaledVector(P.Lf,0.07),hr,P.F.clone().negate().add(V(0,-0.3,0)),P.F.clone().negate().add(V(0,-0.3,0)));
+  const q=new THREE.Quaternion().setFromAxisAngle(P.Lf,w.out?0.25:-0.35).multiply(new THREE.Quaternion().setFromAxisAngle(UP,w.yaw));placeBat(batter.hand('armR'),q);
+  batter.look(w.pos.clone().addScaledVector(P.F,4).add(V(0,w.out?0.2:1.5,0)));batter.face={expr:w.out?'shock':'focus',t:sim.t}}
+function wkcTick(dt){const T=wkcT();
+  if(T>2.2)wkc.bat=true;
+  if(T>9&&!wkc.inc){wkc.inc=true;batter.face=null}
+  // bowler: appeal to the umpire, then celebrate with the team, then walk back to the run-up mark
+  {const R=bowler.rig;let pos=wkc.bp.clone(),yaw,P;
+   if(T<2.4&&!wkc.bowled){const d=wkc.umpPos.clone().sub(pos);yaw=Math.atan2(d.x,d.z);P=idlePose(pos,yaw,0);P.lean=-0.18;R.body(P);armsUp(R,P,1,sim.t*9)}
+   else if(T<9){yaw=Math.PI*0.1*Math.sin(T*1.5);P=idlePose(pos,yaw,0);P.pelvis.y+=Math.abs(Math.sin(T*6))*0.06*(T<6?1:0);R.body(P);if(T<6)armsUp(R,P,1,sim.t*8);else hangArms(R,P)}
+   else{const z=Math.max(RUN0,wkc.bp.z-(T-9)*1.7);pos.set(0.45,0,z);yaw=Math.PI;P=z>RUN0+0.05?runPose(pos,yaw,sim.t*6.5,0.4):idlePose(pos,0,0);R.body(P);hangArms(R,P,0.4,sim.t*6.5)}
+   bowler.pos.copy(pos);bowler.yaw=yaw}
+  // umpire at the bowler's end: right index finger high above the head
+  if(!wkc.bowled&&T>0.9&&T<4.2){const e=extras[0],P=idlePose(e.pos,e.yaw,0),R=e.rig;R.body(P);const [sL,sR]=R.shoulders();R.arms(sL.clone().add(V(0,-0.5,0)).addScaledVector(P.Lf,0.06),sR.clone().add(V(0,0.62,0)).addScaledVector(P.F,0.06),P.F.clone().negate(),P.F.clone().negate())}
+  // fielders: those who reached the huddle celebrate; later everyone goes back to position
+  for(const f of fielders){if(T<8&&f.pos.distanceTo(wkc.H)<3.2&&f.state!=='run'){const P=idlePose(f.pos,f.yaw,0);P.pelvis.y+=Math.abs(Math.sin(T*6+f.pos.x))*0.05;f.rig.body(P);if(T<6.5)armsUp(f.rig,P,1,sim.t*8+f.pos.z);else hangArms(f.rig,P)}}
+  if(T>8&&!wkc.back){wkc.back=true;for(const f of fielders){f.target=f.home.clone();f.state=f.pos.distanceTo(f.home)>12?'run':'walk'}}
+  if(T>16){wkc=null;batter.yawOff=BAT_YAW_OFF;ballMesh.visible=true;resetBall();if(autoNext)setTimeout(bowl,500)}}
+function wkcCam(dt){const T=wkcT();if(T<1)return false;let i,pos,tgt,fov;
+  if(T<3.6){i=0;if(wkc.bowled){pos=V(1.7,0.95,-2.4);tgt=V(0,0.35,0);fov=30}else{pos=wkc.bp.clone().add(V(3,1.7,7));tgt=wkc.bp.clone().lerp(wkc.umpPos,0.5).add(V(0,1.45,0));fov=30}}
+  else if(T<6.6){i=1;const a=0.5+0.16*(T-3.6);pos=wkc.H.clone().add(V(Math.sin(a)*6.5,2.4,Math.cos(a)*6.5));tgt=wkc.H.clone().add(V(0,1.2,0));fov=38}
+  else{const w=wkcWalker();i=T<9?2:3;const ahead=w.out?1:-1;pos=w.pos.clone().addScaledVector(wkc.pav,4.4*ahead).addScaledVector(wkc.side,1.3).add(V(0,1.65,0));tgt=w.pos.clone().add(V(0,1.4,0));fov=30;if(T>15.2)return false}
+  if(i!==wkc.shot){wkc.shot=i;camPos.copy(pos);camTgt.copy(tgt)}
+  const k=1-Math.exp(-5*dt);camPos.lerp(pos,k);camTgt.lerp(tgt,k);camera.fov=lerp(camera.fov,fov,k);camera.position.copy(camPos);camera.lookAt(camTgt);camera.updateProjectionMatrix();camShot=null;return true}
 // ---- team jerseys ----
 const JERSEYS=['#1d4ed8','#eab308','#dc2626','#059669','#7c3aed','#0891b2','#ea580c','#111827'];
 const teams={A:{name:'SH XI',col:'#1d4ed8'},B:{name:'HAPUR XI',col:'#059669'}};
 try{const t=JSON.parse(localStorage.getItem('crkTeams'));if(t&&t.A&&t.B){Object.assign(teams.A,t.A);Object.assign(teams.B,t.B)}}catch(e){}
 function relabel(lab,text){const c=lab.material.map.image,g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);g.fillStyle='rgba(8,14,28,.8)';g.beginPath();g.roundRect(4,8,c.width-8,c.height-16,10);g.fill();g.fillStyle='#fff';g.font='700 30px "Barlow Condensed",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(text,c.width/2,c.height/2+1);lab.material.map.needsUpdate=true}
-function applyTeams(){const a=new THREE.Color(teams.A.col),b=new THREE.Color(teams.B.col);
+function applyTeams(){try{redrawAds()}catch(e){}const a=new THREE.Color(teams.A.col),b=new THREE.Color(teams.B.col);
   const batRigs=[batter,extras[2].rig];for(const r of batRigs)if(r&&r.shirtMat)r.shirtMat.color.copy(a);
   for(const f of [...fielders,bowler]){if(f.rig.shirtMat){f.rig.shirtMat.color.copy(b);f.rig.pantsMat.color.copy(b).multiplyScalar(f.kind==='k'?0.7:0.85)}}
   dugA.team.color.copy(a);dugA.sitters.forEach(m=>m.color.copy(a));dugB.team.color.copy(b);dugB.sitters.forEach(m=>m.color.copy(b));
@@ -1032,7 +1137,7 @@ addEventListener('resize',resize);resize();
 setBatter(procBatter());
 setMood(new URLSearchParams(location.search).get('sky')||'auto');
 let last=performance.now();
-window.CRK={pushLive,teams,replay,audio,startReplay,score,bowler,fielders,bw,manual:false,tick,render:()=>{for(const u of kitUpdates)u();renderer.render(scene,camera)},realPlayers,setMood,setVenue,bowl,commit,setShot:k=>{selShot=k},set auto(v){autoTiming=v},state:()=>({phase:sim.phase,bs:bs.state,key:bs.committed,score:{...score},info:ui.info.textContent,toast:ui.toast.textContent,ball:ball.p.toArray().map(n=>+n.toFixed(2)),dead:deadInfo}),ball,sim,bs,setDelivery:v=>{$('delivery').value=v},loadSample,camModeSet:m=>{camMode=m;camShot=null},setLofted:v=>{lofted=!!v},setVoice:v=>{voiceOn=!!v},applyTeams,drawBoard,batterRig:()=>batter,target:v=>{want=v==null?null:String(v)},batYaw:v=>{BAT_YAW_OFF=v;if(batter)batter.yawOff=v},bat};
+window.CRK={pushLive,teams,replay,audio,startReplay,score,bowler,fielders,bw,manual:false,tick,render:()=>{for(const u of kitUpdates)u();renderer.render(scene,camera)},realPlayers,setMood,setVenue,bowl,commit,setShot:k=>{selShot=k},set auto(v){autoTiming=v},state:()=>({phase:sim.phase,bs:bs.state,key:bs.committed,score:{...score},info:ui.info.textContent,toast:ui.toast.textContent,ball:ball.p.toArray().map(n=>+n.toFixed(2)),dead:deadInfo}),ball,sim,bs,setDelivery:v=>{$('delivery').value=v},loadSample,camModeSet:m=>{camMode=m;camShot=null},setLofted:v=>{lofted=!!v},setVoice:v=>{voiceOn=!!v},applyTeams,drawBoard,batterRig:()=>batter,extras,wicketShow:v=>{wkcOn=!!v},wkc:()=>wkc,target:v=>{want=v==null?null:String(v)},batYaw:v=>{BAT_YAW_OFF=v;if(batter)batter.yawOff=v},bat};
 function loop(now){requestAnimationFrame(loop);const dt=(now-last)/1000;last=now;if(!window.CRK.manual){tick(dt);for(const u of kitUpdates)u();renderer.render(scene,camera)}}
 drawBoard();applyTeams();requestAnimationFrame(loop);
 // photo of the current 3D frame (rendered and read in the same task, so no preserveDrawingBuffer cost)
