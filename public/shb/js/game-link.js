@@ -119,6 +119,7 @@ function embed(CRK) {
       if (!embed.real && CRK.realPlayers) { embed.real = 1; CRK.realPlayers({ base: '/vendor/' }).catch(e => console.warn('SH athletes not available', e)); }
     } else if (d.shb3d === 'ball' && K[String(d.k)]) { queue.push(String(d.k)); if (queue.length > 2) queue.splice(0, queue.length - 2); }
     else if (d.shb3d === 'sky' && CRK.setMood) CRK.setMood(String(d.sky));
+    else if (d.shb3d === 'venue' && CRK.setVenue) CRK.setVenue(String(d.name || '').slice(0, 40));
     else if (d.shb3d === 'mute') { try { CRK.audio.set(false); CRK.setVoice(false); } catch (_) {} }
   });
   window.SHB = { queue, embed: true };
