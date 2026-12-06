@@ -23,9 +23,11 @@ function hairShell(T,col){const g=new T.Group(),m=M(T,col,.9),A=new T.Mesh(new T
 function helmet(T,col){const g=new T.Group(),m=M(T,col,.32),d=new T.Mesh(new T.SphereGeometry(.134,24,16,0,Math.PI*2,0,Math.PI*.68),m);d.scale.set(1.02,1,1.12);g.add(d);const mt=M(T,'#cbd5e1',.22),dk=M(T,'#111827',.65);
  const pk=new T.Mesh(new T.BoxGeometry(.205,.012,.095),m);pk.position.set(0,.046,.152);pk.rotation.x=.08;g.add(pk);
  const rim=new T.Mesh(new T.TorusGeometry(.132,.007,8,24,Math.PI*1.3),dk);rim.rotation.x=Math.PI/2;rim.rotation.z=-Math.PI*.15;rim.position.set(0,.035,.01);g.add(rim);
- for(const x of[-.064,-.021,.021,.064]){const c=new T.Mesh(new T.CylinderGeometry(.0038,.0038,.105,8),mt);c.position.set(x,-.024,.144);g.add(c)}
- for(const y of[.005,-.025,-.055]){const c=new T.Mesh(new T.CylinderGeometry(.0038,.0038,.175,8),mt);c.rotation.z=Math.PI/2;c.position.set(0,y,.148);g.add(c)}
- for(const s of[-1,1]){const c=new T.Mesh(new T.BoxGeometry(.012,.075,.085),m);c.position.set(s*.125,-.03,.06);g.add(c)}
+ /* curved face cage like a real helmet: horizontal bars bend round the face into the side mounts */
+ const CR=.132,CZ=.016,ARC=Math.PI*.85;
+ for(const y of[.005,-.025,-.055]){const gm=new T.TorusGeometry(CR,.0036,6,28,ARC);gm.rotateZ(Math.PI/2-ARC/2);gm.rotateX(Math.PI/2);const c=new T.Mesh(gm,mt);c.position.set(0,y,CZ);g.add(c)}
+ for(const x of[-.064,-.021,.021,.064]){const c=new T.Mesh(new T.CylinderGeometry(.0036,.0036,.098,8),mt);c.position.set(x,-.025,CZ+Math.sqrt(CR*CR-x*x));c.rotation.x=-.08;g.add(c)}
+ for(const s of[-1,1]){const c=new T.Mesh(new T.BoxGeometry(.012,.075,.085),m);c.position.set(s*.125,-.03,.06);const btn=new T.Mesh(new T.CylinderGeometry(.01,.01,.012,12),mt);btn.rotation.z=Math.PI/2;btn.position.set(s*.133,-.012,.085);g.add(c,btn)}
  const strap=new T.Mesh(new T.TorusGeometry(.075,.005,6,16,Math.PI),M(T,'#111827',.7));strap.rotation.x=Math.PI;strap.position.set(0,-.085,.05);g.add(strap);return g}
 function hat(T){const g=new T.Group(),m=M(T,'#2b2e33',.8);const cr=new T.Mesh(new T.CylinderGeometry(.1,.115,.1,18),m);cr.position.y=.1;g.add(cr);const br=new T.Mesh(new T.CylinderGeometry(.24,.24,.012,24),m);br.position.y=.04;g.add(br);return g}
 /* root: cloned skinned model, g: the person group. returns {update(o)} */
