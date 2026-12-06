@@ -438,6 +438,12 @@ body.pro.r2on.tk3 #rib .tm:not(.bat){background:var(--tc);clip-path:polygon(8% 0
 body.pro.r2on.tk3 #rib .md{clip-path:polygon(0 0,94% 0,100% 100%,0 100%)}
 body.pro.r2on.tk4 #rib .tm.bat,body.pro.r2on.tk4 #rib .tm:not(.bat){clip-path:none;background:linear-gradient(180deg,#ffffff,#e9eef6);border-left:none}
 body.pro.r2on.tk4 #rib .tm:not(.bat){border-left:1px solid #cbd5e1}
+
+/* match poster (YouTube-thumbnail style, 1280x720): every time the page opens, then fades; the score bar stays visible under it */
+#poster{position:absolute;left:0;right:0;top:0;bottom:120px;z-index:7;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .6s}
+#poster.on{opacity:1;pointer-events:auto}#poster canvas{max-width:96%;max-height:96%;border-radius:14px;box-shadow:0 18px 60px #000c;animation:pz .9s cubic-bezier(.2,1.2,.4,1) both}
+@keyframes pz{from{transform:scale(.86);opacity:0}}
+#poster button{position:absolute;left:2%;bottom:4%;font:800 16px var(--ff);letter-spacing:1px;border:0;border-radius:22px;padding:9px 16px;background:#fff;color:#0b1220;cursor:pointer}
 </style>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&display=swap" rel="stylesheet"></head>
 <body>
@@ -811,6 +817,42 @@ function normSc(d){const sc=(d.scorecard||[]).filter(Boolean),rows=d.score||[];
     const bow=(I.bowling||[]).map(x=>({...x,bowler:typeof x.bowler==='object'&&x.bowler?{...x.bowler,name:nm(x.bowler)}:{name:nm(x.bowler||x.name),img:''},o:+x.o||0,m:+x.m||0,r:+x.r||0,w:+x.w||0,eco:+x.eco||0}));
     return {...I,inning:lab,totals:t,batting:bat,bowling:bow,partnerships:I.partnerships||[]}});
   return {...d,scorecard:out}}
+// balls of the innings that is on now: a new innings shows no overs, chips or last balls from the one before
+const curInn=()=>((S.sc&&S.sc.scorecard)||[]).length;
+const curBall=()=>{const lb=S.cur||S.balls[S.balls.length-1],n=curInn();return lb&&(!n||lb.inning===n)?lb:null};
+// ---- match poster: drawn once per page open from the match data, same picture on screen and in the saved thumbnail ----
+let POSTER=0;
+function posterImg(u){return new Promise(r=>{if(!u)return r(null);const im=new Image();im.crossOrigin='anonymous';im.onload=()=>r(im);im.onerror=()=>r(null);im.src=/^\//.test(u)?u:'/api/logo-px?u='+encodeURIComponent(u)})}
+async function drawPoster(m){const W=1280,H=720,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d'),T2=m.teams||[],A=T2[0]||{},B=T2[1]||{};
+  try{await document.fonts.load('900 80px "Barlow Condensed"')}catch(e){}const F=(w,px)=>`${w} ${px}px "Barlow Condensed","Segoe UI",sans-serif`;
+  const [la,lb,sh]=await Promise.all([posterImg(teamLogo(A)),posterImg(teamLogo(B)),posterImg('/logo-wide.png')]);
+  let gr=g.createLinearGradient(0,0,W,0);gr.addColorStop(0,C1);gr.addColorStop(.5,'#060b18');gr.addColorStop(1,C2);g.fillStyle=gr;g.fillRect(0,0,W,H);
+  g.save();g.globalAlpha=.16;g.fillStyle='#fff';for(let i=-4;i<14;i++){g.beginPath();g.moveTo(i*120,0);g.lineTo(i*120+60,0);g.lineTo(i*120-140,H);g.lineTo(i*120-200,H);g.fill()}g.restore();   /* light streaks */
+  gr=g.createRadialGradient(W/2,H/2,80,W/2,H/2,760);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(0,0,0,.72)');g.fillStyle=gr;g.fillRect(0,0,W,H);
+  g.fillStyle='rgba(255,255,255,.92)';g.beginPath();g.moveTo(W/2-40,0);g.lineTo(W/2+70,0);g.lineTo(W/2+40,H);g.lineTo(W/2-70,H);g.fill();   /* centre slash */
+  g.fillStyle='#0b1220';g.beginPath();g.moveTo(W/2-28,0);g.lineTo(W/2+58,0);g.lineTo(W/2+28,H);g.lineTo(W/2-58,H);g.fill();
+  const crestAt=(im,t,x,col)=>{g.save();g.beginPath();g.arc(x,300,150,0,7);g.fillStyle='rgba(255,255,255,.95)';g.shadowColor='#000';g.shadowBlur=40;g.fill();g.restore();
+    g.save();g.beginPath();g.arc(x,300,138,0,7);g.strokeStyle=col;g.lineWidth=10;g.stroke();g.clip();
+    if(im){const k=Math.min(220/im.width,220/im.height);g.drawImage(im,x-im.width*k/2,300-im.height*k/2,im.width*k,im.height*k)}else{g.fillStyle=col;g.fill();g.fillStyle='#fff';g.font=F(900,110);g.textAlign='center';g.textBaseline='middle';g.fillText(String(t.short||t.name||'').slice(0,4).toUpperCase(),x,306)}g.restore()};
+  crestAt(la,A,300,C1);crestAt(lb,B,W-300,C2);
+  g.save();g.translate(W/2,300);g.beginPath();g.arc(0,0,74,0,7);g.fillStyle='#e11d2e';g.shadowColor='#e11d2e';g.shadowBlur=36;g.fill();g.shadowBlur=0;g.lineWidth=6;g.strokeStyle='#fff';g.stroke();g.fillStyle='#fff';g.font=F(900,78);g.textAlign='center';g.textBaseline='middle';g.fillText('VS',0,6);g.restore();
+  const name=(t,x)=>{g.save();g.fillStyle='#fff';g.textAlign='center';g.shadowColor='#000';g.shadowBlur=18;let px=64;const s2=String(t.name||'').toUpperCase();g.font=F(900,px);while(g.measureText(s2).width>480&&px>30){px-=2;g.font=F(900,px)}g.fillText(s2,x,520);g.restore()};
+  name(A,300);name(B,W-300);
+  g.textAlign='center';g.textBaseline='middle';const ser=String(m.series||m.name||'').toUpperCase().slice(0,70);g.font=F(800,30);const sw=Math.min(1000,g.measureText(ser).width+60);
+  g.fillStyle='rgba(6,11,24,.85)';g.beginPath();g.roundRect(W/2-sw/2,34,sw,54,27);g.fill();g.fillStyle='#ffd23f';g.fillText(ser,W/2,62);
+  const live=m.started&&!m.ended,tag=live?'● LIVE NOW':m.ended?'MATCH RESULT':'MATCH DAY';g.font=F(900,30);const tw=g.measureText(tag).width+44;
+  g.fillStyle=live?'#e11d2e':'#ffd23f';g.beginPath();g.roundRect(W/2-tw/2,106,tw,48,10);g.fill();g.fillStyle=live?'#fff':'#0b1220';g.fillText(tag,W/2,131);
+  let when='';try{if(m.time){const d=new Date(/Z$|[+-]\d\d:?\d\d$/.test(m.time)?m.time:m.time+'Z');if(!isNaN(d))when=d.toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit',timeZone:'Asia/Kolkata'})+' IST'}}catch(e){}
+  const line=[String(m.type||'').toUpperCase(),m.venue,when].filter(Boolean).join('  •  ');g.fillStyle='rgba(6,11,24,.88)';g.fillRect(0,610,W,110);g.fillStyle='#e8efff';g.font=F(700,30);g.textAlign='left';g.fillText(line.slice(0,90),40,648);
+  g.fillStyle='#ffd23f';g.font=F(800,28);g.fillText(String(m.status||'').slice(0,80),40,690);
+  if(sh){const k=56/sh.height;g.drawImage(sh,W-40-sh.width*k,637,sh.width*k,56)}
+  return c}
+async function matchPoster(force){const m=S.m;if(!m||(POSTER&&!force)||!(m.teams||[]).length)return;POSTER=1;await (logoAgent()||0);
+  let el=document.getElementById('poster');if(!el){el=document.createElement('div');el.id='poster';document.body.appendChild(el)}
+  const c=await drawPoster(m);el.innerHTML='';el.appendChild(c);const b=document.createElement('button');b.textContent='SAVE THUMBNAIL';
+  b.onclick=()=>{try{const a=document.createElement('a');a.download=String(m.name||'match').replace(/[^a-z0-9 ]+/gi,'').trim().replace(/\s+/g,'-')+'-thumbnail.png';a.href=c.toDataURL('image/png');a.click()}catch(e){}};el.appendChild(b);
+  el.classList.add('on');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('on'),Q.get('poster')==='hold'?864e5:7000);el.onclick=e=>{if(e.target!==b)el.classList.remove('on')}}
+window.__poster=matchPoster;
 const innIdx={};
 function normBalls(L){return L.filter(b=>b&&b.over!=null).map(b=>{let inn=b.inning;if(typeof inn!=='number'){const k=String(inn||'1');if(/^\d+$/.test(k))inn=+k;else{if(!(k in innIdx))innIdx[k]=Object.keys(innIdx).length+1;inn=innIdx[k]}}
   const runs=+(b.runs??b.total_runs)||0,br=b.bruns!=null?+b.bruns:runs,ext=b.wide||b.noball||b.xtype||(b.extras&&+b.extras>0);
@@ -840,7 +882,7 @@ function paint(){
     if(!$('box').classList.contains('ev')){const tot=`${I.totals.r}/${I.totals.w}`;let disp=tot;if(S.shown&&S.shownInn===S.sc.scorecard.length){const [a,w]=S.shown.split('/').map(Number);if(DELAY||a>I.totals.r||(a===I.totals.r&&w>I.totals.w))disp=S.shown}$('sc').textContent=disp;$('ov').textContent=`${I.totals.o} ov · RR ${(I.totals.rr||0).toFixed?(+I.totals.rr||0).toFixed(2):I.totals.rr}`}
     const at=I.batting.filter(b=>b.strike||String(b['dismissal-text']).toLowerCase()==='not out').slice(-2);
     $('bt').innerHTML=at.map(b=>`<div class="${b.strike==='S'?'on':''}"><span>${esc(b.batsman.name)}</span><b>${b.r} (${b.b})</b></div>`).join('')||'<div><span>Innings break</span></div>';
-    const lb=S.balls.length?S.balls[S.balls.length-1]:null,bw=lb&&I.bowling.find(x=>first(x.bowler.name)===first(lb.bowler))||I.bowling[I.bowling.length-1];
+    const lb=curBall(),bw=lb&&I.bowling.find(x=>first(x.bowler.name)===first(lb.bowler))||I.bowling[I.bowling.length-1];
     $('bwn').innerHTML=bw?`<span>${esc(bw.bowler.name)}</span><span>${bw.w}-${bw.r} (${bw.o})</span>`:'';
     const ov=lb?S.balls.filter(b=>b.inning===lb.inning&&b.over===lb.over):[];
     $('balls').innerHTML=ov.slice(-8).map(b=>`<i class="${b.wicket?'w':b.six?'s':b.four?'f':b.wide||b.noball?'x':''}">${b.wicket?'W':b.wide?'wd':b.noball?'nb':b.runs}</i>`).join('');
@@ -892,13 +934,17 @@ const LOGN=new Map(),nk=x=>String(x||'').toLowerCase().normalize('NFD').replace(
 fetch('/logos/index.json').then(r=>r.json()).then(j=>{for(const l of (j&&j.logos)||[])for(const n of l.names||[])LOGN.set(nk(n),l);paintAll()}).catch(()=>{});
 const logoOf=t=>{const n=nk(t&&t.name);if(n.length<2)return '';const e=LOGN.get(n);if(e)return '/logos/'+e.file;const c=LOGN.get(n.replace(/\s+(?:women|womens|men|mens)$/,''));if(c&&c.category==='bbl')return '/logos/'+c.file;const k=LOGN.get(n.replace(/(?:\s+(?:women|womens|men|mens|under ?19|u ?19|a|xi))+$/,''));return k&&k.category==='intl'?'/logos/'+k.file:''};
 const provImg=t=>{const u=String(t&&t.img||'');return /^(https:\/\/|\/)[^\s"'<>]+$/.test(u)&&!/icon512|placeholder|default|no[-_]?image/i.test(u)?u:''};
-const crest=(t,col)=>{const l=logoOf(t)||provImg(t);return l?`<img src="${l}" alt="" style="width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 6px #0009)">`:badge(col)};
+// logo agent: our own logo library first, then the team image in the live list, then the team images in the provider's match info
+const TLOGO=new Map();let TLOGOP=null;
+function logoAgent(){if(TLOGOP||!S.id)return TLOGOP;return TLOGOP=J('/api/cric?ep=match_info&id='+encodeURIComponent(S.id)).then(j=>{const i=j&&j.ok&&j.data;for(const t of (i&&i.teamInfo)||[]){const u=provImg(t);if(u){TLOGO.set(nk(t.name),u);if(t.shortname)TLOGO.set(nk(t.shortname),u)}}paintAll()}).catch(()=>{})}
+const teamLogo=t=>logoOf(t)||provImg(t)||TLOGO.get(nk(t&&t.name))||TLOGO.get(nk(t&&t.short))||'';
+const crest=(t,col)=>{const l=teamLogo(t);return l?`<img src="${l}" alt="" style="width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 6px #0009)">`:badge(col)};
 const pimg=(p,kind)=>{const n=p&&p.name||'',im=p&&p.img||'';return im&&!/icon512|placeholder|default|no[-_]?image/i.test(im)?im:n?'/api/player-pic?name='+encodeURIComponent(n):SIL[kind]};
 const sideOf=nmx=>{const T2=(S.m&&S.m.teams)||[],n=String(nmx||'').toLowerCase();return T2.findIndex(t=>t&&t.name&&n.startsWith(String(t.name).toLowerCase()))};
 const setH=(el,h)=>{if(el&&el._h!==h){el._h=h;el.innerHTML=h;return true}return false};
 const setT=(el,t,anim)=>{if(el&&el.textContent!==String(t)){el.textContent=t;if(anim){el.classList.remove('chg');void el.offsetWidth;el.classList.add('chg')}}};
 const chip=b=>!b?'<i class="ch6 e"></i>':`<i class="ch6 ${b.wicket?'w':b.six?'s':b.four?'f':b.wide||b.noball?'x':''}">${b.wicket?'W':b.wide?'WD':b.noball?'NB':+b.runs?b.runs:'•'}</i>`;
-function paintPro(){if(!PRO)return;const m=S.m;if(!m)return;const T2=m.teams||[],S1=(S.sc&&S.sc.scorecard)||[],I=inn(),q=quota();
+function paintPro(){if(!PRO)return;const m=S.m;if(!m)return;logoAgent();matchPoster();const T2=m.teams||[],S1=(S.sc&&S.sc.scorecard)||[],I=inn(),q=quota();
   const batSide=I?sideOf(String(I.inning).replace(/ Inning.*/,'')):-1;
   [['A',0,C1],['B',1,C2]].forEach(([k,i,col])=>{const t=T2[i]||{},nmx=t.short||String(t.name||'').slice(0,3).toUpperCase()||'—',L=S1.filter(x=>sideOf(String(x.inning).replace(/ Inning.*/,''))===i),last=L[L.length-1];
     setH($('bi'+k),crest(t,col));setT($('n'+k),nmx);
@@ -912,7 +958,7 @@ function paintPro(){if(!PRO)return;const m=S.m;if(!m)return;const T2=m.teams||[]
   if(I){setT($('pss'),`${I.totals.r}/${I.totals.w}`,1);setT($('pso'),`${I.totals.o} OV · CRR ${(+I.totals.rr||0).toFixed(2)}`)}else{setT($('pss'),m.started?'—':'vs');setT($('pso'),m.status||'')}
   if(!I){setH($('pc1'),'');setH($('pc2'),'');setH($('pc3'),'');return}
   // this ball / this over
-  const lb=S.cur||S.balls[S.balls.length-1];
+  const lb=curBall();
   if(lb){const kk=lb.wicket?['W','OUT','kw']:lb.six?['6','SIX','k6']:lb.four?['4','FOUR','k4']:lb.wide?['WD','WIDE','kx']:lb.noball?['NB','NO BALL','kx']:[String(+lb.runs||0),+lb.runs?(+lb.runs===1?'RUN':'RUNS'):'DOT',''];
     const key=`${lb.inning}.${lb.over}.${lb.ball}.${lb.runs}.${kk[1]}`,v=$('tbv');if(v._k!==key){v._k=key;v.className=kk[2];v.innerHTML=`<b>${kk[0]}</b><span>${kk[1]}</span>`;void v.offsetWidth;v.classList.add('flip')}
     const ov=S.balls.filter(b=>b.inning===lb.inning&&b.over===lb.over),cut=ov.findIndex(b=>b===lb||(b.ball===lb.ball&&b.runs===lb.runs&&b.over===lb.over)),shown=cut>=0?ov.slice(0,cut+1):ov;
@@ -1012,7 +1058,7 @@ function p3dPlay(b,replay){if(SH3D.ok){sh3dPost({shb3d:'ball',k:b.wicket?'W':b.w
   const c=$('p3d');c.classList.add('on');document.body.classList.add('p3on');P3.play({k,ot:b.wicket?outKind(b):'',seed:String(b.inning)+'.'+b.over+'.'+b.ball}).then(()=>{if(!P3.busy())setTimeout(()=>{if(!P3.busy()){c.classList.remove('on');document.body.classList.remove('p3on')}},600)});return true}
 setTimeout(()=>{if(!SH3D.ok)p3dInit()},47000);
 // between balls the players never disappear: the last ball is shown again as a replay
-setInterval(()=>{if(!P3ok||P3.busy()||speaking&&Math.random()<.5)return;const lb=S.cur||S.balls[S.balls.length-1];if(!lb||S.m&&S.m.ended)return;if(Date.now()-(S.lastBallAt||0)<15000||Date.now()-(S.lastReplay||0)<24000)return;S.lastReplay=Date.now();p3dPlay(lb,1)},3000);window.__p3s=()=>({ok:P3ok,t:typeof P3});window.__p3=()=>P3;
+setInterval(()=>{if(!P3ok||P3.busy()||speaking&&Math.random()<.5)return;const lb=curBall();if(!lb||S.m&&S.m.ended)return;if(Date.now()-(S.lastBallAt||0)<15000||Date.now()-(S.lastReplay||0)<24000)return;S.lastReplay=Date.now();p3dPlay(lb,1)},3000);window.__p3s=()=>({ok:P3ok,t:typeof P3});window.__p3=()=>P3;
 
 /* ---------- rotating boards ---------- */
 const BOARDS=['bat','bowl','pship','overs','equation','proj','info'];
@@ -1025,7 +1071,7 @@ function boardHTML(k){const I=inn(),m=S.m;if(!m)return '';
     return `<div class="card"><div class="ch">Bowling<small>${esc(tn)} innings</small></div><div class="cb"><div class="row hd"><span></span><span>Bowler</span><span class="n">O</span><span class="n">M</span><span class="n">R</span><span class="n">W</span><span class="n">ECON</span></div>${L.map(b=>`<div class="row"><img class="av" src="${esc(b.bowler.img||'/sh-icon.png')}" alt="" onerror="this.src='/sh-icon.png'"><span>${esc(b.bowler.name)}</span><span class="n">${b.o}</span><span class="n">${b.m}</span><span class="n">${b.r}</span><b class="n">${b.w}</b><span class="n">${(+b.eco||0).toFixed(2)}</span></div>`).join('')}</div></div>`}
   if(k==='pship'){const p=(I.partnerships||[]).slice(-1)[0];if(!p||!p.batters||p.batters.length<2)return '';
     return `<div class="card"><div class="ch">Partnership<small>${esc(tn)}</small></div><div class="cb"><div class="pship"><div class="side"><b>${p.batters[0].runs}</b><span>${esc(p.batters[0].name)} (${p.batters[0].balls})</span></div><div class="mid"><b>${p.runs}</b><span>${p.balls} BALLS</span></div><div class="side"><b>${p.batters[1].runs}</b><span>${esc(p.batters[1].name)} (${p.batters[1].balls})</span></div></div></div></div>`}
-  if(k==='overs'){const lb=S.balls[S.balls.length-1];if(!lb)return '';const by={};S.balls.filter(b=>b.inning===lb.inning).forEach(b=>{const o=b.over;(by[o]=by[o]||{r:0,w:0});by[o].r+=+b.runs||0;if(b.wicket)by[o].w++});
+  if(k==='overs'){const lb=curBall();if(!lb)return '';const by={};S.balls.filter(b=>b.inning===lb.inning).forEach(b=>{const o=b.over;(by[o]=by[o]||{r:0,w:0});by[o].r+=+b.runs||0;if(b.wicket)by[o].w++});
     const ks=Object.keys(by).map(Number).sort((a,b)=>a-b).slice(-8);if(ks.length<2)return '';const mx=Math.max(...ks.map(o=>by[o].r),6);
     return `<div class="card"><div class="ch">Runs per over<small>last ${ks.length} overs</small></div><div class="cb" style="padding-bottom:34px"><div class="bars">${ks.map(o=>`<div class="${by[o].w?'w':''}" style="height:${Math.max(4,by[o].r/mx*100)}%"><span>${by[o].r}</span><em>Ov ${o+1}</em></div>`).join('')}</div></div></div>`}
   if(k==='equation'){const S1=S.sc.scorecard,q=quota();
@@ -1081,7 +1127,7 @@ function normRec(d){const f=fmtKey();if(!d||!f)return null;const rows=Array.isAr
   if(b){const m=n(b.m??b.matches),r=n(b.runs),av=n(b.avg),sr=n(b.sr);if(m&&r!=null)o.bat={m,r,avg:av,sr,hs:b.hs||'',f:b.lab,h100:n(b['100s']??b.hundreds),h50:n(b['50s']??b.fifties)}}
   if(w){const m=n(w.m??w.matches),k=n(w.wkts??w.wickets),e=n(w.econ??w.eco);if(m&&k!=null)o.bowl={m,k,econ:e,avg:n(w.avg),best:w.bbi||w.best||'',f:w.lab}}
   return o.bat||o.bowl?o:null}
-async function recordsAgent(){const I=inn();if(!I)return;const lb=S.balls[S.balls.length-1];
+async function recordsAgent(){const I=inn();if(!I)return;const lb=curBall();
   const want=[...I.batting.filter(b=>String(b['dismissal-text']).toLowerCase()==='not out').slice(-2).map(b=>b.batsman),...(lb?I.bowling.filter(x=>first(x.bowler.name)===first(lb.bowler)).map(x=>x.bowler):[])];
   for(const p of want.slice(0,3)){if(!p||!p.id||RECQ.has(p.name))continue;RECQ.add(p.name);
     try{const j=await J('/api/cric?ep=players_info&id='+encodeURIComponent(p.id));const r=j&&j.ok?normRec(j.data):null;if(r)REC[p.name]=r}catch(e){}}}
@@ -1147,7 +1193,7 @@ function scoreEvents(){const sc=S.sc&&S.sc.scorecard;if(!sc||!sc.length)return;c
 function innCard(P1,tgt){const top=P1.batting.slice().sort((a,b)=>b.r-a.r).slice(0,3),bw=P1.bowling.slice().sort((a,b)=>b.w-a.w||a.r-b.r).slice(0,3);
   return `<div class="card"><div class="ch">Innings break<small>${esc(String(P1.inning).replace(/ Inning.*/,''))} ${P1.totals.r}/${P1.totals.w} (${P1.totals.o})</small></div><div class="cb"><div class="two"><div><h5>Top batters</h5>${top.map(x=>`<div class="kv"><span>${esc(x.batsman.name)}</span><b>${x.r} (${x.b})</b></div>`).join('')}</div><div><h5>Top bowlers</h5>${bw.map(x=>`<div class="kv"><span>${esc(x.bowler.name)}</span><b>${x.w}-${x.r}</b></div>`).join('')}</div></div><div class="msg" style="padding:12px 0 0">Target ${tgt}</div></div></div>`}
 // meters: momentum and pressure from the last 12 legal balls of this innings
-function meters(){const lb=S.balls[S.balls.length-1];if(!lb)return;const L=S.balls.filter(b=>b.inning===lb.inning&&legal(b)).slice(-12);if(!L.length)return;
+function meters(){const lb=curBall();if(!lb)return;const L=S.balls.filter(b=>b.inning===lb.inning&&legal(b)).slice(-12);if(!L.length)return;
   const r=L.reduce((s,b)=>s+(+b.runs||0),0),w=L.filter(b=>b.wicket).length,d=L.filter(b=>!(+b.runs)&&!b.wicket).length;
   const mom=Math.max(4,Math.min(100,r/L.length/2.2*100-w*18)),prs=Math.max(4,Math.min(100,d/L.length*100+w*20));
   $('mom').style.width=mom+'%';$('prs').style.width=prs+'%'}
@@ -1180,7 +1226,7 @@ function filler(){const I=inn();if(!S.m||!I)return T('fIdle');const tn=String(I.
   opts.push(()=>T('fScore',{t:tn,s:scoreSay(I.totals.r,I.totals.w),o:I.totals.o,r:(+I.totals.rr||0).toFixed(2)}));
   const at=I.batting.filter(b=>String(b['dismissal-text']).toLowerCase()==='not out').slice(-2);
   for(const b of at.filter(x=>x.b>0))opts.push(()=>{const f4=+b['4s']||0,x6=+b['6s']||0;return T(f4&&x6?'fBat':f4?'fBatF':x6?'fBatX':'fBat2',{a:first(b.batsman.name),r:b.r,b:b.b,f:f4,x:x6,fw:f4===1?'four':'fours',xw:x6===1?'six':'sixes',s:(+b.sr||0).toFixed(1)})});
-  const lb=S.balls[S.balls.length-1],bw=lb&&I.bowling.find(x=>first(x.bowler.name)===first(lb.bowler));
+  const lb=curBall(),bw=lb&&I.bowling.find(x=>first(x.bowler.name)===first(lb.bowler));
   if(bw)opts.push(()=>T('fBowl',{w:first(bw.bowler.name),k:bw.w,r:bw.r,o:bw.o}));
   const p=(I.partnerships||[]).slice(-1)[0];if(p&&p.runs)opts.push(()=>T('fPship',{n:p.runs,b:p.balls}));
   const S1=S.sc.scorecard;if(S1.length>=2&&q){const tgt=S1[0].totals.r+1,need=tgt-I.totals.r,left=q*6-ovB(I.totals.o);if(need>0&&left>0)opts.push(()=>T('chase',{t:tn,n:need,b:left,r:(need*6/left).toFixed(2)}))}
@@ -1190,7 +1236,7 @@ function filler(){const I=inn();if(!S.m||!I)return T('fIdle');const tn=String(I.
   if(!S.m.ended)opts.push(()=>T('fWait'));
   FT=(FT+1)%opts.length;return opts[FT]()}
 let XN=0,xBusy=false;
-async function expertLine(){const lb=S.cur||S.balls[S.balls.length-1],I=inn();if(!lb||!I||Q.get('ai')==='0'||S.aiOff>Date.now())return '';
+async function expertLine(){const lb=curBall(),I=inn();if(!lb||!I||Q.get('ai')==='0'||S.aiOff>Date.now())return '';
   const key=`an-${lb.inning}-${I.totals.o}-${I.totals.r}-${I.totals.w}-${XN%2}`,ac=new AbortController(),tm=setTimeout(()=>ac.abort(),4500);
   try{const f=facts(lb);f.event='between balls';const r=await fetch('/api/vl-commentary',{method:'POST',signal:ac.signal,headers:{'content-type':'application/json'},body:JSON.stringify({id:S.id,ball:key,lang:LANG,role:'expert',facts:f})});const j=await r.json();
     if(j&&(j.reason==='off'||j.reason==='daily-cap'))S.aiOff=Date.now()+10*60e3;return j&&j.ok&&j.text||''}catch(e){return ''}finally{clearTimeout(tm)}}
@@ -1230,8 +1276,8 @@ function logoColour(url){return new Promise(res=>{if(!url)return res(null);const
       let h=mx===mn?0:mx===r?((gg-b)/(mx-mn)+6)%6:mx===gg?(b-r)/(mx-mn)+2:(r-gg)/(mx-mn)+4;const k=Math.floor(h*4)%24,w=sat*v;bins[k].w+=w;bins[k].r+=d[i]*w;bins[k].g+=d[i+1]*w;bins[k].b+=d[i+2]*w}
     const best=bins.reduce((a,b)=>b.w>a.w?b:a);if(best.w<8)return res(null);const hx=x=>Math.round(Math.min(255,x/best.w*.88)).toString(16).padStart(2,'0');res('#'+hx(best.r)+hx(best.g)+hx(best.b))}catch(e){res(null)}};
   im.onerror=()=>{clearTimeout(t);res(null)};im.src=/^\//.test(url)?url:'/api/logo-px?u='+encodeURIComponent(url)})}
-function kitAgent(T2){const todo=(T2||[]).filter(t=>t&&t.name&&!KIT.some(([re])=>re.test(t.name))&&!LOGOTRY.has(t.name));if(!todo.length)return null;
-  return Promise.all(todo.map(t=>{LOGOTRY.add(t.name);return logoColour(logoOf(t)||provImg(t)).then(c=>{if(c)LOGOCOL.set(t.name,c)})}))}
+function kitAgent(T2){if(!TLOGOP&&S.id)return logoAgent().then(()=>kitAgent(T2));const todo=(T2||[]).filter(t=>t&&t.name&&!KIT.some(([re])=>re.test(t.name))&&!LOGOTRY.has(t.name));if(!todo.length)return null;
+  return Promise.all(todo.map(t=>{LOGOTRY.add(t.name);return logoColour(teamLogo(t)).then(c=>{if(c)LOGOCOL.set(t.name,c)})}))}
 function kitClash(a,b){const h=x=>[1,3,5].map(i=>parseInt(x.slice(i,i+2),16));const p=h(a),q=h(b);return Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])<90}
 function sh3dTeams(force){if(!SH3D.ok||!S.m)return;{const p=kitAgent(S.m.teams);if(p){p.then(()=>sh3dTeams(true));return}}const T2=S.m.teams||[],I=inn(),bs=I?sideOf(String(I.inning).replace(/ Inning.*/,'')):0,b=bs===1?1:0;
   const nA=String((T2[b]||{}).name||''),nB=String((T2[1-b]||{}).name||''),kA=kitFor(nA,b?C2:C1),kB0=kitFor(nB,b?C1:C2),kB=kitClash(kA,kB0)?[C2,C1,'#c8102e','#f2c200','#f8fafc','#0e6b47','#7c3aed'].find(c=>!kitClash(kA,c))||kB0:kB0;   /* a clash never gives both sides the same kit */
