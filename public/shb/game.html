@@ -408,9 +408,16 @@ const ballMesh=new THREE.Mesh(new THREE.SphereGeometry(RB,20,14),new THREE.MeshS
 ballMesh.castShadow=true;scene.add(ballMesh);
 const ball={p:V(),v:V(),sw:0,seam:0,bounces:0,bounce:null,held:true,grounded:false,mode:'air'};
 const pitchHit=p=>Math.abs(p.x)<1.55&&p.z>-21.5&&p.z<1.4;
+// stand terraces: steps rise from the stand base (radius BOUNDARY+22) at the slope of the crowd bowl
+function standY(x,z){const r=Math.hypot(x-CENTER.x,z-CENTER.z)-(BOUNDARY+22);return r<=0?0:Math.floor(r/0.5)*0.611-1}
 function stepBall(s,h){
   if(s.mode==='throw'){s.v.y-=G*h;s.p.addScaledVector(s.v,h);return}
-  const sp=s.v.length();s.v.x+=(-KD*sp*s.v.x+(s.bounces||s.hit?0:s.sw))*h;s.v.y+=(-G-KD*sp*s.v.y)*h;s.v.z+=(-KD*sp*s.v.z)*h;s.p.addScaledVector(s.v,h);
+  const sp=s.v.length(),ox=s.p.x,oy=s.p.y,oz=s.p.z;s.v.x+=(-KD*sp*s.v.x+(s.bounces||s.hit?0:s.sw))*h;s.v.y+=(-G-KD*sp*s.v.y)*h;s.v.z+=(-KD*sp*s.v.z)*h;s.p.addScaledVector(s.v,h);
+  const fl=standY(s.p.x,s.p.z);
+  if(fl>0&&s.p.y<fl+RB){   // in the stands: the ball lands on the steps and bounces down them, or knocks back off a riser
+    if(oy-RB<fl-0.06&&standY(ox,oz)<fl-0.06){const n=V(s.p.x-CENTER.x,0,s.p.z-CENTER.z).normalize(),vr=s.v.dot(n);if(vr>0)s.v.addScaledVector(n,-1.3*vr);s.v.multiplyScalar(0.6);s.p.x=ox;s.p.z=oz}
+    else{s.p.y=fl+RB;if(s.v.y<-0.7){s.v.y=-s.v.y*0.42;s.v.x*=0.72;s.v.z*=0.72}else{s.v.y=0;const k=Math.max(0,1-4*h);s.v.x*=k;s.v.z*=k}}
+    return}
   if(s.p.y<RB){const onP=pitchHit(s.p);s.p.y=RB;
     if(s.v.y<-0.7){const e=onP?0.6:0.36,fr=onP?0.9:0.83;s.v.y=-s.v.y*e;s.v.x*=fr;s.v.z*=fr;if(!s.bounces&&!s.hit){s.v.x+=s.seam;s.bounce=s.p.clone()}s.bounces++;s.grounded=true}
     else{s.v.y=0;s.grounded=true;const hs=Math.hypot(s.v.x,s.v.z),dec=(onP?2.6:2.5)*h;if(hs<=dec){s.v.x=0;s.v.z=0}else{s.v.x*=(hs-dec)/hs;s.v.z*=(hs-dec)/hs}}}
@@ -744,12 +751,17 @@ let want=null;
 function flight(az,loft,spd){const s=cloneBall(ball);s.hit=true;s.grounded=false;s.bounces=0;s.mode='air';const ca=Math.cos(loft*D2R);s.v.set(Math.sin(az*D2R)*ca,Math.sin(loft*D2R),-Math.cos(az*D2R)*ca).multiplyScalar(spd);
   const sm=[];let t=0;const h=1/120;let out=false;while(t<14){stepBall(s,h);t+=h;sm.push({t,p:s.p.clone(),air:!s.grounded,sp:s.v.length()});if(Math.hypot(s.p.x-CENTER.x,s.p.z-CENTER.z)>=BOUNDARY){out=true;break}if(s.grounded&&s.v.lengthSq()<1e-4)break}
   return {sm,out,air:out&&!s.grounded,R:Math.hypot(s.p.x-CENTER.x,s.p.z-CENTER.z)}}
+function landR(az,loft,spd){const s=cloneBall(ball);s.hit=true;s.grounded=false;s.bounces=0;s.mode='air';const ca=Math.cos(loft*D2R);s.v.set(Math.sin(az*D2R)*ca,Math.sin(loft*D2R),-Math.cos(az*D2R)*ca).multiplyScalar(spd);
+  let t=0;const h=1/120;while(t<9){const vy=s.v.y;stepBall(s,h);t+=h;if(vy<0&&s.v.y>=0)break}return Math.hypot(s.p.x-CENTER.x,s.p.z-CENTER.z)}
 function steer(n,az,loft,spd){
   const tries=[0];for(let d=10;d<=100;d+=10)tries.push(d,-d);
   if(n>=1&&n<=3){const l=rand(-6,-2),R=n===1?rand(CIRCLE-7,CIRCLE-1.5):n===2?rand(CIRCLE+5,BOUNDARY-12):rand(BOUNDARY-9,BOUNDARY-5),need=n===1?0:n===2?CIRCLE+1:BOUNDARY-18;let first=null;
     for(const d of tries){const a=az+d;let lo=2,hi=45;for(let i=0;i<11;i++){const m=(lo+hi)/2,f=flight(a,l,m);if(f.out||f.R>R)hi=m;else lo=m}
       if(!first)first=[a,l,lo];if(!need)return first;const st=findStop(flight(a,l,lo).sm);if(!st||Math.hypot(st.smp.p.x-CENTER.x,st.smp.p.z-CENTER.z)>=need)return [a,l,lo]}
     return first}
+  if(n===6){const want=BOUNDARY+rand(24,33);   // a real six lands in the crowd, on the terraces
+    for(const d of tries){const a=az+d,l=rand(30,38);let lo=8,hi=70;for(let i=0;i<12;i++){const m=(lo+hi)/2;if(landR(a,l,m)<want)lo=m;else hi=m}
+      const f=flight(a,l,hi);if(f.out&&f.air&&!findStop(f.sm))return [a,l,hi]}}
   const six=n===6;
   for(const d of tries){const a=az+d,l=six?rand(30,37):rand(-4,0);let lo=4,hi=60,ok=false;
     for(let i=0;i<11;i++){const m=(lo+hi)/2,f=flight(a,l,m);if(f.out&&(!six||f.air)){hi=m;ok=true}else lo=m}
