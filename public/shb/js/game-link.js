@@ -115,7 +115,10 @@ function embed(CRK) {
     if (d.shb3d === 'teams') {
       for (const k of ['A', 'B']) { const t = d[k]; if (!t) continue; if (typeof t.name === 'string' && t.name.trim()) CRK.teams[k].name = t.name.trim().slice(0, 18); if (col(t.col)) CRK.teams[k].col = t.col; }
       CRK.applyTeams();
+      // first team colours known: swap the stick players for the app's SH athletes (skinned body + SH kit), when the app serves them
+      if (!embed.real && CRK.realPlayers) { embed.real = 1; CRK.realPlayers({ base: '/vendor/' }).catch(e => console.warn('SH athletes not available', e)); }
     } else if (d.shb3d === 'ball' && K[String(d.k)]) { queue.push(String(d.k)); if (queue.length > 2) queue.splice(0, queue.length - 2); }
+    else if (d.shb3d === 'sky' && CRK.setMood) CRK.setMood(String(d.sky));
     else if (d.shb3d === 'mute') { try { CRK.audio.set(false); CRK.setVoice(false); } catch (_) {} }
   });
   window.SHB = { queue, embed: true };
