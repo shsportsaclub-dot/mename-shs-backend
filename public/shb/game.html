@@ -237,7 +237,7 @@ scene.background=new THREE.Color(0x071226);scene.fog=new THREE.Fog(0x071226,110,
 const camera=new THREE.PerspectiveCamera(20,1,0.05,500);
 const controls=new OrbitControls(camera,renderer.domElement);controls.enabled=false;controls.enableDamping=true;
 
-scene.add(new THREE.HemisphereLight(0xdbe8ff,0x1d3a1a,1.0));
+const hemi=new THREE.HemisphereLight(0xdbe8ff,0x1d3a1a,1.0);scene.add(hemi);const lamps=[];
 const sun=new THREE.DirectionalLight(0xfff6e5,2.1);sun.position.set(9,28,8);sun.target.position.set(0,0,-8);
 sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-16,right:16,top:20,bottom:-20,near:1,far:70});sun.shadow.bias=-0.0004;
 scene.add(sun,sun.target);
@@ -261,7 +261,7 @@ const sightTex=canvasTex(1024,576,(g,w,h)=>{g.fillStyle='#0b1220';g.fillRect(0,0
   g.textAlign='center';g.textBaseline='middle';g.fillStyle='rgba(255,255,255,.13)';g.font='800 92px "Barlow Condensed",sans-serif';g.fillText('SCORING HEROES',w/2,h/2-30);g.font='700 54px "Barlow Condensed",sans-serif';g.fillStyle='rgba(239,68,68,.32)';g.fillText('SH SPORTS CLUB',w/2,h/2+70)});
 for(const s of [1,-1]){const sc=new THREE.Mesh(new THREE.BoxGeometry(16,9,0.5),[mat(0x0d1526,.95),mat(0x0d1526,.95),mat(0x0d1526,.95),mat(0x0d1526,.95),new THREE.MeshStandardMaterial({map:sightTex,roughness:.95}),new THREE.MeshStandardMaterial({map:sightTex,roughness:.95})]);sc.position.set(0,4.5,CENTER.z+s*(BOUNDARY+13));scene.add(sc)}
 // floodlight towers
-for(const a of [0.6,2.5,3.8,5.7]){const x=CENTER.x+Math.sin(a)*(BOUNDARY+34),z=CENTER.z+Math.cos(a)*(BOUNDARY+34);const pole=new THREE.Mesh(new THREE.CylinderGeometry(.6,.9,46,8),mat(0x334155));pole.position.set(x,23,z);scene.add(pole);const lamp=new THREE.Mesh(new THREE.BoxGeometry(9,5,1),new THREE.MeshBasicMaterial({color:0xfffbea}));lamp.position.set(x,47,z);lamp.lookAt(CENTER.x,0,CENTER.z);scene.add(lamp)}
+for(const a of [0.6,2.5,3.8,5.7]){const x=CENTER.x+Math.sin(a)*(BOUNDARY+34),z=CENTER.z+Math.cos(a)*(BOUNDARY+34);const pole=new THREE.Mesh(new THREE.CylinderGeometry(.6,.9,46,8),mat(0x334155));pole.position.set(x,23,z);scene.add(pole);const lamp=new THREE.Mesh(new THREE.BoxGeometry(9,5,1),new THREE.MeshBasicMaterial({color:0xfffbea}));lamps.push(lamp);lamp.position.set(x,47,z);lamp.lookAt(CENTER.x,0,CENTER.z);scene.add(lamp)}
 
 // pitch
 const pitchTex=canvasTex(64,512,(g,w,h)=>{g.fillStyle='#cdb98a';g.fillRect(0,0,w,h);for(let i=0;i<1500;i++){g.fillStyle=`rgba(90,70,40,${Math.random()*.12})`;g.fillRect(Math.random()*w,Math.random()*h,1+Math.random()*2,1)}});
@@ -363,6 +363,7 @@ function addBack(rig,num,side){
   const b={tex,num,side,mesh:m,rig};backs.push(b);return b}
 function refreshBacks(T){for(const b of backs){const nm=(T[b.side]&&T[b.side].name)||'';const lbl=nm.split(/\s+/)[0].length<=10?nm.split(/\s+/)[0]:nm.slice(0,3);const c=b.tex.image;drawBack(c.getContext('2d'),c.width,c.height,b.num,lbl);b.tex.needsUpdate=true}}
 function dressBatter(rig,num=18){
+  if(rig.kitted){addBack(rig,num,'A');return}
   const r=rig.root;r.position.set(0,0,0);r.quaternion.identity();for(const [o,p,q] of rig.rest){o.position.copy(p);o.quaternion.copy(q)}r.updateMatrixWorld(true);
   const nf=V(0,0,1).applyAxisAngle(UP,-rig.yaw0),qY=new THREE.Quaternion().setFromAxisAngle(UP,-rig.yaw0);
   const white=mat(0xf8fafc,.7),navy=mat(0x0f2a5c,.45,.2);
@@ -635,6 +636,17 @@ function batterPose(){
 
 // ---- bowler animation ----
 const RUN0=-31.5,T_D=1.75,T_R=2.1;let crowdLift=0;
+// ---- match mood by local time (same hours as the live player's sky): day 7-16, dusk 16-18, night otherwise ----
+const MOODS={day:{bg:0x9cc8f0,fog:[160,300],hemi:[0xffffff,0x3a5a2a,1.35],sun:[0xfff4e0,2.9,[9,28,8]],lamp:0x8a94a3,crowd:.25,exp:1.0},
+  dusk:{bg:0x4a3352,fog:[130,260],hemi:[0xffd6b0,0x2a2a20,1.0],sun:[0xff9d5c,1.7,[-24,12,-30]],lamp:0xfff1c2,crowd:.45,exp:1.05},
+  night:{bg:0x071226,fog:[110,230],hemi:[0xdbe8ff,0x1d3a1a,1.0],sun:[0xfff6e5,2.1,[9,28,8]],lamp:0xfffbea,crowd:.6,exp:1.05}};
+let mood='night';
+function moodFor(h){return h>=7&&h<16?'day':h>=16&&h<18?'dusk':'night'}
+function setMood(m){if(m==='auto'||!MOODS[m])m=moodFor(new Date().getHours());const M=MOODS[m];mood=m;
+  scene.background=new THREE.Color(M.bg);scene.fog.color.setHex(M.bg);scene.fog.near=M.fog[0];scene.fog.far=M.fog[1];
+  hemi.color.setHex(M.hemi[0]);hemi.groundColor.setHex(M.hemi[1]);hemi.intensity=M.hemi[2];
+  sun.color.setHex(M.sun[0]);sun.intensity=M.sun[1];sun.position.set(...M.sun[2]);
+  for(const l of lamps)l.material.color.setHex(M.lamp);stands.material.emissiveIntensity=M.crowd;renderer.toneMappingExposure=M.exp;return m}
 function bowlerUpdate(dt){
   const R=bowler.rig;let P;
   if(sim.phase==='idle'||(sim.phase!=='runup'&&!bw.rel)){P=idlePose(V(0.45,0,RUN0),0);R.body(P);hangArms(R,P);bowler.pos.set(0.45,0,RUN0);return}
@@ -793,7 +805,7 @@ function updateCam(dt){
 function tick(rdt){
   if(replay.on){replayTick(rdt);return}
   const dt=Math.min(rdt,0.05)*sim.scale;sim.t+=dt;
-  if(crowdLift>0){crowdLift=Math.max(0,crowdLift-dt*0.35);stands.material.emissiveIntensity=.6+crowdLift*.9;crowd.offset.y=Math.abs(Math.sin(sim.t*14))*0.02*crowdLift}
+  if(crowdLift>0){crowdLift=Math.max(0,crowdLift-dt*0.35);stands.material.emissiveIntensity=MOODS[mood].crowd+crowdLift*.9;crowd.offset.y=Math.abs(Math.sin(sim.t*14))*0.02*crowdLift}
   bowlerUpdate(dt);
   if(ball.held&&sim.phase==='runup')ball.p.copy(bowler.rig.hand('armR')).add(V(0,0,0.05));
   else if(ball.held)ball.p.copy(wp(bowler.rig.b.armR[2])).add(V(0,-0.05,0.05));
@@ -937,6 +949,22 @@ function rigFromGLTF(scn){
   return new Rig(root,b,yaw0);
 }
 const loader=new GLTFLoader();
+// ---- SH athletes: the app's own smooth skinned body (Xbot skeleton) dressed in the SH kit, for every player ----
+const kitUpdates=[];
+async function realPlayers(o={}){
+  const base=o.base||'/vendor/';
+  const [SU,D,gl]=await Promise.all([import('three/addons/utils/SkeletonUtils.js'),import(base+'shdress.js'),loader.loadAsync(base+'Xbot.glb')]);
+  const T=o.teams||teams,hex=c=>'#'+new THREE.Color(c).getHexString();
+  const make=(col,kit,extra)=>{const clone=SU.clone(gl.scene);clone.updateMatrixWorld(true);const rig=rigFromGLTF(clone);let d=null;
+    try{d=D.dress(THREE,gl,clone,rig.root,Object.assign({shirt:hex(col),kit},extra||{}))}catch(e){console.warn('kit',e)}
+    if(d&&d.update)kitUpdates.push(d.update);rig.kitted=!!d;return rig};
+  const swap=(holder,rig)=>{scene.remove(holder.rig.root);for(let i=backs.length-1;i>=0;i--)if(backs[i].rig===holder.rig)backs.splice(i,1);holder.rig=rig;scene.add(rig.root)};
+  const nums=[45,10,33,3,23,99,12,1,8,17];
+  fielders.forEach((f,i)=>{const r=make(T.B.col,f.kind==='k'?'wk':'field');swap(f,r);addBack(r,nums[i]||i+2,'B')});
+  {const r=make(T.B.col,'bowl');swap(bowler,r);addBack(r,11,'B')}
+  for(const e of extras){if(e.ns){const r=make(T.A.col,'bat');swap(e,r);addBack(r,7,'A')}else{const r=make('#f8fafc','ump');swap(e,r)}}
+  setBatter(make(T.A.col,'bat'));
+  refreshBacks(T);return true}
 function loadGLB(buf,name){return new Promise((res,rej)=>loader.parse(buf,'',g=>{try{const r=rigFromGLTF(g.scene);setBatter(r);$('rigMsg').textContent=`Loaded ${name}: hands locked to the bat with IK.`;res(r)}catch(e){$('rigMsg').textContent=`${name}: ${e.message}. Using the classic cricketer.`;rej(e)}},e=>{$('rigMsg').textContent=`Could not read ${name}.`;rej(e)}))}
 $('glbIn').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;$('rigMsg').textContent='Loading '+f.name+'…';try{await loadGLB(await f.arrayBuffer(),f.name)}catch(err){}});
 $('charP').addEventListener('click',()=>{setBatter(procBatter());$('rigMsg').textContent='Classic cricketer selected.'});
@@ -946,9 +974,10 @@ async function loadSample(){$('rigMsg').textContent='Loading sample human…';tr
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();camShot=null}
 addEventListener('resize',resize);resize();
 setBatter(procBatter());
+setMood(new URLSearchParams(location.search).get('sky')||'auto');
 let last=performance.now();
-window.CRK={pushLive,teams,replay,audio,startReplay,score,bowler,fielders,bw,manual:false,tick,render:()=>renderer.render(scene,camera),bowl,commit,setShot:k=>{selShot=k},set auto(v){autoTiming=v},state:()=>({phase:sim.phase,bs:bs.state,key:bs.committed,score:{...score},info:ui.info.textContent,toast:ui.toast.textContent,ball:ball.p.toArray().map(n=>+n.toFixed(2)),dead:deadInfo}),ball,sim,bs,setDelivery:v=>{$('delivery').value=v},loadSample,camModeSet:m=>{camMode=m;camShot=null},setLofted:v=>{lofted=!!v},setVoice:v=>{voiceOn=!!v},applyTeams,drawBoard,batterRig:()=>batter,bat};
-function loop(now){requestAnimationFrame(loop);const dt=(now-last)/1000;last=now;if(!window.CRK.manual){tick(dt);renderer.render(scene,camera)}}
+window.CRK={pushLive,teams,replay,audio,startReplay,score,bowler,fielders,bw,manual:false,tick,render:()=>{for(const u of kitUpdates)u();renderer.render(scene,camera)},realPlayers,setMood,bowl,commit,setShot:k=>{selShot=k},set auto(v){autoTiming=v},state:()=>({phase:sim.phase,bs:bs.state,key:bs.committed,score:{...score},info:ui.info.textContent,toast:ui.toast.textContent,ball:ball.p.toArray().map(n=>+n.toFixed(2)),dead:deadInfo}),ball,sim,bs,setDelivery:v=>{$('delivery').value=v},loadSample,camModeSet:m=>{camMode=m;camShot=null},setLofted:v=>{lofted=!!v},setVoice:v=>{voiceOn=!!v},applyTeams,drawBoard,batterRig:()=>batter,bat};
+function loop(now){requestAnimationFrame(loop);const dt=(now-last)/1000;last=now;if(!window.CRK.manual){tick(dt);for(const u of kitUpdates)u();renderer.render(scene,camera)}}
 drawBoard();applyTeams();requestAnimationFrame(loop);
 {const l=$('load');l.style.opacity=0;setTimeout(()=>l.remove(),450);info('Tap <b>Bowl</b>. Pick a shot, or leave it on <b>Auto</b>.')}
 }
