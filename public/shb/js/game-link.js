@@ -14,7 +14,18 @@ const wait = () => new Promise(r => { const t = setInterval(() => { if (window.C
 
 const EMBED = q.get('mode') === 'embed';
 
+// speed gun chip (broadcast and embed modes): shows the delivery speed for a few seconds after release
+function speedGun() {
+  const el = document.createElement('div');
+  el.id = 'shbSpeed';
+  el.style.cssText = 'position:fixed;left:50%;top:4%;transform:translateX(-50%) translateY(-8px);z-index:8;padding:6px 14px;border-radius:8px;background:rgba(6,14,36,.86);border:1px solid rgba(255,255,255,.25);color:#fff;font:800 clamp(13px,2.6vw,22px)/1 "Barlow Condensed",system-ui,sans-serif;letter-spacing:1px;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none';
+  document.body.appendChild(el);
+  let t = 0;
+  window.__shbSpeed = kmh => { el.innerHTML = `<span style="color:#facc15">${kmh}</span> KM/H`; el.style.opacity = '1'; el.style.transform = 'translateX(-50%)'; clearTimeout(t); t = setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateX(-50%) translateY(-8px)'; }, 3200); };
+}
+
 wait().then(CRK => {
+  if (BC || EMBED) speedGun();
   let latest = null, lastEv = null, lastTeams = '';
   const queue = [];
   if (EMBED) return embed(CRK);
