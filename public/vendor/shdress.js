@@ -18,12 +18,13 @@ function paint(T,mesh,names,pal){const k=mesh.name+'|'+pal.key;let g=geoCache.ge
 function logoTex(T,col){const k='logo|'+col;let t=texCache.get(k);if(t)return t;const c=document.createElement('canvas');c.width=128;c.height=64;const x=c.getContext('2d');x.fillStyle=col;x.font='900 40px Arial Black,Arial,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('SH',64,24);x.font='700 11px Arial,sans-serif';x.fillText('SCORING HEROES',64,52);t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;texCache.set(k,t);return t}
 function nameTex(T,name,col){const k=name+'|'+col;let t=texCache.get(k);if(t)return t;const c=document.createElement('canvas');c.width=256;c.height=96;const x=c.getContext('2d');x.clearRect(0,0,256,96);x.fillStyle=col;x.font='900 44px Arial Black,Arial,sans-serif';x.textAlign='center';x.textBaseline='middle';let s=String(name).toUpperCase();while(x.measureText(s).width>240&&s.length>3)s=s.slice(0,-1);x.fillText(s,128,48);t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;texCache.set(k,t);return t}
 const M=(T,c,r)=>new T.MeshStandardMaterial({color:c,roughness:r==null?.6:r,metalness:.05});
-function cap(T,col){const g=new T.Group(),m=M(T,col,.7),d=new T.Mesh(new T.SphereGeometry(.125,16,10,0,Math.PI*2,0,Math.PI*.55),m);g.add(d);const pk=new T.Mesh(new T.BoxGeometry(.2,.012,.12),m);pk.position.set(0,.03,.14);pk.rotation.x=.12;g.add(pk);return g}
+function cap(T,col){const g=new T.Group(),m=M(T,col,.72),btn=M(T,new T.Color(col).multiplyScalar(.75),.75);const d=new T.Mesh(new T.SphereGeometry(.126,20,12,0,Math.PI*2,0,Math.PI*.55),m);g.add(d);const topBtn=new T.Mesh(new T.SphereGeometry(.014,10,8),btn);topBtn.position.set(0,.128,0);g.add(topBtn);const pk=new T.Mesh(new T.BoxGeometry(.205,.011,.125),m);pk.position.set(0,.028,.145);pk.rotation.x=.14;g.add(pk);return g}
 function hairShell(T,col){const g=new T.Group(),m=M(T,col,.9),A=new T.Mesh(new T.SphereGeometry(.134,20,10,0,Math.PI*2,0,Math.PI*.3),m),B=new T.Mesh(new T.SphereGeometry(.134,20,10,Math.PI/2+.95,Math.PI*2-1.9,Math.PI*.3,Math.PI*.3),m);A.scale.set(1,1,1.08);B.scale.set(1,1,1.08);g.add(A,B);return g}
-function helmet(T,col){const g=new T.Group(),m=M(T,col,.35),d=new T.Mesh(new T.SphereGeometry(.132,18,12,0,Math.PI*2,0,Math.PI*.66),m);d.scale.set(1,1,1.1);g.add(d);const mt=M(T,'#9aa3ad',.3);
- const pk=new T.Mesh(new T.BoxGeometry(.2,.012,.09),m);pk.position.set(0,.045,.15);g.add(pk);
- for(const x of[-.06,-.02,.02,.06]){const c=new T.Mesh(new T.CylinderGeometry(.004,.004,.1),mt);c.position.set(x,-.02,.155);g.add(c)}
- for(const y of[.0,-.045]){const c=new T.Mesh(new T.CylinderGeometry(.004,.004,.17),mt);c.rotation.z=Math.PI/2;c.position.set(0,y,.158);g.add(c)}
+function helmet(T,col){const g=new T.Group(),m=M(T,col,.32),d=new T.Mesh(new T.SphereGeometry(.134,24,16,0,Math.PI*2,0,Math.PI*.68),m);d.scale.set(1.02,1,1.12);g.add(d);const mt=M(T,'#cbd5e1',.22),dk=M(T,'#111827',.65);
+ const pk=new T.Mesh(new T.BoxGeometry(.205,.012,.095),m);pk.position.set(0,.046,.152);pk.rotation.x=.08;g.add(pk);
+ const rim=new T.Mesh(new T.TorusGeometry(.132,.007,8,24,Math.PI*1.3),dk);rim.rotation.x=Math.PI/2;rim.rotation.z=-Math.PI*.15;rim.position.set(0,.035,.01);g.add(rim);
+ for(const x of[-.064,-.021,.021,.064]){const c=new T.Mesh(new T.CylinderGeometry(.0038,.0038,.105,8),mt);c.position.set(x,-.022,.156);g.add(c)}
+ for(const y of[.005,-.025,-.055]){const c=new T.Mesh(new T.CylinderGeometry(.0038,.0038,.175,8),mt);c.rotation.z=Math.PI/2;c.position.set(0,y,.16);g.add(c)}
  for(const s of[-1,1]){const c=new T.Mesh(new T.BoxGeometry(.012,.075,.085),m);c.position.set(s*.125,-.03,.06);g.add(c)}
  const strap=new T.Mesh(new T.TorusGeometry(.075,.005,6,16,Math.PI),M(T,'#111827',.7));strap.rotation.x=Math.PI;strap.position.set(0,-.085,.05);g.add(strap);return g}
 function hat(T){const g=new T.Group(),m=M(T,'#2b2e33',.8);const cr=new T.Mesh(new T.CylinderGeometry(.1,.115,.1,18),m);cr.position.y=.1;g.add(cr);const br=new T.Mesh(new T.CylinderGeometry(.24,.24,.012,24),m);br.position.y=.04;g.add(br);return g}
@@ -49,7 +50,7 @@ function padMesh(T,wk){const g=new T.Group(),W=wk?'#e9e4d2':'#f7f7f4',R=wk?'#d8c
  for(let i=-3;i<=3;i++){const c=new T.Mesh(new T.CapsuleGeometry(.0115,.34,4,8),M(T,R,.7));c.position.set(i*.02,-.03,.026);g.add(c)}
  const flap=new T.Mesh(new T.BoxGeometry(.17,.07,.05),M(T,W,.65));flap.position.set(0,.215,.01);g.add(flap);
  const knee=new T.Mesh(new T.CapsuleGeometry(.03,.1,4,10),M(T,W,.6));knee.rotation.z=Math.PI/2;knee.position.set(0,.17,.04);g.add(knee);
- for(const y of[-.12,.04]){const st=new T.Mesh(new T.BoxGeometry(.175,.018,.044),M(T,S,.7));st.position.set(0,y,0);const bk=new T.Mesh(new T.BoxGeometry(.022,.022,.012),M(T,'#e2e8f0',.3));bk.position.set(.075,y,.022);g.add(st,bk)}
+ for(const y of[-.14,-.02,.10]){const st=new T.Mesh(new T.BoxGeometry(.178,.018,.044),M(T,S,.7));st.position.set(0,y,0);const bk=new T.Mesh(new T.BoxGeometry(.022,.022,.012),M(T,'#e2e8f0',.3));bk.position.set(.075,y,.022);g.add(st,bk)}
  for(const sx of[-1,1]){const wing=new T.Mesh(new T.BoxGeometry(.024,.32,.03),M(T,W,.65));wing.position.set(sx*.092,-.04,.005);wing.rotation.z=sx*-.18;g.add(wing)}return g}
 /* batting glove: wrapped fingers, thumb, padded back and a long cuff. +y runs toward the fingertips, +z is the back of the hand (flipped for the left hand by the caller) */
 function gloveMesh(T,wk,side){const g=new T.Group(),inner=new T.Group(),W=wk?'#d8c9a0':'#f4f4f1',P='#e9edf6';inner.name='glv';inner.scale.set(1.38,1.18,1.45);g.add(inner);   /* chunkier gloves like the reference */
@@ -65,31 +66,48 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
  const shirtMat=matCache.get('s')||(matCache.set('s',new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.62,metalness:.04})),matCache.get('s'));
  let names=null;root.traverse(m=>{if(m.isSkinnedMesh&&!names)names=m.skeleton.bones.map(b=>b.name)});
  const src=gl.scene;const srcMesh={};src.traverse(m=>{if(m.isSkinnedMesh)srcMesh[m.name]=m});
- root.traverse(m=>{if(m.isSkinnedMesh){m.frustumCulled=false;const s=srcMesh[m.name]||m;m.geometry=paint(T,s,m.skeleton.bones.map(b=>b.name),pal);m.material=shirtMat}});
- const B=n=>root.getObjectByName('mixamorig'+n),bn={hd:B('Head'),lk:B('LeftLeg'),rk:B('RightLeg'),la:B('LeftFoot'),ra:B('RightFoot'),lh:B('LeftHand'),rh:B('RightHand'),sp:B('Spine2'),la2:B('LeftArm'),ra2:B('RightArm'),lf:B('LeftForeArm'),rf:B('RightForeArm')};
+ let real=false;root.traverse(m=>{if(m.isMesh&&m.material&&m.material.name==='Skin')real=true});
+ if(real){   /* realistic CC0 body (Ara 3D Gen / MakeHuman): keep its skin, face, eyes and hair; colour its shirt and trousers as the team kit */
+  const sc=new T.Color(o.shirt||'#2563eb'),dark=sc.clone().multiplyScalar(.42),ump=kit==='ump',helm=kit==='bat'&&!o.nohelm;const mc=new Map();
+  const tint=(m,c)=>{const k=m.uuid+c.getHex();if(!mc.has(k)){const n=m.clone();n.map=null;n.color=c.clone();n.roughness=.7;n.metalness=0;mc.set(k,n)}return mc.get(k)};   /* plain team colour: the fabric texture is dark */
+  root.traverse(m=>{if(!m.isMesh||!m.material)return;m.frustumCulled=false;m.castShadow=true;const n=m.material.name||'';
+   if(n==='Football shirt')m.material=tint(m.material,ump?new T.Color('#f4f4f2'):sc);
+   else if(n==='Football shirt collar and cuffs')m.material=tint(m.material,ump?new T.Color('#1f2937'):dark);
+   else if(n==='Trousers')m.material=tint(m.material,ump?new T.Color('#2a2f3a'):dark);
+   else if(/^Jersey number/.test(n))m.visible=false;   /* our own name and number go on the back */
+   else if(n==='Hair'&&(helm||kit==='ump'))m.visible=false;   /* under the helmet / umpire hat */
+  })}
+ else root.traverse(m=>{if(m.isSkinnedMesh){m.frustumCulled=false;const s=srcMesh[m.name]||m;m.geometry=paint(T,s,m.skeleton.bones.map(b=>b.name),pal);m.material=shirtMat}});
+ const B=n=>root.getObjectByName('mixamorig'+n)||root.getObjectByName(n),bn={hd:B('Head'),lk:B('LeftLeg'),rk:B('RightLeg'),la:B('LeftFoot'),ra:B('RightFoot'),lh:B('LeftHand'),rh:B('RightHand'),sp:B('Spine2'),la2:B('LeftArm'),ra2:B('RightArm'),lf:B('LeftForeArm'),rf:B('RightForeArm')};
  const K=new T.Group();g.add(K);const parts={};
  const add=(k,obj)=>{K.add(obj);parts[k]=obj;return obj};
  const hcol=new T.Color(o.shirt||'#2563eb').multiplyScalar(.75);
  if(kit==='bat'){if(!o.nohelm)add('head',helmet(T,hcol))}
  else if(kit==='bowl'||kit==='field'||kit==='wk')add('head',cap(T,hcol));
  else if(kit==='ump')add('head',hat(T));
- {const sk=pal.skin.getStyle?'#'+pal.skin.getHexString():'#c68a5a';const bd=(o.name||'').length%3!==1;add('face',o.photo?photoCap(T,o.photo):faceGroup(T,sk,bd,(kit==='bat'||kit==='ump')?null:'#1a1410'))}
- if(kit==='bat'&&o.nohelm)add('head',hairShell(T,'#1d1612'));
+ if(!real){const sk=pal.skin.getStyle?'#'+pal.skin.getHexString():'#c68a5a';const bd=(o.name||'').length%3!==1;add('face',o.photo?photoCap(T,o.photo):faceGroup(T,sk,bd,(kit==='bat'||kit==='ump')?null:'#1a1410'))}
+ if(kit==='bat'&&o.nohelm&&!real)add('head',hairShell(T,'#1d1612'));
  if(kit==='bat'||kit==='wk'){for(const s of['l','r'])add('pad'+s,padMesh(T,kit==='wk'))}
  if(kit==='bat'||kit==='wk')for(const s of['l','r'])add('gl'+s,gloveMesh(T,kit==='wk',s))
  if(kit==='bat'||kit==='wk')for(const hb of[bn.lh,bn.rh])if(hb)for(const c of hb.children)if(c.isBone)c.scale.setScalar(.22);   /* bare fingers tucked inside the batting gloves */
  const GOLD=M(T,'#d4af37',.35),showKit=kit==='bat'||kit==='bowl'||kit==='field'||kit==='wk'||kit==='soccer';
- if(showKit){const col=new T.Mesh(new T.TorusGeometry(.082,.012,8,24),GOLD);col.rotation.x=Math.PI/2;col.scale.z=.35;add('collar',col);for(const s of['l','r']){const b=new T.Mesh(new T.TorusGeometry(.046,.007,6,16),GOLD);add('band'+s,b)}if(kit==='bat'||kit==='wk')for(const s of['l','r']){const w=new T.Mesh(new T.CylinderGeometry(.036,.034,.05,14,1,true),new T.MeshStandardMaterial({color:o.accent||'#d7263d',roughness:.9,side:T.DoubleSide}));w.rotation.x=Math.PI/2;const wg=new T.Group();wg.add(w);add('wr'+s,wg)}   /* red wristbands like the reference */
+ if(showKit&&!real){const col=new T.Mesh(new T.TorusGeometry(.082,.012,8,24),GOLD);col.rotation.x=Math.PI/2;col.scale.z=.35;add('collar',col);for(const s of['l','r']){const b=new T.Mesh(new T.TorusGeometry(.046,.007,6,16),GOLD);add('band'+s,b)}if(kit==='bat'||kit==='wk')for(const s of['l','r']){const w=new T.Mesh(new T.CylinderGeometry(.036,.034,.05,14,1,true),new T.MeshStandardMaterial({color:o.accent||'#d7263d',roughness:.9,side:T.DoubleSide}));w.rotation.x=Math.PI/2;const wg=new T.Group();wg.add(w);add('wr'+s,wg)}   /* red wristbands like the reference */
   const lg=new T.Mesh(new T.PlaneGeometry(.1,.05),new T.MeshBasicMaterial({map:logoTex(T,'#e8cf7a'),transparent:true,depthWrite:false}));add('logo',lg)}
  let plane=null;if(o.name&&kit!=='ump'){const t=nameTex(T,o.name,'#ffffff');plane=new T.Mesh(new T.PlaneGeometry(.4,.15),new T.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}));plane.rotation.y=Math.PI;K.add(plane)}
  const v=new T.Vector3(),w=new T.Vector3(),q=new T.Quaternion(),gq=new T.Quaternion(),up=new T.Vector3(0,1,0),fw=new T.Vector3(0,0,1);
  const loc=(b,out)=>{b.getWorldPosition(out);return g.worldToLocal(out)};
- return{update(st={}){g.updateMatrixWorld(true);g.getWorldQuaternion(gq);gq.invert();
+ const HO=real?new T.Vector3(0,.075,.005):new T.Vector3(0,.115,.015);   /* helmet/cap seat on the head bone */
+ if(real&&parts.head){parts.head.scale.setScalar(kit==='bat'?.92:.86);root.traverse(m=>{if(m.isMesh&&m.material&&m.material.name==='Hair')m.visible=false})}   /* the real head is smaller than the Xbot head; hair sits under the helmet, cap or hat */
+ const morphs=[];if(real)root.traverse(m=>{if(m.isMesh&&m.morphTargetDictionary&&m.material&&/^(Skin|Eyebrows|Eyelashes|Skin details)$/.test(m.material.name))morphs.push(m)});
+ const EX={focus:{browDownLeft:.35,browDownRight:.35,eyeSquintLeft:.25,eyeSquintRight:.25,mouthPress:.4},smile:{mouthSmile:.85,eyeSquintLeft:.3,eyeSquintRight:.3,browInnerUp:.2},agg:{browDownLeft:.9,browDownRight:.9,jawOpen:.12,mouthStretch:.6,noseSneerLeft:.5,noseSneerRight:.5},shock:{eyeWideLeft:.9,eyeWideRight:.9,browInnerUp:.9,browOuterUpLeft:.7,browOuterUpRight:.7,jawOpen:.18,mouthFrown:.6}};
+ const face=(st)=>{if(!morphs.length)return;const ex=EX[st.expr||'focus']||EX.focus,t=st.t||0,bl=(Math.sin(t*1.7)>0.985)?1:0;   /* real face: expression blend shapes plus a blink */
+  for(const m of morphs){const d=m.morphTargetDictionary,w=m.morphTargetInfluences;for(const k in d){let v=ex[k]||0;if(k==='eyeBlinkLeft'||k==='eyeBlinkRight')v=Math.max(v,bl);w[d[k]]+=(v-w[d[k]])*.25}}};
+ return{update(st={}){g.updateMatrixWorld(true);g.getWorldQuaternion(gq);gq.invert();face(st);
   if(parts.face&&parts.face.userData.mo){const{brows,irises,mo}=parts.face.userData,ex=st.expr||'focus',t=st.t||0;   /* face reacts to the ball: focus, smile (four), aggressive (six), shock (out) */
    if(brows[0]&&brows[1]){const tilt=ex==='agg'?.26:ex==='shock'?.16:.07;brows[0].rotation.z=tilt;brows[1].rotation.z=-tilt;const by=ex==='shock'?.039:ex==='agg'?.029:.033;brows[0].position.y=brows[1].position.y=by}
    mo.scale.set(ex==='smile'?1.35:ex==='shock'?.75:1,ex==='shock'?2.2:ex==='agg'?1.4:1,1);
    const gx=T.MathUtils.clamp((st.lookX||0)*.005,-.004,.004)+Math.sin(t*2.1)*.0008;irises.forEach(ir=>{ir.position.x=gx})}
-  if(parts.head&&bn.hd){loc(bn.hd,v);bn.hd.getWorldQuaternion(q);q.premultiply(gq);parts.head.position.copy(v).add(new T.Vector3(0,.115,.015).applyQuaternion(q));parts.head.quaternion.copy(q)}
+  if(parts.head&&bn.hd){loc(bn.hd,v);bn.hd.getWorldQuaternion(q);q.premultiply(gq);parts.head.position.copy(v).add(HO.clone().applyQuaternion(q));parts.head.quaternion.copy(q)}
   if(parts.face&&bn.hd){loc(bn.hd,v);bn.hd.getWorldQuaternion(q);q.premultiply(gq);parts.face.position.copy(v).add(new T.Vector3(0,.115,.015).applyQuaternion(q));parts.face.quaternion.copy(q)}
   for(const s of['l','r']){const p=parts['pad'+s];if(p){const a=loc(s==='l'?bn.lk:bn.rk,v).clone(),b=loc(s==='l'?bn.la:bn.ra,w).clone(),d=b.clone().sub(a),len=d.length();p.scale.set(1,len*1.02/.5,1);p.position.copy(a).add(b).multiplyScalar(.5);const kb=s==='l'?bn.lk:bn.rk;kb.getWorldQuaternion(q);q.premultiply(gq);p.position.add(new T.Vector3(0,0,.07).applyQuaternion(q));q.setFromUnitVectors(up,d.normalize().negate());p.quaternion.copy(q)}
    const gv=parts['gl'+s];if(gv){const hb=s==='l'?bn.lh:bn.rh;loc(hb,v);gv.position.copy(v);hb.getWorldQuaternion(q);q.premultiply(gq);gv.quaternion.copy(q).multiply(gv.userData.al||(gv.userData.al=gAlign(T,hb)))}}

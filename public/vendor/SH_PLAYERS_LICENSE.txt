@@ -1,0 +1,4 @@
+sh_p1.glb, sh_p2.glb, sh_p3.glb — realistic athlete bodies for the Scoring Heroes 3D broadcast.
+Generated with Ara 3D Gen (https://github.com/olatunde85/3d-gen, MIT licence) from MakeHuman character data (CC0 1.0, public domain).
+Settings: male, 26 years, athletic build, collared sports shirt, trousers, sneakers, Mixamo-named game rig, T-pose, facial blend shapes, no animations.
+Textures resized to 512 px and normal maps removed for phone loading. No real person's likeness is used.
