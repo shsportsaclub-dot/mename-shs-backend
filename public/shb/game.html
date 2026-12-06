@@ -617,7 +617,7 @@ const DELIV={
 function bowl(){
   if(sim.phase!=='idle')return;
   let type=$('delivery').value;if(type==='random'){const ks=Object.keys(DELIV);type=ks[Math.floor(Math.random()*ks.length)]}
-  bw.del={...DELIV[type](),type,sw:rand(-0.7,0.7),seam:rand(-0.3,0.3)};bw.t=0;bw.rel=false;sim.phase='runup';replay.pending=null;recStart();$('comm').textContent='';nextLang();
+  bw.del={...DELIV[type](),type,sw:rand(-0.7,0.7),seam:rand(-0.3,0.3)};bw.t=0;bw.rel=false;sim.phase='runup';if(batter)batter.face=null;replay.pending=null;recStart();$('comm').textContent='';nextLang();
   info('');$('bowl').disabled=true;
 }
 function resetBall(){
@@ -806,7 +806,7 @@ function throwBall(){
 
 // ---- outcome & scoring ----
 function end(r,delay=0.9){
-  if(sim.phase==='dead')return;if(want!=null&&/^[0-46]$/.test(want)&&!r.w&&r.r!==+want){const n=+want;r={...r,r:n,how:n===6?'six':n===4?'four':n?'':'dot'}}want=null;sim.phase='dead';deadInfo=r;resultT=sim.t+delay;
+  if(sim.phase==='dead')return;if(want!=null&&/^[0-46]$/.test(want)&&!r.w&&r.r!==+want){const n=+want;r={...r,r:n,how:n===6?'six':n===4?'four':n?'':'dot'}}want=null;if(batter)batter.face={expr:r.w?'shock':r.r===6?'agg':r.r===4?'smile':'focus',t:sim.t};sim.phase='dead';deadInfo=r;resultT=sim.t+delay;
   const legal=true;if(legal)score.balls++;score.runs+=r.r||0;if(r.w)score.wk++;if(r.r===4)score.fours++;if(r.r===6)score.sixes++;if(!r.r)score.dots++;
   {const bowled=r.w&&/Bowled|Played on/.test(r.how);if(r.w){say(bowled?'wicket':'out');if(/Caught/.test(r.how))audio.catchIt();else if(!bowled)audio.wicket()}else if(r.r===6){say('six');audio.six()}else if(r.r===4){say('four');audio.four()}else if(r.r>0){say('runs',r.r);audio.runs()}else say('dot');
    if(replay.auto&&(r.w||r.r>=4))replay.pending=sim.t+(r.r>=4?1.3:1.0)}
@@ -1008,7 +1008,7 @@ async function realPlayers(o={}){
   const T=o.teams||teams,hex=c=>'#'+new THREE.Color(c).getHexString();
   const make=(col,kit,extra)=>{const clone=SU.clone(gl.scene);clone.updateMatrixWorld(true);const rig=rigFromGLTF(clone);let d=null;
     try{d=D.dress(THREE,gl,clone,rig.root,Object.assign({shirt:hex(col),kit},extra||{}))}catch(e){console.warn('kit',e)}
-    if(d&&d.update)kitUpdates.push(d.update);rig.kitted=!!d;return rig};
+    if(d&&d.update)kitUpdates.push(()=>d.update(rig.face||{t:sim.t}));rig.kitted=!!d;return rig};
   const swap=(holder,rig)=>{scene.remove(holder.rig.root);for(let i=backs.length-1;i>=0;i--)if(backs[i].rig===holder.rig)backs.splice(i,1);holder.rig=rig;scene.add(rig.root)};
   const nums=[45,10,33,3,23,99,12,1,8,17];
   fielders.forEach((f,i)=>{const r=make(T.B.col,f.kind==='k'?'wk':'field');swap(f,r);addBack(r,nums[i]||i+2,'B')});

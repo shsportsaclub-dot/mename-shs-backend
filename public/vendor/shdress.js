@@ -24,16 +24,17 @@ function helmet(T,col){const g=new T.Group(),m=M(T,col,.35),d=new T.Mesh(new T.S
  const pk=new T.Mesh(new T.BoxGeometry(.2,.012,.09),m);pk.position.set(0,.045,.15);g.add(pk);
  for(const x of[-.06,-.02,.02,.06]){const c=new T.Mesh(new T.CylinderGeometry(.004,.004,.1),mt);c.position.set(x,-.02,.155);g.add(c)}
  for(const y of[.0,-.045]){const c=new T.Mesh(new T.CylinderGeometry(.004,.004,.17),mt);c.rotation.z=Math.PI/2;c.position.set(0,y,.158);g.add(c)}
- for(const s of[-1,1]){const c=new T.Mesh(new T.BoxGeometry(.012,.07,.08),m);c.position.set(s*.125,-.03,.06);g.add(c)}return g}
+ for(const s of[-1,1]){const c=new T.Mesh(new T.BoxGeometry(.012,.075,.085),m);c.position.set(s*.125,-.03,.06);g.add(c)}
+ const strap=new T.Mesh(new T.TorusGeometry(.075,.005,6,16,Math.PI),M(T,'#111827',.7));strap.rotation.x=Math.PI;strap.position.set(0,-.085,.05);g.add(strap);return g}
 function hat(T){const g=new T.Group(),m=M(T,'#2b2e33',.8);const cr=new T.Mesh(new T.CylinderGeometry(.1,.115,.1,18),m);cr.position.y=.1;g.add(cr);const br=new T.Mesh(new T.CylinderGeometry(.24,.24,.012,24),m);br.position.y=.04;g.add(br);return g}
 /* root: cloned skinned model, g: the person group. returns {update(o)} */
 /* stylised face built from primitives: brows, eyes, nose, beard, hair; front is +z of the head bone */
-function faceGroup(T,skin,beard,hair){const g=new T.Group(),mat=(c,r)=>new T.MeshStandardMaterial({color:c,roughness:r||.8});
- const eye=(sx)=>{const e=new T.Group(),w=new T.Mesh(new T.SphereGeometry(.0115,12,8),mat('#efe9dc',.4));w.scale.set(1.45,.6,.5);const i=new T.Mesh(new T.SphereGeometry(.0068,10,8),mat('#1d120b',.25));i.scale.set(1,.9,.8);i.position.z=.0035;e.add(w,i);e.position.set(sx*.036,.012,.092);return e};
+function faceGroup(T,skin,beard,hair){const g=new T.Group(),mat=(c,r)=>new T.MeshStandardMaterial({color:c,roughness:r||.8}),brows=[],irises=[];
+ const eye=(sx)=>{const e=new T.Group(),w=new T.Mesh(new T.SphereGeometry(.0115,12,8),mat('#efe9dc',.4));w.scale.set(1.45,.6,.5);const i=new T.Mesh(new T.SphereGeometry(.0068,10,8),mat('#1d120b',.25));i.scale.set(1,.9,.8);i.position.z=.0035;irises.push(i);e.add(w,i);e.position.set(sx*.036,.012,.092);return e};
  g.add(eye(-1),eye(1));
- for(const sx of[-1,1]){const b=new T.Mesh(new T.BoxGeometry(.042,.0095,.01),mat('#1b1410'));b.position.set(sx*.037,.033,.097);b.rotation.z=sx*-.07;g.add(b)}
+ for(const sx of[-1,1]){const b=new T.Mesh(new T.BoxGeometry(.042,.0095,.01),mat('#1b1410'));b.position.set(sx*.037,.033,.097);b.rotation.z=sx*-.07;brows.push(b);g.add(b)}
  const nose=new T.Mesh(new T.SphereGeometry(.012,10,8),mat(skin,.7));nose.scale.set(.85,1.25,1.1);nose.position.set(0,-.012,.106);g.add(nose);
- const mo=new T.Mesh(new T.BoxGeometry(.03,.0045,.006),mat('#6b2f2a',.7));mo.position.set(0,-.052,.098);g.add(mo);
+ const mo=new T.Mesh(new T.BoxGeometry(.032,.0055,.007),mat('#6b2f2a',.7));mo.position.set(0,-.052,.098);g.add(mo);g.userData={brows,irises,mo};
  if(beard){const bd=new T.Mesh(new T.SphereGeometry(.045,14,10),new T.MeshStandardMaterial({color:'#2a1c14',roughness:1,transparent:true,opacity:.55}));bd.scale.set(1.25,.85,.85);bd.position.set(0,-.07,.062);g.add(bd)}
  if(hair){const h=new T.Mesh(new T.SphereGeometry(.102,18,10,Math.PI*.5,Math.PI,0,Math.PI*.5),mat(hair,.9));h.position.set(0,.002,-.006);g.add(h)}
  g.scale.setScalar(1.22);return g}
@@ -48,8 +49,8 @@ function padMesh(T,wk){const g=new T.Group(),W=wk?'#e9e4d2':'#f7f7f4',R=wk?'#d8c
  for(let i=-3;i<=3;i++){const c=new T.Mesh(new T.CapsuleGeometry(.0115,.34,4,8),M(T,R,.7));c.position.set(i*.02,-.03,.026);g.add(c)}
  const flap=new T.Mesh(new T.BoxGeometry(.17,.07,.05),M(T,W,.65));flap.position.set(0,.215,.01);g.add(flap);
  const knee=new T.Mesh(new T.CapsuleGeometry(.03,.1,4,10),M(T,W,.6));knee.rotation.z=Math.PI/2;knee.position.set(0,.17,.04);g.add(knee);
- for(const y of[-.12,.04]){const st=new T.Mesh(new T.BoxGeometry(.17,.018,.04),M(T,S,.7));st.position.set(0,y,0);g.add(st)}
- return g}
+ for(const y of[-.12,.04]){const st=new T.Mesh(new T.BoxGeometry(.175,.018,.044),M(T,S,.7));st.position.set(0,y,0);const bk=new T.Mesh(new T.BoxGeometry(.022,.022,.012),M(T,'#e2e8f0',.3));bk.position.set(.075,y,.022);g.add(st,bk)}
+ for(const sx of[-1,1]){const wing=new T.Mesh(new T.BoxGeometry(.024,.32,.03),M(T,W,.65));wing.position.set(sx*.092,-.04,.005);wing.rotation.z=sx*-.18;g.add(wing)}return g}
 /* batting glove: wrapped fingers, thumb, padded back and a long cuff. +y runs toward the fingertips, +z is the back of the hand (flipped for the left hand by the caller) */
 function gloveMesh(T,wk,side){const g=new T.Group(),inner=new T.Group(),W=wk?'#d8c9a0':'#f4f4f1',P='#e9edf6';inner.name='glv';inner.scale.set(1.38,1.18,1.45);g.add(inner);   /* chunkier gloves like the reference */
  const palm=new T.Mesh(new T.BoxGeometry(.088,.085,.036),M(T,W,.8));palm.position.set(0,.045,0);inner.add(palm);
@@ -58,7 +59,7 @@ function gloveMesh(T,wk,side){const g=new T.Group(),inner=new T.Group(),W=wk?'#d
  for(let i=0;i<4;i++){const x=-.033+i*.022,f=new T.Mesh(new T.CapsuleGeometry(.0115,.04,4,8),M(T,W,.8));f.rotation.x=Math.PI/2;f.position.set(x,.088,-.02);inner.add(f);
   const pd=new T.Mesh(new T.BoxGeometry(.02,.024,.012),M(T,P,.7));pd.position.set(x,.073,.026);inner.add(pd)}
  const th=new T.Mesh(new T.CapsuleGeometry(.0125,.04,4,8),M(T,W,.8));th.position.set(side==='l'?.05:-.05,.05,-.015);th.rotation.z=side==='l'?-.7:.7;inner.add(th);
- const bk=new T.Mesh(new T.BoxGeometry(.07,.05,.014),M(T,P,.7));bk.position.set(0,.04,.03);inner.add(bk);
+ const bk=new T.Mesh(new T.BoxGeometry(.076,.054,.016),M(T,P,.7));bk.position.set(0,.04,.03);const kn=new T.Mesh(new T.BoxGeometry(.082,.014,.02),M(T,'#27386b',.6));kn.position.set(0,.065,.032);inner.add(bk,kn);
  g.userData.fl=1;return g}
 export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
  const shirtMat=matCache.get('s')||(matCache.set('s',new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.62,metalness:.04})),matCache.get('s'));
@@ -83,7 +84,11 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
  let plane=null;if(o.name&&kit!=='ump'){const t=nameTex(T,o.name,'#ffffff');plane=new T.Mesh(new T.PlaneGeometry(.4,.15),new T.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}));plane.rotation.y=Math.PI;K.add(plane)}
  const v=new T.Vector3(),w=new T.Vector3(),q=new T.Quaternion(),gq=new T.Quaternion(),up=new T.Vector3(0,1,0),fw=new T.Vector3(0,0,1);
  const loc=(b,out)=>{b.getWorldPosition(out);return g.worldToLocal(out)};
- return{update(){g.updateMatrixWorld(true);g.getWorldQuaternion(gq);gq.invert();
+ return{update(st={}){g.updateMatrixWorld(true);g.getWorldQuaternion(gq);gq.invert();
+  if(parts.face&&parts.face.userData.mo){const{brows,irises,mo}=parts.face.userData,ex=st.expr||'focus',t=st.t||0;   /* face reacts to the ball: focus, smile (four), aggressive (six), shock (out) */
+   if(brows[0]&&brows[1]){const tilt=ex==='agg'?.26:ex==='shock'?.16:.07;brows[0].rotation.z=tilt;brows[1].rotation.z=-tilt;const by=ex==='shock'?.039:ex==='agg'?.029:.033;brows[0].position.y=brows[1].position.y=by}
+   mo.scale.set(ex==='smile'?1.35:ex==='shock'?.75:1,ex==='shock'?2.2:ex==='agg'?1.4:1,1);
+   const gx=T.MathUtils.clamp((st.lookX||0)*.005,-.004,.004)+Math.sin(t*2.1)*.0008;irises.forEach(ir=>{ir.position.x=gx})}
   if(parts.head&&bn.hd){loc(bn.hd,v);bn.hd.getWorldQuaternion(q);q.premultiply(gq);parts.head.position.copy(v).add(new T.Vector3(0,.115,.015).applyQuaternion(q));parts.head.quaternion.copy(q)}
   if(parts.face&&bn.hd){loc(bn.hd,v);bn.hd.getWorldQuaternion(q);q.premultiply(gq);parts.face.position.copy(v).add(new T.Vector3(0,.115,.015).applyQuaternion(q));parts.face.quaternion.copy(q)}
   for(const s of['l','r']){const p=parts['pad'+s];if(p){const a=loc(s==='l'?bn.lk:bn.rk,v).clone(),b=loc(s==='l'?bn.la:bn.ra,w).clone(),d=b.clone().sub(a),len=d.length();p.scale.set(1,len*1.02/.5,1);p.position.copy(a).add(b).multiplyScalar(.5);const kb=s==='l'?bn.lk:bn.rk;kb.getWorldQuaternion(q);q.premultiply(gq);p.position.add(new T.Vector3(0,0,.07).applyQuaternion(q));q.setFromUnitVectors(up,d.normalize().negate());p.quaternion.copy(q)}
