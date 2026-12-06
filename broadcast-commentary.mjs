@@ -29,6 +29,7 @@ const STYLE = {
   hi: 'Sound like a popular Hindi TV cricket commentator: natural spoken Hindi, energetic, with common cricket words as Hindi viewers say them (चौका, छक्का, विकेट, रन रेट, साझेदारी). Add flair: a witty desi one-liner or a rhyming flourish now and then, plus sharp analysis. Numbers in digits. Never a word-for-word translation of English.'
 };
 // how scores and stats words must sound in each language (a viewer hears "134 for 4", never "134 slash 4"; strike rate, average and economy in the words TV commentators use)
+const NUM = 'Spoken numbers: never use a slash or a decimal point. Say rates rounded, like "about 8 an over" or "a strike rate of about 140"; say overs as overs and balls, like "16 overs and 2 balls". Talk like a live voice reacting to the moment, not like someone reading a card.';
 const SAY = {
   en: 'Say a team score the way commentators do: "134 for 4" (never 134/4); with no wicket down say "134 without loss". Bowling figures like "2 for 31".',
   te: 'Say a team score as Telugu commentators do: "134 పరుగులకు 4 వికెట్లు" (never 134/4); no wicket down: "వికెట్ నష్టపోకుండా 134 పరుగులు". Use the English cricket words in Telugu script: స్ట్రైక్ రేట్, యావరేజ్, ఎకానమీ, రన్ రేట్, పార్ట్‌నర్‌షిప్ (never సగటు).',
@@ -39,6 +40,7 @@ export function prompt(lang, facts, role) {
     `You are the expert co-commentator (a former international cricketer) on a live TV broadcast. Speak in ${LANG[lang] || 'English'}.`,
     STYLE[lang] || STYLE.en,
     SAY[lang] || SAY.en,
+    NUM,
     'Between deliveries, give ONE sharp insight about the match situation: 1 or 2 sentences, at most 32 words.',
     'Pick the most interesting angle from the facts: the chase equation, the run rate, the partnership, a batter close to a milestone, the bowler\'s spell, the phase of the innings, or a career record. Do not just read the score out.',
     'Use ONLY the facts given. Never invent shots, injuries, weather, history or numbers that are not in the facts. Do not describe a ball.',
@@ -49,6 +51,7 @@ export function prompt(lang, facts, role) {
     `You are the lead TV cricket commentator on a live broadcast. Commentate in ${LANG[lang] || 'English'}.`,
     STYLE[lang] || STYLE.en,
     SAY[lang] || SAY.en,
+    NUM,
     'Write ONE short commentary call for the ball below: 1 or 2 sentences, at most 28 words, the way a top TV commentator speaks live.',
     'Use ONLY the facts given. Never invent shots, field positions, speeds, distances, history or numbers that are not in the facts.',
     'When a career record is given and fits the moment, you may weave one figure in naturally; do not list several numbers.',
