@@ -1852,6 +1852,161 @@
       "names": [
         "Team Paktia Alternate"
       ]
+    },
+    {
+      "file": "255_county_middlesex.webp",
+      "category": "county",
+      "names": [
+        "Middlesex",
+        "Middlesex Cricket"
+      ]
+    },
+    {
+      "file": "256_county_northamptonshire-steelbacks.webp",
+      "category": "county",
+      "names": [
+        "Northamptonshire Steelbacks",
+        "Northamptonshire",
+        "Northants"
+      ]
+    },
+    {
+      "file": "257_county_notts-outlaws.webp",
+      "category": "county",
+      "names": [
+        "Notts Outlaws",
+        "Nottinghamshire",
+        "Notts"
+      ]
+    },
+    {
+      "file": "258_county_somerset.webp",
+      "category": "county",
+      "names": [
+        "Somerset"
+      ]
+    },
+    {
+      "file": "259_county_surrey.webp",
+      "category": "county",
+      "names": [
+        "Surrey"
+      ]
+    },
+    {
+      "file": "260_county_sussex-sharks.webp",
+      "category": "county",
+      "names": [
+        "Sussex Sharks",
+        "Sussex"
+      ]
+    },
+    {
+      "file": "261_county_warwickshire-bears.webp",
+      "category": "county",
+      "names": [
+        "Warwickshire Bears",
+        "Birmingham Bears",
+        "Warwickshire"
+      ]
+    },
+    {
+      "file": "262_county_worcestershire-rapids.webp",
+      "category": "county",
+      "names": [
+        "Worcestershire Rapids",
+        "Worcestershire"
+      ]
+    },
+    {
+      "file": "263_county_yorkshire.webp",
+      "category": "county",
+      "names": [
+        "Yorkshire",
+        "Yorkshire Vikings"
+      ]
+    },
+    {
+      "file": "264_irl_leinster-lightning.webp",
+      "category": "irl",
+      "names": [
+        "Leinster Lightning",
+        "Leinster"
+      ]
+    },
+    {
+      "file": "265_irl_munster-reds.webp",
+      "category": "irl",
+      "names": [
+        "Munster Reds",
+        "Munster"
+      ]
+    },
+    {
+      "file": "266_irl_northern-knights.webp",
+      "category": "irl",
+      "names": [
+        "Northern Knights"
+      ]
+    },
+    {
+      "file": "267_irl_north-west-warriors.webp",
+      "category": "irl",
+      "names": [
+        "North West Warriors",
+        "North-West Warriors"
+      ]
+    },
+    {
+      "file": "268_wi_barbados-pride.webp",
+      "category": "wi",
+      "names": [
+        "Barbados Pride",
+        "Barbados"
+      ]
+    },
+    {
+      "file": "269_wi_guyana-harpy-eagles.webp",
+      "category": "wi",
+      "names": [
+        "Guyana Harpy Eagles",
+        "Guyana"
+      ]
+    },
+    {
+      "file": "270_wi_jamaica-scorpions.webp",
+      "category": "wi",
+      "names": [
+        "Jamaica Scorpions",
+        "Jamaica"
+      ]
+    },
+    {
+      "file": "271_wi_trinidad-and-tobago-red-force.webp",
+      "category": "wi",
+      "names": [
+        "Trinidad and Tobago Red Force",
+        "Trinidad & Tobago Red Force",
+        "Red Force",
+        "Trinidad and Tobago"
+      ]
+    },
+    {
+      "file": "272_wi_windward-islands-volcanoes.webp",
+      "category": "wi",
+      "names": [
+        "Windward Islands Volcanoes",
+        "Windwards Volcanoes",
+        "Windward Islands"
+      ]
+    },
+    {
+      "file": "273_csa_boland.webp",
+      "category": "csa",
+      "names": [
+        "Boland",
+        "Cricket Boland"
+      ]
     }
   ]
 }
