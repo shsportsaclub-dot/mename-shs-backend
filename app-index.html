@@ -17058,7 +17058,8 @@ if(window.shTk){
   if(!slot||!id){if(host){host.remove();host=null;hostSrc=''}return}
   if(!host){host=document.createElement('div');host.id='dlhost';host.innerHTML='<iframe allow="autoplay; fullscreen" allowfullscreen title="Scoring Heroes live" style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe><div class="dlb"><button type="button" data-a="dlClose" aria-label="Close live player">✕</button></div>';document.body.appendChild(host)}
   const src=dlSrc(id);if(src!==hostSrc){hostSrc=src;host.firstChild.src=src}
-  if(host.classList.contains('dlmax')){host.style.cssText='position:fixed;left:0;top:0;width:100vw;height:100vh;height:100dvh;z-index:9999;background:#000';return}
+  if(host.classList.contains('dlmax')){const W=innerWidth,H=innerHeight;   // phone held upright: turn the picture sideways so it fills the screen like a TV
+    host.style.cssText=H>W?`position:fixed;left:0;top:0;width:${H}px;height:${W}px;transform-origin:0 0;transform:translateX(${W}px) rotate(90deg);z-index:9999;background:#000`:'position:fixed;left:0;top:0;width:100vw;height:100vh;height:100dvh;z-index:9999;background:#000';return}
   const r=slot.getBoundingClientRect(),top=Math.max(0,r.top);if((document.fullscreenElement||document.webkitFullscreenElement)===host)return;host.style.cssText=`position:fixed;z-index:45;left:${r.left}px;top:${top}px;width:${r.width}px;height:${r.height}px;background:#000;border-radius:0 0 10px 10px;overflow:hidden;box-shadow:0 6px 18px #0008`;
   host.style.display=document.fullscreenElement&&document.fullscreenElement!==host?'none':''};
  const loop=()=>{try{follow()}catch(e){}requestAnimationFrame(loop)};requestAnimationFrame(loop);
