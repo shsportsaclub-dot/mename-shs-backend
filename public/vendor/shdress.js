@@ -113,11 +113,15 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
  const loc=(b,out)=>{b.getWorldPosition(out);return g.worldToLocal(out)};
  const HO=real?new T.Vector3(0,.075,.005):new T.Vector3(0,.115,.015);   /* helmet/cap seat on the head bone */
  const hairM=[];root.traverse(m=>{if(m.isMesh&&m.material&&m.material.name==='Hair')hairM.push(m)});
- if(real&&parts.head){parts.head.scale.setScalar(kit==='bat'?.92:.86);hairM.forEach(m=>m.visible=false)}   /* the real head is smaller than the Xbot head; hair sits under the helmet, cap or hat */
+ /* each player gets his own face: head proportions and resting face shapes from a per-player seed (same player, same face every time) */
+ let sd=0;for(const c of String(o.seed||o.name||Math.random()))sd=(sd*31+c.charCodeAt(0))>>>0;const rr=i=>((Math.sin(sd*0.0001+i*12.9898)*43758.5453)%1+1)%1;
+ const HS=real?[1+(rr(1)-.5)*.1,1+(rr(2)-.5)*.08,1+(rr(3)-.5)*.08]:[1,1,1];if(real&&bn.hd)bn.hd.scale.set(HS[0],HS[1],HS[2]);
+ const BASE=real?{jawForward:rr(4)*.35,cheekPuff:rr(5)*.25,mouthDimpleLeft:rr(6)*.4,mouthDimpleRight:rr(6)*.4,noseSneerLeft:rr(7)*.2,noseSneerRight:rr(7)*.2,eyeSquintLeft:rr(8)*.25,eyeSquintRight:rr(8)*.25,browInnerUp:rr(9)*.2,mouthRollLower:rr(10)*.25,jawLeft:(rr(11)-.5)*.1}:{};
+ if(real&&parts.head){parts.head.scale.setScalar((kit==='bat'?.92:.86)*Math.max(HS[0],HS[2]));hairM.forEach(m=>m.visible=false)}   /* the real head is smaller than the Xbot head; hair sits under the helmet, cap or hat */
  const morphs=[];if(real)root.traverse(m=>{if(m.isMesh&&m.morphTargetDictionary&&m.material&&/^(Skin|Eyebrows|Eyelashes|Skin details)$/.test(m.material.name))morphs.push(m)});
  const EX={focus:{browDownLeft:.35,browDownRight:.35,eyeSquintLeft:.25,eyeSquintRight:.25,mouthPress:.4},smile:{mouthSmile:.85,eyeSquintLeft:.3,eyeSquintRight:.3,browInnerUp:.2},agg:{browDownLeft:.9,browDownRight:.9,jawOpen:.12,mouthStretch:.6,noseSneerLeft:.5,noseSneerRight:.5},shock:{eyeWideLeft:.9,eyeWideRight:.9,browInnerUp:.9,browOuterUpLeft:.7,browOuterUpRight:.7,jawOpen:.18,mouthFrown:.6}};
  const face=(st)=>{if(!morphs.length)return;const ex=EX[st.expr||'focus']||EX.focus,t=st.t||0,bl=(Math.sin(t*1.7)>0.985)?1:0;   /* real face: expression blend shapes plus a blink */
-  for(const m of morphs){const d=m.morphTargetDictionary,w=m.morphTargetInfluences;for(const k in d){let v=ex[k]||0;if(k==='eyeBlinkLeft'||k==='eyeBlinkRight')v=Math.max(v,bl);w[d[k]]+=(v-w[d[k]])*.25}}};
+  for(const m of morphs){const d=m.morphTargetDictionary,w=m.morphTargetInfluences;for(const k in d){let v=ex[k]||BASE[k]||0;if(k==='eyeBlinkLeft'||k==='eyeBlinkRight')v=Math.max(v,bl);w[d[k]]+=(v-w[d[k]])*.25}}};
  const toneTo=(names,hex,ref)=>{if(!hex)return;const want=new T.Color(hex),base=new T.Color(ref),cl=v=>Math.min(1.8,Math.max(.2,v));   /* tint skin/hair toward the colour read from the player's photo; ref = how the stock texture reads in a photo */
   root.traverse(m=>{if(!m.isMesh||!m.material||!names.includes(m.material.name))return;if(!m.userData.ownMat){m.material=m.material.clone();m.userData.ownMat=1}
    m.material.color.setRGB(cl(want.r/base.r),cl(want.g/base.g),cl(want.b/base.b))})};

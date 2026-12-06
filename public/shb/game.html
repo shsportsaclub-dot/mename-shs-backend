@@ -994,6 +994,8 @@ function wkcStart(r){const how=r.how||'';const bowled=/Bowled|Played on/.test(ho
   let i=0;for(const f of fielders){if(f.pos.distanceTo(H)>48)continue;const a=0.4+i*0.75,rad=1.5+(i%3)*0.45;f.state='run';f.target=H.clone().add(V(Math.sin(a)*rad,0,Math.cos(a)*rad));i++}
   replay.pending=null;chase=null;hold=null;ball.v.set(0,0,0);ballMesh.visible=false;resultT=sim.t+99}
 function wkcT(){return sim.t-wkc.t0}
+// huddle gesture: right glove raised into the middle of the group (players touch gloves), left arm round the next player's back
+function highFive(R,P,ph=0){const [sL,sR]=R.shoulders(),u=0.06*Math.sin(sim.t*3+ph);R.arms(sL.clone().addScaledVector(P.Lf,0.35).addScaledVector(P.F,-0.05).add(V(0,-0.12,0)),sR.clone().addScaledVector(P.F,0.5).add(V(0,0.42+u,0)),P.F.clone().negate(),P.F.clone().negate())}
 // ---- innings start (Law-of-the-game order seen on every broadcast): umpires walk out first, the fielding side follows from its dugout, then the two openers walk in from theirs; no ball is bowled until everyone is in place ----
 let ent=null;
 function entStart(){if(wkc||sim.phase!=='idle')return false;const gB=V(-(BOUNDARY-2),0,CENTER.z-9),gA=V(-(BOUNDARY-2),0,CENTER.z+9);
@@ -1032,13 +1034,16 @@ function wkcTick(dt){const T=wkcT();
   // bowler: appeal to the umpire, then celebrate with the team, then walk back to the run-up mark
   {const R=bowler.rig;let pos=wkc.bp.clone(),yaw,P;
    if(T<2.4&&!wkc.bowled){const d=wkc.umpPos.clone().sub(pos);yaw=Math.atan2(d.x,d.z);P=idlePose(pos,yaw,0);P.lean=-0.18;R.body(P);armsUp(R,P,1,sim.t*9)}
-   else if(T<9){yaw=Math.PI*0.1*Math.sin(T*1.5);P=idlePose(pos,yaw,0);P.pelvis.y+=Math.abs(Math.sin(T*6))*0.06*(T<6?1:0);R.body(P);if(T<6)armsUp(R,P,1,sim.t*8);else hangArms(R,P)}
+   else if(T<9){const dh=wkc.H.clone().sub(pos);yaw=T<4?Math.atan2(dh.x,dh.z):Math.PI*0.9;P=idlePose(pos,yaw,0);R.body(P);   /* one fist pump, then into the huddle and calm, no hopping */
+     if(T<3.8){const [sL,sR]=R.shoulders(),k=Math.min(1,(T-2.4)/0.35);R.arms(sL.clone().add(V(0,-0.25,0)).addScaledVector(P.F,0.25),sR.clone().add(V(0,0.62*k-0.3*(1-k),0)).addScaledVector(P.F,0.05),P.F.clone().negate(),P.F.clone().negate())}
+     else if(T<6.2)highFive(R,P);else hangArms(R,P)}
    else{const z=Math.max(RUN0,wkc.bp.z-(T-9)*1.7);pos.set(0.45,0,z);yaw=Math.PI;P=z>RUN0+0.05?runPose(pos,yaw,sim.t*6.5,0.4):idlePose(pos,0,0);R.body(P);hangArms(R,P,0.4,sim.t*6.5)}
    bowler.pos.copy(pos);bowler.yaw=yaw}
   // umpire at the bowler's end: right index finger high above the head
   if(!wkc.bowled&&T>0.9&&T<4.2){const e=extras[0],P=idlePose(e.pos,e.yaw,0),R=e.rig;R.body(P);const [sL,sR]=R.shoulders();R.arms(sL.clone().add(V(0,-0.5,0)).addScaledVector(P.Lf,0.06),sR.clone().add(V(0,0.62,0)).addScaledVector(P.F,0.06),P.F.clone().negate(),P.F.clone().negate())}
   // fielders: those who reached the huddle celebrate; later everyone goes back to position
-  for(const f of fielders){if(T<8&&f.pos.distanceTo(wkc.H)<3.2&&f.state!=='run'){const P=idlePose(f.pos,f.yaw,0);P.pelvis.y+=Math.abs(Math.sin(T*6+f.pos.x))*0.05;f.rig.body(P);if(T<6.5)armsUp(f.rig,P,1,sim.t*8+f.pos.z);else hangArms(f.rig,P)}}
+  for(const f of fielders){if(T<8&&f.pos.distanceTo(wkc.H)<3.2&&f.state!=='run'){const dh=wkc.H.clone().sub(f.pos);f.yaw=Math.atan2(dh.x,dh.z);const P=idlePose(f.pos,f.yaw,0);f.rig.body(P);
+    if(T<6.2)highFive(f.rig,P,f.pos.x);else{const [sL,sR]=f.rig.shoulders(),hp=wp(f.rig.b.hips);f.rig.arms(hp.clone().addScaledVector(P.Lf,0.2).add(V(0,0.05,0)),hp.clone().addScaledVector(P.Lf,-0.2).add(V(0,0.05,0)),P.F.clone().negate(),P.F.clone().negate())}}}   /* huddle: glove touches into the middle, then hands on hips; no dancing */
   if(T>8&&!wkc.back){wkc.back=true;for(const f of fielders){f.target=f.home.clone();f.state=f.pos.distanceTo(f.home)>12?'run':'walk'}}
   if(T>16){wkc=null;batter.yawOff=BAT_YAW_OFF;ballMesh.visible=true;resetBall();if(autoNext)setTimeout(bowl,500)}}
 function wkcCam(dt){const T=wkcT();if(T<1)return false;let i,pos,tgt,fov;
