@@ -18,12 +18,13 @@ function paint(T,mesh,names,pal){const k=mesh.name+'|'+pal.key;let g=geoCache.ge
 function logoTex(T,col){const k='logo|'+col;let t=texCache.get(k);if(t)return t;const c=document.createElement('canvas');c.width=128;c.height=64;const x=c.getContext('2d');x.fillStyle=col;x.font='900 40px Arial Black,Arial,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('SH',64,24);x.font='700 11px Arial,sans-serif';x.fillText('SCORING HEROES',64,52);t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;texCache.set(k,t);return t}
 function nameTex(T,name,col){const k=name+'|'+col;let t=texCache.get(k);if(t)return t;const c=document.createElement('canvas');c.width=256;c.height=96;const x=c.getContext('2d');x.clearRect(0,0,256,96);x.fillStyle=col;x.font='900 44px Arial Black,Arial,sans-serif';x.textAlign='center';x.textBaseline='middle';let s=String(name).toUpperCase();while(x.measureText(s).width>240&&s.length>3)s=s.slice(0,-1);x.fillText(s,128,48);t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;texCache.set(k,t);return t}
 const M=(T,c,r)=>new T.MeshStandardMaterial({color:c,roughness:r==null?.6:r,metalness:.05});
-function cap(T,col){const g=new T.Group(),m=M(T,col,.7),d=new T.Mesh(new T.SphereGeometry(.125,16,10,0,Math.PI*2,0,Math.PI*.55),m);g.add(d);const pk=new T.Mesh(new T.BoxGeometry(.2,.012,.12),m);pk.position.set(0,.03,.14);pk.rotation.x=.12;g.add(pk);return g}
+function cap(T,col){const g=new T.Group(),m=M(T,col,.72),btn=M(T,new T.Color(col).multiplyScalar(.75),.75);const d=new T.Mesh(new T.SphereGeometry(.126,20,12,0,Math.PI*2,0,Math.PI*.55),m);g.add(d);const topBtn=new T.Mesh(new T.SphereGeometry(.014,10,8),btn);topBtn.position.set(0,.128,0);g.add(topBtn);const pk=new T.Mesh(new T.BoxGeometry(.205,.011,.125),m);pk.position.set(0,.028,.145);pk.rotation.x=.14;g.add(pk);return g}
 function hairShell(T,col){const g=new T.Group(),m=M(T,col,.9),A=new T.Mesh(new T.SphereGeometry(.134,20,10,0,Math.PI*2,0,Math.PI*.3),m),B=new T.Mesh(new T.SphereGeometry(.134,20,10,Math.PI/2+.95,Math.PI*2-1.9,Math.PI*.3,Math.PI*.3),m);A.scale.set(1,1,1.08);B.scale.set(1,1,1.08);g.add(A,B);return g}
-function helmet(T,col){const g=new T.Group(),m=M(T,col,.35),d=new T.Mesh(new T.SphereGeometry(.132,18,12,0,Math.PI*2,0,Math.PI*.66),m);d.scale.set(1,1,1.1);g.add(d);const mt=M(T,'#9aa3ad',.3);
- const pk=new T.Mesh(new T.BoxGeometry(.2,.012,.09),m);pk.position.set(0,.045,.15);g.add(pk);
- for(const x of[-.06,-.02,.02,.06]){const c=new T.Mesh(new T.CylinderGeometry(.004,.004,.1),mt);c.position.set(x,-.02,.155);g.add(c)}
- for(const y of[.0,-.045]){const c=new T.Mesh(new T.CylinderGeometry(.004,.004,.17),mt);c.rotation.z=Math.PI/2;c.position.set(0,y,.158);g.add(c)}
+function helmet(T,col){const g=new T.Group(),m=M(T,col,.32),d=new T.Mesh(new T.SphereGeometry(.134,24,16,0,Math.PI*2,0,Math.PI*.68),m);d.scale.set(1.02,1,1.12);g.add(d);const mt=M(T,'#cbd5e1',.22),dk=M(T,'#111827',.65);
+ const pk=new T.Mesh(new T.BoxGeometry(.205,.012,.095),m);pk.position.set(0,.046,.152);pk.rotation.x=.08;g.add(pk);
+ const rim=new T.Mesh(new T.TorusGeometry(.132,.007,8,24,Math.PI*1.3),dk);rim.rotation.x=Math.PI/2;rim.rotation.z=-Math.PI*.15;rim.position.set(0,.035,.01);g.add(rim);
+ for(const x of[-.064,-.021,.021,.064]){const c=new T.Mesh(new T.CylinderGeometry(.0038,.0038,.105,8),mt);c.position.set(x,-.022,.156);g.add(c)}
+ for(const y of[.005,-.025,-.055]){const c=new T.Mesh(new T.CylinderGeometry(.0038,.0038,.175,8),mt);c.rotation.z=Math.PI/2;c.position.set(0,y,.16);g.add(c)}
  for(const s of[-1,1]){const c=new T.Mesh(new T.BoxGeometry(.012,.075,.085),m);c.position.set(s*.125,-.03,.06);g.add(c)}
  const strap=new T.Mesh(new T.TorusGeometry(.075,.005,6,16,Math.PI),M(T,'#111827',.7));strap.rotation.x=Math.PI;strap.position.set(0,-.085,.05);g.add(strap);return g}
 function hat(T){const g=new T.Group(),m=M(T,'#2b2e33',.8);const cr=new T.Mesh(new T.CylinderGeometry(.1,.115,.1,18),m);cr.position.y=.1;g.add(cr);const br=new T.Mesh(new T.CylinderGeometry(.24,.24,.012,24),m);br.position.y=.04;g.add(br);return g}
@@ -49,7 +50,7 @@ function padMesh(T,wk){const g=new T.Group(),W=wk?'#e9e4d2':'#f7f7f4',R=wk?'#d8c
  for(let i=-3;i<=3;i++){const c=new T.Mesh(new T.CapsuleGeometry(.0115,.34,4,8),M(T,R,.7));c.position.set(i*.02,-.03,.026);g.add(c)}
  const flap=new T.Mesh(new T.BoxGeometry(.17,.07,.05),M(T,W,.65));flap.position.set(0,.215,.01);g.add(flap);
  const knee=new T.Mesh(new T.CapsuleGeometry(.03,.1,4,10),M(T,W,.6));knee.rotation.z=Math.PI/2;knee.position.set(0,.17,.04);g.add(knee);
- for(const y of[-.12,.04]){const st=new T.Mesh(new T.BoxGeometry(.175,.018,.044),M(T,S,.7));st.position.set(0,y,0);const bk=new T.Mesh(new T.BoxGeometry(.022,.022,.012),M(T,'#e2e8f0',.3));bk.position.set(.075,y,.022);g.add(st,bk)}
+ for(const y of[-.14,-.02,.10]){const st=new T.Mesh(new T.BoxGeometry(.178,.018,.044),M(T,S,.7));st.position.set(0,y,0);const bk=new T.Mesh(new T.BoxGeometry(.022,.022,.012),M(T,'#e2e8f0',.3));bk.position.set(.075,y,.022);g.add(st,bk)}
  for(const sx of[-1,1]){const wing=new T.Mesh(new T.BoxGeometry(.024,.32,.03),M(T,W,.65));wing.position.set(sx*.092,-.04,.005);wing.rotation.z=sx*-.18;g.add(wing)}return g}
 /* batting glove: wrapped fingers, thumb, padded back and a long cuff. +y runs toward the fingertips, +z is the back of the hand (flipped for the left hand by the caller) */
 function gloveMesh(T,wk,side){const g=new T.Group(),inner=new T.Group(),W=wk?'#d8c9a0':'#f4f4f1',P='#e9edf6';inner.name='glv';inner.scale.set(1.38,1.18,1.45);g.add(inner);   /* chunkier gloves like the reference */
