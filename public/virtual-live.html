@@ -202,6 +202,11 @@ body.pro.sh3d:not(.stats) #rr{opacity:0;transform:translateX(30px);pointer-event
 body.inapp #ictl{display:flex;position:fixed;top:8px;right:8px;z-index:60;gap:6px;align-items:center;font:800 13px/1 "Segoe UI","Noto Sans Telugu","Noto Sans Devanagari",sans-serif}
 body.inapp #ictl #tap{position:static}body.inapp #ictl #tap div{padding:8px 12px;font:800 13px/1 "Segoe UI",sans-serif;box-shadow:none}
 body.inapp #ictl #ctl{position:static;font-size:13px}body.inapp #ictl #lng b{padding:8px 10px}body.inapp #ictl #mus{display:none}
+#isnap{display:none;background:rgba(6,14,36,.88);border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:30px;padding:7px 11px;font:800 15px/1 system-ui;cursor:pointer}body.sh3d #isnap{display:inline-block}
+#snapv{position:fixed;inset:0;z-index:90;background:rgba(2,6,18,.9);display:none;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:12px}#snapv.on{display:flex}
+#snapv img{max-width:100%;max-height:72%;border-radius:10px;box-shadow:0 8px 30px #000;-webkit-touch-callout:default;user-select:auto}
+#snapv p{color:#cfe0ff;font:700 13px/1.3 system-ui;margin:0;text-align:center}#snapv div{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+#snapv button,#snapv a{background:#0e7ad8;color:#fff;border:0;border-radius:24px;padding:9px 16px;font:800 14px/1 system-ui;text-decoration:none;cursor:pointer}#snapv .x{background:#334155}
 #ifull{background:rgba(6,14,36,.88);border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:30px;padding:7px 12px;font:800 15px/1 system-ui;cursor:pointer}
 body.pro #ph{filter:blur(4px) brightness(.5) saturate(1.1)}
 #pw{display:none}body.pro.photo #pw{display:block;position:absolute;left:290px;top:104px;width:700px;height:452px;z-index:2;border-radius:14px;overflow:hidden;border:2px solid rgba(255,255,255,.55);box-shadow:0 0 0 4px rgba(6,14,36,.85),0 0 0 6px #ffd23f55,0 20px 50px #000c}
@@ -744,9 +749,27 @@ if(INAPP){   // inside the app's live player: sound, language and full screen in
   document.body.classList.add('inapp');const bar=document.createElement('div');bar.id='ictl';
   const fb=document.createElement('button');fb.id='ifull';fb.type='button';fb.textContent='⛶';fb.setAttribute('aria-label','Full screen');
   fb.addEventListener('click',e=>{e.stopPropagation();try{window.parent.postMessage({vlFull:1},'*')}catch(x){}});
-  bar.append($('tap'),$('ctl'),fb);document.body.appendChild(bar)}
+  bar.append($('tap'),$('ctl'),snapBtn(),fb);document.body.appendChild(bar)}
 if(PRO){document.body.classList.add('pro');if(!INAPP){document.querySelector('#rib .md').appendChild($('tap'));document.querySelector('#rib .md').appendChild($('ctl'))}}
+if(!INAPP){const b=snapBtn();b.style.cssText='position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:60';document.body.appendChild(b)}
 const uid=()=>Math.random().toString(36).slice(2,8);
+// 📸 photo of the live 3D frame with the score strip burnt in: share, save, or long-press to keep
+function snapBtn(){const b=document.createElement('button');b.id='isnap';b.type='button';b.textContent='📸';b.setAttribute('aria-label','Photo');b.addEventListener('click',e=>{e.stopPropagation();snapTake()});return b}
+function snapTake(){const g=SH3D.f&&SH3D.f.contentWindow;let url='';try{url=g&&g.__shbShot&&g.__shbShot()}catch(e){}if(!url)return;
+  const im=new Image();im.onload=()=>{const W=im.naturalWidth,H=im.naturalHeight,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.drawImage(im,0,0);
+    const bh=Math.round(Math.max(44,H*0.13)),fs=Math.round(bh*0.3),y0=H-bh,tx=el=>el?el.innerText.replace(/\s*\n\s*/g,'  ').trim():'';
+    const rows=k=>[...document.querySelectorAll('#r'+k+' .r2 .rw')].map(tx).filter(Boolean),L=rows('A'),R=rows('B'),M=tx(document.querySelector('#rib .mds'));if(L.length||R.length||M){const gr=x.createLinearGradient(0,y0,0,H);gr.addColorStop(0,'rgba(6,14,36,.92)');gr.addColorStop(1,'rgba(2,6,18,.98)');x.fillStyle=gr;x.fillRect(0,y0,W,bh);x.fillStyle='#e11d48';x.fillRect(0,y0,W,Math.max(2,bh*0.05));
+    
+    x.textBaseline='middle';x.fillStyle='#fff';
+    const put=(arr,al,px)=>{x.textAlign=al;arr.slice(0,2).forEach((t,i)=>{x.font=`${i?600:800} ${fs}px system-ui,sans-serif`;x.fillText(t,px,y0+bh*(arr.length>1?0.36+i*0.36:0.55),W*0.36)})};
+    put(L,'left',bh*0.25);put(R,'right',W-bh*0.25);x.textAlign='center';x.font=`900 ${Math.round(fs*1.25)}px system-ui,sans-serif`;x.fillStyle='#ffd34d';x.fillText(M,W/2,y0+bh*0.55,W*0.26)}
+    x.textAlign='left';x.font=`800 ${Math.round(fs*0.8)}px system-ui,sans-serif`;x.fillStyle='rgba(255,255,255,.85)';x.fillText('SH SPORTS • SCORING HEROES LIVE',bh*0.25,bh*0.4);
+    c.toBlob(b=>{if(!b)return;const u=URL.createObjectURL(b),nm='scoring-heroes-'+Date.now()+'.jpg';let v=$('snapv');if(!v){v=document.createElement('div');v.id='snapv';document.body.appendChild(v)}
+      v.innerHTML=`<img alt="Match photo"><p>Long-press the picture to save it</p><div><button class="sh" type="button">Share</button><a class="dl" download>Save</a><button class="x" type="button">Close</button></div>`;
+      v.querySelector('img').src=u;const a=v.querySelector('.dl');a.href=u;a.download=nm;
+      const f=new File([b],nm,{type:'image/jpeg'}),sh=v.querySelector('.sh');if(!(navigator.canShare&&navigator.canShare({files:[f]})))sh.remove();else sh.onclick=e=>{e.stopPropagation();navigator.share({files:[f],title:'Scoring Heroes Live'}).catch(()=>{})};
+      v.querySelector('.x').onclick=e=>{e.stopPropagation();v.classList.remove('on');setTimeout(()=>URL.revokeObjectURL(u),500)};v.onclick=e=>e.stopPropagation();v.classList.add('on')},'image/jpeg',0.9)};
+  im.src=url}
 // team badge: own crest shape in the team colour with a cricket ball (no flags)
 function badge(col){const i=uid();return `<svg viewBox="0 0 100 100" width="100%" height="100%"><defs><linearGradient id="s${i}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#9fb0d0"/></linearGradient><linearGradient id="f${i}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${col}"/><stop offset="1" stop-color="#050b1c"/></linearGradient><radialGradient id="b${i}" cx=".34" cy=".3" r=".85"><stop offset="0" stop-color="#ff9b9b"/><stop offset=".42" stop-color="#d0142c"/><stop offset="1" stop-color="#3a0008"/></radialGradient></defs><path d="M50 3 89 17 V50 C89 73 72 88 50 97 C28 88 11 73 11 50 V17Z" fill="url(#f${i})" stroke="url(#s${i})" stroke-width="5"/><path d="M50 12 80 23 V49 C80 66 67 78 50 86 C33 78 20 66 20 49 V23Z" fill="none" stroke="#ffffff30" stroke-width="2"/><circle cx="50" cy="49" r="23" fill="url(#b${i})"/><path d="M34 34 C45 43 45 55 34 64 M66 34 C55 43 55 55 66 64" fill="none" stroke="#fff" stroke-width="2.6" stroke-dasharray="3.2 2.6"/><ellipse cx="42" cy="40" rx="7" ry="4" fill="#fff" opacity=".35"/></svg>`}
 // player silhouettes (own drawings) when there is no licensed photo

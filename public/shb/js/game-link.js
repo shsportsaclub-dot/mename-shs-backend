@@ -93,7 +93,7 @@ function embed(CRK) {
   try { CRK.audio.set(false); } catch (e) {}
   try { CRK.setVoice(false); } catch (e) {}
   CRK.replay.auto = false;
-  const K = { '4': ['full', 'cover', false], '6': ['good', 'straight', true], W: ['yorker', 'leave', false], wd: ['shortwide', 'leave', false], nb: ['good', 'defend', false], '0': ['good', 'defend', false], '1': ['pads', 'flick', false], '2': ['full', 'cover', false], '3': ['pads', 'flick', false] };
+  const K = { '4': ['full', 'cover', false], '6': ['good', 'straight', true], W: ['yorker', 'leave', false], wd: ['shortwide', 'leave', false], nb: ['good', 'defend', false], '0': ['good', 'defend', false], '1': ['pads', 'flick', false], '2': ['full', 'cover', false], '3': ['full', 'straight', false] };
   const queue = [];
   // tell the player the moment bat meets ball (or the ball is dead), so its FOUR / SIX / OUT graphic lands on time on any phone speed
   let lastPh = 'idle', told = true;
@@ -105,8 +105,8 @@ function embed(CRK) {
   }, 50);
   setInterval(() => {
     if (!queue.length || CRK.state().phase !== 'idle') return;
-    const m = K[queue.shift()]; if (!m) return;
-    CRK.setDelivery(m[0]); CRK.setShot(m[1]); CRK.setLofted(m[2]); CRK.auto = true; CRK.bowl();
+    const k = queue.shift(), m = K[k]; if (!m) return;
+    CRK.setDelivery(m[0]); CRK.setShot(m[1]); CRK.setLofted(m[2]); CRK.auto = true; if (CRK.target) CRK.target(k); CRK.bowl();
   }, 200);
   const col = c => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : null);
   addEventListener('message', e => {
