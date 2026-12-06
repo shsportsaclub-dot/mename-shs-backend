@@ -164,6 +164,8 @@ body.pro{--ff:"Barlow Condensed","Segoe UI",Roboto,"Noto Sans Telugu","Noto Sans
 body.sh3d #sh3d{opacity:1}
 body.sh3d #ph,body.sh3d #pw,body.sh3d #fans,body.sh3d #pcs,body.sh3d #bgc,body.sh3d #s3d,body.sh3d #p3d{display:none!important}
 body.pro.sh3d #cap{bottom:110px}body.pro.mini.sh3d #cap{bottom:168px}body.pro.sh3d #board{bottom:110px}
+/* with the 3D match on, graphics cards sit to the left so the batter in the middle of the picture is never covered */
+body.pro.sh3d:not(.v) #board{left:22px;width:700px;transform:scale(.74);transform-origin:left bottom}
 /* live score ribbon sits at the BOTTOM of the screen; the other panels move up */
 body.pro #rib{top:auto!important;bottom:0}
 /* bottom ticker, TV style: score in the middle, the two batters on the batting side, the bowler and this over on the fielding side */
