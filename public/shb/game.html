@@ -259,8 +259,11 @@ const crowd=canvasTex(1024,128,(g,w,h)=>{g.fillStyle='#0d1424';g.fillRect(0,0,w,
 const stands=new THREE.Mesh(new THREE.CylinderGeometry(BOUNDARY+40,BOUNDARY+22,22,96,1,true),new THREE.MeshStandardMaterial({map:crowd,side:THREE.BackSide,roughness:1,emissive:0x111827,emissiveMap:crowd,emissiveIntensity:.6}));
 stands.position.set(CENTER.x,10,CENTER.z);scene.add(stands);
 const lip=new THREE.Mesh(new THREE.CylinderGeometry(BOUNDARY+16,BOUNDARY+16,1.2,96,1,true),mat(0x1e3a8a,.6));lip.position.set(CENTER.x,0.6,CENTER.z);lip.material.side=THREE.BackSide;scene.add(lip);
-const sightTex=canvasTex(1024,576,(g,w,h)=>{g.fillStyle='#0b1220';g.fillRect(0,0,w,h);g.strokeStyle='rgba(255,255,255,.06)';g.lineWidth=6;g.strokeRect(14,14,w-28,h-28);
-  g.textAlign='center';g.textBaseline='middle';g.fillStyle='rgba(255,255,255,.13)';g.font='800 92px "Barlow Condensed",sans-serif';g.fillText('SCORING HEROES',w/2,h/2-30);g.font='700 54px "Barlow Condensed",sans-serif';g.fillStyle='rgba(239,68,68,.32)';g.fillText('SH SPORTS CLUB',w/2,h/2+70)});
+function drawSight(g,w,h,venue){g.fillStyle='#0b1220';g.fillRect(0,0,w,h);g.strokeStyle='rgba(255,255,255,.06)';g.lineWidth=6;g.strokeRect(14,14,w-28,h-28);
+  g.textAlign='center';g.textBaseline='middle';g.fillStyle='rgba(255,255,255,.13)';g.font='800 92px "Barlow Condensed",sans-serif';g.fillText('SCORING HEROES',w/2,h/2-30);
+  const v=String(venue||'SH SPORTS CLUB').toUpperCase().slice(0,34);g.font=`700 ${v.length>22?38:54}px "Barlow Condensed",sans-serif`;g.fillStyle='rgba(239,68,68,.32)';g.fillText(v,w/2,h/2+70)}
+const sightTex=canvasTex(1024,576,(g,w,h)=>drawSight(g,w,h,''));
+function setVenue(name){const c=sightTex.image;drawSight(c.getContext('2d'),c.width,c.height,name);sightTex.needsUpdate=true}
 for(const s of [1,-1]){const sc=new THREE.Mesh(new THREE.BoxGeometry(16,9,0.5),[mat(0x0d1526,.95),mat(0x0d1526,.95),mat(0x0d1526,.95),mat(0x0d1526,.95),new THREE.MeshStandardMaterial({map:sightTex,roughness:.95}),new THREE.MeshStandardMaterial({map:sightTex,roughness:.95})]);sc.position.set(0,4.5,CENTER.z+s*(BOUNDARY+13));scene.add(sc)}
 // floodlight towers
 for(const a of [0.6,2.5,3.8,5.7]){const x=CENTER.x+Math.sin(a)*(BOUNDARY+34),z=CENTER.z+Math.cos(a)*(BOUNDARY+34);const pole=new THREE.Mesh(new THREE.CylinderGeometry(.6,.9,46,8),mat(0x334155));pole.position.set(x,23,z);scene.add(pole);const lamp=new THREE.Mesh(new THREE.BoxGeometry(9,5,1),new THREE.MeshBasicMaterial({color:0xfffbea}));lamps.push(lamp);lamp.position.set(x,47,z);lamp.lookAt(CENTER.x,0,CENTER.z);scene.add(lamp)}
@@ -978,7 +981,7 @@ addEventListener('resize',resize);resize();
 setBatter(procBatter());
 setMood(new URLSearchParams(location.search).get('sky')||'auto');
 let last=performance.now();
-window.CRK={pushLive,teams,replay,audio,startReplay,score,bowler,fielders,bw,manual:false,tick,render:()=>{for(const u of kitUpdates)u();renderer.render(scene,camera)},realPlayers,setMood,bowl,commit,setShot:k=>{selShot=k},set auto(v){autoTiming=v},state:()=>({phase:sim.phase,bs:bs.state,key:bs.committed,score:{...score},info:ui.info.textContent,toast:ui.toast.textContent,ball:ball.p.toArray().map(n=>+n.toFixed(2)),dead:deadInfo}),ball,sim,bs,setDelivery:v=>{$('delivery').value=v},loadSample,camModeSet:m=>{camMode=m;camShot=null},setLofted:v=>{lofted=!!v},setVoice:v=>{voiceOn=!!v},applyTeams,drawBoard,batterRig:()=>batter,bat};
+window.CRK={pushLive,teams,replay,audio,startReplay,score,bowler,fielders,bw,manual:false,tick,render:()=>{for(const u of kitUpdates)u();renderer.render(scene,camera)},realPlayers,setMood,setVenue,bowl,commit,setShot:k=>{selShot=k},set auto(v){autoTiming=v},state:()=>({phase:sim.phase,bs:bs.state,key:bs.committed,score:{...score},info:ui.info.textContent,toast:ui.toast.textContent,ball:ball.p.toArray().map(n=>+n.toFixed(2)),dead:deadInfo}),ball,sim,bs,setDelivery:v=>{$('delivery').value=v},loadSample,camModeSet:m=>{camMode=m;camShot=null},setLofted:v=>{lofted=!!v},setVoice:v=>{voiceOn=!!v},applyTeams,drawBoard,batterRig:()=>batter,bat};
 function loop(now){requestAnimationFrame(loop);const dt=(now-last)/1000;last=now;if(!window.CRK.manual){tick(dt);for(const u of kitUpdates)u();renderer.render(scene,camera)}}
 drawBoard();applyTeams();requestAnimationFrame(loop);
 {const l=$('load');l.style.opacity=0;setTimeout(()=>l.remove(),450);info('Tap <b>Bowl</b>. Pick a shot, or leave it on <b>Auto</b>.')}

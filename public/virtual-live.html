@@ -166,6 +166,28 @@ body.sh3d #ph,body.sh3d #pw,body.sh3d #fans,body.sh3d #pcs,body.sh3d #bgc,body.s
 body.pro.sh3d #cap{bottom:110px}body.pro.mini.sh3d #cap{bottom:168px}body.pro.sh3d #board{bottom:110px}
 /* live score ribbon sits at the BOTTOM of the screen; the other panels move up */
 body.pro #rib{top:auto!important;bottom:0}
+/* bottom ticker, TV style: score in the middle, the two batters on the batting side, the bowler and this over on the fielding side */
+body.pro.r2on #rib .tm .nm,body.pro.r2on #rib .tm .sc{display:none}
+#rib .r2{display:none;flex:1;min-width:0;flex-direction:column;justify-content:center;gap:4px;font-family:var(--ff)}
+body.pro.r2on #rib .r2{display:flex}
+#rib .tB .r2{align-items:flex-end}
+#rib .r2 .rw{display:flex;align-items:baseline;gap:10px;white-space:nowrap;min-width:0;max-width:100%}
+#rib .tB .r2 .rw{flex-direction:row-reverse}
+#rib .r2 .nmx{font:800 24px/1.05 var(--ff);text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;min-width:0;color:#e8efff}
+#rib .r2 .rw.on .nmx{color:#fff}
+#rib .r2 .rw.on .nmx::before{content:"▶ ";color:#ffd23f}
+#rib .r2 .fig{font:900 26px/1.05 var(--ff);font-variant-numeric:tabular-nums;flex:none}
+#rib .r2 .fig small{font:700 17px var(--ff);color:#cfe0ff;margin-left:3px}
+#rib .r2 .ovc{display:flex;gap:4px;flex:none}
+#rib .r2 .ovc .ch6{width:26px;height:26px;font-size:14px}
+#rib .md .mds{flex-basis:100%;display:flex;flex-direction:column;align-items:center;line-height:1}
+#rib .md .mds small{font:800 14px var(--ff);letter-spacing:2px;color:#cfe0ff}
+#rib .md .mds b{font:900 40px/1 var(--ff);font-variant-numeric:tabular-nums}
+#rib .md .mds em{font:700 15px var(--ff);font-style:normal;color:#ffd23f}
+body.pro.r2on #rib .md .fm,body.pro.r2on #rib .md .lv{display:none}
+#rib .md .mds small i{display:inline-block;width:.6em;height:.6em;border-radius:50%;background:#e11d2e;margin-right:.35em;animation:blink 1.2s infinite;vertical-align:.08em}
+body.pro.mini #rib .r2 .nmx{font-size:36px}body.pro.mini #rib .r2 .fig{font-size:40px}body.pro.mini #rib .r2 .fig small{font-size:26px}
+body.pro.mini #rib .r2 .ovc .ch6{width:40px;height:40px;font-size:22px}body.pro.mini #rib .md .mds b{font-size:56px}body.pro.mini #rib .md .mds small,body.pro.mini #rib .md .mds em{font-size:22px}
 body.pro #lr,body.pro #rr{top:14px}body.pro.v #lr{top:12px}
 body.pro #pcs{bottom:102px}body.pro.v #pcs{bottom:140px}body.pro.mini #pcs{bottom:160px}
 body.pro.mini.photo #fans{bottom:398px}
@@ -660,6 +682,7 @@ async function tick(){
     scoreEvents();meters();tossCard();recordsAgent();
     if(S.m&&S.m.ended){if(!S.ended){S.ended=true;S.switchAt=Date.now()+DELAY+90000;S.queue.push({t:Date.now()+DELAY,result:true})}}
     paint();paintAll();
+    if(S.m&&!SH3D.f&&!SH3D.tried){SH3D.tried=1;sh3dMake()}   // build the 3D ground once the venue is known
   }catch(e){/* network blip: keep what is on screen */}
 }
 const nm=x=>x&&typeof x==='object'?String(x.name||x.fullName||''):String(x||'');
@@ -780,6 +803,18 @@ function paintPro(){if(!PRO)return;const m=S.m;if(!m)return;const T2=m.teams||[]
   [0,1].forEach(i=>{const el=$('pc'+(i+1)),b=at[i],nmK=b?b.batsman.name:'';if(setH(el,card(b,i))&&el._n!==nmK){el._n=nmK;el.classList.remove('in');void el.offsetWidth;el.classList.add('in')}});
   const bw=lb&&I.bowling.find(x=>first(x.bowler.name)===first(lb.bowler))||I.bowling[I.bowling.length-1],e3=$('pc3');
   if(setH(e3,bw?`<span class="tg red">BOWLER</span><img class="av2" src="${esc(pimg(bw.bowler,'bowl'))}" alt="" onerror="this.onerror=null;this.src='${SIL.bowl}'"><div class="pi"><i>${esc(bw.bowler.name)}</i><b>${bw.w}-${bw.r}<small>(${bw.o})</small></b><span>Econ ${(+bw.eco||0).toFixed(2)} · Maidens ${bw.m}</span></div>`:'')&&e3._n!==(bw&&bw.bowler.name)){e3._n=bw&&bw.bowler.name;e3.classList.remove('in');void e3.offsetWidth;e3.classList.add('in')}
+  ribTicker(I,at,bw,lb,batSide,T2);
+}
+function ribTicker(I,at,bw,lb,batSide,T2){
+  if(batSide<0||!I){document.body.classList.remove('r2on');return}
+  document.body.classList.add('r2on');
+  const box=k=>{const tm=$('r'+k);let r=tm.querySelector('.r2');if(!r){r=document.createElement('div');r.className='r2';tm.appendChild(r)}return r};
+  const batK=batSide===1?'B':'A',bowlK=batSide===1?'A':'B',nm=n=>{const w=String(n||'').trim().split(/\s+/);return esc((w.length>1?w[0][0]+' '+w.slice(1).join(' '):w[0]||'').toUpperCase())};
+  setH(box(batK),at.length?at.map((b,i)=>`<div class="rw ${i===0?'on':''}"><span class="nmx">${nm(b.batsman.name)}</span><span class="fig">${b.r}<small>(${b.b})</small></span></div>`).join(''):'');
+  let ovc='';if(lb){const ov=S.balls.filter(b=>b.inning===lb.inning&&b.over===lb.over);ovc=ov.slice(-6).map(chip).join('')}
+  setH(box(bowlK),bw?`<div class="rw"><span class="nmx">${nm(bw.bowler.name)}</span><span class="fig">${bw.w}-${bw.r}<small>(${bw.o})</small></span></div><div class="rw"><span class="ovc">${ovc}</span></div>`:'');
+  const md=document.querySelector('#rib .md');let ms=md.querySelector('.mds');if(!ms){ms=document.createElement('div');ms.className='mds';md.prepend(ms)}
+  const bt=T2[batSide]||{};setH(ms,`<small>${S.m&&S.m.started&&!S.m.ended?'<i></i>':''}${esc(bt.short||bt.name||'')}</small><b>${I.totals.r}/${I.totals.w}</b><em>${I.totals.o} OV</em>`);
 }
 // big takeover in the stadium window: each event has its own look
 function take(cls,text){if(!PRO)return;const el=$('take'),b=S.cur||{},I=inn();let who='',sub='';
@@ -972,14 +1007,14 @@ async function playResult(){const m=S.m;if(!m)return;roar('six');if(AC)horn(AC.c
 
 
 /* ---------- continuous commentary: between balls the commentators keep talking about the match situation ---------- */
-Object.assign(P.en,{fScore:['{t} are {s} after {o} overs, scoring at {r} an over.','The scoreboard reads {t} {s}, {o} overs gone, run rate {r}.'],fBat:['{a} is on {r} from {b} balls, with {f} fours and {x} sixes.'],fBat2:['{a} has {r} off {b} deliveries, striking at {s}.'],fBowl:['{w} has figures of {k} for {r} from {o} overs.','{w} has bowled {o} overs, {k} wickets for {r} runs.'],fPship:['This partnership is worth {n} runs from {b} balls.','The stand has grown to {n} off {b}.'],fProj:['At this rate {t} are heading towards {n}.','The projected total sits around {n} at the current rate.'],fWait:['Waiting for the next delivery.','The bowler walks back to his mark.','The field is being set for the next ball.'],fIdle:['Stay with Scoring Heroes, the next match goes live soon.'],fRec:['{x}']});
-Object.assign(P.te,{fScore:['{o} ఓవర్ల తర్వాత {t} స్కోరు {s}, రన్ రేట్ {r}.','స్కోరుబోర్డు: {t} {s}, {o} ఓవర్లు, రన్ రేట్ {r}.'],fBat:['{a} {b} బంతుల్లో {r} పరుగులు, {f} ఫోర్లు, {x} సిక్సర్లు.'],fBat2:['{a} {b} బంతుల్లో {r} పరుగులు, స్ట్రైక్ రేట్ {s}.'],fBowl:['{w} {o} ఓవర్లలో {r} పరుగులిచ్చి {k} వికెట్లు తీశాడు.','{w} గణాంకాలు: {o} ఓవర్లు, {k} వికెట్లు, {r} పరుగులు.'],fPship:['ఈ భాగస్వామ్యం {b} బంతుల్లో {n} పరుగులు.','జోడీ {b} బంతుల్లో {n} పరుగులు జోడించింది.'],fProj:['ఇదే రన్ రేట్‌తో {t} దాదాపు {n} చేరవచ్చు.','ప్రస్తుత రన్ రేట్‌తో అంచనా స్కోరు {n}.'],fWait:['తర్వాతి బంతి కోసం ఎదురుచూస్తున్నాం.','బౌలర్ తన రన్-అప్‌కి వెళ్తున్నాడు.','తర్వాతి బంతికి ఫీల్డింగ్ సెట్ చేస్తున్నారు.'],fIdle:['స్కోరింగ్ హీరోస్‌తో ఉండండి, తర్వాతి మ్యాచ్ త్వరలో లైవ్.'],fRec:['{x}']});
-Object.assign(P.hi,{fScore:['{o} ओवर के बाद {t} का स्कोर {s}, रन रेट {r}।','स्कोरबोर्ड: {t} {s}, {o} ओवर, रन रेट {r}।'],fBat:['{a} {b} गेंदों में {r} रन, {f} चौके और {x} छक्के।'],fBat2:['{a} के {b} गेंदों में {r} रन, स्ट्राइक रेट {s}।'],fBowl:['{w} ने {o} ओवर में {r} रन देकर {k} विकेट लिए हैं।','{w} के आंकड़े: {o} ओवर, {k} विकेट, {r} रन।'],fPship:['यह साझेदारी {b} गेंदों में {n} रन की है।','जोड़ी ने {b} गेंदों में {n} रन जोड़े हैं।'],fProj:['इसी रफ़्तार से {t} लगभग {n} तक पहुंच सकते हैं।','मौजूदा रन रेट से अनुमानित स्कोर {n}।'],fWait:['अगली गेंद का इंतज़ार।','गेंदबाज़ अपने रन-अप पर लौट रहे हैं।','अगली गेंद के लिए फील्डिंग सजाई जा रही है।'],fIdle:['स्कोरिंग हीरोज़ के साथ बने रहिए, अगला मैच जल्द लाइव।'],fRec:['{x}']});
+Object.assign(P.en,{fScore:['{t} are {s} after {o} overs, scoring at {r} an over.','The scoreboard reads {t} {s}, {o} overs gone, run rate {r}.'],fBat:['{a} is on {r} from {b} balls, with {f} fours and {x} sixes.'],fBatF:['{a} is on {r} from {b} balls, with {f} {fw}.'],fBatX:['{a} is on {r} from {b} balls, with {x} {xw}.'],fBat2:['{a} has {r} off {b} deliveries, striking at {s}.'],fBowl:['{w} has figures of {k} for {r} from {o} overs.','{w} has bowled {o} overs, {k} wickets for {r} runs.'],fPship:['This partnership is worth {n} runs from {b} balls.','The stand has grown to {n} off {b}.'],fProj:['At this rate {t} are heading towards {n}.','The projected total sits around {n} at the current rate.'],fWait:['Waiting for the next delivery.','The bowler walks back to his mark.','The field is being set for the next ball.'],fIdle:['Stay with Scoring Heroes, the next match goes live soon.'],fRec:['{x}']});
+Object.assign(P.te,{fScore:['{o} ఓవర్ల తర్వాత {t} స్కోరు {s}, రన్ రేట్ {r}.','స్కోరుబోర్డు: {t} {s}, {o} ఓవర్లు, రన్ రేట్ {r}.'],fBat:['{a} {b} బంతుల్లో {r} పరుగులు, {f} ఫోర్లు, {x} సిక్సర్లు.'],fBatF:['{a} {b} బంతుల్లో {r} పరుగులు, {f} ఫోర్లతో.'],fBatX:['{a} {b} బంతుల్లో {r} పరుగులు, {x} సిక్సర్లతో.'],fBat2:['{a} {b} బంతుల్లో {r} పరుగులు, స్ట్రైక్ రేట్ {s}.'],fBowl:['{w} {o} ఓవర్లలో {r} పరుగులిచ్చి {k} వికెట్లు తీశాడు.','{w} గణాంకాలు: {o} ఓవర్లు, {k} వికెట్లు, {r} పరుగులు.'],fPship:['ఈ భాగస్వామ్యం {b} బంతుల్లో {n} పరుగులు.','జోడీ {b} బంతుల్లో {n} పరుగులు జోడించింది.'],fProj:['ఇదే రన్ రేట్‌తో {t} దాదాపు {n} చేరవచ్చు.','ప్రస్తుత రన్ రేట్‌తో అంచనా స్కోరు {n}.'],fWait:['తర్వాతి బంతి కోసం ఎదురుచూస్తున్నాం.','బౌలర్ తన రన్-అప్‌కి వెళ్తున్నాడు.','తర్వాతి బంతికి ఫీల్డింగ్ సెట్ చేస్తున్నారు.'],fIdle:['స్కోరింగ్ హీరోస్‌తో ఉండండి, తర్వాతి మ్యాచ్ త్వరలో లైవ్.'],fRec:['{x}']});
+Object.assign(P.hi,{fScore:['{o} ओवर के बाद {t} का स्कोर {s}, रन रेट {r}।','स्कोरबोर्ड: {t} {s}, {o} ओवर, रन रेट {r}।'],fBat:['{a} {b} गेंदों में {r} रन, {f} चौके और {x} छक्के।'],fBatF:['{a} {b} गेंदों में {r} रन, {f} चौकों के साथ।'],fBatX:['{a} {b} गेंदों में {r} रन, {x} छक्कों के साथ।'],fBat2:['{a} के {b} गेंदों में {r} रन, स्ट्राइक रेट {s}।'],fBowl:['{w} ने {o} ओवर में {r} रन देकर {k} विकेट लिए हैं।','{w} के आंकड़े: {o} ओवर, {k} विकेट, {r} रन।'],fPship:['यह साझेदारी {b} गेंदों में {n} रन की है।','जोड़ी ने {b} गेंदों में {n} रन जोड़े हैं।'],fProj:['इसी रफ़्तार से {t} लगभग {n} तक पहुंच सकते हैं।','मौजूदा रन रेट से अनुमानित स्कोर {n}।'],fWait:['अगली गेंद का इंतज़ार।','गेंदबाज़ अपने रन-अप पर लौट रहे हैं।','अगली गेंद के लिए फील्डिंग सजाई जा रही है।'],fIdle:['स्कोरिंग हीरोज़ के साथ बने रहिए, अगला मैच जल्द लाइव।'],fRec:['{x}']});
 let FT=0;
 function filler(){const I=inn();if(!S.m||!I)return T('fIdle');const tn=String(I.inning).replace(/ Inning.*/,''),q=quota(),opts=[];
   opts.push(()=>T('fScore',{t:tn,s:I.totals.r+(LANG==='en'?' for ':'/')+I.totals.w,o:I.totals.o,r:(+I.totals.rr||0).toFixed(2)}));
   const at=I.batting.filter(b=>String(b['dismissal-text']).toLowerCase()==='not out').slice(-2);
-  for(const b of at.filter(x=>x.b>0))opts.push(()=>T((+b['4s']||0)+(+b['6s']||0)?'fBat':'fBat2',{a:first(b.batsman.name),r:b.r,b:b.b,f:b['4s'],x:b['6s'],s:(+b.sr||0).toFixed(1)}));
+  for(const b of at.filter(x=>x.b>0))opts.push(()=>{const f4=+b['4s']||0,x6=+b['6s']||0;return T(f4&&x6?'fBat':f4?'fBatF':x6?'fBatX':'fBat2',{a:first(b.batsman.name),r:b.r,b:b.b,f:f4,x:x6,fw:f4===1?'four':'fours',xw:x6===1?'six':'sixes',s:(+b.sr||0).toFixed(1)})});
   const lb=S.balls[S.balls.length-1],bw=lb&&I.bowling.find(x=>first(x.bowler.name)===first(lb.bowler));
   if(bw)opts.push(()=>T('fBowl',{w:first(bw.bowler.name),k:bw.w,r:bw.r,o:bw.o}));
   const p=(I.partnerships||[]).slice(-1)[0];if(p&&p.runs)opts.push(()=>T('fPship',{n:p.runs,b:p.balls}));
@@ -1016,16 +1051,28 @@ window.__vlSound=soundTo;
 
 /* ---------- SH 3D ground: the app's own 3D match (/shb/game.html) is the picture behind the graphics.
    It is silent (sound and commentary stay here). If it cannot start, the stadium photo stays. ---------- */
-const SH3D={f:null,ok:false,key:'',wait:null};
+const SH3D={f:null,ok:false,key:'',wait:null};window.__sh3d=SH3D;
 const sh3dPost=m=>{try{SH3D.f&&SH3D.f.contentWindow.postMessage(m,location.origin)}catch(e){}};
 function sh3dTeams(force){if(!SH3D.ok||!S.m)return;const T2=S.m.teams||[],I=inn(),bs=I?sideOf(String(I.inning).replace(/ Inning.*/,'')):0,b=bs===1?1:0;
   const A={name:String((T2[b]||{}).name||''),col:b?C2:C1},B={name:String((T2[1-b]||{}).name||''),col:b?C1:C2},k=JSON.stringify([A,B]);if(!force&&k===SH3D.key)return;SH3D.key=k;sh3dPost({shb3d:'teams',A,B})}
 // the score graphic waits for the 3D bat-ball moment (max 8 s, so a slow phone never holds the score back)
 function sh3dWait(fn){const w={fn,done:false};const go=()=>{if(w.done)return;w.done=true;SH3D.wait=null;fn()};w.go=go;if(SH3D.wait)SH3D.wait.go();SH3D.wait=w;setTimeout(go,8000)}
-addEventListener('message',e=>{if(!SH3D.f||e.source!==SH3D.f.contentWindow||!e.data)return;if(e.data.shb3d==='ready'&&!SH3D.ok){SH3D.ok=true;document.body.classList.add('sh3d');sh3dTeams(true)}
+addEventListener('message',e=>{if(!SH3D.f||e.source!==SH3D.f.contentWindow||!e.data)return;if(e.data.shb3d==='ready'&&!SH3D.ok){SH3D.ok=true;document.body.classList.add('sh3d');sh3dTeams(true);if(S.m&&S.m.venue)sh3dPost({shb3d:'venue',name:String(S.m.venue).split(',')[0].slice(0,40)})}
   if(e.data.shb3d==='contact'&&SH3D.wait){const w=SH3D.wait;setTimeout(()=>w.go(),700)}});
-if(!CLEAR&&Q.get('sh3d')!=='0'){const f=document.createElement('iframe');f.id='sh3d';f.setAttribute('aria-hidden','true');f.tabIndex=-1;f.src='/shb/game.html?mode=embed'+(/^\d{2}$/.test(Q.get('ground')||'')?'&ground='+Q.get('ground'):'');$('ph').after(f);SH3D.f=f;
+// the 3D ground takes the size of the real venue (approximate boundary from the pitch centre, yards); unknown venues use 70
+const VENUE_YD=[[/narendra modi|motera|sardar patel/i,78],[/eden gardens/i,70],[/wankhede/i,66],[/chinnaswamy/i,65],[/chepauk|chidambaram/i,70],[/arun jaitley|kotla/i,66],[/rajiv gandhi|uppal/i,72],[/ekana/i,74],[/holkar/i,62],[/barsapara/i,70],[/dharamsala|hpca/i,70],[/mohali|bindra|mullanpur|yadavindra/i,72],[/sawai mansingh/i,70],[/greenfield|thiruvananthapuram/i,72],[/aca-vdca|visakhapatnam|y\.?s\.? rajasekhara/i,70],
+  [/melbourne cricket ground|\bmcg\b/i,85],[/sydney cricket ground|\bscg\b/i,75],[/adelaide oval/i,72],[/perth stadium|optus/i,80],[/gabba|brisbane cricket/i,75],[/bellerive|blundstone/i,70],
+  [/lord'?s/i,70],[/\bthe oval\b|kennington/i,72],[/edgbaston/i,70],[/old trafford/i,72],[/headingley/i,68],[/trent bridge/i,70],
+  [/dubai international/i,75],[/sharjah/i,65],[/zayed|abu dhabi/i,75],[/gaddafi/i,72],[/national stadium,? karachi|national bank/i,72],[/rawalpindi/i,65],
+  [/wanderers/i,70],[/newlands/i,70],[/kingsmead/i,68],[/centurion|supersport/i,70],[/eden park/i,62],[/hagley|basin reserve|wellington/i,70],
+  [/kensington oval/i,68],[/providence/i,72],[/sabina park/i,68],[/premadasa/i,72],[/galle/i,68],[/shere bangla|mirpur/i,70],[/tribhuvan|kirtipur/i,65],[/mulpani/i,62]];
+const groundFor=v=>{v=String(v||'');for(const [re,y] of VENUE_YD)if(re.test(v))return y;return 70};
+function sh3dMake(){if(SH3D.f||CLEAR||Q.get('sh3d')==='0')return;const yd=/^\d{2}$/.test(Q.get('ground')||'')?+Q.get('ground'):groundFor(S.m&&S.m.venue);
+  const f=document.createElement('iframe');f.id='sh3d';f.setAttribute('aria-hidden','true');f.tabIndex=-1;f.src='/shb/game.html?mode=embed&ground='+yd;$('ph').after(f);SH3D.f=f;SH3D.yd=yd;
   setTimeout(()=>{if(!SH3D.ok){f.remove();SH3D.f=null}},45000)}
+
+// wait (max 8 s) for the match so the ground matches its venue
+setTimeout(()=>{if(!SH3D.f&&!SH3D.tried){SH3D.tried=1;sh3dMake()}},9000);   // no match data yet: build it anyway
 setInterval(()=>sh3dTeams(),3000);
 tick();setInterval(tick,8000);
 setTimeout(rotate,2500);
