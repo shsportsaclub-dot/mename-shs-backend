@@ -1024,7 +1024,7 @@ function sh3dTeams(force){if(!SH3D.ok||!S.m)return;const T2=S.m.teams||[],I=inn(
 function sh3dWait(fn){const w={fn,done:false};const go=()=>{if(w.done)return;w.done=true;SH3D.wait=null;fn()};w.go=go;if(SH3D.wait)SH3D.wait.go();SH3D.wait=w;setTimeout(go,8000)}
 addEventListener('message',e=>{if(!SH3D.f||e.source!==SH3D.f.contentWindow||!e.data)return;if(e.data.shb3d==='ready'&&!SH3D.ok){SH3D.ok=true;document.body.classList.add('sh3d');sh3dTeams(true)}
   if(e.data.shb3d==='contact'&&SH3D.wait){const w=SH3D.wait;setTimeout(()=>w.go(),700)}});
-if(!CLEAR&&Q.get('sh3d')!=='0'){const f=document.createElement('iframe');f.id='sh3d';f.setAttribute('aria-hidden','true');f.tabIndex=-1;f.src='/shb/game.html?mode=embed';$('ph').after(f);SH3D.f=f;
+if(!CLEAR&&Q.get('sh3d')!=='0'){const f=document.createElement('iframe');f.id='sh3d';f.setAttribute('aria-hidden','true');f.tabIndex=-1;f.src='/shb/game.html?mode=embed'+(/^\d{2}$/.test(Q.get('ground')||'')?'&ground='+Q.get('ground'):'');$('ph').after(f);SH3D.f=f;
   setTimeout(()=>{if(!SH3D.ok){f.remove();SH3D.f=null}},45000)}
 setInterval(()=>sh3dTeams(),3000);
 tick();setInterval(tick,8000);

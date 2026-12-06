@@ -224,7 +224,9 @@ const D2R=Math.PI/180;
 // ---- ICC dimensions (metres) ----
 const G=9.81, RB=0.036, KD=0.0042;
 const BOWL_STUMPS=-20.12, POP=-1.22, BOWL_POP=-18.90, ST_HALF=0.1143, ST_H=0.711;
-const CENTER=V(0,0,-10.06), BOUNDARY=62, CIRCLE=27.43;
+// ground size: ?ground=55..90 (yards from the pitch centre; ICC allows 65-90 for senior cricket, 55 for junior/practice grounds). Default 68 yd.
+const GROUND_YD=Math.min(90,Math.max(55,+new URLSearchParams(location.search).get('ground')||68));
+const CENTER=V(0,0,-10.06), BOUNDARY=Math.round(GROUND_YD*0.9144*10)/10, CIRCLE=Math.min(27.43,BOUNDARY*0.55);
 
 // ---- renderer / scene ----
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
@@ -435,7 +437,7 @@ const FIELD=[['Keeper',0.4,10.5,'k'],['1st slip',1.6,10.2,'c'],['Gully',6.5,6.2,
 function label(text){const t=canvasTex(256,64,(g,w,h)=>{g.fillStyle='rgba(8,14,28,.8)';g.beginPath();g.roundRect(4,8,w-8,h-16,10);g.fill();g.fillStyle='#fff';g.font='700 30px "Barlow Condensed",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(text,w/2,h/2+1)});const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false,transparent:true,sizeAttenuation:false}));s.scale.set(0.12,0.03,1);s.renderOrder=9;scene.add(s);return s}
 const BATTER_POS=V(-0.46,0,-1.3);
 const fielders=FIELD.map(([name,x,z,kind])=>{const rig=buildHuman({shirt:kind==='k'?0x1e3a8a:0x0b3d91,pants:0x0b3d91,glove:kind==='k',sleeve:true});scene.add(rig.root);
-  const home=V(x,0,z);return {name,kind,rig,home,pos:home.clone(),yaw:0,ph:0,state:'set',speed:kind==='k'?5.5:7.2,react:kind?0.18:0.55,lab:label(name)}});
+  const home=V(x,0,z);{const d=V(x-CENTER.x,0,z-CENTER.z),L=d.length(),max=BOUNDARY-6;if(L>max)home.copy(CENTER).addScaledVector(d,max/L)}return {name,kind,rig,home,pos:home.clone(),yaw:0,ph:0,state:'set',speed:kind==='k'?5.5:7.2,react:kind?0.18:0.55,lab:label(name)}});
 const bowler={rig:buildHuman({shirt:0x0b3d91,pants:0x0b3d91,sleeve:true}),name:'Bowler',kind:'b',speed:7,react:0.2,state:'set',pos:V(0.45,0,-31),yaw:0,ph:0};scene.add(bowler.rig.root);
 const extras=[{rig:buildHuman({shirt:0xf8fafc,pants:0x111827,hat:0x111827,coat:true,sleeve:true}),pos:V(0,0,-22.2),yaw:0},{rig:buildHuman({shirt:0xf8fafc,pants:0x111827,hat:0x111827,coat:true,sleeve:true}),pos:V(-20,0,-0.8),yaw:Math.PI/2},{rig:buildHuman({shirt:0x1d4ed8,pants:0xf1f5f9,sleeve:true,glove:true}),pos:V(-1.1,0,-19.6),yaw:0.2,ns:true}];
 extras.forEach(e=>{scene.add(e.rig.root);if(e.ns)dressBatter(e.rig,7)});
