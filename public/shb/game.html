@@ -733,7 +733,7 @@ function bowlerUpdate(dt){
   if(t<T_D){z=RUN0+6.3*t-0.6*Math.max(0,1-t)*t;ph=t*12.2;P=runPose(V(0.45,0,z),0,ph,Math.min(1,t*1.6))}
   else if(t<T_R+0.35){const u=(t-T_D)/(T_R+0.35-T_D);z=lerp(RUN0+6.3*T_D,BOWL_POP-0.3,clamp((t-T_D)/(T_R-T_D),0,1))+Math.max(0,t-T_R)*2.5;
     const yaw=t<T_R?-1.25*smooth(clamp((t-T_D)/0.25,0,1)):lerp(-1.25,0.5,smooth(clamp((t-T_R)/0.3,0,1)));
-    P={pelvis:V(0.45,0.9+0.12*Math.sin(Math.PI*clamp((t-T_D)/0.25,0,1)),z),yaw,lean:t<T_R?-0.15:0.6*smooth(clamp((t-T_R)/0.3,0,1)),twist:0,F:V(Math.sin(yaw),0,Math.cos(yaw))};P.Lf=V().crossVectors(UP,P.F);
+    P={pelvis:V(0.45,0.9+0.26*Math.sin(Math.PI*clamp((t-T_D)/0.25,0,1)),z),yaw,lean:t<T_R?-0.15:0.6*smooth(clamp((t-T_R)/0.3,0,1)),twist:0,F:V(Math.sin(yaw),0,Math.cos(yaw))};P.Lf=V().crossVectors(UP,P.F);
     P.footR=V(0.5,0,Math.min(z+0.1,-20.2));P.footL=V(0.3,0,t<T_R-0.12?z+0.4:BOWL_POP-0.35);P.liftL=t<T_R-0.12?0.25*Math.sin(Math.PI*clamp((t-T_D)/(T_R-0.12-T_D),0,1)):0;P.liftR=t>T_R+0.1?0.15:0}
   else{const t2=t-T_R-0.35;const dist=Math.min(5,t2*3.2);ph=t2*10;P=runPose(V(0.45+dist*0.3,0,BOWL_POP+0.5+dist),0.3,ph,Math.max(0,1-t2*0.6));if(t2>1.6&&!bw.done){bw.done=true;bowler.pos.copy(P.pelvis).setY(0)}}
   R.body(P);bowler.pos.set(P.pelvis.x,0,P.pelvis.z);bowler.yaw=P.yaw;
@@ -926,7 +926,11 @@ function updateCam(dt){
   if(drone!==updateCam.wasDrone){updateCam.wasDrone=drone;camShot=null}
   if(drone){const w=topCam(droneT),k=1-Math.exp(-1.2*dt);if(!camShot){camPos.copy(w.pos);camTgt.copy(w.tgt);camera.fov=w.fov;camShot=1}
     camPos.lerp(w.pos,k);camTgt.lerp(w.tgt,k);camera.fov=lerp(camera.fov,w.fov,k);camera.position.copy(camPos);camera.lookAt(camTgt);camera.updateProjectionMatrix();return}
-  const close=camMode==='auto'&&sim.phase==='runup'&&bw.t<1.25&&!replay.on;
+  // delivery sequence like TV: bowler running in with the ball, cut to the batter's face, then the end-on view for the leap, release and the shot
+  const runIn=camMode==='auto'&&sim.phase==='runup'&&bw.t<0.75&&!replay.on;
+  if(runIn){const h=wp(bowler.rig.b.head),pos=h.clone().add(V(1.1,0.0,4.2)),k=1-Math.exp(-6*dt);if(updateCam.shot!=="run"){updateCam.shot='run';camPos.copy(pos);camTgt.copy(h)}postShot('bowl');
+    camPos.lerp(pos,k);camTgt.lerp(h,k);camera.fov=lerp(camera.fov,26,k);camera.position.copy(camPos);camera.lookAt(camTgt);camera.updateProjectionMatrix();camShot=null;updateCam.wasClose=null;return}
+  const close=camMode==='auto'&&sim.phase==='runup'&&bw.t<1.35&&!replay.on;
   postShot(close?'bat':null);
   if(close!==updateCam.wasClose){updateCam.wasClose=close;camShot=null}   // broadcast cut, not a pan
   let want=close?{pos:V(3.6,1.45,-4.9),tgt:V(-0.45,1.0,-1.35),fov:Math.max(24,2*Math.atan(Math.tan(15*D2R)/camera.aspect)/D2R)}:camMode==='side'?sideCam():camMode==='pov'?povCam():camMode==='boundary'?boundaryCam():tvCam();
