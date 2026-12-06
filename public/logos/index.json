@@ -1638,9 +1638,7 @@
       "file": "229_apl_paktia-panthers.webp",
       "category": "apl",
       "names": [
-        "Paktia Panthers",
-        "Team Paktia",
-        "Paktia"
+        "Paktia Panthers"
       ]
     },
     {
@@ -1838,6 +1836,21 @@
       "names": [
         "Victoria",
         "Victoria Men"
+      ]
+    },
+    {
+      "file": "253_apl_team-paktia.webp",
+      "category": "apl",
+      "names": [
+        "Team Paktia",
+        "Paktia"
+      ]
+    },
+    {
+      "file": "254_apl_team-paktia-alternate.webp",
+      "category": "apl",
+      "names": [
+        "Team Paktia Alternate"
       ]
     }
   ]
