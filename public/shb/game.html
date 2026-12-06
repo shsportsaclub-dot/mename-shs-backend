@@ -875,7 +875,7 @@ function end(r,delay=0.9){
   if(r.w&&r.how.includes('·'))info(`<b>${r.how}</b>`);if(r.how&&r.how.startsWith('Not out'))info(ui.info.innerHTML+` · <b>Not out</b>`);
   drawBoard();
   if(r.w||r.r>=4)crowdLift=r.r===6?1:0.8;
-  crowdShot=null;if(!r.w&&r.r>=4){const d=ball.p.clone().sub(CENTER).setY(0);if(d.lengthSq()>1){crowdShot={t:sim.t+1.5,dir:d.normalize()};resultT+=3}}
+  crowdShot=null;umpSig=null;if(!r.w&&r.r>=4){umpSig={t:sim.t+0.5,six:r.r>=6};const d=ball.p.clone().sub(CENTER).setY(0);if(d.lengthSq()>1){crowdShot={t:sim.t+3.1,dir:d.normalize()};resultT+=4.6}}
   if(r.w)adsEvent('out');else if(r.r===6)adsEvent('six');else if(r.r===4)adsEvent('four');
   if(runs)resultT=Math.max(resultT,runs.t0+runs.n*LEG+0.6);
   if((r.w||dataOut)&&wkcOn)wkcStart(r);
@@ -894,7 +894,11 @@ function povCam(){return {pos:V(-0.32,1.52,-1.62),tgt:V(0.15,0.95,-16),fov:Math.
 function boundaryCam(){return {pos:V(-36,9,-44),tgt:V(-0.5,0.8,-5),fov:Math.max(24,2*Math.atan(Math.tan(14*D2R)/camera.aspect)/D2R)}}
 // drone / spider-cam: high slow orbit over the whole ground (field placings, stands, rope)
 function topCam(t){const a=t*0.06,R=BOUNDARY*0.75,H=Math.max(40,BOUNDARY*1.0);return {pos:CENTER.clone().add(V(Math.sin(a)*R,H,Math.cos(a)*R)),tgt:CENTER.clone().add(V(0,0,1.5)),fov:Math.max(48,2*Math.atan(Math.tan(30*D2R)/camera.aspect)/D2R)}}
-let idleT=0,droneT=0,crowdShot=null;
+let idleT=0,droneT=0,crowdShot=null,umpSig=null,matchOver=false;   // matchOver: result is in, the director stays on the wide overview
+// umpire's boundary signals (Law 2.13): four = arm waved from side to side, finishing across the chest; six = both arms raised above the head
+function umpSignal(){if(!umpSig)return;const u=sim.t-umpSig.t;if(u<0||u>2.6)return;const e=extras[0],R=e.rig,P=idlePose(e.pos,e.yaw,0);R.body(P);const [sL,sR]=R.shoulders();
+  if(umpSig.six){const k=Math.min(1,u/0.35);R.arms(sL.clone().add(V(0,0.62*k-0.45*(1-k),0)).addScaledVector(P.Lf,0.05),sR.clone().add(V(0,0.62*k-0.45*(1-k),0)).addScaledVector(P.Lf,-0.05),P.F.clone().negate(),P.F.clone().negate())}
+  else{const w=Math.sin(u*5.2)*0.55;R.arms(sL.clone().add(V(0,-0.5,0)).addScaledVector(P.Lf,0.06),sR.clone().add(V(0,-0.18,0)).addScaledVector(P.F,0.42).addScaledVector(P.Lf,w-0.1),P.F.clone().negate(),P.F.clone().negate())}}
 // tell the live page which close-up is on screen, so it can show that player's name strap (batter and bowler straps look different)
 let lastShot=null;function postShot(w){if(w===lastShot)return;lastShot=w;try{if(window.parent!==window)window.parent.postMessage({shb3d:'shot',who:w},'*')}catch(e){}}
 function updateCam(dt){
@@ -905,13 +909,20 @@ function updateCam(dt){
   idleT=sim.phase==='idle'&&!replay.on?idleT+dt:0;droneT+=dt;
   // between balls the director lifts to the drone shot; it cuts back to the batter close-up when the bowler starts his run
   // between balls: a bowler close-up at his mark most of the time, the drone overview only every third ball
-  if(camMode==='auto'&&idleT>4.5&&score.balls%3!==2){const h=wp(bowler.rig.b.head),pos=h.clone().add(V(1.1,0.05,3.2-Math.min(1.2,(idleT-4.5)*0.12))),k=1-Math.exp(-3*dt);if(updateCam.shot!=='bf'){updateCam.shot='bf';camPos.copy(pos);camTgt.copy(h)}postShot('bowl');
+  const ib=matchOver&&idleT>1.5?'drone':idleT>4.5?['bf','drone','bat','drone','screen','drone'][(Math.floor((idleT-4.5)/6)+score.balls)%6]:null;   /* between balls the director rotates: bowler, overview, batter, overview, stadium screen; each held about 6 s */
+  if(camMode==='auto'&&ib==='bat'){const h=wp(batter.b.head),pos=h.clone().add(V(-0.9,0.05,-2.8)),k=1-Math.exp(-3*dt);if(updateCam.shot!=='bc'){updateCam.shot='bc';camPos.copy(pos);camTgt.copy(h)}postShot('bat');
+    camPos.lerp(pos,k);camTgt.lerp(h,k);camera.fov=lerp(camera.fov,22,k);camera.position.copy(camPos);camera.lookAt(camTgt);camera.updateProjectionMatrix();camShot=null;return}
+  if(camMode==='auto'&&ib==='screen'&&screens[0]){const g=screens[1]||screens[0],sp=g.position.clone(),tgt=sp.clone(),pos=CENTER.clone().lerp(sp,0.55).add(V(0,-4,0)),k=1-Math.exp(-3*dt);if(updateCam.shot!=='scr'){updateCam.shot='scr';camPos.copy(pos);camTgt.copy(tgt)}postShot(null);
+    camPos.lerp(pos,k);camTgt.lerp(tgt,k);camera.fov=lerp(camera.fov,34,k);camera.position.copy(camPos);camera.lookAt(camTgt);camera.updateProjectionMatrix();camShot=null;return}
+  if(camMode==='auto'&&ib==='bf'){const h=wp(bowler.rig.b.head),pos=h.clone().add(V(1.1,0.05,3.2-Math.min(1.2,(idleT-4.5)*0.12))),k=1-Math.exp(-3*dt);if(updateCam.shot!=='bf'){updateCam.shot='bf';camPos.copy(pos);camTgt.copy(h)}postShot('bowl');
     camPos.lerp(pos,k);camTgt.lerp(h,k);camera.fov=lerp(camera.fov,20,k);camera.position.copy(camPos);camera.lookAt(camTgt);camera.updateProjectionMatrix();camShot=null;return}
+  if(camMode==='auto'&&sim.phase==='dead'&&umpSig&&sim.t>umpSig.t&&sim.t<umpSig.t+2.5){const e=extras[0],tgt=e.pos.clone().add(V(0,1.35,0)),pos=e.pos.clone().add(V(0.9,1.55,5.2));   /* umpire facing the TV camera at the striker's end */
+    if(updateCam.shot!=='ump'){updateCam.shot='ump';camPos.copy(pos);camTgt.copy(tgt)}const k=1-Math.exp(-5*dt);camPos.lerp(pos,k);camTgt.lerp(tgt,k);camera.fov=lerp(camera.fov,26,k);camera.position.copy(camPos);camera.lookAt(camTgt);camera.updateProjectionMatrix();camShot=null;postShot(null);return}
   if(camMode==='auto'&&sim.phase==='dead'&&crowdShot&&sim.t>crowdShot.t&&sim.t<crowdShot.t+3.2){const u=sim.t-crowdShot.t,dir=crowdShot.dir,side=V().crossVectors(UP,dir),pos=CENTER.clone().addScaledVector(dir,BOUNDARY-8).addScaledVector(side,-4+u*2.2).add(V(0,2.2,0)),tgt=CENTER.clone().addScaledVector(dir,BOUNDARY+30).addScaledVector(side,-4+u*2.6).add(V(0,7.5,0));
     if(updateCam.shot!=='crowd'){updateCam.shot='crowd';camPos.copy(pos);camTgt.copy(tgt)}const k=1-Math.exp(-4*dt);camPos.lerp(pos,k);camTgt.lerp(tgt,k);camera.fov=lerp(camera.fov,42,k);camera.position.copy(camPos);camera.lookAt(camTgt);camera.updateProjectionMatrix();camShot=null;return}
   updateCam.shot=null;
   if(!(camMode==='auto'&&sim.phase==='runup'&&bw.t<1.25))postShot(null);
-  const drone=camMode==='top'||(camMode==='auto'&&idleT>4.5);
+  const drone=camMode==='top'||(camMode==='auto'&&ib==='drone');
   if(drone!==updateCam.wasDrone){updateCam.wasDrone=drone;camShot=null}
   if(drone){const w=topCam(droneT),k=1-Math.exp(-1.2*dt);if(!camShot){camPos.copy(w.pos);camTgt.copy(w.tgt);camera.fov=w.fov;camShot=1}
     camPos.lerp(w.pos,k);camTgt.lerp(w.tgt,k);camera.fov=lerp(camera.fov,w.fov,k);camera.position.copy(camPos);camera.lookAt(camTgt);camera.updateProjectionMatrix();return}
@@ -964,7 +975,7 @@ function tick(rdt){
   ballMesh.position.copy(ball.p);ballMesh.rotation.x+=ball.v.length()*dt*8;
   if(!ball.held&&!hold&&ball.mode!=='throw'&&sim.phase!=='idle')trailAdd(ball.p,ball.hit);
   for(const f of fielders)fielderMove(f,dt);
-  extras.forEach(e=>{const P=idlePose(e.pos,e.yaw,e.ns?0.1:0);e.rig.body(P);hangArms(e.rig,P)});runTick();
+  extras.forEach(e=>{const P=idlePose(e.pos,e.yaw,e.ns?0.1:0);e.rig.body(P);hangArms(e.rig,P)});runTick();umpSignal();
   tickStumps(stumpsBat,dt);adsTick(dt);
   updateCam(Math.min(rdt,0.05));recFrame();
   if(replay.pending&&sim.phase==='dead'&&sim.t>=replay.pending){startReplay();return}
@@ -989,7 +1000,7 @@ function runTick(){if(!runs)return;const e=extras[2],w=runLeg(sim.t-runs.t0,-19.
 // appeal to the umpire -> finger up -> fielders gather round the bowler -> out batter walks to the pavilion -> new batter walks in -> fielders and bowler go back
 let wkc=null,wkcOn=true;
 function wkcStart(r){const how=r.how||'';const bowled=/Bowled|Played on/.test(how)&&!!r.w;const bp=wp(bowler.rig.b.hips).setY(0);
-  const H=bp.clone().add(V(0,0,2.4));const pav=V(-1,0,0.35).normalize();
+  const H=bp.clone().add(V(0,0,2.4));H.x=(bp.x>=0?1:-1)*3.4;   /* the huddle forms beside the pitch, never on the strip */const pav=V(-1,0,0.35).normalize();
   wkc={t0:sim.t,bowled,bp,H,umpPos:extras[0].pos.clone(),pav,side:V().crossVectors(UP,pav),outFrom:BATTER_POS.clone(),bat:false,shot:-1,back:false,inc:false};
   let i=0;for(const f of fielders){if(f.pos.distanceTo(H)>48)continue;const a=0.4+i*0.75,rad=1.5+(i%3)*0.45;f.state='run';f.target=H.clone().add(V(Math.sin(a)*rad,0,Math.cos(a)*rad));i++}
   replay.pending=null;chase=null;hold=null;ball.v.set(0,0,0);ballMesh.visible=false;resultT=sim.t+99}
@@ -1036,8 +1047,9 @@ function wkcTick(dt){const T=wkcT();
    if(T<2.4&&!wkc.bowled){const d=wkc.umpPos.clone().sub(pos);yaw=Math.atan2(d.x,d.z);P=idlePose(pos,yaw,0);P.lean=-0.18;R.body(P);armsUp(R,P,1,sim.t*9)}
    else if(T<9){const dh=wkc.H.clone().sub(pos);yaw=T<4?Math.atan2(dh.x,dh.z):Math.PI*0.9;P=idlePose(pos,yaw,0);R.body(P);   /* one fist pump, then into the huddle and calm, no hopping */
      if(T<3.8){const [sL,sR]=R.shoulders(),k=Math.min(1,(T-2.4)/0.35);R.arms(sL.clone().add(V(0,-0.25,0)).addScaledVector(P.F,0.25),sR.clone().add(V(0,0.62*k-0.3*(1-k),0)).addScaledVector(P.F,0.05),P.F.clone().negate(),P.F.clone().negate())}
-     else if(T<6.2)highFive(R,P);else hangArms(R,P)}
-   else{const z=Math.max(RUN0,wkc.bp.z-(T-9)*1.7);pos.set(0.45,0,z);yaw=Math.PI;P=z>RUN0+0.05?runPose(pos,yaw,sim.t*6.5,0.4):idlePose(pos,0,0);R.body(P);hangArms(R,P,0.4,sim.t*6.5)}
+     else{const Hb=wkc.H.clone().add(V(0,0,-1.3)),u=Math.min(1,(T-3.8)/1.2);pos.lerpVectors(wkc.bp,Hb,smooth(u));const dh=wkc.H.clone().sub(pos);yaw=Math.atan2(dh.x,dh.z);
+       if(u<1){P=runPose(pos,yaw,sim.t*7,0.4);R.body(P);hangArms(R,P,0.4,sim.t*7)}else{P=idlePose(pos,yaw,0);R.body(P);if(T<6.2)highFive(R,P);else hangArms(R,P)}}}
+   else{const z=Math.max(RUN0,wkc.bp.z-1.3-(T-9)*1.7);pos.set(lerp(wkc.H.x,0.45,Math.min(1,(T-9)/2)),0,z);yaw=Math.PI;P=z>RUN0+0.05?runPose(pos,yaw,sim.t*6.5,0.4):idlePose(pos,0,0);R.body(P);hangArms(R,P,0.4,sim.t*6.5)}
    bowler.pos.copy(pos);bowler.yaw=yaw}
   // umpire at the bowler's end: right index finger high above the head
   if(!wkc.bowled&&T>0.9&&T<4.2){const e=extras[0],P=idlePose(e.pos,e.yaw,0),R=e.rig;R.body(P);const [sL,sR]=R.shoulders();R.arms(sL.clone().add(V(0,-0.5,0)).addScaledVector(P.Lf,0.06),sR.clone().add(V(0,0.62,0)).addScaledVector(P.F,0.06),P.F.clone().negate(),P.F.clone().negate())}
@@ -1196,7 +1208,7 @@ addEventListener('resize',resize);resize();
 setBatter(procBatter());
 setMood(new URLSearchParams(location.search).get('sky')||'auto');
 let last=performance.now();
-window.CRK={entry:entStart,busy:()=>!!(ent||wkc),setLook,setBowlType,pushLive,teams,replay,audio,startReplay,score,bowler,fielders,bw,manual:false,tick,render:()=>{for(const u of kitUpdates)u();renderer.render(scene,camera)},realPlayers,setMood,setVenue,bowl,commit,setShot:k=>{selShot=k},set auto(v){autoTiming=v},state:()=>({phase:sim.phase,bs:bs.state,key:bs.committed,score:{...score},info:ui.info.textContent,toast:ui.toast.textContent,ball:ball.p.toArray().map(n=>+n.toFixed(2)),dead:deadInfo}),ball,sim,bs,setDelivery:v=>{$('delivery').value=v},loadSample,camModeSet:m=>{camMode=m;camShot=null},setLofted:v=>{lofted=!!v},setVoice:v=>{voiceOn=!!v},applyTeams,drawBoard,batterRig:()=>batter,extras,wicketShow:v=>{wkcOn=!!v},wkc:()=>wkc,target:v=>{want=v==null?null:String(v)},batYaw:v=>{BAT_YAW_OFF=v;if(batter)batter.yawOff=v},bat};
+window.CRK={matchEnd:()=>{matchOver=true},entry:entStart,busy:()=>!!(ent||wkc),setLook,setBowlType,pushLive,teams,replay,audio,startReplay,score,bowler,fielders,bw,manual:false,tick,render:()=>{for(const u of kitUpdates)u();renderer.render(scene,camera)},realPlayers,setMood,setVenue,bowl,commit,setShot:k=>{selShot=k},set auto(v){autoTiming=v},state:()=>({phase:sim.phase,bs:bs.state,key:bs.committed,score:{...score},info:ui.info.textContent,toast:ui.toast.textContent,ball:ball.p.toArray().map(n=>+n.toFixed(2)),dead:deadInfo}),ball,sim,bs,setDelivery:v=>{$('delivery').value=v},loadSample,camModeSet:m=>{camMode=m;camShot=null},setLofted:v=>{lofted=!!v},setVoice:v=>{voiceOn=!!v},applyTeams,drawBoard,batterRig:()=>batter,extras,wicketShow:v=>{wkcOn=!!v},wkc:()=>wkc,target:v=>{want=v==null?null:String(v)},batYaw:v=>{BAT_YAW_OFF=v;if(batter)batter.yawOff=v},bat};
 function loop(now){requestAnimationFrame(loop);const dt=(now-last)/1000;last=now;if(!window.CRK.manual){tick(dt);for(const u of kitUpdates)u();renderer.render(scene,camera)}}
 drawBoard();applyTeams();requestAnimationFrame(loop);
 // photo of the current 3D frame (rendered and read in the same task, so no preserveDrawingBuffer cost)

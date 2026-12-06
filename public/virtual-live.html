@@ -707,7 +707,7 @@ const P={
   fifty:['That is a fifty for {a}! What an innings.'],hundred:['That is a hundred for {a}! What an innings.'],
   team:['And that brings up {n} for {t}.'],
   over:['End of the over. {r} runs from it. {t} {s}.'],overw:['End of the over. {r} runs and {n} wicket from it. {t} {s}.'],
-  end:['That is the end of the match.'],
+  end:['That is the end of the match.'],fBatTop:['Top score of the match: {a}, {r} runs off {b} balls.'],fBowlTop:['Best with the ball: {a}, {w} wickets for {r}.'],
   press:['{n} dot balls in a row, the pressure is building on {a}.','Another dot. {w} is squeezing this innings, that is {n} in a row.','The scoreboard has gone quiet, {n} dots on the trot.'],
   streak:['That is {n} boundaries in a row! {a} is on fire.','{n} on the bounce! The bowler has no answer right now.'],
   near50:['{a} needs just {n} more for a fifty.'],near100:['{a} is {n} away from a famous hundred.'],
@@ -737,7 +737,7 @@ const P={
   fifty:['{a} అర్ధ సెంచరీ పూర్తి చేశాడు! అద్భుతమైన ఇన్నింగ్స్.'],hundred:['{a} సెంచరీ సాధించాడు! అద్భుతమైన ఇన్నింగ్స్.'],
   team:['{t} స్కోరు {n} పరుగులకు చేరింది.'],
   over:['ఓవర్ ముగిసింది. ఈ ఓవర్‌లో {r} పరుగులు. {t} {s}.'],overw:['ఓవర్ ముగిసింది. {r} పరుగులు, {n} వికెట్. {t} {s}.'],
-  end:['మ్యాచ్ ముగిసింది.'],
+  end:['మ్యాచ్ ముగిసింది.'],fBatTop:['ఈ మ్యాచ్ టాప్ స్కోరర్ {a}, {b} బంతుల్లో {r} పరుగులు.'],fBowlTop:['బౌలింగ్‌లో బెస్ట్ {a}, {r} పరుగులకు {w} వికెట్లు.'],
   press:['వరుసగా {n} డాట్ బాల్స్, {a} మీద ఒత్తిడి పెరుగుతోంది.','మరో డాట్. {w} కట్టడి చేస్తున్నాడు, వరుసగా {n}.','స్కోరుబోర్డు నెమ్మదించింది, వరుసగా {n} డాట్స్.'],
   streak:['వరుసగా {n} బౌండరీలు! {a} చెలరేగిపోతున్నాడు.','వరుసగా {n}! బౌలర్‌కి సమాధానం లేదు.'],
   near50:['{a} అర్ధ సెంచరీకి ఇంకా {n} పరుగులు మాత్రమే.'],near100:['{a} సెంచరీకి కేవలం {n} పరుగుల దూరంలో ఉన్నాడు.'],
@@ -767,7 +767,7 @@ const P={
   fifty:['{a} का अर्धशतक पूरा! शानदार पारी।'],hundred:['{a} का शतक! शानदार पारी।'],
   team:['{t} का स्कोर {n} रन पहुंचा।'],
   over:['ओवर खत्म। इस ओवर में {r} रन। {t} {s}।'],overw:['ओवर खत्म। {r} रन और {n} विकेट। {t} {s}।'],
-  end:['मैच समाप्त।'],
+  end:['मैच समाप्त।'],fBatTop:['मैच के टॉप स्कोरर {a}, {b} गेंदों में {r} रन।'],fBowlTop:['गेंदबाज़ी में बेस्ट {a}, {r} रन देकर {w} विकेट।'],
   press:['लगातार {n} डॉट बॉल, {a} पर दबाव बढ़ रहा है।','एक और डॉट। {w} ने शिकंजा कस दिया है, लगातार {n}।','स्कोरबोर्ड थम गया है, लगातार {n} डॉट।'],
   streak:['लगातार {n} बाउंड्री! {a} आग उगल रहे हैं।','लगातार {n}! गेंदबाज़ के पास कोई जवाब नहीं।'],
   near50:['{a} को अर्धशतक के लिए सिर्फ़ {n} रन चाहिए।'],near100:['{a} शतक से बस {n} रन दूर हैं।'],
@@ -809,7 +809,8 @@ async function tick(){
     const raw=bb&&bb.ok&&bb.data?(Array.isArray(bb.data.bbb)?bb.data.bbb:Array.isArray(bb.data)?bb.data:null):null,balls=raw?normBalls(raw):null;
     if(balls)ingest(balls);
     scoreEvents();meters();tossCard();recordsAgent();
-    if(S.m&&S.m.ended){if(!S.ended){S.ended=true;S.switchAt=Date.now()+DELAY+90000;S.queue.push({t:Date.now()+DELAY,result:true})}}
+    localEnd();
+    if(S.m&&S.m.ended){if(!S.ended){S.ended=true;try{sh3dPost({shb3d:'end'})}catch(e){}S.switchAt=Date.now()+DELAY+90000;S.queue.push({t:Date.now()+DELAY,result:true})}}
     paint();paintAll();
     if(S.m&&!SH3D.f&&!SH3D.tried){SH3D.tried=1;sh3dMake()}   // build the 3D ground once the venue is known
   }catch(e){/* network blip: keep what is on screen */}
@@ -858,7 +859,7 @@ async function matchPoster(force){const m=S.m;if(!m||(POSTER&&!force)||!(m.teams
   const c=await drawPoster(m);el.innerHTML='';el.appendChild(c);const b=document.createElement('button');b.textContent='SAVE THUMBNAIL';
   b.onclick=()=>{try{const a=document.createElement('a');a.download=String(m.name||'match').replace(/[^a-z0-9 ]+/gi,'').trim().replace(/\s+/g,'-')+'-thumbnail.png';a.href=c.toDataURL('image/png');a.click()}catch(e){}};el.appendChild(b);
   el.classList.add('on');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('on'),Q.get('poster')==='hold'?864e5:7000);el.onclick=e=>{if(e.target!==b)el.classList.remove('on')}}
-window.__poster=matchPoster;
+window.__poster=matchPoster;window.__vlfill=()=>filler();
 // innings start in 3D: when an innings is on with no ball bowled yet, the umpires, fielding side and openers walk out (once per innings)
 let ENTRY='';function entryCheck(){try{entryCheck0()}catch(e){}}
 function entryCheck0(){const m=S.m,I=inn();if(!SH3D.ok||!m||!m.started||m.ended||!I)return;const n=curInn(),k=S.id+':'+n;if(ENTRY===k||curBall()||(+I.totals.o||0)>0)return;
@@ -1235,7 +1236,17 @@ Object.assign(P.en,{fScore:['{t} are {s} after {o}, scoring at {r} an over.','Th
 Object.assign(P.te,{fScore:['{o} తర్వాత {t} స్కోరు {s}, రన్ రేట్ {r}.','స్కోరుబోర్డు: {t} {s}, {o} తర్వాత, రన్ రేట్ {r}.'],fBat:['{a} {b} బంతుల్లో {r} పరుగులు, {f} ఫోర్లు, {x} సిక్సర్లు.'],fBatF:['{a} {b} బంతుల్లో {r} పరుగులు, {f} ఫోర్లతో.'],fBatX:['{a} {b} బంతుల్లో {r} పరుగులు, {x} సిక్సర్లతో.'],fBat2:['{a} {b} బంతుల్లో {r} పరుగులు, స్ట్రైక్ రేట్ {s}.'],fBowl:['{w} {o} ఓవర్లలో {r} పరుగులిచ్చి {k} వికెట్లు తీశాడు.','{w} గణాంకాలు: {o} ఓవర్లు, {k} వికెట్లు, {r} పరుగులు.'],fPship:['ఈ భాగస్వామ్యం {b} బంతుల్లో {n} పరుగులు.','జోడీ {b} బంతుల్లో {n} పరుగులు జోడించింది.'],fProj:['ఇదే రన్ రేట్‌తో {t} దాదాపు {n} చేరవచ్చు.','ప్రస్తుత రన్ రేట్‌తో అంచనా స్కోరు {n}.'],fWait:['తర్వాతి బంతి కోసం ఎదురుచూస్తున్నాం.','బౌలర్ తన రన్-అప్‌కి వెళ్తున్నాడు.','తర్వాతి బంతికి ఫీల్డింగ్ సెట్ చేస్తున్నారు.'],fIdle:['స్కోరింగ్ హీరోస్‌తో ఉండండి, తర్వాతి మ్యాచ్ త్వరలో లైవ్.'],fRec:['{x}']});
 Object.assign(P.hi,{fScore:['{o} के बाद {t} का स्कोर {s}, रन रेट {r}।','स्कोरबोर्ड: {t} {s}, {o} के बाद, रन रेट {r}।'],fBat:['{a} {b} गेंदों में {r} रन, {f} चौके और {x} छक्के।'],fBatF:['{a} {b} गेंदों में {r} रन, {f} चौकों के साथ।'],fBatX:['{a} {b} गेंदों में {r} रन, {x} छक्कों के साथ।'],fBat2:['{a} के {b} गेंदों में {r} रन, स्ट्राइक रेट {s}।'],fBowl:['{w} ने {o} ओवर में {r} रन देकर {k} विकेट लिए हैं।','{w} के आंकड़े: {o} ओवर, {k} विकेट, {r} रन।'],fPship:['यह साझेदारी {b} गेंदों में {n} रन की है।','जोड़ी ने {b} गेंदों में {n} रन जोड़े हैं।'],fProj:['इसी रफ़्तार से {t} लगभग {n} तक पहुंच सकते हैं।','मौजूदा रन रेट से अनुमानित स्कोर {n}।'],fWait:['अगली गेंद का इंतज़ार।','गेंदबाज़ अपने रन-अप पर लौट रहे हैं।','अगली गेंद के लिए फील्डिंग सजाई जा रही है।'],fIdle:['स्कोरिंग हीरोज़ के साथ बने रहिए, अगला मैच जल्द लाइव।'],fRec:['{x}']});
 let FT=0;
-function filler(){const I=inn();if(!S.m||!I)return T('fIdle');const tn=String(I.inning).replace(/ Inning.*/,''),q=quota(),opts=[];
+// the match is over when the data says so, or as soon as the chase is decided (target reached, all out, or no balls left), even if the provider's status lags
+function localEnd(){const m=S.m,S1=(S.sc&&S.sc.scorecard)||[],q=quota();if(!m||m.ended||S1.length<2||!q)return;const I=S1[S1.length-1],t=I.totals,tgt=S1[0].totals.r+1,left=q*6-ovB(t.o);
+  const tn=String(I.inning).replace(/ Inning.*/,''),fn=String(S1[0].inning).replace(/ Inning.*/,'');let st='';
+  if(t.r>=tgt)st=`${tn} won by ${10-t.w} wicket${10-t.w===1?'':'s'}`;else if(t.w>=10||left<=0)st=t.r===tgt-1?'Match tied':`${fn} won by ${tgt-1-t.r} run${tgt-1-t.r===1?'':'s'}`;
+  if(st){m.ended=true;if(!/won|tied|draw|no result/i.test(m.status||''))m.status=st;try{sh3dPost({shb3d:'end'})}catch(e){}}}
+// after the match: talk about the result and the real top performers from the scorecard, not ball-by-ball lines
+function endTalk(){const m=S.m,S1=(S.sc&&S.sc.scorecard)||[];const L=[];if(m.status)L.push(LANG==='en'?m.status+'.':T('end')+' '+m.status+'.');
+  const bats=S1.flatMap(I=>I.batting.map(b=>({n:b.batsman.name,r:b.r,b:b.b}))).sort((a,b)=>b.r-a.r)[0];if(bats&&bats.r)L.push(T('fBatTop',{a:bats.n,r:bats.r,b:bats.b}));
+  const bw=S1.flatMap(I=>I.bowling.map(b=>({n:b.bowler.name,w:b.w,r:b.r}))).sort((a,b)=>b.w-a.w||a.r-b.r)[0];if(bw&&bw.w)L.push(T('fBowlTop',{a:bw.n,w:bw.w,r:bw.r}));
+  S.endN=(S.endN||0)+1;return L[S.endN%L.length]||T('end')}
+function filler(){const I=inn();if(!S.m||!I)return T('fIdle');if(S.m.ended)return endTalk();const tn=String(I.inning).replace(/ Inning.*/,''),q=quota(),opts=[];
   opts.push(()=>T('fScore',{t:tn,s:scoreSay(I.totals.r,I.totals.w),o:oversSay(I.totals.o),r:rateSay(I.totals.rr)}));
   const at=I.batting.filter(b=>String(b['dismissal-text']).toLowerCase()==='not out').slice(-2);
   for(const b of at.filter(x=>x.b>0))opts.push(()=>{const f4=+b['4s']||0,x6=+b['6s']||0;return T(f4&&x6?'fBat':f4?'fBatF':x6?'fBatX':'fBat2',{a:first(b.batsman.name),r:b.r,b:b.b,f:f4,x:x6,fw:f4===1?'four':'fours',xw:x6===1?'six':'sixes',s:(+b.sr||0).toFixed(1)})});
@@ -1294,7 +1305,7 @@ function kitAgent(T2){if(!TLOGOP&&S.id)return logoAgent().then(()=>kitAgent(T2))
 function kitClash(a,b){const h=x=>[1,3,5].map(i=>parseInt(x.slice(i,i+2),16));const p=h(a),q=h(b);return Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])<90}
 function sh3dTeams(force){if(!SH3D.ok||!S.m)return;{const p=kitAgent(S.m.teams);if(p){p.then(()=>sh3dTeams(true));return}}const T2=S.m.teams||[],I=inn(),bs=I?sideOf(String(I.inning).replace(/ Inning.*/,'')):0,b=bs===1?1:0;
   const nA=String((T2[b]||{}).name||''),nB=String((T2[1-b]||{}).name||''),kA=kitFor(nA,b?C2:C1),kB0=kitFor(nB,b?C1:C2),kB=kitClash(kA,kB0)?[C2,C1,'#c8102e','#f2c200','#f8fafc','#0e6b47','#7c3aed'].find(c=>!kitClash(kA,c))||kB0:kB0;   /* a clash never gives both sides the same kit */
-  const A={name:nA,col:kA},B={name:nB,col:kB},k=JSON.stringify([A,B]);if(!force&&k===SH3D.key)return;SH3D.key=k;sh3dPost({shb3d:'teams',A,B});if(CU.spin!=null)sh3dPost({shb3d:'bowlType',spin:CU.spin})}
+  const A={name:nA,col:kA},B={name:nB,col:kB},k=JSON.stringify([A,B]);if(!force&&k===SH3D.key)return;SH3D.key=k;sh3dPost({shb3d:'teams',A,B});if(CU.spin!=null)sh3dPost({shb3d:'bowlType',spin:CU.spin});if(S.m&&S.m.ended)sh3dPost({shb3d:'end'})}
 
 // ---- close-up name straps (data from the scorecard; the 3D says who is on screen) ----
 function cuShow(who){CU.who=who;let el=$('cu');if(!el){el=document.createElement('div');el.id='cu';$('stage').appendChild(el)}
