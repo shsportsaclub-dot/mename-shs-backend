@@ -1004,9 +1004,13 @@ const loader=new GLTFLoader();
 const kitUpdates=[];
 async function realPlayers(o={}){
   const base=o.base||'/vendor/';
-  const [SU,D,gl]=await Promise.all([import('three/addons/utils/SkeletonUtils.js'),import(base+'shdress.js'),loader.loadAsync(base+'Xbot.glb')]);
+  const [SU,D]=await Promise.all([import('three/addons/utils/SkeletonUtils.js'),import(base+'shdress.js')]);
+  // realistic CC0 athletes (Ara 3D Gen / MakeHuman: real skin, face, hair, eyes); the Xbot body stays the fallback
+  const bodies=o.real===false?[]:(await Promise.allSettled([1,2,3].map(i=>loader.loadAsync(base+'sh_p'+i+'.glb')))).filter(r=>r.status==='fulfilled').map(r=>r.value);
+  const gx=bodies.length?null:await loader.loadAsync(base+'Xbot.glb');
+  let bi=0;const pickBody=()=>bodies.length?bodies[(bi++)%bodies.length]:gx;
   const T=o.teams||teams,hex=c=>'#'+new THREE.Color(c).getHexString();
-  const make=(col,kit,extra)=>{const clone=SU.clone(gl.scene);clone.updateMatrixWorld(true);const rig=rigFromGLTF(clone);let d=null;
+  const make=(col,kit,extra)=>{const gl=pickBody(),clone=SU.clone(gl.scene);clone.updateMatrixWorld(true);const rig=rigFromGLTF(clone);let d=null;
     try{d=D.dress(THREE,gl,clone,rig.root,Object.assign({shirt:hex(col),kit},extra||{}))}catch(e){console.warn('kit',e)}
     if(d&&d.update)kitUpdates.push(()=>d.update(rig.face||{t:sim.t}));rig.kitted=!!d;return rig};
   const swap=(holder,rig)=>{scene.remove(holder.rig.root);for(let i=backs.length-1;i>=0;i--)if(backs[i].rig===holder.rig)backs.splice(i,1);holder.rig=rig;scene.add(rig.root)};
