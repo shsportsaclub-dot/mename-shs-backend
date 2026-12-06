@@ -942,7 +942,7 @@ const SIL={bat:'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.
 // team emblems from the app's logo library when the team has one; otherwise the crest with a ball
 const LOGN=new Map(),nk=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[’']/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 fetch('/logos/index.json').then(r=>r.json()).then(j=>{for(const l of (j&&j.logos)||[])for(const n of l.names||[])LOGN.set(nk(n),l);paintAll()}).catch(()=>{});
-const logoOf=t=>{const n=nk(t&&t.name);if(n.length<2)return '';const e=LOGN.get(n);if(e)return '/logos/'+e.file;const c=LOGN.get(n.replace(/\s+(?:women|womens|men|mens)$/,''));if(c&&c.category==='bbl')return '/logos/'+c.file;const k=LOGN.get(n.replace(/(?:\s+(?:women|womens|men|mens|under ?19|u ?19|a|xi))+$/,''));return k&&k.category==='intl'?'/logos/'+k.file:''};
+const logoOf=t=>{const n=nk(t&&t.name);if(n.length<2)return '';const e=LOGN.get(n);if(e)return '/logos/'+e.file;const c=LOGN.get(n.replace(/\s+(?:women|womens|men|mens)$/,''));if(c&&c.category!=='intl')return '/logos/'+c.file;const k=LOGN.get(n.replace(/(?:\s+(?:women|womens|men|mens|under ?19|u ?19|a|xi))+$/,''));return k&&k.category==='intl'?'/logos/'+k.file:''};
 const provImg=t=>{const u=String(t&&t.img||'');return /^(https:\/\/|\/)[^\s"'<>]+$/.test(u)&&!/icon512|placeholder|default|no[-_]?image/i.test(u)?u:''};
 // logo agent: our own logo library first, then the team image in the live list, then the team images in the provider's match info
 const TLOGO=new Map();let TLOGOP=null;
