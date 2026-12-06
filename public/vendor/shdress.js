@@ -47,7 +47,7 @@ function photoCap(T,img){window.__shPhoto=(window.__shPhoto||0)+1;const t=new T.
  const m=new T.Mesh(new T.SphereGeometry(.125,28,18,Math.PI/2-.55,1.1,Math.PI*.3,Math.PI*.4),new T.MeshStandardMaterial({map:t,roughness:.85,metalness:0,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));return m}
 function gAlign(T,hb){const c=hb.children.find(x=>/Middle1$/.test(x.name));const d=c?c.position.clone().normalize():new T.Vector3(0,1,0);return new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),d)}
 /* batting pad: rounded shell, seven padded cane ridges, domed top flap, knee roll and two straps (length 0.5 along y, scaled to the shin) */
-function padMesh(T,wk){const g=new T.Group(),W=wk?'#e9e4d2':'#f7f7f4',R=wk?'#d8cfb4':'#e6e9f2',S='#27386b';
+function padMesh(T,wk,sc){const g=new T.Group(),W=wk?'#e9e4d2':'#f7f7f4',R=wk?'#d8cfb4':'#e6e9f2',S=sc||'#27386b';   /* straps and buckles in the team colour */
  const shell=new T.Mesh(new T.BoxGeometry(.17,.5,.04),M(T,W,.65));g.add(shell);
  for(let i=-3;i<=3;i++){const c=new T.Mesh(new T.CapsuleGeometry(.0115,.34,4,8),M(T,R,.7));c.position.set(i*.02,-.03,.026);g.add(c)}
  const flap=new T.Mesh(new T.BoxGeometry(.17,.07,.05),M(T,W,.65));flap.position.set(0,.215,.01);g.add(flap);
@@ -55,7 +55,19 @@ function padMesh(T,wk){const g=new T.Group(),W=wk?'#e9e4d2':'#f7f7f4',R=wk?'#d8c
  for(const y of[-.14,-.02,.10]){const st=new T.Mesh(new T.BoxGeometry(.178,.018,.044),M(T,S,.7));st.position.set(0,y,0);const bk=new T.Mesh(new T.BoxGeometry(.022,.022,.012),M(T,'#e2e8f0',.3));bk.position.set(.075,y,.022);g.add(st,bk)}
  for(const sx of[-1,1]){const wing=new T.Mesh(new T.BoxGeometry(.024,.32,.03),M(T,W,.65));wing.position.set(sx*.092,-.04,.005);wing.rotation.z=sx*-.18;g.add(wing)}return g}
 /* batting glove: wrapped fingers, thumb, padded back and a long cuff. +y runs toward the fingertips, +z is the back of the hand (flipped for the left hand by the caller) */
-function gloveMesh(T,wk,side){const g=new T.Group(),inner=new T.Group(),W=wk?'#d8c9a0':'#f4f4f1',P='#e9edf6';inner.name='glv';inner.scale.set(1.38,1.18,1.45);g.add(inner);   /* chunkier gloves like the reference */
+/* keeping glove: one big rounded mitt (no separate finger tubes), wide padded back, dark rubber palm, webbing between thumb and index, short cuff */
+function keeperMitt(T,side){const g=new T.Group(),inner=new T.Group(),W='#f2efe6',P='#2a2420',L=side==='l'?1:-1;inner.name='glv';g.add(inner);
+ const sph=(r,c,sx,sy,sz,x,y,z,ro)=>{const m=new T.Mesh(new T.SphereGeometry(r,22,16),M(T,c,ro));m.scale.set(sx,sy,sz);m.position.set(x,y,z);inner.add(m);return m};
+ sph(.07,W,1.12,1.0,.52,0,.05,.004,.75);                 /* padded back of the hand */
+ sph(.068,W,1.08,.9,.5,0,.118,-.004,.75);                /* finger stall: fingers sit together in one rounded pocket */
+ sph(.058,P,1.12,1.5,.18,0,.08,-.03,.55);                /* rubber palm and finger face */
+ const th=sph(.032,W,.8,1.6,.75,L*.072,.06,-.012,.75);th.rotation.z=-L*.55;   /* thumb */
+ const web=sph(.04,P,.9,1.1,.12,L*.05,.105,-.026,.6);web.rotation.z=-L*.35;     /* webbing */
+ const cuff=new T.Mesh(new T.CylinderGeometry(.056,.05,.07,18),M(T,W,.8));cuff.position.set(0,-.03,0);cuff.scale.z=.72;inner.add(cuff);
+ const band=new T.Mesh(new T.TorusGeometry(.054,.008,6,20),M(T,'#27386b',.6));band.rotation.x=Math.PI/2;band.position.set(0,-.062,0);band.scale.y=.72;inner.add(band);
+ for(let i=0;i<3;i++){const r=new T.Mesh(new T.BoxGeometry(.1,.006,.01),M(T,'#d6d1c4',.8));r.position.set(0,.03+i*.03,.038);inner.add(r)}   /* stitched padding ridges on the back */
+ g.userData.fl=1;return g}
+function gloveMesh(T,wk,side){if(wk)return keeperMitt(T,side);const g=new T.Group(),inner=new T.Group(),W=wk?'#d8c9a0':'#f4f4f1',P='#e9edf6';inner.name='glv';inner.scale.set(1.38,1.18,1.45);g.add(inner);   /* chunkier gloves like the reference */
  const palm=new T.Mesh(new T.BoxGeometry(.088,.085,.036),M(T,W,.8));palm.position.set(0,.045,0);inner.add(palm);
  const cuff=new T.Mesh(new T.CylinderGeometry(.046,.04,.1,14),M(T,W,.8));cuff.position.set(0,-.04,0);cuff.scale.z=.8;inner.add(cuff);
  const band=new T.Mesh(new T.TorusGeometry(.044,.007,6,16),M(T,'#27386b',.6));band.rotation.x=Math.PI/2;band.position.set(0,-.085,0);band.scale.y=.8;inner.add(band);
@@ -80,16 +92,17 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
    else if(n==='Hair'&&(helm||kit==='ump'))m.visible=false;   /* under the helmet / umpire hat */
   })}
  else root.traverse(m=>{if(m.isSkinnedMesh){m.frustumCulled=false;const s=srcMesh[m.name]||m;m.geometry=paint(T,s,m.skeleton.bones.map(b=>b.name),pal);m.material=shirtMat}});
- const B=n=>root.getObjectByName('mixamorig'+n)||root.getObjectByName(n),bn={hd:B('Head'),lk:B('LeftLeg'),rk:B('RightLeg'),la:B('LeftFoot'),ra:B('RightFoot'),lh:B('LeftHand'),rh:B('RightHand'),sp:B('Spine2'),la2:B('LeftArm'),ra2:B('RightArm'),lf:B('LeftForeArm'),rf:B('RightForeArm')};
+ const B=n=>root.getObjectByName('mixamorig'+n)||root.getObjectByName(n),bn={hd:B('Head'),lk:B('LeftLeg'),lu:B('LeftUpLeg'),ru:B('RightUpLeg'),rk:B('RightLeg'),la:B('LeftFoot'),ra:B('RightFoot'),lh:B('LeftHand'),rh:B('RightHand'),sp:B('Spine2'),la2:B('LeftArm'),ra2:B('RightArm'),lf:B('LeftForeArm'),rf:B('RightForeArm')};
  const K=new T.Group();g.add(K);const parts={};
  const add=(k,obj)=>{K.add(obj);parts[k]=obj;return obj};
  const hcol=new T.Color(o.shirt||'#2563eb').multiplyScalar(.75);
- if(kit==='bat'){if(!o.nohelm)add('head',helmet(T,hcol))}
- else if(kit==='bowl'||kit==='field'||kit==='wk')add('head',cap(T,hcol));
+ const HG={};   /* batter head gear: helmet against pace; cap or bare head against spin (switched live by setHead) */
+ if(kit==='bat'){if(!o.nohelm){const hg=new T.Group();HG.helm=helmet(T,hcol);HG.cap=cap(T,hcol);HG.cap.scale.setScalar(.98);HG.cap.position.y=-.012;HG.cap.visible=false;hg.add(HG.helm,HG.cap);add('head',hg)}}
+ else if((kit==='bowl'||kit==='field'||kit==='wk')&&o.head!=='none')add('head',cap(T,hcol));   /* bowlers and fielders never wear a helmet; some play bare-headed */
  else if(kit==='ump')add('head',hat(T));
  if(!real){const sk=pal.skin.getStyle?'#'+pal.skin.getHexString():'#c68a5a';const bd=(o.name||'').length%3!==1;add('face',o.photo?photoCap(T,o.photo):faceGroup(T,sk,bd,(kit==='bat'||kit==='ump')?null:'#1a1410'))}
  if(kit==='bat'&&o.nohelm&&!real)add('head',hairShell(T,'#1d1612'));
- if(kit==='bat'||kit==='wk'){for(const s of['l','r'])add('pad'+s,padMesh(T,kit==='wk'))}
+ if(kit==='bat'||kit==='wk'){for(const s of['l','r'])add('pad'+s,padMesh(T,kit==='wk','#'+hcol.getHexString()))}
  if(kit==='bat'||kit==='wk')for(const s of['l','r'])add('gl'+s,gloveMesh(T,kit==='wk',s))
  if(kit==='bat'||kit==='wk')for(const hb of[bn.lh,bn.rh])if(hb)for(const c of hb.children)if(c.isBone)c.scale.setScalar(.22);   /* bare fingers tucked inside the batting gloves */
  const GOLD=M(T,'#d4af37',.35),showKit=kit==='bat'||kit==='bowl'||kit==='field'||kit==='wk'||kit==='soccer';
@@ -99,19 +112,23 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
  const v=new T.Vector3(),w=new T.Vector3(),q=new T.Quaternion(),gq=new T.Quaternion(),up=new T.Vector3(0,1,0),fw=new T.Vector3(0,0,1);
  const loc=(b,out)=>{b.getWorldPosition(out);return g.worldToLocal(out)};
  const HO=real?new T.Vector3(0,.075,.005):new T.Vector3(0,.115,.015);   /* helmet/cap seat on the head bone */
- if(real&&parts.head){parts.head.scale.setScalar(kit==='bat'?.92:.86);root.traverse(m=>{if(m.isMesh&&m.material&&m.material.name==='Hair')m.visible=false})}   /* the real head is smaller than the Xbot head; hair sits under the helmet, cap or hat */
+ const hairM=[];root.traverse(m=>{if(m.isMesh&&m.material&&m.material.name==='Hair')hairM.push(m)});
+ if(real&&parts.head){parts.head.scale.setScalar(kit==='bat'?.92:.86);hairM.forEach(m=>m.visible=false)}   /* the real head is smaller than the Xbot head; hair sits under the helmet, cap or hat */
  const morphs=[];if(real)root.traverse(m=>{if(m.isMesh&&m.morphTargetDictionary&&m.material&&/^(Skin|Eyebrows|Eyelashes|Skin details)$/.test(m.material.name))morphs.push(m)});
  const EX={focus:{browDownLeft:.35,browDownRight:.35,eyeSquintLeft:.25,eyeSquintRight:.25,mouthPress:.4},smile:{mouthSmile:.85,eyeSquintLeft:.3,eyeSquintRight:.3,browInnerUp:.2},agg:{browDownLeft:.9,browDownRight:.9,jawOpen:.12,mouthStretch:.6,noseSneerLeft:.5,noseSneerRight:.5},shock:{eyeWideLeft:.9,eyeWideRight:.9,browInnerUp:.9,browOuterUpLeft:.7,browOuterUpRight:.7,jawOpen:.18,mouthFrown:.6}};
  const face=(st)=>{if(!morphs.length)return;const ex=EX[st.expr||'focus']||EX.focus,t=st.t||0,bl=(Math.sin(t*1.7)>0.985)?1:0;   /* real face: expression blend shapes plus a blink */
   for(const m of morphs){const d=m.morphTargetDictionary,w=m.morphTargetInfluences;for(const k in d){let v=ex[k]||0;if(k==='eyeBlinkLeft'||k==='eyeBlinkRight')v=Math.max(v,bl);w[d[k]]+=(v-w[d[k]])*.25}}};
- return{update(st={}){g.updateMatrixWorld(true);g.getWorldQuaternion(gq);gq.invert();face(st);
+ return{setHead(mode){if(!HG.helm)return;const on=mode!=='none';parts.head.visible=on;HG.helm.visible=mode==='helmet';HG.cap.visible=mode==='cap';hairM.forEach(m=>m.visible=!on)},
+  update(st={}){g.updateMatrixWorld(true);g.getWorldQuaternion(gq);gq.invert();face(st);
   if(parts.face&&parts.face.userData.mo){const{brows,irises,mo}=parts.face.userData,ex=st.expr||'focus',t=st.t||0;   /* face reacts to the ball: focus, smile (four), aggressive (six), shock (out) */
    if(brows[0]&&brows[1]){const tilt=ex==='agg'?.26:ex==='shock'?.16:.07;brows[0].rotation.z=tilt;brows[1].rotation.z=-tilt;const by=ex==='shock'?.039:ex==='agg'?.029:.033;brows[0].position.y=brows[1].position.y=by}
    mo.scale.set(ex==='smile'?1.35:ex==='shock'?.75:1,ex==='shock'?2.2:ex==='agg'?1.4:1,1);
    const gx=T.MathUtils.clamp((st.lookX||0)*.005,-.004,.004)+Math.sin(t*2.1)*.0008;irises.forEach(ir=>{ir.position.x=gx})}
   if(parts.head&&bn.hd){loc(bn.hd,v);bn.hd.getWorldQuaternion(q);q.premultiply(gq);parts.head.position.copy(v).add(HO.clone().applyQuaternion(q));parts.head.quaternion.copy(q)}
   if(parts.face&&bn.hd){loc(bn.hd,v);bn.hd.getWorldQuaternion(q);q.premultiply(gq);parts.face.position.copy(v).add(new T.Vector3(0,.115,.015).applyQuaternion(q));parts.face.quaternion.copy(q)}
-  for(const s of['l','r']){const p=parts['pad'+s];if(p){const a=loc(s==='l'?bn.lk:bn.rk,v).clone(),b=loc(s==='l'?bn.la:bn.ra,w).clone(),d=b.clone().sub(a),len=d.length();p.scale.set(1,len*1.02/.5,1);p.position.copy(a).add(b).multiplyScalar(.5);const kb=s==='l'?bn.lk:bn.rk;kb.getWorldQuaternion(q);q.premultiply(gq);p.position.add(new T.Vector3(0,0,.07).applyQuaternion(q));q.setFromUnitVectors(up,d.normalize().negate());p.quaternion.copy(q)}
+  for(const s of['l','r']){const p=parts['pad'+s];if(p){const a=loc(s==='l'?bn.lk:bn.rk,v).clone(),b=loc(s==='l'?bn.la:bn.ra,w).clone(),d=b.clone().sub(a),len=d.length();p.scale.set(kit==='wk'?.82:1,len*(kit==='wk'?.92:1.02)/.5,kit==='wk'?.9:1);   /* keeping pads are shorter and narrower than batting pads */p.position.copy(a).add(b).multiplyScalar(.5);const kb=s==='l'?bn.lk:bn.rk;kb.getWorldQuaternion(q);q.premultiply(gq);let fz=new T.Vector3(0,0,1).applyQuaternion(q);const hu=s==='l'?bn.lu:bn.ru;if(hu){const h=loc(hu,new T.Vector3()),kd=a.clone().sub(h.add(b).multiplyScalar(.5));if(kd.length()>.04)fz=kd.normalize()}   /* knee points forward: the pad sits on that side */
+   p.position.add(fz.clone().multiplyScalar(.045));   /* pad face follows the front of the shin, so it never twists sideways (keeper squat) */
+   const Y=d.normalize().negate(),Z=fz.sub(Y.clone().multiplyScalar(fz.dot(Y))).normalize(),X=new T.Vector3().crossVectors(Y,Z);p.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(X,Y,Z))}
    const gv=parts['gl'+s];if(gv){const hb=s==='l'?bn.lh:bn.rh;loc(hb,v);gv.position.copy(v);hb.getWorldQuaternion(q);q.premultiply(gq);gv.quaternion.copy(q).multiply(gv.userData.al||(gv.userData.al=gAlign(T,hb)))}}
   if(parts.collar&&bn.sp){loc(bn.sp,v);bn.sp.getWorldQuaternion(q);q.premultiply(gq);parts.collar.position.copy(v).add(new T.Vector3(0,.17,.01).applyQuaternion(q));parts.collar.quaternion.copy(q).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),Math.PI/2))}
   if(parts.logo&&bn.sp){loc(bn.sp,v);bn.sp.getWorldQuaternion(q);q.premultiply(gq);parts.logo.position.copy(v).add(new T.Vector3(.07,.045,.14).applyQuaternion(q));parts.logo.quaternion.copy(q)}
