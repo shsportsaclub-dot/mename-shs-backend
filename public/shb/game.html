@@ -1127,6 +1127,9 @@ const loader=new GLTFLoader();
 const kitUpdates=[];
 // head gear by the law of the game in practice: bowlers and most fielders bare-headed or in caps, never helmets; batters wear helmets against pace, and against spin a cap or nothing
 let bowlSpin=false;function headGear(r){if(r&&r.dress&&r.dress.setHead)r.dress.setHead(bowlSpin?(r.spinHead||'cap'):'helmet')}
+// players' skin and hair tone read from their photos (sent by the page): who = bat | ns | bowl
+const LOOK={};function setLook(who,skin,hair){LOOK[who]=[skin,hair];const r=who==='bowl'?bowler.rig:who==='ns'?(extras.find(e=>e.ns)||{}).rig:batter;if(r&&r.dress&&r.dress.setLook)r.dress.setLook(skin,hair)}
+function reLook(){for(const w in LOOK)setLook(w,...LOOK[w])}
 function setBowlType(spin){bowlSpin=!!spin;headGear(batter);for(const e of extras)if(e.ns)headGear(e.rig)}
 async function realPlayers(o={}){
   const base=o.base||'/vendor/';
@@ -1146,7 +1149,7 @@ async function realPlayers(o={}){
   {const r=make(T.B.col,'bowl',{head:'none'});swap(bowler,r);addBack(r,11,'B')}
   for(const e of extras){if(e.ns){const r=make(T.A.col,'bat');swap(e,r);addBack(r,7,'A')}else{const r=make('#f8fafc','ump');swap(e,r)}}
   setBatter(make(T.A.col,'bat'));
-  refreshBacks(T);return true}
+  refreshBacks(T);headGear(batter);for(const e of extras)if(e.ns)headGear(e.rig);reLook();return true}
 function loadGLB(buf,name){return new Promise((res,rej)=>loader.parse(buf,'',g=>{try{const r=rigFromGLTF(g.scene);setBatter(r);$('rigMsg').textContent=`Loaded ${name}: hands locked to the bat with IK.`;res(r)}catch(e){$('rigMsg').textContent=`${name}: ${e.message}. Using the classic cricketer.`;rej(e)}},e=>{$('rigMsg').textContent=`Could not read ${name}.`;rej(e)}))}
 $('glbIn').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;$('rigMsg').textContent='Loading '+f.name+'…';try{await loadGLB(await f.arrayBuffer(),f.name)}catch(err){}});
 $('charP').addEventListener('click',()=>{setBatter(procBatter());$('rigMsg').textContent='Classic cricketer selected.'});
@@ -1158,7 +1161,7 @@ addEventListener('resize',resize);resize();
 setBatter(procBatter());
 setMood(new URLSearchParams(location.search).get('sky')||'auto');
 let last=performance.now();
-window.CRK={setBowlType,pushLive,teams,replay,audio,startReplay,score,bowler,fielders,bw,manual:false,tick,render:()=>{for(const u of kitUpdates)u();renderer.render(scene,camera)},realPlayers,setMood,setVenue,bowl,commit,setShot:k=>{selShot=k},set auto(v){autoTiming=v},state:()=>({phase:sim.phase,bs:bs.state,key:bs.committed,score:{...score},info:ui.info.textContent,toast:ui.toast.textContent,ball:ball.p.toArray().map(n=>+n.toFixed(2)),dead:deadInfo}),ball,sim,bs,setDelivery:v=>{$('delivery').value=v},loadSample,camModeSet:m=>{camMode=m;camShot=null},setLofted:v=>{lofted=!!v},setVoice:v=>{voiceOn=!!v},applyTeams,drawBoard,batterRig:()=>batter,extras,wicketShow:v=>{wkcOn=!!v},wkc:()=>wkc,target:v=>{want=v==null?null:String(v)},batYaw:v=>{BAT_YAW_OFF=v;if(batter)batter.yawOff=v},bat};
+window.CRK={setLook,setBowlType,pushLive,teams,replay,audio,startReplay,score,bowler,fielders,bw,manual:false,tick,render:()=>{for(const u of kitUpdates)u();renderer.render(scene,camera)},realPlayers,setMood,setVenue,bowl,commit,setShot:k=>{selShot=k},set auto(v){autoTiming=v},state:()=>({phase:sim.phase,bs:bs.state,key:bs.committed,score:{...score},info:ui.info.textContent,toast:ui.toast.textContent,ball:ball.p.toArray().map(n=>+n.toFixed(2)),dead:deadInfo}),ball,sim,bs,setDelivery:v=>{$('delivery').value=v},loadSample,camModeSet:m=>{camMode=m;camShot=null},setLofted:v=>{lofted=!!v},setVoice:v=>{voiceOn=!!v},applyTeams,drawBoard,batterRig:()=>batter,extras,wicketShow:v=>{wkcOn=!!v},wkc:()=>wkc,target:v=>{want=v==null?null:String(v)},batYaw:v=>{BAT_YAW_OFF=v;if(batter)batter.yawOff=v},bat};
 function loop(now){requestAnimationFrame(loop);const dt=(now-last)/1000;last=now;if(!window.CRK.manual){tick(dt);for(const u of kitUpdates)u();renderer.render(scene,camera)}}
 drawBoard();applyTeams();requestAnimationFrame(loop);
 // photo of the current 3D frame (rendered and read in the same task, so no preserveDrawingBuffer cost)
