@@ -985,7 +985,7 @@ const NAMES={hips:['hips','pelvis','hip'],spine:['spine','spine01','spine1'],che
  armR:[['rightarm','upperarmr','rightupperarm','rupperarm','upperarmright'],['rightforearm','forearmr','lowerarmr','rightlowerarm','rforearm'],['righthand','handr','rhand']],
  legL:[['leftupleg','thighl','leftthigh','upperlegl','leftupperleg','lthigh'],['leftleg','shinl','calfl','lowerlegl','leftlowerleg','lcalf'],['leftfoot','footl','lfoot']],
  legR:[['rightupleg','thighr','rightthigh','upperlegr','rightupperleg','rthigh'],['rightleg','shinr','calfr','lowerlegr','rightlowerleg','rcalf'],['rightfoot','footr','rfoot']]};
-function rigFromGLTF(scn){
+function rigFromGLTF(scn,H=1.78){
   const map=new Map();scn.traverse(o=>{if(o.isBone||o.type==='Bone'){const n=nrm(o.name);if(!map.has(n))map.set(n,o)}});
   const pick=list=>{for(const n of list)if(map.has(n))return map.get(n);return null};
   const b={hips:pick(NAMES.hips),spine:pick(NAMES.spine),chest:pick(NAMES.chest),head:pick(NAMES.head)};
@@ -993,7 +993,7 @@ function rigFromGLTF(scn){
   const miss=[];for(const k of ['hips','head'])if(!b[k])miss.push(k);for(const k of ['armL','armR','legL','legR'])if(b[k].some(x=>!x))miss.push(k);
   if(miss.length)throw new Error('Missing bones: '+miss.join(', '));
   b.spine=b.spine||b.hips;b.chest=b.chest||b.spine;
-  const box=new THREE.Box3().setFromObject(scn);const s=1.78/((box.max.y-box.min.y)||1.78);scn.scale.multiplyScalar(s);scn.updateMatrixWorld(true);box.setFromObject(scn);scn.position.y-=box.min.y;scn.position.x-=(box.min.x+box.max.x)/2;scn.position.z-=(box.min.z+box.max.z)/2;
+  const box=new THREE.Box3().setFromObject(scn);const s=H/((box.max.y-box.min.y)||H);scn.scale.multiplyScalar(s);scn.updateMatrixWorld(true);box.setFromObject(scn);scn.position.y-=box.min.y;scn.position.x-=(box.min.x+box.max.x)/2;scn.position.z-=(box.min.z+box.max.z)/2;
   scn.traverse(o=>{if(o.isMesh){o.castShadow=true;o.frustumCulled=false}});
   const root=new THREE.Group();root.add(scn);root.updateMatrixWorld(true);
   const yaw0=wp(b.armL[0]).x<wp(b.hips).x?Math.PI:0;
@@ -1006,11 +1006,12 @@ async function realPlayers(o={}){
   const base=o.base||'/vendor/';
   const [SU,D]=await Promise.all([import('three/addons/utils/SkeletonUtils.js'),import(base+'shdress.js')]);
   // realistic CC0 athletes (Ara 3D Gen / MakeHuman: real skin, face, hair, eyes); the Xbot body stays the fallback
-  const bodies=o.real===false?[]:(await Promise.allSettled([1,2,3].map(i=>loader.loadAsync(base+'sh_p'+i+'.glb')))).filter(r=>r.status==='fulfilled').map(r=>r.value);
-  const gx=bodies.length?null:await loader.loadAsync(base+'Xbot.glb');
-  let bi=0;const pickBody=()=>bodies.length?bodies[(bi++)%bodies.length]:gx;
+  const load=pre=>Promise.allSettled([1,2,3].map(i=>loader.loadAsync(base+pre+i+'.glb'))).then(rs=>rs.filter(r=>r.status==='fulfilled').map(r=>r.value));
+  const [men,women]=o.real===false?[[],[]]:await Promise.all([load('sh_p'),o.women?load('sh_f'):Promise.resolve([])]);   // women's matches: women athletes; umpires from the men's set
+  const gx=men.length||women.length?null:await loader.loadAsync(base+'Xbot.glb');
+  let bi=0;const pickBody=kit=>{const set=kit!=='ump'&&women.length?women:men.length?men:women;if(!set.length)return {gl:gx,h:1.78};return {gl:set[(bi++)%set.length],h:set===women?1.70:1.78}};
   const T=o.teams||teams,hex=c=>'#'+new THREE.Color(c).getHexString();
-  const make=(col,kit,extra)=>{const gl=pickBody(),clone=SU.clone(gl.scene);clone.updateMatrixWorld(true);const rig=rigFromGLTF(clone);let d=null;
+  const make=(col,kit,extra)=>{const pb=pickBody(kit),gl=pb.gl,clone=SU.clone(gl.scene);clone.updateMatrixWorld(true);const rig=rigFromGLTF(clone,pb.h);let d=null;
     try{d=D.dress(THREE,gl,clone,rig.root,Object.assign({shirt:hex(col),kit},extra||{}))}catch(e){console.warn('kit',e)}
     if(d&&d.update)kitUpdates.push(()=>d.update(rig.face||{t:sim.t}));rig.kitted=!!d;return rig};
   const swap=(holder,rig)=>{scene.remove(holder.rig.root);for(let i=backs.length-1;i>=0;i--)if(backs[i].rig===holder.rig)backs.splice(i,1);holder.rig=rig;scene.add(rig.root)};
