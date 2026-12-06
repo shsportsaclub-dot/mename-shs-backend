@@ -17048,9 +17048,20 @@ if(window.shTk){
     return ms3.apply(this,arguments)};f.__dl=1;A.mskin=f}
   if(!XV.wmatch.__dl){const w3=XV.wmatch;const f=function(){const h=w3.apply(this,arguments),id=dlId();if(!id)return h;
     const ui=h;
-    return `<div class="dlw"><iframe src="${esc(dlSrc(id))}" allow="autoplay; fullscreen" allowfullscreen title="Scoring Heroes live"></iframe><div class="dlb"><button type="button" data-a="dlFull">⛶</button><button type="button" data-a="dlClose">✕</button></div></div>`+ui};f.__dl=1;XV.wmatch=f}
+    return `<div class="dlw" id="dlslot"></div>`+ui};f.__dl=1;XV.wmatch=f}
   if(!streamCard.__dl){const sc3=streamCard;const f=function(key,live){const k=String(key);if(k[0]==='w'&&k.slice(1)===dlId())return '';return sc3.apply(this,arguments)};f.__dl=1;streamCard=f}};   // one player only: the pinned one
  install();setInterval(install,1500);
+ // the player lives OUTSIDE the redrawn page: page refreshes never reload it, so sound stays on and nothing jumps.
+ // It follows a placeholder slot in the page (sticky at the top, like a video player).
+ let host=null,hostSrc='';
+ const follow=()=>{const slot=document.getElementById('dlslot'),id=dlId();
+  if(!slot||!id){if(host){host.remove();host=null;hostSrc=''}return}
+  if(!host){host=document.createElement('div');host.id='dlhost';host.innerHTML='<iframe allow="autoplay; fullscreen" allowfullscreen title="Scoring Heroes live" style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe><div class="dlb"><button type="button" data-a="dlFull">⛶</button><button type="button" data-a="dlClose">✕</button></div>';document.body.appendChild(host)}
+  const src=dlSrc(id);if(src!==hostSrc){hostSrc=src;host.firstChild.src=src}
+  const r=slot.getBoundingClientRect(),top=Math.max(0,r.top);if(document.fullscreenElement===host)return;host.style.cssText=`position:fixed;z-index:45;left:${r.left}px;top:${top}px;width:${r.width}px;height:${r.height}px;background:#000;border-radius:0 0 10px 10px;overflow:hidden;box-shadow:0 6px 18px #0008`;
+  host.style.display=document.fullscreenElement&&document.fullscreenElement!==host?'none':''};
+ const loop=()=>{try{follow()}catch(e){}requestAnimationFrame(loop)};requestAnimationFrame(loop);
+ A.dlFull=function(){const f=host&&(host.requestFullscreen||host.webkitRequestFullscreen);if(f)f.call(host)};
  const st=document.createElement('style');st.textContent='.dlw{position:sticky;top:0;z-index:40;width:min(100%,calc(58vh * 16 / 9));aspect-ratio:16/9;background:#000;margin:0 auto 8px;box-shadow:0 6px 18px #0008;border-radius:0 0 10px 10px;overflow:hidden}.dlw iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.dlw:fullscreen{aspect-ratio:auto}.dlb{position:absolute;right:6px;top:6px;display:flex;gap:6px;z-index:2}.dlb button{width:30px;height:30px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font:700 14px system-ui;cursor:pointer}';
  document.head.appendChild(st);
 }
