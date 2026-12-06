@@ -696,10 +696,20 @@ function commit(key,auto){
   bs.state='shot';bs.t0=t0;bs.committed=key;
   document.querySelectorAll('#shots .btn').forEach(b=>b.classList.toggle('hint',b.dataset.k===key));
 }
+// between balls the striker steps away toward square leg, taps the bat and looks round the field, then walks back into his stance
+function settle(){const u=idleT-1.2;if(sim.phase!=='idle'||ent||wkc||!batter.kitted||u<0||u>3.8||matchOver){if(settle.on){settle.on=false;batter.yawOff=BAT_YAW_OFF;bs.state='stance';bs.from=mk(STANCE);bs.t0=sim.t}return false}
+  settle.on=true;const H=BATTER_POS.clone().setY(0),A=H.clone().add(V(0.8,0,0.45));let pos,yaw=Math.PI,moving=false;
+  if(u<0.8){pos=H.clone().lerp(A,smooth(u/0.8));moving=true;yaw=Math.atan2(A.x-H.x,A.z-H.z)}else if(u<3.0)pos=A;else{pos=A.clone().lerp(H,smooth(Math.min(1,(u-3.0)/0.8)));moving=true;yaw=Math.atan2(H.x-A.x,H.z-A.z)}
+  batter.yawOff=0;const P=moving?runPose(pos,yaw,sim.t*6.5,0.28):idlePose(pos,yaw,0);batter.body(P);
+  const [sL,sR]=batter.shoulders(),tap=moving?0:Math.max(0,Math.sin(u*8))*0.05;
+  batter.arms(sL.clone().add(V(0,-0.5,0)).addScaledVector(P.Lf,0.07),sR.clone().add(V(0,-0.45+tap,0)).addScaledVector(P.F,0.16),P.F.clone().negate().add(V(0,-0.3,0)),P.F.clone().negate().add(V(0,-0.3,0)));
+  const q=new THREE.Quaternion().setFromAxisAngle(P.Lf,-0.3).multiply(new THREE.Quaternion().setFromAxisAngle(UP,yaw));placeBat(batter.hand('armR'),q);
+  batter.look(pos.clone().add(V(Math.sin(u*0.9)*8,1.4,-10)));return true}
 function batterPose(){
   if(wkc&&wkc.bat){wkcBatter();return}
   if(ent){const w=entAt('bat');if(!w.done){wkcBatter(w);return}batter.yawOff=BAT_YAW_OFF}
   if(runs&&sim.phase!=='idle'&&sim.phase!=='runup'){runBatter();return}
+  if(settle())return;
   let P;const t=sim.t-bs.t0;
   if(bs.state==='stance'){P=lerpPose(bs.from||STANCE,STANCE,smooth(clamp(t/0.5,0,1)));P.pelvis.y+=Math.sin(sim.t*2.2)*0.006}
   else if(bs.state==='trigger')P=lerpPose(bs.from,BACKLIFT,smooth(clamp(t/0.24,0,1)));

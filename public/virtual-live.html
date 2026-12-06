@@ -700,6 +700,7 @@ const P={
   lbw:['Plumb in front! {o} is given out leg before to {w}.','Trapped on the crease, the finger goes up, {o} is out lbw.'],
   run:['Run out! A direct hit and {o} is short of the crease.','Mix-up in the middle and {o} pays the price, run out.'],
   stump:['Stumped! Quick hands behind the wicket, {o} was out of the crease.'],
+  caught:['Caught! {o} finds {c}, and {w} has his wicket.','Taken by {c}! {w} strikes, {o} has to go.','{c} holds on! {o} is out, a wicket for {w}.'],cab:['Caught and bowled! {w} takes it himself, {o} is gone.'],ckeep:['Edged and taken! {c} behind the stumps, {w} gets {o}.'],
   out:['Out! {o} picks out the fielder and {w} strikes.','Taken! {w} gets the breakthrough, {o} has to walk back.','Gone! A big wicket for {w}, {o} is caught.'],
   six:['That is huge! {a} launches {w} into the stands for six.','Out of the ground! {a} clears the rope with ease, six runs.','Maximum! {a} picks the length early and sends it miles.','Six! Clean as you like from {a}, the crowd is on its feet.','Gone all the way! {a} sends {w} soaring over the rope.','What a strike! {a} gets under it and it sails into the crowd.','Into the second tier! {a} has hit that a mile.','Pure timing from {a}, that has disappeared for six.'],
   four:['Four! {a} finds the gap and it races away.','Cracking shot from {a}, no need to run, that is four.','Through the field for four, {a} times it beautifully.','Boundary! {w} drifts a touch and {a} punishes it.','Pierced the field! {a} picks the gap with ease.','Lovely shot, the fielder had no chance, four more.','Short and wide, {a} cuts it hard for four.','{a} leans into the drive, four runs.'],
@@ -730,6 +731,7 @@ const P={
   lbw:['ఎల్బీడబ్ల్యూ! {w} బౌలింగ్‌లో {o} అవుట్.','క్రీజులోనే ఇరుక్కుపోయాడు, అంపైర్ వేలు పైకెత్తాడు, {o} ఎల్బీడబ్ల్యూ.'],
   run:['రనౌట్! డైరెక్ట్ హిట్, {o} క్రీజుకు చేరలేకపోయాడు.','ఇద్దరి మధ్య గందరగోళం, {o} రనౌట్.'],
   stump:['స్టంప్డ్! కీపర్ చురుకుదనం, {o} క్రీజు బయట ఉన్నాడు.'],
+  caught:['క్యాచ్! {o} షాట్‌ని {c} పట్టేశాడు, {w}కి వికెట్.','{c} చక్కని క్యాచ్! {o} అవుట్, {w}కి వికెట్.'],cab:['కాట్ అండ్ బౌల్డ్! {w} తానే క్యాచ్ పట్టాడు, {o} అవుట్.'],ckeep:['ఎడ్జ్, కీపర్ {c} క్యాచ్! {w}కి {o} వికెట్.'],
   out:['అవుట్! {o} ఫీల్డర్ చేతికి క్యాచ్ ఇచ్చాడు, {w}కి వికెట్.','క్యాచ్ పట్టారు! {w} బ్రేక్‌త్రూ ఇచ్చాడు, {o} పెవిలియన్‌కి.','పెద్ద వికెట్! {w} బౌలింగ్‌లో {o} క్యాచ్ అవుట్.'],
   six:['భారీ సిక్స్! {a} బంతిని స్టాండ్స్‌లోకి పంపించాడు.','మైదానం బయటకు! {a} సులభంగా బౌండరీ దాటించాడు, ఆరు పరుగులు.','సిక్సర్! {a} అద్భుతమైన షాట్, ప్రేక్షకులు లేచి నిలబడ్డారు.','సిక్స్! {w} బంతిని {a} చాలా దూరం కొట్టాడు.','బౌండరీ ఆవల! {a} బంతిని రోప్ దాటించాడు.','ఏం షాట్! బంతి నేరుగా ప్రేక్షకుల్లోకి.','రెండో అంతస్తులోకి! {a} చాలా దూరం కొట్టాడు.','{a} అద్భుతమైన టైమింగ్, సిక్స్.'],
   four:['ఫోర్! {a} గ్యాప్ వెతికాడు, బంతి బౌండరీకి దూసుకెళ్లింది.','చక్కటి షాట్, పరుగెత్తాల్సిన అవసరం లేదు, నాలుగు పరుగులు.','ఫీల్డర్ల మధ్య నుంచి ఫోర్, {a} అద్భుతమైన టైమింగ్.','బౌండరీ! {w} కాస్త దారి తప్పాడు, {a} శిక్షించాడు.','ఫీల్డ్‌ను ఛేదించాడు! {a} సులభంగా గ్యాప్ వెతికాడు.','చక్కటి షాట్, ఫీల్డర్‌కి అవకాశమే లేదు, మరో నాలుగు.','వెడల్పుగా వచ్చిన బంతి, {a} గట్టిగా కట్ చేశాడు, ఫోర్.','{a} డ్రైవ్ ఆడాడు, నాలుగు పరుగులు.'],
@@ -760,6 +762,7 @@ const P={
   lbw:['एलबीडब्ल्यू! {w} की गेंद पर {o} आउट।','क्रीज़ में फंस गए, अंपायर की उंगली उठी, {o} एलबीडब्ल्यू।'],
   run:['रन आउट! सीधा थ्रो, {o} क्रीज़ से दूर रह गए।','दोनों बल्लेबाज़ों में गड़बड़, {o} रन आउट।'],
   stump:['स्टंप्ड! विकेटकीपर की फुर्ती, {o} क्रीज़ से बाहर थे।'],
+  caught:['कैच! {o} का कैच {c} ने लपका, {w} को विकेट।','{c} का शानदार कैच! {o} आउट, विकेट {w} के नाम।'],cab:['कॉट एंड बोल्ड! {w} ने खुद कैच लपका, {o} आउट।'],ckeep:['एज और कैच! विकेटकीपर {c}, {w} को {o} का विकेट।'],
   out:['आउट! {o} ने फील्डर को कैच थमा दिया, {w} को विकेट।','कैच! {w} ने दिलाई सफलता, {o} पवेलियन लौटे।','बड़ा विकेट! {w} की गेंद पर {o} कैच आउट।'],
   six:['ज़बरदस्त छक्का! {a} ने गेंद स्टैंड्स में पहुंचा दी।','मैदान के बाहर! {a} ने आसानी से छक्का जड़ा।','छक्का! {a} का शानदार शॉट, दर्शक खड़े हो गए।','सिक्स! {w} की गेंद को {a} ने बहुत दूर भेजा।','सीधा बाउंड्री के पार! {a} ने गेंद रस्सी के ऊपर भेज दी।','क्या शॉट! गेंद सीधे दर्शकों में।','दूसरी मंज़िल पर! {a} ने बहुत दूर मारा।','{a} की लाजवाब टाइमिंग, छक्का।'],
   four:['चौका! {a} ने गैप ढूंढा और गेंद बाउंड्री पार।','शानदार शॉट, दौड़ने की ज़रूरत नहीं, चार रन।','फील्डरों के बीच से चौका, {a} की बेहतरीन टाइमिंग।','बाउंड्री! {w} भटके और {a} ने सज़ा दी।','फील्ड को भेद दिया! {a} ने आसानी से गैप ढूंढा।','शानदार शॉट, फील्डर के पास कोई मौका नहीं, चार और।','बाहर की गेंद, {a} का ज़ोरदार कट, चौका।','{a} का ख़ूबसूरत ड्राइव, चार रन।'],
@@ -787,8 +790,15 @@ const P={
 const RECENT={};
 const T=(key,v,k)=>{const L=P[LANG][key]||P.en[key],R=RECENT[key]=RECENT[key]||[];let i=seed(k||key+Math.random())%L.length;for(let n=0;n<L.length&&R.includes(i);n++)i=(i+1)%L.length;R.push(i);while(R.length>Math.max(0,L.length-1))R.shift();
   return L[i].replace(/\{(\w)\}/g,(x,c)=>v&&v[c]!=null?v[c]:'')};
+// who took the catch: from the ball's own dismissal data, else the scorecard line "c Name b Bowler" († marks the keeper, "c & b" caught and bowled)
+function catcherOf(b){const d=b.dismissal||{};let f=d.fielder||d.catcher||(Array.isArray(d.fielders)&&d.fielders[0])||'';if(f&&typeof f==='object')f=f.name||'';
+  let txt='';try{const I=inn(),who=first(b.out||b.batsman),r=I&&I.batting.find(x=>first(x.batsman.name)===who);txt=String(r&&r['dismissal-text']||'')}catch(e){}
+  if(/^c\s*&\s*b\b/i.test(txt))return{name:first(b.bowler),cab:1};const m=txt.match(/^c\s+(†)?\s*(.+?)\s+b\s+/i);
+  if(m)return{name:first(m[2]),keeper:!!m[1]};return f?{name:first(String(f)),keeper:/†|keeper/i.test(String(d.kind||''))}:null}
 function lineFor(b){const v={a:first(b.batsman),w:first(b.bowler),o:first(b.out||b.batsman),r:+b.runs||0},k=b.id||b.over+'.'+b.ball;
-  if(b.wicket){const how=String(b.kind||'').toLowerCase();return T(/bowled/.test(how)?'bowled':/lbw/.test(how)?'lbw':/run/.test(how)?'run':/stump/.test(how)?'stump':'out',v,k)}
+  if(b.wicket){const how=String(b.kind||'').toLowerCase();const c=catcherOf(b);
+    if(c&&!/bowled|lbw|run|stump/.test(how)){v.c=c.name;return T(c.cab?'cab':c.keeper?'ckeep':'caught',v,k)}
+    return T(/bowled/.test(how)?'bowled':/lbw/.test(how)?'lbw':/run/.test(how)?'run':/stump/.test(how)?'stump':'out',v,k)}
   if(b.six)return T('six',v,k);if(b.four)return T('four',v,k);if(b.wide)return T('wide',v,k);if(b.noball)return T('nb',v,k);
   const r=+b.runs||0;return T(r===0?'dot':r===1?'one':r===2?'two':'more',v,k)}
 
