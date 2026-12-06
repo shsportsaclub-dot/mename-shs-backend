@@ -450,6 +450,11 @@ body.pro.r2on.tk0 #rib,body.pro.r2on.tk1 #rib,body.pro.r2on.tk3 #rib{grid-templa
 body.pro.r2on.tk0 #rib .tm.bat,body.pro.r2on.tk1 #rib .tm.bat,body.pro.r2on.tk3 #rib .tm.bat{order:0}
 body.pro.r2on.tk0 #rib .md,body.pro.r2on.tk1 #rib .md,body.pro.r2on.tk3 #rib .md{order:1}
 body.pro.r2on.tk3 #rib .md{clip-path:polygon(6% 0,94% 0,100% 100%,0 100%)}
+
+/* batting team's logo on top of its short name in the score block (all designs) */
+body.pro #rib .md .mds:has(img.mlogo){display:grid;grid-template-columns:auto auto;grid-template-areas:"lg sc" "sn ov";column-gap:10px;align-items:center;justify-items:center;justify-content:center}
+body.pro #rib .md .mds img.mlogo{grid-area:lg;display:block;height:46px;width:46px;object-fit:contain;filter:drop-shadow(0 1px 3px #0008)}
+body.pro #rib .md .mds:has(img.mlogo) small{grid-area:sn}body.pro #rib .md .mds:has(img.mlogo) b{grid-area:sc}body.pro #rib .md .mds:has(img.mlogo) em{grid-area:ov}
 </style>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&display=swap" rel="stylesheet"></head>
 <body>
@@ -810,6 +815,7 @@ async function tick(){
     if(balls)ingest(balls);
     scoreEvents();meters();tossCard();recordsAgent();
     localEnd();
+    {const st=String(S.m&&S.m.status||'');if(/\bDLS\b|D\/L|Duckworth/i.test(st)&&S.dlsShown!==st){S.dlsShown=st;holdBoard(`<div class="card"><div class="ch">DLS method<small>Duckworth-Lewis-Stern</small></div><div class="cb"><div class="msg">${esc(st)}</div></div></div>`,20000)}}
     if(S.m&&S.m.ended){if(!S.ended){S.ended=true;try{sh3dPost({shb3d:'end'})}catch(e){}S.switchAt=Date.now()+DELAY+90000;S.queue.push({t:Date.now()+DELAY,result:true})}}
     paint();paintAll();
     if(S.m&&!SH3D.f&&!SH3D.tried){SH3D.tried=1;sh3dMake()}   // build the 3D ground once the venue is known
@@ -859,7 +865,7 @@ async function matchPoster(force){const m=S.m;if(!m||(POSTER&&!force)||!(m.teams
   const c=await drawPoster(m);el.innerHTML='';el.appendChild(c);const b=document.createElement('button');b.textContent='SAVE THUMBNAIL';
   b.onclick=()=>{try{const a=document.createElement('a');a.download=String(m.name||'match').replace(/[^a-z0-9 ]+/gi,'').trim().replace(/\s+/g,'-')+'-thumbnail.png';a.href=c.toDataURL('image/png');a.click()}catch(e){}};el.appendChild(b);
   el.classList.add('on');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('on'),Q.get('poster')==='hold'?864e5:7000);el.onclick=e=>{if(e.target!==b)el.classList.remove('on')}}
-window.__poster=matchPoster;window.__vlfill=()=>filler();
+window.__poster=matchPoster;window.__vlfill=()=>filler();window.__vlaw=p=>awardsHTML(p);
 // innings start in 3D: when an innings is on with no ball bowled yet, the umpires, fielding side and openers walk out (once per innings)
 let ENTRY='';function entryCheck(){try{entryCheck0()}catch(e){}}
 function entryCheck0(){const m=S.m,I=inn();if(!SH3D.ok||!m||!m.started||m.ended||!I)return;const n=curInn(),k=S.id+':'+n;if(ENTRY===k||curBall()||(+I.totals.o||0)>0)return;
@@ -959,7 +965,7 @@ function paintPro(){if(!PRO)return;const m=S.m;if(!m)return;logoAgent();matchPos
   const batSide=I?sideOf(String(I.inning).replace(/ Inning.*/,'')):-1;
   [['A',0,C1],['B',1,C2]].forEach(([k,i,col])=>{const t=T2[i]||{},nmx=t.short||String(t.name||'').slice(0,3).toUpperCase()||'—',L=S1.filter(x=>sideOf(String(x.inning).replace(/ Inning.*/,''))===i),last=L[L.length-1];
     setH($('bi'+k),crest(t,col));setT($('n'+k),nmx);
-    $('r'+k).classList.toggle('bat',batSide===i&&!m.ended);
+    $('r'+k).classList.toggle('bat',batSide===i);   /* keeps the locked sides after the result too */
     setT($('s'+k),batSide===i&&!m.ended?'BATTING':last?(L.length>1?'2ND INNINGS':'1ST INNINGS'):(t.name||''));
     const c=$('c'+k);if(last){c.className='sc';setT(c.firstChild,`${last.totals.r}/${last.totals.w}`);setT(c.lastChild,`${last.totals.o} OV`)}else{c.className='sc ytb';setT(c.firstChild,m.started?'YET TO BAT':'');setT(c.lastChild,'')}});
   $('lv2').style.display=m.started&&!m.ended?'':'none';setT($('fm'),m.ended?'RESULT':String(m.type||'cricket').toUpperCase());
@@ -1033,7 +1039,7 @@ function ribTicker(I,at,bw,lb,batSide,T2){
   const md=document.querySelector('#rib .md');let ms=md.querySelector('.mds');if(!ms){ms=document.createElement('div');ms.className='mds';md.prepend(ms)}
   if(!CU.tk&&S.id){let h=11;for(const c of String(S.id))h=(h*33+c.charCodeAt(0))%100003;const k=Q.get('tk')!=null?(+Q.get('tk')%5):h%5;CU.tk='tk'+k;document.body.classList.add(CU.tk)}
   {const sc=I.totals.r+'/'+I.totals.w;if(CU.lastSc&&CU.lastSc!==sc){ms.classList.remove('upd');void ms.offsetWidth;ms.classList.add('upd')}CU.lastSc=sc}
-  const bt=T2[batSide]||{};setH(ms,`<small>${S.m&&S.m.started&&!S.m.ended?'<i></i>':''}${esc(bt.short||bt.name||'')}</small><b>${I.totals.r}/${I.totals.w}</b><em>${I.totals.o} OV</em>`);
+  const bt=T2[batSide]||{};{const lg=teamLogo(bt);setH(ms,`${lg?`<img class="mlogo" src="${esc(lg)}" alt="">`:''}<small>${S.m&&S.m.started&&!S.m.ended?'<i></i>':''}${esc(bt.short||bt.name||'')}</small><b>${I.totals.r}/${I.totals.w}</b><em>${I.totals.o} OV</em>`);}
 }
 // big takeover in the stadium window: each event has its own look
 function take(cls,text){if(!PRO)return;const el=$('take'),b=S.cur||{},I=inn();let who='',sub='';
@@ -1228,7 +1234,13 @@ function overDone(b){const ov=S.balls.filter(x=>x.inning===b.inning&&x.over===b.
   const h=boardHTML('overs');if(h)holdBoard(h)}
 async function playResult(){const m=S.m;if(!m)return;roar('six');if(AC)horn(AC.currentTime,4);fxGold();fxSix();tension(false);
   const d=await matchInfo(),pom=d&&d.playerOfMatch;
-  holdBoard(`<div class="card"><div class="ch">Result</div><div class="cb"><div class="msg">${esc(m.status)}<small>${esc(m.name)}${pom?' · Player of the match: '+esc(pom):''}</small></div></div></div>`,60000);say(LANG==='en'&&m.status?m.status:T('end'),1);if(pom)say(T('pom',{a:pom}),0,1)}
+  holdBoard(`<div class="card"><div class="ch">Result</div><div class="cb"><div class="msg">${esc(m.status)}<small>${esc(m.name)}${pom?' · Player of the match: '+esc(pom):''}</small></div></div></div>`,60000);say(LANG==='en'&&m.status?m.status:T('end'),1);if(pom)say(T('pom',{a:pom}),0,1)
+  setTimeout(()=>{const h=awardsHTML(pom);if(h)holdBoard(h,45000)},20000)}
+// match awards board after the result: player of the match (provider), top scorer and best bowler (scorecard). Real data only; no invented awards
+function awardsHTML(pom){const S1=(S.sc&&S.sc.scorecard)||[];const bt=S1.flatMap(I=>I.batting.map(b=>b)).sort((a,b)=>b.r-a.r)[0],bw=S1.flatMap(I=>I.bowling.map(b=>b)).sort((a,b)=>b.w-a.w||a.r-b.r)[0];
+  const row=(k,n,v)=>n?`<div style="display:flex;align-items:baseline;gap:14px;padding:10px 4px;border-bottom:1px solid #ffffff1f"><span style="flex:0 0 150px;font-size:.8em;letter-spacing:1px;text-transform:uppercase;opacity:.75">${esc(k)}</span><b style="flex:1;font-size:1.15em">${esc(n)}</b><span style="font-weight:800;color:#ffd23f">${esc(v)}</span></div>`:'';
+  const rows=row('Player of the match',pom||'','')+row('Top scorer',bt&&bt.r?bt.batsman.name:'',bt?`${bt.r} (${bt.b})`:'')+row('Best bowling',bw&&bw.w?bw.bowler.name:'',bw?`${bw.w}-${bw.r}`:'');
+  return rows?`<div class="card"><div class="ch">Match awards<small>${esc(S.m&&S.m.name||'')}</small></div><div class="cb">${rows}</div></div>`:''}
 
 
 /* ---------- continuous commentary: between balls the commentators keep talking about the match situation ---------- */
