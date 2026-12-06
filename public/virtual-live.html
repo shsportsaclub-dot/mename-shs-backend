@@ -853,6 +853,10 @@ async function matchPoster(force){const m=S.m;if(!m||(POSTER&&!force)||!(m.teams
   b.onclick=()=>{try{const a=document.createElement('a');a.download=String(m.name||'match').replace(/[^a-z0-9 ]+/gi,'').trim().replace(/\s+/g,'-')+'-thumbnail.png';a.href=c.toDataURL('image/png');a.click()}catch(e){}};el.appendChild(b);
   el.classList.add('on');clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('on'),Q.get('poster')==='hold'?864e5:7000);el.onclick=e=>{if(e.target!==b)el.classList.remove('on')}}
 window.__poster=matchPoster;
+// innings start in 3D: when an innings is on with no ball bowled yet, the umpires, fielding side and openers walk out (once per innings)
+let ENTRY='';function entryCheck(){try{entryCheck0()}catch(e){}}
+function entryCheck0(){const m=S.m,I=inn();if(!SH3D.ok||!m||!m.started||m.ended||!I)return;const n=curInn(),k=S.id+':'+n;if(ENTRY===k||curBall()||(+I.totals.o||0)>0)return;
+  ENTRY=k;try{sh3dPost({shb3d:'entry'})}catch(e){ENTRY=''}}
 const innIdx={};
 function normBalls(L){return L.filter(b=>b&&b.over!=null).map(b=>{let inn=b.inning;if(typeof inn!=='number'){const k=String(inn||'1');if(/^\d+$/.test(k))inn=+k;else{if(!(k in innIdx))innIdx[k]=Object.keys(innIdx).length+1;inn=innIdx[k]}}
   const runs=+(b.runs??b.total_runs)||0,br=b.bruns!=null?+b.bruns:runs,ext=b.wide||b.noball||b.xtype||(b.extras&&+b.extras>0);
@@ -944,7 +948,7 @@ const sideOf=nmx=>{const T2=(S.m&&S.m.teams)||[],n=String(nmx||'').toLowerCase()
 const setH=(el,h)=>{if(el&&el._h!==h){el._h=h;el.innerHTML=h;return true}return false};
 const setT=(el,t,anim)=>{if(el&&el.textContent!==String(t)){el.textContent=t;if(anim){el.classList.remove('chg');void el.offsetWidth;el.classList.add('chg')}}};
 const chip=b=>!b?'<i class="ch6 e"></i>':`<i class="ch6 ${b.wicket?'w':b.six?'s':b.four?'f':b.wide||b.noball?'x':''}">${b.wicket?'W':b.wide?'WD':b.noball?'NB':+b.runs?b.runs:'•'}</i>`;
-function paintPro(){if(!PRO)return;const m=S.m;if(!m)return;logoAgent();matchPoster();const T2=m.teams||[],S1=(S.sc&&S.sc.scorecard)||[],I=inn(),q=quota();
+function paintPro(){if(!PRO)return;const m=S.m;if(!m)return;logoAgent();matchPoster();entryCheck();const T2=m.teams||[],S1=(S.sc&&S.sc.scorecard)||[],I=inn(),q=quota();
   const batSide=I?sideOf(String(I.inning).replace(/ Inning.*/,'')):-1;
   [['A',0,C1],['B',1,C2]].forEach(([k,i,col])=>{const t=T2[i]||{},nmx=t.short||String(t.name||'').slice(0,3).toUpperCase()||'—',L=S1.filter(x=>sideOf(String(x.inning).replace(/ Inning.*/,''))===i),last=L[L.length-1];
     setH($('bi'+k),crest(t,col));setT($('n'+k),nmx);
@@ -1008,11 +1012,11 @@ function ribTicker(I,at,bw,lb,batSide,T2){
   document.body.classList.add('r2on');
   const box=k=>{const tm=$('r'+k);let r=tm.querySelector('.r2');if(!r){r=document.createElement('div');r.className='r2';tm.appendChild(r)}return r};
   const batK=batSide===1?'B':'A',bowlK=batSide===1?'A':'B',nm=n=>{const w=String(n||'').trim().split(/\s+/);return esc((w.length>1?w[0][0]+' '+w.slice(1).join(' '):w[0]||'').toUpperCase())};
-  setH(box(batK),at.length?at.map((b,i)=>`<div class="rw ${i===0?'on':''}"><span class="nmx">${nm(b.batsman.name)}</span><span class="fig">${b.r}<small>(${b.b})</small></span></div>`).join(''):'');
+  setH(box(batK),at.length?at.map((b,i)=>`<div class="rw ${i===0?'on':''}"><span class="nmx">${nm(b.batsman.name)}</span><span class="fig">${b.r}<small>(${b.b})</small></span></div>`).join(''):`<div class="rw on"><span class="nmx">${esc(String((T2[batSide]||{}).name||'').toUpperCase())}</span></div><div class="rw"><span class="nmx" style="font-size:.7em;opacity:.8">OPENERS WALKING OUT</span></div>`);
   let ovc='';if(lb){   // ball-by-ball can run a ball ahead of the scorecard: show this over only up to the overs on the score bar
     const o=+I.totals.o||0,of=Math.floor(o),bl=Math.round((o-of)*10),oi=bl?of:of-1,upto=bl||6;
     const ov=S.balls.filter(b=>b.inning===lb.inning&&b.over===(oi>=0?oi:lb.over)&&(+b.ball||0)<=upto);ovc=ov.slice(-8).map(chip).join('')}
-  setH(box(bowlK),bw?`<div class="rw"><span class="nmx">${nm(bw.bowler.name)}</span><span class="fig">${bw.w}-${bw.r}<small>(${bw.o})</small></span></div><div class="rw"><span class="ovc">${ovc}</span></div>`:'');
+  setH(box(bowlK),bw?`<div class="rw"><span class="nmx">${nm(bw.bowler.name)}</span><span class="fig">${bw.w}-${bw.r}<small>(${bw.o})</small></span></div><div class="rw"><span class="ovc">${ovc}</span></div>`:`<div class="rw"><span class="nmx">${esc(String((T2[1-batSide]||{}).name||'').toUpperCase())}</span></div><div class="rw"><span class="nmx" style="font-size:.7em;opacity:.8">FIELDING</span></div>`);
   {let sb=$('rsub');if(!sb){sb=document.createElement('div');sb.id='rsub';$('rib').appendChild(sb)}   // info strip (need X off Y / projected), like broadcast tickers
    const eq=(($('eqn')||{}).textContent||'').trim(),crr='CRR '+(+I.totals.rr||0).toFixed(2);setH(sb,`<span>${esc(crr)}</span>${eq?`<b>${esc(eq.toUpperCase())}</b>`:''}`)}
   bowlStyle(bw);
