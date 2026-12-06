@@ -941,6 +941,18 @@ function paintPro(){if(!PRO)return;const m=S.m;if(!m)return;const T2=m.teams||[]
   ribTicker(I,at,bw,lb,batSide,T2);
 }
 const CU={};   // data for the close-up name straps
+// photo agent: skin and hair tone from the player's own photo, sent to the 3D players (no face swap; the body keeps its licensed CC0 face)
+const LOOKS={},LOOKQ={};
+function photoTone(url){return new Promise(res=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>{try{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.drawImage(im,0,0,64,64);const d=g.getImageData(0,0,64,64).data;
+    const S=[],H=[];for(let y=4;y<60;y++)for(let x=10;x<54;x++){const i=(y*64+x)*4,r=d[i],gg=d[i+1],b=d[i+2],mx=Math.max(r,gg,b),mn=Math.min(r,gg,b);
+      if(y>=16&&y<52&&x>=16&&x<48&&r>45&&r>=gg&&gg>=b*.9&&r-b>12&&mx-mn<150&&mx-mn>12)S.push([r,gg,b]);   /* skin-like pixels in the face area */
+      else if(y<20&&mx<95&&mx-mn<60)H.push([r,gg,b])}   /* dark pixels on top of the head */
+    if(S.length<60)return res(null);S.sort((a,b)=>(a[0]+a[1]+a[2])-(b[0]+b[1]+b[2]));const mid=S.slice(Math.floor(S.length*.3),Math.floor(S.length*.8));   /* drop shadows and highlights */
+    const avg=A=>A.reduce((s,p)=>[s[0]+p[0],s[1]+p[1],s[2]+p[2]],[0,0,0]).map(v=>Math.round(v/A.length)),hx=a=>'#'+a.map(v=>Math.min(255,v).toString(16).padStart(2,'0')).join('');
+    res({skin:hx(avg(mid)),hair:H.length>40?hx(avg(H)):null})}catch(e){res(null)}};im.onerror=()=>res(null);
+  im.src=/^https?:/.test(url)&&!url.startsWith(location.origin)?'/api/logo-px?u='+encodeURIComponent(url):url})}
+async function lookFor(who,p){const k=p.name;if(!k)return;if(LOOKQ[k]===undefined){LOOKQ[k]=null;LOOKQ[k]=await photoTone(pimg(p,'bat'))}const L=LOOKQ[k];if(!L)return;
+  const sig=k+L.skin;if(LOOKS[who]===sig)return;try{sh3dPost({shb3d:'look',who,skin:L.skin,hair:L.hair});LOOKS[who]=sig}catch(e){}}
 const BSTY={};   // bowling style per bowler id (provider player profile): spin -> batters drop the helmet for a cap or bare head
 async function bowlStyle(bw){const p=bw&&bw.bowler;if(!p||!p.id)return;let st=BSTY[p.id];
   if(st===undefined){BSTY[p.id]=null;try{const j=await J('/api/cric?ep=players_info&id='+encodeURIComponent(p.id));BSTY[p.id]=String(j&&j.ok&&j.data&&(j.data.bowlingStyle||j.data.bowling_style)||'')}catch(e){}st=BSTY[p.id]}
@@ -958,6 +970,7 @@ function ribTicker(I,at,bw,lb,batSide,T2){
   {let sb=$('rsub');if(!sb){sb=document.createElement('div');sb.id='rsub';$('rib').appendChild(sb)}   // info strip (need X off Y / projected), like broadcast tickers
    const eq=(($('eqn')||{}).textContent||'').trim(),crr='CRR '+(+I.totals.rr||0).toFixed(2);setH(sb,`<span>${esc(crr)}</span>${eq?`<b>${esc(eq.toUpperCase())}</b>`:''}`)}
   bowlStyle(bw);
+  {const ns=at[1],ws=[['bat',at[0]&&at[0].batsman],['ns',ns&&ns.batsman],['bowl',bw&&bw.bowler]];for(const [who,p] of ws)if(p)lookFor(who,p)}
   CU.at=at;CU.bw=bw;CU.ovc=ovc;CU.I=I;CU.batT=(T2[batSide]||{}).name||'';CU.bowlT=(T2[1-batSide]||{}).name||'';
   if(CU.who&&!($('cu')||{}).className)cuShow(CU.who);
   const md=document.querySelector('#rib .md');let ms=md.querySelector('.mds');if(!ms){ms=document.createElement('div');ms.className='mds';md.prepend(ms)}
