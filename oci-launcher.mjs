@@ -1,0 +1,110 @@
+// Oracle Cloud "Always Free" streamer server, created by the app itself.
+// Mumbai often answers "Out of host capacity" for the free Ampere A1 shape; this keeps asking every few minutes
+// (like pressing Apply again and again) and stops as soon as the server exists.
+// Needs only two ids in the Render environment: OCI_TENANCY (tenancy OCID) and OCI_USER (user OCID).
+// The API key pair is made here: the private key never leaves the app (kept in the app database), the owner pastes
+// only the PUBLIC key into Oracle (Profile -> API keys -> Add API key -> Paste a public key).
+import crypto from 'node:crypto';
+import https from 'node:https';
+
+export function createOciLauncher({ db, save, env }) {
+  const region = env.OCI_REGION || 'ap-mumbai-1';
+  const subnet = env.OCI_SUBNET || 'ocid1.subnet.oc1.ap-mumbai-1.aaaaaaaav4mn34fch6p7bkcl62p5yqyhua5sfadfpv25ly26olr56j2347jq';
+  const NAME = 'sh-autolive';
+  const st = { attempts: 0, last: null, lastError: '', running: false, done: false };
+  const box = () => { const d = db(); d.__oci = d.__oci || {}; return d.__oci; };
+
+  function keys() {
+    const b = box();
+    if (!b.key) {
+      const k = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
+      b.key = k.privateKey.export({ type: 'pkcs8', format: 'pem' });
+      save();
+    }
+    const priv = crypto.createPrivateKey(b.key);
+    const pub = crypto.createPublicKey(priv);
+    const pem = pub.export({ type: 'spki', format: 'pem' });
+    const fp = crypto.createHash('md5').update(pub.export({ type: 'spki', format: 'der' })).digest('hex').match(/../g).join(':');
+    return { priv, pem, fp };
+  }
+
+  function call(method, host, path, body) {
+    const { priv, fp } = keys();
+    const date = new Date().toUTCString();
+    const h = { date, host };
+    const names = ['(request-target)', 'date', 'host'];
+    let data = null;
+    if (body !== undefined) {
+      data = Buffer.from(JSON.stringify(body));
+      h['content-type'] = 'application/json';
+      h['content-length'] = String(data.length);
+      h['x-content-sha256'] = crypto.createHash('sha256').update(data).digest('base64');
+      names.push('content-length', 'content-type', 'x-content-sha256');
+    }
+    const signing = names.map(n => n === '(request-target)' ? `(request-target): ${method.toLowerCase()} ${path}` : `${n}: ${h[n]}`).join('\n');
+    const sig = crypto.sign('sha256', Buffer.from(signing), priv).toString('base64');
+    h.authorization = `Signature version="1",keyId="${env.OCI_TENANCY}/${env.OCI_USER}/${fp}",algorithm="rsa-sha256",headers="${names.join(' ')}",signature="${sig}"`;
+    return new Promise((res, rej) => {
+      const r = https.request({ method, host, path, headers: h, timeout: 30000 }, x => {
+        let t = ''; x.on('data', c => t += c); x.on('end', () => { let j = null; try { j = JSON.parse(t); } catch {} res({ code: x.statusCode, j, t }); });
+      });
+      r.on('error', rej); r.on('timeout', () => r.destroy(new Error('timeout')));
+      if (data) r.write(data); r.end();
+    });
+  }
+  const iaas = `iaas.${region}.oraclecloud.com`, idn = `identity.${region}.oraclecloud.com`;
+  const q = o => Object.entries(o).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
+  const configured = () => !!(env.OCI_TENANCY && env.OCI_USER);
+
+  async function existing() {
+    const r = await call('GET', iaas, `/20160918/instances?${q({ compartmentId: env.OCI_TENANCY, displayName: NAME })}`);
+    if (r.code !== 200) throw new Error(`list ${r.code} ${(r.j && r.j.message) || r.t.slice(0, 120)}`);
+    return (r.j || []).find(i => !/TERMINAT/.test(i.lifecycleState));
+  }
+
+  async function attempt() {
+    if (!configured() || st.running || st.done) return;
+    st.running = true; st.attempts++; st.last = new Date().toISOString();
+    try {
+      const have = await existing();
+      if (have) { st.done = true; st.instance = { id: have.id, state: have.lifecycleState, shape: have.shape }; box().instance = st.instance; save(); st.lastError = ''; return; }
+      const ads = await call('GET', idn, `/20160918/availabilityDomains?${q({ compartmentId: env.OCI_TENANCY })}`);
+      if (ads.code !== 200) throw new Error(`ADs ${ads.code} ${(ads.j && ads.j.message) || ''}`);
+      const img = await call('GET', iaas, `/20160918/images?${q({ compartmentId: env.OCI_TENANCY, operatingSystem: 'Canonical Ubuntu', operatingSystemVersion: '22.04', shape: 'VM.Standard.A1.Flex', sortBy: 'TIMECREATED', sortOrder: 'DESC', limit: 1 })}`);
+      const imageId = img.j && img.j[0] && img.j[0].id;
+      if (!imageId) throw new Error(`image ${img.code} ${(img.j && img.j.message) || ''}`);
+      const secret = env.YT_STREAMER_SECRET || '';
+      if (!secret) throw new Error('YT_STREAMER_SECRET missing');
+      const userData = Buffer.from(`#!/bin/bash\ncurl -fsSL https://raw.githubusercontent.com/shsportsaclub-dot/mename-shs-backend/main/tools/yt-autolive/install.sh | bash -s -- ${secret} 4 > /var/log/sh-autolive-install.log 2>&1\n`).toString('base64');
+      // full free size first, a smaller free size every other try (smaller often fits when the big one does not)
+      const sizes = st.attempts % 2 ? [[4, 24], [2, 12]] : [[2, 12], [4, 24]];
+      let lastMsg = '';
+      for (const ad of ads.j.map(a => a.name)) for (const [ocpus, mem] of sizes) {
+        const r = await call('POST', iaas, '/20160918/instances', {
+          availabilityDomain: ad, compartmentId: env.OCI_TENANCY, displayName: NAME,
+          shape: 'VM.Standard.A1.Flex', shapeConfig: { ocpus, memoryInGBs: mem },
+          sourceDetails: { sourceType: 'image', imageId, bootVolumeSizeInGBs: 50 },
+          createVnicDetails: { subnetId: subnet, assignPublicIp: false },
+          metadata: { user_data: userData },
+        });
+        if (r.code === 200) { st.done = true; st.instance = { id: r.j.id, state: r.j.lifecycleState, shape: `A1 ${ocpus} OCPU / ${mem} GB`, at: new Date().toISOString() }; box().instance = st.instance; save(); st.lastError = ''; console.log('OCI streamer server created', r.j.id); return; }
+        lastMsg = `${r.code} ${(r.j && (r.j.code + ': ' + r.j.message)) || r.t.slice(0, 160)}`;
+        if (!/capacity|LimitExceeded|TooManyRequests/i.test(lastMsg)) throw new Error(lastMsg);
+        if (/LimitExceeded/i.test(lastMsg) && ocpus === 4) continue;
+      }
+      st.lastError = lastMsg;
+    } catch (e) { st.lastError = String(e.message || e); }
+    finally { st.running = false; }
+  }
+
+  function start() {
+    setTimeout(attempt, 20000);
+    setInterval(attempt, Number(env.OCI_RETRY_MS || 180000));
+  }
+
+  function status() {
+    const k = keys();
+    return { configured: configured(), region, publicKey: k.pem, fingerprint: k.fp, attempts: st.attempts, lastTry: st.last, lastError: st.lastError, created: st.done, instance: st.instance || box().instance || null };
+  }
+  return { start, status, attempt };
+}
