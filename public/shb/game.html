@@ -327,6 +327,9 @@ const pitch=new THREE.Mesh(new THREE.BoxGeometry(3.05,0.02,23.4),new THREE.MeshS
 const creaseMat=new THREE.MeshBasicMaterial({color:0xffffff});
 function crease(x1,z1,x2,z2){const w=0.05,len=Math.hypot(x2-x1,z2-z1),m=new THREE.Mesh(new THREE.PlaneGeometry(x1===x2?w:len,x1===x2?len:w),creaseMat);m.rotation.x=-Math.PI/2;m.position.set((x1+x2)/2,0.012,(z1+z2)/2);scene.add(m)}
 for(const [zs,d] of [[0,-1],[BOWL_STUMPS,1]]){crease(-1.32,zs,1.32,zs);crease(-2.4,zs+d*1.22,2.4,zs+d*1.22);for(const x of [-1.32,1.32])crease(x,zs-d*1.22,x,zs+d*1.22)}
+// ODI/T20 wide guidelines: parallel to the return creases, between the bowling and popping creases, outside edge 17 in/43.18 cm inside the return crease (0.889 m from middle stump);
+// protected-area indicators: 3 in/7.62 cm marks 1 ft/30.48 cm either side of middle stump, 5 ft/1.52 m in front of the popping crease (ICC playing conditions, Appendix C)
+for(const [zs,d] of [[0,-1],[BOWL_STUMPS,1]]){for(const x of [-0.889,0.889])crease(x,zs,x,zs+d*1.22);for(const x of [-0.3048,0.3048])crease(x,zs+d*2.74,x,zs+d*2.8162)}
 
 // stumps & bails
 function makeStumps(z){const g=new THREE.Group();g.position.set(0,0,z);const sm=mat(0xf5f5f4,.4),bm=mat(0xf97316,.5);const st=[],bails=[];
