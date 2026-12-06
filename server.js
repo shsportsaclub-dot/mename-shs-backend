@@ -2733,6 +2733,18 @@ http.createServer(async (req, res) => {
       return res.end(rec.bytes);
     } catch (e) { return out(500, { ok: false, error: 'Photo failed' }); }
   }
+  if (req.method === 'GET' && path === '/api/logo-px') {   // kit colour agent: team logo bytes with CORS so the live page can read its colours (provider image hosts only)
+    try {
+      const u = new URL(String(new URL(req.url, 'http://x').searchParams.get('u') || ''));
+      if (u.protocol !== 'https:' || !/(^|\.)(cricapi\.com|cricketdata\.org|cricbuzz\.com|espncricinfo\.com|wikimedia\.org)$/i.test(u.hostname)) return out(400, { ok: false });
+      const r = await fetch(u.href, { signal: AbortSignal.timeout(6000) });
+      const ct = r.headers.get('content-type') || '';
+      if (!r.ok || !/^image\//.test(ct)) return out(404, { ok: false });
+      const buf = Buffer.from(await r.arrayBuffer());
+      if (buf.length > 1500000) return out(413, { ok: false });
+      res.writeHead(200, { 'content-type': ct, 'cache-control': 'public, max-age=86400', 'access-control-allow-origin': '*' }); return res.end(buf);
+    } catch { return out(404, { ok: false }); }
+  }
   if (req.method === 'GET' && path === '/api/player-pic') {   // player picture agent for the broadcast: admin photo -> AI avatar -> licensed Wikimedia photo; 404 = the page draws its own figure
     const name = String(new URL(req.url, 'http://x').searchParams.get('name') || '').trim().slice(0, 80), fk = faceKey(name);
     if (fk.length < 2) return out(400, { ok: false });
