@@ -368,6 +368,49 @@ body.pro.mini #take{left:140px;width:1000px;top:190px;height:280px}body.pro.mini
 #cu.in img{width:80px;height:80px;border-radius:50%;border:3px solid #22c55e}#cu.in .tg{background:#22c55e;color:#052e16}
 @keyframes cuRise{from{transform:translateY(60px);opacity:0}to{transform:none;opacity:1}}
 body.pro.sh3d.stats #cu{display:none!important}body.cuon #board{opacity:0!important;transition:opacity .25s}body.mini #cu{display:none!important}
+
+/* ---- five ticker designs; each match gets one from its id (same match = same look every time); every design has its own update move ---- */
+@keyframes tkPop{0%{transform:scale(1)}40%{transform:scale(1.18)}100%{transform:scale(1)}}
+@keyframes tkFlip{0%{transform:rotateX(0)}50%{transform:rotateX(90deg)}100%{transform:rotateX(0)}}
+@keyframes tkGlow{0%,100%{text-shadow:0 0 0 #ffd700}50%{text-shadow:0 0 22px #ffd700,0 0 6px #fff}}
+@keyframes tkSlide{0%{transform:translateX(0);opacity:1}45%{transform:translateX(-40px);opacity:0}55%{transform:translateX(40px);opacity:0}100%{transform:none;opacity:1}}
+@keyframes tkRise{0%{transform:translateY(0)}35%{transform:translateY(-14px)}100%{transform:none}}
+body.pro.tk0 #rib .md .mds.upd b{animation:tkPop .6s ease}
+/* 1 Glass Neon: frosted dark glass, rounded pills, cyan neon edge; score flips */
+body.pro.tk1 #rib{gap:8px;padding:0 8px 8px;height:84px}
+body.pro.tk1 #rib .tA,body.pro.tk1 #rib .tB{clip-path:none;border-radius:42px;background:rgba(8,14,30,.72);backdrop-filter:blur(8px);border:1px solid rgba(94,234,255,.35);box-shadow:inset 0 0 0 1px rgba(255,255,255,.05),0 0 18px rgba(34,211,238,.18)}
+body.pro.tk1 #rib .md{border-radius:42px;background:rgba(4,10,24,.85);border:2px solid #22d3ee;box-shadow:0 0 20px rgba(34,211,238,.45)}
+body.pro.tk1 #rib .md .mds em,body.pro.tk1 #rib .r2 .rw.on .nmx::before{color:#5eead4}
+body.pro.tk1 #rib .tm.bat::after{background:#22d3ee;box-shadow:0 0 12px #22d3ee;left:30px;right:30px;border-radius:2px}
+body.pro.tk1 #rib .md .mds b{perspective:400px}body.pro.tk1 #rib .md .mds.upd b{animation:tkFlip .55s ease}
+/* 2 Gold Broadcast: deep black, gold rules and a boxed gold score; score glows */
+body.pro.tk2 #rib .tA,body.pro.tk2 #rib .tB{clip-path:none;background:linear-gradient(180deg,#141414,#050505);border-top:2px solid #c9a227}
+body.pro.tk2 #rib .tA{border-left:8px solid var(--c1)}body.pro.tk2 #rib .tB{border-right:8px solid var(--c2)}
+body.pro.tk2 #rib .md{background:linear-gradient(180deg,#d4af37,#8a6d1c);border:none;color:#111}
+body.pro.tk2 #rib .md .mds b{color:#111;text-shadow:none}body.pro.tk2 #rib .md .mds small,body.pro.tk2 #rib .md .mds em{color:#2b2208}
+body.pro.tk2 #rib .r2 .nmx{color:#f1e3b0}body.pro.tk2 #rib .r2 .rw.on .nmx::before{color:#d4af37}body.pro.tk2 #rib .tm.bat::after{background:#d4af37;box-shadow:none;height:3px}
+body.pro.tk2 #rib .md .mds.upd b{animation:tkGlow .8s ease}
+/* 3 Team Blocks: solid team colours, sharp diagonal cuts, white centre tile; score slides */
+body.pro.tk3 #rib .tA{background:var(--c1);clip-path:polygon(0 0,100% 0,92% 100%,0 100%)}
+body.pro.tk3 #rib .tB{background:var(--c2);clip-path:polygon(8% 0,100% 0,100% 100%,0 100%)}
+body.pro.tk3 #rib .md{background:#fff;color:#0b1220;border-bottom:none;clip-path:polygon(6% 0,94% 0,100% 100%,0 100%)}
+body.pro.tk3 #rib .md .mds b{color:#0b1220}body.pro.tk3 #rib .md .mds small{color:#334155}body.pro.tk3 #rib .md .mds em{color:#b91c1c}
+body.pro.tk3 #rib .r2 .fig small{color:rgba(255,255,255,.8)}body.pro.tk3 #rib .tm.bat::after{background:#fff;box-shadow:none}
+body.pro.tk3 #rib .md .mds.upd b{animation:tkSlide .55s ease}
+/* 4 Daylight: white bar, dark text, thin team-colour edges; score rises */
+body.pro.tk4 #rib .tA,body.pro.tk4 #rib .tB{clip-path:none;background:linear-gradient(180deg,#ffffff,#e9eef6);color:#0b1220}
+body.pro.tk4 #rib .tA{border-top:6px solid var(--c1)}body.pro.tk4 #rib .tB{border-top:6px solid var(--c2)}
+body.pro.tk4 #rib .r2 .nmx,body.pro.tk4 #rib .r2 .rw.on .nmx,body.pro.tk4 #rib .r2 .fig{color:#0b1220}body.pro.tk4 #rib .r2 .fig small{color:#475569}body.pro.tk4 #rib .r2 .rw.on .nmx::before{color:#dc2626}
+body.pro.tk4 #rib .md{background:#0b1220;border-bottom:none;border-top:6px solid #dc2626}
+body.pro.tk4 #rib .tm.bat::after{background:#dc2626;box-shadow:none}
+body.pro.tk4 #rib .r2 .ovc .ch6{background:#0b1220;color:#fff;border-color:#0b1220}
+body.pro.tk4 #rib .md .mds.upd b{animation:tkRise .5s ease}
+
+/* layouts differ too, not only colours (per broadcast references): tk2 score block on the LEFT, tk4 slim bar with score block on the RIGHT */
+body.pro.tk2 #rib{grid-template-columns:230px 1fr 1fr}body.pro.tk2 #rib .md{order:-1}
+body.pro.tk2 #rib .tA{border-left:none;border-right:1px solid #c9a22755}
+body.pro.tk4 #rib{grid-template-columns:1fr 1fr 230px;height:80px}body.pro.tk4 #rib .md{order:3}
+body.pro.tk4 #rib .tB{border-left:1px solid #cbd5e1}
 </style>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&display=swap" rel="stylesheet"></head>
 <body>
@@ -862,6 +905,8 @@ function ribTicker(I,at,bw,lb,batSide,T2){
   CU.at=at;CU.bw=bw;CU.ovc=ovc;CU.I=I;CU.batT=(T2[batSide]||{}).name||'';CU.bowlT=(T2[1-batSide]||{}).name||'';
   if(CU.who&&!($('cu')||{}).className)cuShow(CU.who);
   const md=document.querySelector('#rib .md');let ms=md.querySelector('.mds');if(!ms){ms=document.createElement('div');ms.className='mds';md.prepend(ms)}
+  if(!CU.tk&&S.id){let h=11;for(const c of String(S.id))h=(h*33+c.charCodeAt(0))%100003;const k=Q.get('tk')!=null?(+Q.get('tk')%5):h%5;CU.tk='tk'+k;document.body.classList.add(CU.tk)}
+  {const sc=I.totals.r+'/'+I.totals.w;if(CU.lastSc&&CU.lastSc!==sc){ms.classList.remove('upd');void ms.offsetWidth;ms.classList.add('upd')}CU.lastSc=sc}
   const bt=T2[batSide]||{};setH(ms,`<small>${S.m&&S.m.started&&!S.m.ended?'<i></i>':''}${esc(bt.short||bt.name||'')}</small><b>${I.totals.r}/${I.totals.w}</b><em>${I.totals.o} OV</em>`);
 }
 // big takeover in the stadium window: each event has its own look
