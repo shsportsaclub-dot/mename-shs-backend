@@ -834,7 +834,9 @@ function ribTicker(I,at,bw,lb,batSide,T2){
   const box=k=>{const tm=$('r'+k);let r=tm.querySelector('.r2');if(!r){r=document.createElement('div');r.className='r2';tm.appendChild(r)}return r};
   const batK=batSide===1?'B':'A',bowlK=batSide===1?'A':'B',nm=n=>{const w=String(n||'').trim().split(/\s+/);return esc((w.length>1?w[0][0]+' '+w.slice(1).join(' '):w[0]||'').toUpperCase())};
   setH(box(batK),at.length?at.map((b,i)=>`<div class="rw ${i===0?'on':''}"><span class="nmx">${nm(b.batsman.name)}</span><span class="fig">${b.r}<small>(${b.b})</small></span></div>`).join(''):'');
-  let ovc='';if(lb){const ov=S.balls.filter(b=>b.inning===lb.inning&&b.over===lb.over);ovc=ov.slice(-6).map(chip).join('')}
+  let ovc='';if(lb){   // ball-by-ball can run a ball ahead of the scorecard: show this over only up to the overs on the score bar
+    const o=+I.totals.o||0,of=Math.floor(o),bl=Math.round((o-of)*10),oi=bl?of:of-1,upto=bl||6;
+    const ov=S.balls.filter(b=>b.inning===lb.inning&&b.over===(oi>=0?oi:lb.over)&&(+b.ball||0)<=upto);ovc=ov.slice(-8).map(chip).join('')}
   setH(box(bowlK),bw?`<div class="rw"><span class="nmx">${nm(bw.bowler.name)}</span><span class="fig">${bw.w}-${bw.r}<small>(${bw.o})</small></span></div><div class="rw"><span class="ovc">${ovc}</span></div>`:'');
   const md=document.querySelector('#rib .md');let ms=md.querySelector('.mds');if(!ms){ms=document.createElement('div');ms.className='mds';md.prepend(ms)}
   const bt=T2[batSide]||{};setH(ms,`<small>${S.m&&S.m.started&&!S.m.ended?'<i></i>':''}${esc(bt.short||bt.name||'')}</small><b>${I.totals.r}/${I.totals.w}</b><em>${I.totals.o} OV</em>`);
