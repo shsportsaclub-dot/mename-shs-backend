@@ -96,7 +96,7 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
   root.traverse(m=>{if(!m.isMesh||!m.material)return;m.frustumCulled=false;m.castShadow=true;const n=m.material.name||'';
    if(n==='Football shirt')m.material=tint(m.material,ump?new T.Color('#f4f4f2'):sc,m,.018);
    else if(n==='Football shirt collar and cuffs')m.material=tint(m.material,ump?new T.Color('#1f2937'):dark,m,.02);
-   else if(n==='Trousers')m.material=tint(m.material,ump?new T.Color('#2a2f3a'):dark,m,.012);
+   else if(n==='Trousers')m.material=tint(m.material,ump?new T.Color('#2a2f3a'):dark,m,.019);
    else if(/^Jersey number/.test(n))m.visible=false;   /* our own name and number go on the back */
    else if(n==='Hair'&&(helm||kit==='ump'))m.visible=false;   /* under the helmet / umpire hat */
   })}
