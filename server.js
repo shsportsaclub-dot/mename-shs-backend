@@ -10,6 +10,7 @@ import {findPlayerPhoto} from './media-studio/player-photo.mjs';
 import './env.mjs';
 import { createNeonQuery } from './neon-postgres.mjs';
 import { createOciLauncher } from './oci-launcher.mjs';
+import { createYtPlanner } from './yt-planner.mjs';
 import { createMatchJournal } from './match-journal.mjs';
 import * as YKP from './yorker-provider.mjs';
 import { createSportmonks } from './sportmonks.mjs';
@@ -107,7 +108,11 @@ const VLBG = (() => {
   }
   return { prompts, get };
 })();
-const YTL = (await import('./yt-live.mjs')).createYtLive({ db: () => db, save: () => saveDb() });   // YouTube channel connection for the automatic match streams   // permanent Player / Match IDs
+const YTL = (await import('./yt-live.mjs')).createYtLive({ db: () => db, save: () => saveDb() });
+let ytSeenSaved = 0;   // the streamer checks in through /api/yt/token: lives are listed on YouTube only while it runs
+const YTP = createYtPlanner({ db: () => db, save: () => saveDb(), env: E, accessToken: () => YTL.accessToken(), liveMatches: () => liveMatches(), background: k => VLBG.get(k), base: 'https://scoring-heroes-api.onrender.com',
+  streamerAlive: () => Date.now() - (db.ytSeen || 0) < 24 * 36e5 || !!OCI.status().created });
+setTimeout(() => YTP.start(), 60000);   // YouTube channel connection for the automatic match streams   // permanent Player / Match IDs
 const userPid = (phone, u) => { if (!u) return null; if (u.shPid) return u.shPid; try { const em = String(phone).startsWith('e:'); const r = IDS.allocPlayer({ phone: em ? '' : phone, email: em ? String(phone).slice(2) : (u.email || ''), ref: 'u:' + phone, name: u.nick || u.name || '', verified: true }); u.shPid = r.public_player_id; saveDb(); return u.shPid; } catch (e) { console.error('player id', e.message); return null; } };
 if (DATABASE_URL) {
   try {
@@ -2894,7 +2899,19 @@ http.createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
     return res.end(`<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>Oracle key</title><body style="font:15px system-ui;background:#0b1630;color:#fff;padding:14px;max-width:640px;margin:auto"><h2>Scoring Heroes → Oracle</h2><p>Public key (safe to share). Tap Copy, then paste it in Oracle → API keys → Add API key → <b>Paste a public key</b>.</p><textarea id=k readonly style="width:100%;height:190px;font:12px monospace">${e(s.publicKey)}</textarea><button onclick="k.select();navigator.clipboard.writeText(k.value).then(()=>this.textContent='Copied ✓')" style="font:700 17px system-ui;padding:12px 22px;margin:8px 0;border:0;border-radius:10px;background:#ffd23f">Copy</button><p>Fingerprint: <b>${e(s.fingerprint)}</b></p><p>Ids set: <b>${s.configured ? 'yes' : 'not yet'}</b> · Tries: <b>${s.attempts}</b> · Server made: <b>${s.created ? 'YES ✓' : 'not yet'}</b></p><p style="color:#9ab">${e(s.lastError)}</p></body>`);
   }
-  if (req.method === 'GET' && path === '/api/yt/token') { const [c, b] = await YTL.api(new URL(req.url, 'http://x').searchParams); return out(c, b); }
+  if (req.method === 'GET' && path === '/api/yt/token') { const [c, b] = await YTL.api(new URL(req.url, 'http://x').searchParams); if (c === 200) { db.ytSeen = Date.now(); if (Date.now() - ytSeenSaved > 30 * 60e3) { ytSeenSaved = Date.now(); saveDb(); } } return out(c, b); }
+  if (req.method === 'GET' && path === '/api/yt/slot') {   // streamer: the YouTube live for one match + language (planned earlier, or made now)
+    const q = new URL(req.url, 'http://x').searchParams, [c, b] = await YTL.api(q); if (c !== 200) return out(c, b);
+    try { const it = await YTP.slot(String(q.get('id') || ''), String(q.get('lang') || 'en')); return out(200, { ok: true, broadcast: it.broadcast, target: it.target, title: it.title }); } catch (e) { return out(502, { ok: false, error: String(e.message || e) }); }
+  }
+  if (req.method === 'GET' && path === '/api/yt/plan') return out(200, YTP.status());
+  if (req.method === 'GET' && path === '/api/yt/thumb') {   // preview of a match thumbnail (PNG)
+    const q = new URL(req.url, 'http://x').searchParams, d = await liveMatches(), m = ((d && d.matches) || []).find(x => String(x.id) === String(q.get('id'))) || ((d && d.matches) || [])[0];
+    const img = m && await YTP.thumbnail(m, ['te', 'hi'].includes(q.get('lang')) ? q.get('lang') : 'en').catch(() => null);
+    if (!img) return out(404, { ok: false });
+    res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store' }); return res.end(img);
+  }
+  if (req.method === 'GET' && path === '/api/yt/words') { const q = new URL(req.url, 'http://x').searchParams, d = await liveMatches(), m = ((d && d.matches) || []).find(x => String(x.id) === String(q.get('id'))) || ((d && d.matches) || [])[0]; return out(200, m ? YTP.words(m, q.get('lang') || 'en') : {}); }
   if (req.method === 'GET' && path === '/api/vl-tts') {   // commentator voice for one line (Gemini TTS, cached); {ok:false} = the page uses the device voice
     const q = new URL(req.url, 'http://x').searchParams;
     if (limited('vlt:' + (req.socket.remoteAddress || ''), 1500, 36e5)) return out(429, { ok: false });

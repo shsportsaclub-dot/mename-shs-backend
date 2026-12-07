@@ -77,9 +77,9 @@ export function createOciLauncher({ db, save, env }) {
       if (!secret) throw new Error('YT_STREAMER_SECRET missing');
       const userData = Buffer.from(`#!/bin/bash\ncurl -fsSL https://raw.githubusercontent.com/shsportsaclub-dot/mename-shs-backend/main/tools/yt-autolive/install.sh | bash -s -- ${secret} 4 > /var/log/sh-autolive-install.log 2>&1\n`).toString('base64');
       // full free size first, a smaller free size every other try (smaller often fits when the big one does not)
-      const sizes = st.attempts % 2 ? [[4, 24], [2, 12]] : [[2, 12], [4, 24]];
+      const sizes = st.attempts % 2 ? [[4, 24]] : [[2, 12]];   // one try per round (Oracle limits how fast we may ask)
       let lastMsg = '';
-      for (const ad of ads.j.map(a => a.name)) for (const [ocpus, mem] of sizes) {
+      outer: for (const ad of ads.j.map(a => a.name)) for (const [ocpus, mem] of sizes) {
         const r = await call('POST', iaas, '/20160918/instances', {
           availabilityDomain: ad, compartmentId: env.OCI_TENANCY, displayName: NAME,
           shape: 'VM.Standard.A1.Flex', shapeConfig: { ocpus, memoryInGBs: mem },
@@ -90,7 +90,8 @@ export function createOciLauncher({ db, save, env }) {
         if (r.code === 200) { st.done = true; st.instance = { id: r.j.id, state: r.j.lifecycleState, shape: `A1 ${ocpus} OCPU / ${mem} GB`, at: new Date().toISOString() }; box().instance = st.instance; save(); st.lastError = ''; console.log('OCI streamer server created', r.j.id); return; }
         lastMsg = `${r.code} ${(r.j && (r.j.code + ': ' + r.j.message)) || r.t.slice(0, 160)}`;
         if (!/capacity|LimitExceeded|TooManyRequests/i.test(lastMsg)) throw new Error(lastMsg);
-        if (/LimitExceeded/i.test(lastMsg) && ocpus === 4) continue;
+        if (/TooManyRequests/i.test(lastMsg)) break outer;   // Oracle asks to slow down: next round
+        await new Promise(r => setTimeout(r, 6000));
       }
       st.lastError = lastMsg;
     } catch (e) { st.lastError = String(e.message || e); }
@@ -99,7 +100,7 @@ export function createOciLauncher({ db, save, env }) {
 
   function start() {
     setTimeout(attempt, 20000);
-    setInterval(attempt, Number(env.OCI_RETRY_MS || 180000));
+    setInterval(attempt, Number(env.OCI_RETRY_MS || 240000));
   }
 
   function status() {

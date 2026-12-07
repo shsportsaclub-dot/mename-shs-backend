@@ -64,6 +64,7 @@ export function createYtLive({ env = process.env, db, save, fetchImpl = fetch })
       if (!t) return [409, { ok: false, error: yt.broken ? 'reconnect' : 'not connected', connect: BASE + '/yt/connect?k=…' }];
       return [200, { ok: true, access_token: t.access_token, expires_in: Math.round((t.exp - Date.now()) / 1000), channel: yt.channel || '' }];
     },
+    async accessToken() { const t = await token().catch(() => null); return t && t.access_token; },
     status() { const yt = db().ytLive || {}; return { configured: ready(), connected: !!yt.refresh, channel: yt.channel || '', broken: !!yt.broken }; }
   };
 }

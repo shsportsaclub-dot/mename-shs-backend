@@ -88,6 +88,8 @@ async function yt(method, path, body) {
   return j;
 }
 async function createLive(m, lang) {
+  // the app lists every match on YouTube ahead (title, tags, thumbnail, schedule): take that live
+  try { const r = await fetch(`${APP}/api/yt/slot?k=${encodeURIComponent(SECRET)}&id=${encodeURIComponent(m.id)}&lang=${lang}`, { signal: AbortSignal.timeout(120000) }); const j = await r.json(); if (j.ok && j.target) return { target: j.target, broadcast: j.broadcast }; log('planned live not available:', j.error || r.status); } catch (e) { log('planned live not reachable:', e.message); }
   const title = `${m.name} | Live Score & ${LANGS[lang]} Commentary | Scoring Heroes`.slice(0, 100);
   const desc = `${m.name}${m.series ? ' · ' + m.series : ''}\nLive score, ball-by-ball ${LANGS[lang]} commentary, player records and match graphics by Scoring Heroes.\nFollow the match in the app: ${APP}\n#cricket #livescore #ScoringHeroes`;
   const s = await yt('POST', 'liveStreams?part=snippet,cdn,contentDetails', { snippet: { title: title.slice(0, 128) }, cdn: { frameRate: FPS >= 60 ? '60fps' : '30fps', ingestionType: 'rtmp', resolution: VERT ? 'variable' : '720p' }, contentDetails: { isReusable: false } });
