@@ -5,6 +5,7 @@ import {runPipeline, generateImage, renderNewsPoster, publicJob, buildImagePromp
 import {storageFromEnv} from './media-studio/media-storage.mjs';
 import {qaJob} from './media-studio/media-qa.mjs';
 import {findPlayerPhoto} from './media-studio/player-photo.mjs';
+import * as P3D from './media-studio/player3d.mjs';
 // Scoring Heroes backend: OTP SMS from "SH Sports" + magic login link + live cricket proxy.
 // Run npm install, then npm start. Environment may come from Render or dotenv.
 import './env.mjs';
@@ -307,7 +308,8 @@ function liveTtl(info) {
 // Share in-flight refreshes between the background engine and HTTP viewers.
 let liveRefreshPromise = null;
 const YK = () => !!process.env.YORKER_API_KEY;   // Cricket Score API: used for the live list only while no CricketData key is set
-const ykPhotos = new Map(); let ykPhotoBusy = 0;
+const ykPhotos = new Map(); let ykPhotoBusy = 0; let p3dQueue = Promise.resolve();   // player 3D bodies are built one at a time
+const P3D_DIR = path.join(path.dirname(DATA_FILE), 'p3d'), P3D_FILE = f => path.join(P3D_DIR, f);
 let ykLiveC = { t: 0, data: null };
 async function ykLive() {
   if (ykLiveC.data && Date.now() - ykLiveC.t < 20e3) return ykLiveC.data;
@@ -2799,6 +2801,21 @@ http.createServer(async (req, res) => {
       if (buf.length > 1500000) return out(413, { ok: false });
       res.writeHead(200, { 'content-type': ct, 'cache-control': 'public, max-age=86400', 'access-control-allow-origin': '*' }); return res.end(buf);
     } catch { return out(404, { ok: false }); }
+  }
+  if (req.method === 'GET' && path === '/api/player-3d') {   // the player's own 3D body: recipe kept in the db for good (same recipe -> same person), GLB built once with Ara 3D Gen and cached on disk
+    const q = new URL(req.url, 'http://x').searchParams, name = String(q.get('name') || '').trim().slice(0, 80), fk = faceKey(name);
+    if (fk.length < 3 || !P3D.available()) return out(404, { ok: false });
+    const meta = { country: String(q.get('country') || '').slice(0, 40), team: String(q.get('team') || '').slice(0, 60), role: String(q.get('role') || '').slice(0, 40), style: String(q.get('style') || '').slice(0, 60), born: String(q.get('born') || '').slice(0, 30) };
+    db.player3d ||= {}; let rec = db.player3d[fk];
+    if (!rec || (rec.params.guessed && P3D.regionOf(meta.country || meta.team))) { rec = { params: P3D.buildParams(name, meta), name, at: Date.now() }; db.player3d[fk] = rec; saveDb(); }   // a guessed region is replaced once the country is known
+    const dir = P3D_DIR, file = P3D_FILE('c-' + crypto.createHash('sha1').update(fk + JSON.stringify(rec.params)).digest('hex').slice(0, 16) + '.glb');
+    if (!fs.existsSync(file)) {
+      if (limited('p3d:' + (req.socket.remoteAddress || ''), 90, 36e5)) return out(429, { ok: false });
+      p3dQueue = p3dQueue.then(async () => { if (fs.existsSync(file)) return; const g = await P3D.generate(rec.params); const sl = await P3D.slim(g); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file, sl); }).catch(e => console.warn('player 3d build failed', name, e.message));
+      await p3dQueue;
+      if (!fs.existsSync(file)) return out(503, { ok: false });
+    }
+    res.writeHead(200, { 'content-type': 'model/gltf-binary', 'cache-control': 'public, max-age=2592000', 'access-control-allow-origin': '*' }); return res.end(fs.readFileSync(file));
   }
   if (req.method === 'GET' && path === '/api/player-pic') {   // player picture agent for the broadcast: admin photo -> AI avatar -> licensed Wikimedia photo; 404 = the page draws its own figure
     const name = String(new URL(req.url, 'http://x').searchParams.get('name') || '').trim().slice(0, 80), fk = faceKey(name);

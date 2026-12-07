@@ -1296,7 +1296,13 @@ const kitUpdates=[];
 // head gear by the law of the game in practice: bowlers and most fielders bare-headed or in caps, never helmets; batters wear helmets against pace, and against spin a cap or nothing
 let bowlSpin=false;function headGear(r){if(r&&r.dress&&r.dress.setHead)r.dress.setHead(bowlSpin?(r.spinHead||'cap'):'helmet')}
 // players' skin and hair tone read from their photos (sent by the page): who = bat | ns | bowl
-const LOOK={};function setLook(who,skin,hair,name){LOOK[who]=[skin,hair,name];if(name)rebody(who,name);const r=who==='bowl'?bowler.rig:who==='ns'?(extras.find(e=>e.ns)||{}).rig:batter;if(!r||!r.dress)return;if(name&&r.dress.setFace&&r.faceOf!==name){r.faceOf=name;r.dress.setFace(name)}if(r.dress.setLook)r.dress.setLook(skin,hair)}
+/* each striker, non-striker and bowler gets his own 3D body, built once on the server from his record (country, age, role) and kept;
+   until it arrives (or if it cannot be built) he uses one of the shared bodies */
+const CUST={},CUSTOK={},LOOKM={};let custBase='/api/player-3d';
+function custFor(name,meta){if(!name)return Promise.resolve(null);if(CUST[name])return CUST[name];const q=new URLSearchParams({name,...Object.fromEntries(Object.entries(meta||{}).filter(([k,v])=>v))});
+  return CUST[name]=fetch(custBase+'?'+q).then(r=>r.ok?r.arrayBuffer():null).then(b=>b&&loader.parseAsync(b,'')).then(g=>{if(!g)return null;const bb=new THREE.Box3().setFromObject(g.scene),h=bb.max.y-bb.min.y;g.shH=h>1.4&&h<2.3?h:1.8;CUSTOK[name]=g;return g}).catch(e=>{console.warn("player 3d body not loaded",name,e&&e.message||e);return null})}
+const LOOK={};function setLook(who,skin,hair,name,meta){LOOK[who]=[skin,hair,name];if(meta)LOOKM[who]=meta;if(name){rebody(who,name);if(!CUSTOK[name]&&RP)custFor(name,LOOKM[who]).then(g=>{if(g&&LOOK[who]&&LOOK[who][2]===name)rebody(who,name)})}
+  const r=who==='bowl'?bowler.rig:who==='ns'?(extras.find(e=>e.ns)||{}).rig:batter;if(!r||!r.dress)return;if(name&&r.dress.setFace&&r.faceOf!==name){r.faceOf=name;r.dress.setFace(name)}if(r.dress.setLook&&!r.custom)r.dress.setLook(skin,hair)}
 function reLook(){for(const w in LOOK)setLook(w,...LOOK[w])}
 function setBowlType(spin){bowlSpin=!!spin;headGear(batter);for(const e of extras)if(e.ns)headGear(e.rig)}
 async function realPlayers(o={}){
@@ -1309,7 +1315,7 @@ async function realPlayers(o={}){
   let bi=0;const pickBody=(kit,ix)=>{const set=kit!=='ump'&&women.length?women:men.length?men:women;if(!set.length)return {gl:gx,h:1.78,ix:-1};const i=ix!=null?ix%set.length:(bi++)%set.length;return {gl:set[i],h:set===women?1.70:1.78,ix:i}};
   if(o.moc!==false)mocLoad(base+'sh_anim.glb');   /* motion-capture clips load alongside; everything falls back to the code poses until they arrive */
   const T=o.teams||teams,hex=c=>'#'+new THREE.Color(c).getHexString();
-  const make=(col,kit,extra)=>{const pb=pickBody(kit,extra&&extra.bodyIx),gl=pb.gl,clone=SU.clone(gl.scene);clone.updateMatrixWorld(true);const rig=rigFromGLTF(clone,pb.h);let d=null;
+  const make=(col,kit,extra)=>{const pb=extra&&extra.gl?{gl:extra.gl,h:extra.h||1.8,ix:extra.key}:pickBody(kit,extra&&extra.bodyIx),gl=pb.gl,clone=SU.clone(gl.scene);clone.updateMatrixWorld(true);const rig=rigFromGLTF(clone,pb.h);let d=null;
     try{d=D.dress(THREE,gl,clone,rig.root,Object.assign({shirt:hex(col),kit},extra||{}))}catch(e){console.warn('kit',e)}
     if(d&&d.update)kitUpdates.push(()=>d.update({expr:rig.face&&rig.face.expr,t:sim.t}));rig.kitted=!!d;rig.dress=d;rig.bodyIx=pb.ix;if(kit==='bat'){rig.spinHead=Math.random()<0.55?'cap':'none';headGear(rig)}return rig};
   const swap=(holder,rig)=>{scene.remove(holder.rig.root);for(let i=backs.length-1;i>=0;i--)if(backs[i].rig===holder.rig)backs.splice(i,1);holder.rig=rig;scene.add(rig.root)};
@@ -1329,10 +1335,10 @@ let RP=null;   // the live rig builder, kept so a new striker, non-striker or bo
 function bodyFor(name,who){if(!RP||!RP.men.length||!name)return -1;let h=7;for(const c of String(name))h=(h*31+c.charCodeAt(0))>>>0;const n=RP.men.length;let ix=h%n;
   const ns=(extras.find(e=>e.ns)||{}).rig,taken=[who!=='bat'&&batter&&batter.bodyIx,who!=='ns'&&ns&&ns.bodyIx,who!=='bowl'&&bowler.rig&&bowler.rig.bodyIx];
   for(let k=0;k<n&&taken.includes(ix);k++)ix=(ix+1)%n;return ix}   /* never the same face as the other batter or the bowler on screen */
-function rebody(who,name){const ix=bodyFor(name,who);if(ix<0)return;const T=teams;
-  if(who==='bat'){if(batter.bodyIx===ix)return;if(sim.phase!=='idle'||ent||wkc){setTimeout(()=>rebody(who,name),1200);return}setBatter(RP.make(T.A.col,'bat',{bodyIx:ix}));headGear(batter)}
-  else if(who==='ns'){const e=extras.find(e=>e.ns);if(!e||e.rig.bodyIx===ix)return;if(sim.phase!=='idle'||ent||wkc){setTimeout(()=>rebody(who,name),1200);return}const r=RP.make(T.A.col,'bat',{bodyIx:ix});RP.swap(e,r);addBack(r,7,'A');headGear(r)}
-  else if(who==='bowl'){if(bowler.rig.bodyIx===ix)return;if(sim.phase!=='idle'||ent||wkc){setTimeout(()=>rebody(who,name),1200);return}const r=RP.make(T.B.col,'bowl',{bodyIx:ix,head:'none'});RP.swap(bowler,r);addBack(r,11,'B')}
+function rebody(who,name){const cg=CUSTOK[name],ix=cg?'c:'+name:bodyFor(name,who);if(ix===-1)return;const T=teams,ex=o=>cg?{...o,gl:cg,h:cg.shH,key:ix}:o;
+  if(who==='bat'){if(batter.bodyIx===ix)return;if(sim.phase!=='idle'||ent||wkc){setTimeout(()=>rebody(who,name),1200);return}setBatter(RP.make(T.A.col,'bat',ex({bodyIx:ix})));batter.custom=!!cg;headGear(batter)}
+  else if(who==='ns'){const e=extras.find(e=>e.ns);if(!e||e.rig.bodyIx===ix)return;if(sim.phase!=='idle'||ent||wkc){setTimeout(()=>rebody(who,name),1200);return}const r=RP.make(T.A.col,'bat',ex({bodyIx:ix}));r.custom=!!cg;RP.swap(e,r);addBack(r,7,'A');headGear(r)}
+  else if(who==='bowl'){if(bowler.rig.bodyIx===ix)return;if(sim.phase!=='idle'||ent||wkc){setTimeout(()=>rebody(who,name),1200);return}const r=RP.make(T.B.col,'bowl',ex({bodyIx:ix,head:'none'}));r.custom=!!cg;RP.swap(bowler,r);addBack(r,11,'B')}
   refreshBacks(T);const L=LOOK[who];if(L)setLook(who,...L)}
 function loadGLB(buf,name){return new Promise((res,rej)=>loader.parse(buf,'',g=>{try{const r=rigFromGLTF(g.scene);setBatter(r);$('rigMsg').textContent=`Loaded ${name}: hands locked to the bat with IK.`;res(r)}catch(e){$('rigMsg').textContent=`${name}: ${e.message}. Using the classic cricketer.`;rej(e)}},e=>{$('rigMsg').textContent=`Could not read ${name}.`;rej(e)}))}
 $('glbIn').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;$('rigMsg').textContent='Loading '+f.name+'…';try{await loadGLB(await f.arrayBuffer(),f.name)}catch(err){}});
@@ -1345,7 +1351,7 @@ addEventListener('resize',resize);resize();
 setBatter(procBatter());
 setMood(new URLSearchParams(location.search).get('sky')||'auto');
 let last=performance.now();
-window.CRK={zingTest:()=>breakStumps(stumpsBat,V(0,0,6)),mocLoad,mocClips:()=>MOC.clips,mocS:(n,t)=>mocSample(n,t,true),mocA0:()=>MOC.A0,matchEnd:()=>{matchOver=true},entry:entStart,busy:()=>!!(ent||wkc),setLook,setBowlType,pushLive,teams,replay,audio,startReplay,score,bowler,fielders,bw,manual:false,tick,render:()=>{for(const u of kitUpdates)u();renderer.render(scene,camera)},realPlayers,setMood,setVenue,bowl,commit,setShot:k=>{selShot=k},set auto(v){autoTiming=v},state:()=>({phase:sim.phase,bs:bs.state,key:bs.committed,score:{...score},info:ui.info.textContent,toast:ui.toast.textContent,ball:ball.p.toArray().map(n=>+n.toFixed(2)),dead:deadInfo}),ball,sim,bs,setDelivery:v=>{$('delivery').value=v},loadSample,camModeSet:m=>{camMode=m;camShot=null},setLofted:v=>{lofted=!!v},setVoice:v=>{voiceOn=!!v},applyTeams,drawBoard,batterRig:()=>batter,extras,wicketShow:v=>{wkcOn=!!v},wkc:()=>wkc,target:v=>{want=v==null?null:String(v)},batYaw:v=>{BAT_YAW_OFF=v;if(batter)batter.yawOff=v},bat};
+window.CRK={setCustBase:u=>{custBase=u},custState:()=>({ok:Object.keys(CUSTOK),req:Object.keys(CUST),rp:!!RP}),custFor,zingTest:()=>breakStumps(stumpsBat,V(0,0,6)),mocLoad,mocClips:()=>MOC.clips,mocS:(n,t)=>mocSample(n,t,true),mocA0:()=>MOC.A0,matchEnd:()=>{matchOver=true},entry:entStart,busy:()=>!!(ent||wkc),setLook,setBowlType,pushLive,teams,replay,audio,startReplay,score,bowler,fielders,bw,manual:false,tick,render:()=>{for(const u of kitUpdates)u();renderer.render(scene,camera)},realPlayers,setMood,setVenue,bowl,commit,setShot:k=>{selShot=k},set auto(v){autoTiming=v},state:()=>({phase:sim.phase,bs:bs.state,key:bs.committed,score:{...score},info:ui.info.textContent,toast:ui.toast.textContent,ball:ball.p.toArray().map(n=>+n.toFixed(2)),dead:deadInfo}),ball,sim,bs,setDelivery:v=>{$('delivery').value=v},loadSample,camModeSet:m=>{camMode=m;camShot=null},setLofted:v=>{lofted=!!v},setVoice:v=>{voiceOn=!!v},applyTeams,drawBoard,batterRig:()=>batter,extras,wicketShow:v=>{wkcOn=!!v},wkc:()=>wkc,target:v=>{want=v==null?null:String(v)},batYaw:v=>{BAT_YAW_OFF=v;if(batter)batter.yawOff=v},bat};
 function loop(now){requestAnimationFrame(loop);const dt=(now-last)/1000;last=now;if(!window.CRK.manual){tick(dt);for(const u of kitUpdates)u();renderer.render(scene,camera)}}
 drawBoard();applyTeams();requestAnimationFrame(loop);
 // photo of the current 3D frame (rendered and read in the same task, so no preserveDrawingBuffer cost)
