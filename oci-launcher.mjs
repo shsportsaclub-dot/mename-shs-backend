@@ -100,7 +100,7 @@ export function createOciLauncher({ db, save, env }) {
 
   function start() {
     setTimeout(attempt, 20000);
-    setInterval(attempt, Number(env.OCI_RETRY_MS || 240000));
+    setInterval(attempt, Number(env.OCI_RETRY_MS || 120000));
   }
 
   function status() {
