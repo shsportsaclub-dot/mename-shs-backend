@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My 3D avatar</title>
+<style>
+  html,body{margin:0;height:100%;background:#120206;overflow:hidden;font-family:system-ui,-apple-system,sans-serif;color:#fff}
+  canvas{display:block;width:100%;height:100%;touch-action:none}
+  #st{position:absolute;left:0;right:0;bottom:2px;text-align:center;font:800 12px system-ui;letter-spacing:1px;color:#fff}
+  #st b{display:block;font-size:11px;color:#ff5a6e;letter-spacing:2px}
+  #msg{position:absolute;inset:0;display:grid;place-items:center;font:700 13px system-ui;color:#ffb3bd;text-align:center;padding:20px;pointer-events:none}
+</style>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.169.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.169.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="msg">Building your 3D avatar…</div>
+<div id="st"><b>360°</b>drag to turn</div>
+<script type="module">
+// Profile 3D avatar: the user's own body (recipe kept on the server, built once), in the Scoring Heroes kit, on a glowing stand; drag to turn it round.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const q = new URLSearchParams(location.search), name = (q.get('name') || '').slice(0, 80), kitCol = /^#[0-9a-f]{6}$/i.test(q.get('col') || '') ? q.get('col') : '#151515';
+const msg = document.getElementById('msg');
+const R = new THREE.WebGLRenderer({ antialias: true, alpha: true }); R.setPixelRatio(Math.min(2, devicePixelRatio)); R.outputColorSpace = THREE.SRGBColorSpace; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.05;
+document.body.prepend(R.domElement);
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.05, 50);
+scene.add(new THREE.HemisphereLight(0xffe9e9, 0x2a0508, 1.1));
+const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(2.2, 3.5, 3.2); scene.add(key);
+const rim = new THREE.DirectionalLight(0xff3a4f, 1.6); rim.position.set(-2.5, 2.2, -3); scene.add(rim);
+const rim2 = new THREE.DirectionalLight(0x5aa0ff, 0.9); rim2.position.set(2.8, 1.8, -2.5); scene.add(rim2);
+// glowing stand like a broadcast player intro
+for (const [r, w, o] of [[0.62, 0.018, 1], [0.46, 0.008, 0.7], [0.3, 0.006, 0.55]]) { const m = new THREE.Mesh(new THREE.TorusGeometry(r, w, 8, 80), new THREE.MeshBasicMaterial({ color: 0xff2d45, transparent: true, opacity: o })); m.rotation.x = Math.PI / 2; m.position.y = 0.005; scene.add(m); }
+const glow = new THREE.Mesh(new THREE.CircleGeometry(0.66, 64), new THREE.MeshBasicMaterial({ color: 0xff1030, transparent: true, opacity: 0.16 })); glow.rotation.x = -Math.PI / 2; glow.position.y = 0.003; scene.add(glow);
+const holder = new THREE.Group(); scene.add(holder);
+const fit = () => { const w = innerWidth, h = innerHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); const d = h > w ? 4.6 : 4.0; cam.position.set(0, 1.05, d); cam.lookAt(0, 0.92, 0); };
+addEventListener('resize', fit); fit();
+// drag to turn (360°), slow turn when left alone
+let yaw = 0.35, drag = null, idle = 0; const spin = q.get('spin') !== '0';
+R.domElement.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: yaw }; R.domElement.setPointerCapture(e.pointerId); });
+R.domElement.addEventListener('pointermove', e => { if (drag) { yaw = drag.y + (e.clientX - drag.x) * 0.012; idle = 0; } });
+R.domElement.addEventListener('pointerup', () => { drag = null; });
+const wp = o => o.getWorldPosition(new THREE.Vector3()), wq = o => o.getWorldQuaternion(new THREE.Quaternion());
+// swing a bone in world space so its child lands on 'to'
+const swing = (b, c, to) => { const cur = wp(c).sub(wp(b)).normalize(), want = to.clone().normalize(); const q = new THREE.Quaternion().setFromUnitVectors(cur, want); const pw = wq(b.parent), bw = wq(b); b.quaternion.copy(pw.invert().multiply(q.multiply(bw))); b.updateMatrixWorld(true); };
+let bones = null, t0 = performance.now();
+async function load() {
+  if (!name) { msg.textContent = 'No player name'; return; }
+  let D = null; try { D = await import('/vendor/shdress.js'); } catch (e) {}
+  const gl = await new GLTFLoader().loadAsync('/api/player-3d?name=' + encodeURIComponent(name) + '&v=' + (q.get('v') || ''));
+  const root = gl.scene, g = new THREE.Group(); g.add(root); root.updateMatrixWorld(true);
+  const bb = new THREE.Box3().setFromObject(root), h = bb.max.y - bb.min.y || 1.8; g.scale.setScalar(1.8 / h); root.position.y = -bb.min.y;
+  try { if (D) D.dress(THREE, gl, root, g, { shirt: kitCol, kit: 'field', head: 'none' }); } catch (e) { console.warn('kit', e); }
+  shKit(root);
+  holder.add(g); g.updateMatrixWorld(true);
+  const by = {}; root.traverse(o => { if (o.isBone) by[o.name.toLowerCase().replace(/^mixamorig:?/, '')] = o; });
+  bones = { la: by.leftarm, lf: by.leftforearm, lh: by.lefthand, ra: by.rightarm, rf: by.rightforearm, rh: by.righthand };
+  // face the camera
+  if (bones.la && bones.ra && wp(bones.la).x < wp(bones.ra).x) root.rotation.y = Math.PI;
+  root.updateMatrixWorld(true);
+  bones.rest = Object.fromEntries(Object.entries(bones).filter(([, v]) => v).map(([k, v]) => [k, v.quaternion.clone()]));
+  msg.remove();
+}
+// Scoring Heroes kit (SH_DRESS design): navy shirt with red and royal-blue diagonal flashes down the sides, red collar and cuffs,
+// navy trousers with a red side stripe, NAME and number on the back, club crest and sponsor on the chest. Drawn in the shader from the
+// garment's own shape, so it fits every body.
+const NAVY = new THREE.Color('#0b1a5c'), RED = new THREE.Color('#e3122d'), ROYAL = new THREE.Color('#1f5bff');
+function stripes(mat, mesh, kind) {
+  mesh.geometry.computeBoundingBox(); const b = mesh.geometry.boundingBox.clone();
+  { const P = mesh.geometry.attributes.position, yCut = b.min.y + 0.62 * (b.max.y - b.min.y); let x0 = 1e9, x1 = -1e9;   // torso width only (arms stretch the box in the T pose)
+    for (let i = 0; i < P.count; i++) { const y = P.getY(i); if (kind === 'shirt' ? y < yCut : true) { const x = P.getX(i); if (x < x0) x0 = x; if (x > x1) x1 = x; } } b.min.x = x0; b.max.x = x1; }
+  const prev = mat.onBeforeCompile;   // keep the loose-fit cloth push from the kit
+  mat.onBeforeCompile = (sh, r) => { if (prev) prev.call(mat, sh, r);
+    sh.uniforms.bMin = { value: b.min }; sh.uniforms.bMax = { value: b.max }; sh.uniforms.cR = { value: RED }; sh.uniforms.cB = { value: ROYAL };
+    sh.vertexShader = 'varying vec3 vOP;\nvarying vec3 vON;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vOP = position; vON = normal;');
+    sh.fragmentShader = 'varying vec3 vOP;\nvarying vec3 vON;\nuniform vec3 bMin,bMax,cR,cB;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n' + (kind === 'shirt' ? `
+      { vec3 q = (vOP - bMin) / (bMax - bMin); float sx = clamp(abs(q.x - 0.5) * 2.0, 0.0, 1.0);      // 0 centre .. 1 sides (sleeves count as sides)
+        float d = q.y * 1.6 + sx * 1.1;                                                                // diagonal flashes rising to the shoulders
+        float side = smoothstep(0.22, 0.5, sx) * (1.0 - smoothstep(0.92, 1.0, q.y)) * smoothstep(0.12, 0.3, q.y);
+        float f = fract(d * 2.6), r1 = step(0.40, f) * step(f, 0.60), b1 = step(0.66, f) * step(f, 0.80), w1 = step(0.62, f) * step(f, 0.645);
+        diffuseColor.rgb = mix(diffuseColor.rgb, cR, r1 * side); diffuseColor.rgb = mix(diffuseColor.rgb, cB, b1 * side); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92), w1 * side);
+        float sh2 = smoothstep(0.86, 0.9, q.y) * smoothstep(0.55, 0.75, sx); diffuseColor.rgb = mix(diffuseColor.rgb, cB, sh2 * 0.8); }` : `
+      { vec3 q = (vOP - bMin) / (bMax - bMin); float sx = abs(q.x - 0.5) * 2.0; // outer seam of each leg
+        float st = smoothstep(0.80, 0.9, abs(normalize(vON).x)) * step(0.35, sx) * step(q.y, 0.97); diffuseColor.rgb = mix(diffuseColor.rgb, cR, st); }`));
+  };
+  mat.customProgramCacheKey = () => 'shkit-' + kind;
+}
+function decal(w, h, draw) { const c = document.createElement('canvas'); c.width = Math.round(w * 1024); c.height = Math.round(h * 1024); const x = c.getContext('2d'); draw(x, c.width, c.height);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: .7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 })); }
+function shKit(root) {
+  root.traverse(m => { if (!m.isMesh || !m.material) return; const n = m.material.name || '';
+    if (n === 'Football shirt') { m.material = m.material.clone(); m.material.color.copy(NAVY); m.material.map = null; stripes(m.material, m, 'shirt'); }
+    else if (n === 'Football shirt collar and cuffs') { m.material = m.material.clone(); m.material.color.copy(RED); m.material.map = null; }
+    else if (n === 'Trousers') { m.material = m.material.clone(); m.material.color.copy(NAVY).multiplyScalar(0.9); m.material.map = null; stripes(m.material, m, 'trousers'); } });
+  const chest = (() => { let c = null; root.traverse(o => { if (o.isBone && /spine2$/i.test(o.name)) c = o; }); return c; })(); if (!chest) return;
+  const shirtName = (q.get('nm') || name.split(/\s+/).slice(-1)[0] || '').toUpperCase().slice(0, 12), num = String(q.get('no') || '').replace(/\D/g, '').slice(0, 2);
+  const back = decal(0.3, 0.32, (x, W, H) => { x.textAlign = 'center'; x.fillStyle = '#fff'; x.font = `900 ${H * 0.16}px Arial Black, Arial, sans-serif`; x.fillText(shirtName, W / 2, H * 0.2);
+    if (num) { x.font = `900 ${H * 0.62}px Arial Black, Arial, sans-serif`; x.lineWidth = H * 0.035; x.strokeStyle = '#e3122d'; x.strokeText(num, W / 2, H * 0.84); x.fillText(num, W / 2, H * 0.84); } });
+  const front = decal(0.2, 0.12, (x, W, H) => { x.textAlign = 'center'; x.fillStyle = '#ff2d45'; x.font = `italic 900 ${H * 0.22}px Arial Black, Arial, sans-serif`; x.fillText('HAPUR', W / 2, H * 0.24);
+    x.fillStyle = '#fff'; x.font = `italic 900 ${H * 0.3}px Arial Black, Arial, sans-serif`; x.fillText('SCORING', W / 2, H * 0.55); x.fillStyle = '#ff2d45'; x.fillText('HEROES', W / 2, H * 0.86); });
+  // place in the chest bone's own frame: find which local axis points forward (towards the face) and which up
+  const hw = new THREE.Vector3(), cw = new THREE.Vector3(); root.updateMatrixWorld(true); chest.getWorldPosition(cw);
+  let head = null; root.traverse(o => { if (o.isBone && /head$/i.test(o.name)) head = o; }); if (head) head.getWorldPosition(hw);
+  const inv = new THREE.Matrix4().copy(chest.matrixWorld).invert(), toL = v => v.clone().applyMatrix4(inv), dirL = v => toL(cw.clone().add(v)).sub(toL(cw)).normalize();
+  const fwdW = new THREE.Vector3(0, 0, root.rotation.y ? -1 : 1).applyQuaternion(root.parent ? root.parent.getWorldQuaternion(new THREE.Quaternion()) : new THREE.Quaternion());
+  const sc = new THREE.Vector3(); chest.getWorldScale(sc); const k = 1 / (sc.x || 1);
+  const put = (m, side, up) => { const f = dirL(fwdW.clone().multiplyScalar(side)), u = dirL(new THREE.Vector3(0, 1, 0));
+    const basis = new THREE.Matrix4().makeBasis(new THREE.Vector3().crossVectors(u, f).normalize(), u, f); m.quaternion.setFromRotationMatrix(basis); m.scale.setScalar(k);
+    m.position.copy(f.clone().multiplyScalar((side > 0 ? 0.165 : 0.14) * k)).add(u.clone().multiplyScalar(up * k)); chest.add(m); };
+  put(back, -1, -0.02); put(front, 1, 0.03);
+}
+function pose(t) {   // relaxed stand: arms down a little away from the body, soft elbows, slow breathing
+  if (!bones || !bones.la) return; for (const [k, qq] of Object.entries(bones.rest)) bones[k].quaternion.copy(qq); holder.updateMatrixWorld(true);
+  const br = Math.sin(t * 1.4) * 0.012, F = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw), L = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+  for (const [a, f, hnd, s] of [['la', 'lf', 'lh', 1], ['ra', 'rf', 'rh', -1]]) { if (!bones[a] || !bones[f]) continue;
+    swing(bones[a], bones[f], new THREE.Vector3(0, -1, 0).addScaledVector(L, s * (0.2 + br)).addScaledVector(F, 0.06));
+    if (bones[hnd]) swing(bones[f], bones[hnd], new THREE.Vector3(0, -1, 0).addScaledVector(L, s * 0.08).addScaledVector(F, 0.22)); }
+}
+function loop(now) { const t = (now - t0) / 1000; idle += 1 / 60; if (spin && !drag && idle > 2.5) yaw += 0.004; holder.rotation.y = yaw; holder.position.y = Math.sin(t * 1.4) * 0.003; pose(t); R.render(scene, cam); requestAnimationFrame(loop); }
+load().catch(e => { msg.textContent = 'Your 3D avatar could not be built right now. Try again in a minute.'; console.warn(e); });
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

@@ -57,7 +57,7 @@ export function available() { try { return fs.existsSync(CLI()); } catch { retur
 
 // run the Ara command line once for this recipe -> raw GLB bytes
 export async function generate(params, timeoutMs = 120000) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'p3d-')), f = path.join(dir, 'p.json'), { region, guessed, ...p } = params;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'p3d-')), f = path.join(dir, 'p.json'), { region, guessed, own, ...p } = params;
   fs.writeFileSync(f, JSON.stringify({ kind: 'ara-character', version: 1, params: p }));
   try {
     await new Promise((res, rej) => {
