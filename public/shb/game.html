@@ -492,11 +492,13 @@ function solveRelease(rel,pitchPt,speed,sw,seam){
 
 // ---- people ----
 const rigs=[];
-function idlePose(pos,yaw,crouch=0){const F=V(Math.sin(yaw),0,Math.cos(yaw)),Lf=V().crossVectors(UP,F);return {pelvis:pos.clone().setY(0.96-crouch*0.4),yaw,lean:crouch*0.7,twist:0,footL:pos.clone().addScaledVector(Lf,0.16+crouch*0.08),footR:pos.clone().addScaledVector(Lf,-0.16-crouch*0.08),F,Lf}}
+// nobody stands frozen: a slow weight shift from foot to foot, breathing, a little turn of the shoulders (each player on his own rhythm)
+function idlePose(pos,yaw,crouch=0){const ph=pos.x*2.3+pos.z*1.7,t=sim.t,w=Math.sin(t*0.55+ph);yaw+=0.035*Math.sin(t*0.4+ph*0.7);const F=V(Math.sin(yaw),0,Math.cos(yaw)),Lf=V().crossVectors(UP,F);
+  return {pelvis:pos.clone().setY(0.96-crouch*0.4-0.012*(1+Math.sin(t*1.6+ph))).addScaledVector(Lf,0.022*w),yaw,lean:crouch*0.7+0.02*Math.sin(t*1.6+ph),twist:0.05*Math.sin(t*0.5+ph*1.3),footL:pos.clone().addScaledVector(Lf,0.16+crouch*0.08),footR:pos.clone().addScaledVector(Lf,-0.16-crouch*0.08),F,Lf}}
 function runPose(pos,yaw,ph,amp){const F=V(Math.sin(yaw),0,Math.cos(yaw)),Lf=V().crossVectors(UP,F);const P={pelvis:pos.clone().setY(0.97-0.06*amp+0.05*amp*Math.abs(Math.sin(ph))),yaw,lean:0.12+0.22*amp,twist:0.18*amp*Math.sin(ph),F,Lf};
   P.footL=pos.clone().addScaledVector(Lf,0.11).addScaledVector(F,0.5*amp*Math.cos(ph));P.liftL=Math.max(0,Math.sin(ph))*0.25*amp;
   P.footR=pos.clone().addScaledVector(Lf,-0.11).addScaledVector(F,-0.5*amp*Math.cos(ph));P.liftR=Math.max(0,-Math.sin(ph))*0.25*amp;return P}
-function hangArms(rig,P,swing=0,ph=0){const [sL,sR]=rig.shoulders();const d=V(0,-1,0);
+function hangArms(rig,P,swing=0,ph=0){const [sL,sR]=rig.shoulders();const br=Math.sin(sim.t*1.6+P.pelvis.x*2.3)*0.04,d=V(0,-1,0).addScaledVector(P.F,br);   /* arms hang loose and breathe */
   rig.arms(sL.clone().add(d.clone().multiplyScalar(0.5)).addScaledVector(P.F,-0.25*swing*Math.cos(ph)+0.08).addScaledVector(P.Lf,0.06),sR.clone().add(d.clone().multiplyScalar(0.5)).addScaledVector(P.F,0.25*swing*Math.cos(ph)+0.08).addScaledVector(P.Lf,-0.06),P.F.clone().negate().add(V(0,-0.3,0)),P.F.clone().negate().add(V(0,-0.3,0)))}
 
 // fielders (right-hand batter: off side is +x)
@@ -963,14 +965,13 @@ function tick(rdt){
   FANS.tick(crowdLift,sim.t);
   if(crowdLift>0){crowdLift=Math.max(0,crowdLift-dt*0.35);stands.material.emissiveIntensity=MOODS[mood].crowd+crowdLift*.9;crowd.offset.y=Math.abs(Math.sin(sim.t*14))*0.02*crowdLift}
   bowlerUpdate(dt);
-  if(ball.held&&sim.phase==='runup')ball.p.copy(bowler.rig.hand('armR')).add(V(0,0,0.05));
-  else if(ball.held)ball.p.copy(wp(bowler.rig.b.armR[2])).add(V(0,-0.05,0.05));
+  if(ball.held)ball.p.copy(palm(bowler.rig));   /* the ball sits in the palm, fingers closed round it */
   if(bs.state==='trigger'&&bs.autoAt!=null&&sim.t>=bs.autoAt)commit(bs.autoKey,true);
   prevBat.p.copy(curBat.p);prevBat.q.copy(curBat.q);
   batterPose();curBat.p.copy(bat.position);curBat.q.copy(bat.quaternion);
   const ss=batPt(BAT.ss);batVel.copy(ss).sub(prevSS).divideScalar(Math.max(dt,1e-4));prevSS.copy(ss);
   if(!ball.held){
-    if(hold){ball.p.copy(hold.f.rig.hand('armR'));if(sim.phase==='hit'&&sim.t-hold.t>0.35){hold.wind=true;if(sim.t-hold.t>0.6)throwBall()}}
+    if(hold){ball.p.copy(palm(hold.f.rig));if(sim.phase==='hit'&&sim.t-hold.t>0.35){hold.wind=true;if(sim.t-hold.t>0.6)throwBall()}}
     else{const span=sim.t-(ball.time??sim.t),n=Math.max(1,Math.ceil(span/0.0014)),h=span/n,tb=ball.time??sim.t;ball.time=sim.t;
       for(let i=0;i<(span>0?n:0);i++){const pz=ball.p.z;const wasAir=!ball.grounded;stepBall(ball,h);
         if(ball.mode==='throw'){if(throwInfo&&sim.t>=throwInfo.T){ball.mode='air';ball.v.set(0,0,0);const k=fielders[0];hold={f:k,wind:false,t:sim.t};const tt=sim.t-hitT;const runs=clamp(Math.floor((tt-0.2)/2.6),0,3);end({r:runs,how:runs?'':'dot'},0.6);throwInfo=null;break}continue}
@@ -1000,6 +1001,8 @@ function tick(rdt){
   if(wkc)wkcTick(dt);
   if(ent)entTick(dt);
   else if(sim.phase==='dead'&&!replay.pending&&sim.t>resultT+1.3){resetBall();if(autoNext)setTimeout(bowl,500)}
+  {bowler.rig.gripR=ball.held?0.62:0.3;for(const f of fielders)f.rig.gripR=hold&&hold.f===f?0.62:0.3;   /* relaxed hands; a grip only round the ball */
+   poseFingers(bowler.rig);for(const f of fielders)poseFingers(f.rig);for(const e of extras)poseFingers(e.rig);if(batter){batter.gripR=batter.gripL=1;poseFingers(batter)}}
 }
 
 
@@ -1166,6 +1169,7 @@ $('imgIn').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;
 window.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||e.target.tagName==='SELECT')return;if(e.code==='Space'){e.preventDefault();bowl()}if(e.key==='r')$('replayBtn').click();if(e.key==='m')$('snd').click();const i='12345678'.indexOf(e.key);if(i>=0)shotsEl.children[i].click()});
 
 // ---- GLB loading (Mixamo / RPM / Blender / UE names) ----
+const FINGER_AXIS=[0,0,1],FINGER_SIGN=1,PALM_SIDE=1,FAX_T=new THREE.Vector3(0,1,0);   // finger curl axis in the bone's local frame (Ara/MakeHuman rig)
 const nrm=s=>s.toLowerCase().replace(/mixamorig\d*|[:_.\s-]/g,'');
 const NAMES={hips:['hips','pelvis','hip'],spine:['spine','spine01','spine1'],chest:['spine2','chest','spine03','upperchest','spine002','spine1'],head:['head'],
  armL:[['leftarm','upperarml','leftupperarm','lupperarm','upperarmleft'],['leftforearm','forearml','lowerarml','leftlowerarm','lforearm'],['lefthand','handl','lhand']],
@@ -1184,8 +1188,18 @@ function rigFromGLTF(scn,H=1.78){
   scn.traverse(o=>{if(o.isMesh){o.castShadow=true;o.frustumCulled=false}});
   const root=new THREE.Group();root.add(scn);root.updateMatrixWorld(true);
   const yaw0=wp(b.armL[0]).x<wp(b.hips).x?Math.PI:0;
-  return new Rig(root,b,yaw0);
+  const rig=new Rig(root,b,yaw0);
+  // finger bones: every hand is posed each frame (relaxed curl, a grip round the ball), so no stiff straight fingers
+  const fg={};for(const sd of ['Left','Right']){const ch=[];for(const f of ['Index','Middle','Ring','Pinky','Thumb']){const c=[1,2,3].map(i=>map.get(nrm(sd+'Hand'+f+i))).filter(Boolean);if(c.length)ch.push({f,c,q0:c.map(x=>x.quaternion.clone())})}fg[sd==='Left'?'L':'R']=ch}
+  rig.fing=fg;rig.gripR=0.3;rig.gripL=0.3;return rig;
 }
+const FAX=new THREE.Vector3(FINGER_AXIS[0],FINGER_AXIS[1],FINGER_AXIS[2]),_fq=new THREE.Quaternion();
+function palm(rig){const h=wp(rig.b.armR[2]),f=rig.fing&&rig.fing.R,m=f&&f.find(c=>c.f==='Middle');if(!m)return h.add(V(0,-0.06,0.03));
+  /* palm side = the way the curled fingertips point; the ball sits there, against the palm, inside the fingers */
+  const m1=wp(m.c[0]),tip=wp(m.c[m.c.length-1]),al=m1.clone().sub(h).normalize(),n=tip.clone().sub(m1);n.addScaledVector(al,-n.dot(al));n.normalize();
+  return h.clone().lerp(m1,0.75).addScaledVector(n,0.05)}
+function poseFingers(rig){if(!rig||!rig.fing)return;for(const sd of ['L','R']){const amt=sd==='R'?rig.gripR:rig.gripL,sgn=sd==='R'?FINGER_SIGN:-FINGER_SIGN;
+  for(const ch of rig.fing[sd]){const th=ch.f==='Thumb',k=th?amt*0.55:amt;ch.c.forEach((bn,j)=>{_fq.setFromAxisAngle(th?FAX_T:FAX,sgn*k*[0.95,1.15,0.8][j]);bn.quaternion.copy(ch.q0[j]).multiply(_fq)})}}}
 const loader=new GLTFLoader();
 // ---- SH athletes: the app's own smooth skinned body (Xbot skeleton) dressed in the SH kit, for every player ----
 const kitUpdates=[];

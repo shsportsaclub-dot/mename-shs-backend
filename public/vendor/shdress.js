@@ -82,7 +82,7 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
  const src=gl.scene;const srcMesh={};src.traverse(m=>{if(m.isSkinnedMesh)srcMesh[m.name]=m});
  let real=false;root.traverse(m=>{if(m.isMesh&&m.material&&m.material.name==='Skin')real=true});
  if(real){   /* realistic CC0 body (Ara 3D Gen / MakeHuman): keep its skin, face, eyes and hair; colour its shirt and trousers as the team kit */
-  const sc=new T.Color(o.shirt||'#2563eb'),dark=sc.clone().multiplyScalar(.42),ump=kit==='ump',helm=kit==='bat'&&!o.nohelm;const mc=new Map();
+  const sc=new T.Color(o.shirt||'#2563eb'),dark=sc.clone().lerp(new T.Color('#141a26'),.86),ump=kit==='ump',helm=kit==='bat'&&!o.nohelm;const mc=new Map();
   const tint=(m,c)=>{const k=m.uuid+c.getHex();if(!mc.has(k)){const n=m.clone();n.map=null;n.color=c.clone();n.roughness=.7;n.metalness=0;mc.set(k,n)}return mc.get(k)};   /* plain team colour: the fabric texture is dark */
   root.traverse(m=>{if(!m.isMesh||!m.material)return;m.frustumCulled=false;m.castShadow=true;const n=m.material.name||'';
    if(n==='Football shirt')m.material=tint(m.material,ump?new T.Color('#f4f4f2'):sc);
