@@ -1366,9 +1366,10 @@ routes['POST /api/my-avatar'] = async (req, body) => {
   const p = P3D.buildParams(name, { country: String(body.country || s.u.country || 'India').slice(0, 40), role, style, born });
   if (hexOk(body.skin)) { const sk = String(body.skin); if (lum(sk) < 0.16) { p.skin = 'young_african_male'; p.skinTint = '#ffffff'; p.african = 0.85; p.caucasian = 0.15; } else { p.skin = 'young_caucasian_male'; p.skinTint = mixHex(sk, '#ffffff', 0.25); } }   // skin from his own photo
   if (hexOk(body.hair)) p.hairTint = mixHex(String(body.hair), '#000000', 0.15);
-  if (/^(short0[1-4]|buzz|afro01|cornrows)$/.test(String(body.hairStyle || ''))) p.hair = String(body.hairStyle);
+  if (/^(short0[1-4]|buzz|afro01|cornrows|bob0[12]|braid01|long01|ponytail01|culturalibre_hair_0[125]|elvs_(double_mh_braid|french_braid_variation|reverse_french_braid_bun)|rehmanpolanski_hair_bun_brown|toigo_(blunt|curled_under|inverted)_bob(_with_bangs)?)$/.test(String(body.hairStyle || ''))) p.hair = String(body.hairStyle);   // hair style read from his photo (or chosen)
+  if (body.woman === true || body.woman === 'true') { p.gender = 0; p.skin = p.skin.replace(/_male$/, '_female'); p.muscle = Math.min(p.muscle, 0.5); }
   p.guessed = false; p.own = true;
-  db.player3d ||= {}; db.player3d[fk] = { params: p, name, at: Date.now(), own: { number: String(body.number || '').replace(/\D/g, '').slice(0, 2), shirt: String(body.shirt || name).slice(0, 14), role } };
+  db.player3d ||= {}; db.player3d[fk] = { params: p, name, at: Date.now(), own: { woman: p.gender === 0, hairStyle: p.hair, number: String(body.number || '').replace(/\D/g, '').slice(0, 2), shirt: String(body.shirt || name).slice(0, 14), role } };
   const fc = String(body.face || '');   // aligned face crop (eyes found on the phone) -> painted onto the 3D head
   if (/^data:image\/jpeg;base64,/.test(fc) && fc.length <= 160000) { db.faceTex ||= {}; db.faceTex[fk] = { img: fc, t: Date.now() }; }
   else if (body.removeFace && db.faceTex) delete db.faceTex[fk];
