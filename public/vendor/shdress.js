@@ -51,14 +51,16 @@ function gAlign(T,hb){const c=hb.children.find(x=>/Middle1$/.test(x.name));const
    a rounded knee roll, a curved top flap over the thigh, and straps in the team colour wrapping round the calf with a buckle on the outside */
 function padMesh(T,wk,sc){const g=new T.Group(),W=wk?'#ece7d6':'#f7f7f4',R=wk?'#e1d9c2':'#eef0f5',S=sc||'#27386b',cz=-.05,DS=T.DoubleSide;
  const arc=(rt,rb,h,a0,a1,c,ro,y,seg)=>{const m=new T.Mesh(new T.CylinderGeometry(rt,rb,h,seg||28,1,true,a0,a1-a0),new T.MeshStandardMaterial({color:c,roughness:ro,metalness:.03,side:DS}));m.position.set(0,y,cz);g.add(m);return m};
- arc(.092,.082,.46,-1.85,1.85,W,.62,-.03);                                    /* main shell */
- for(let k=-3;k<=3;k++){const a=k*.26,r=.094-.002*Math.abs(k),c=new T.Mesh(new T.CapsuleGeometry(.0125,.36,4,10),M(T,R,.6));c.position.set(Math.sin(a)*r,-.04,cz+Math.cos(a)*r);c.rotation.z=-Math.sin(a)*.02;g.add(c)}   /* canes */
+ const sh=arc(.092,.082,.40,-1.85,1.85,W,.62,0);sh.material.side=T.FrontSide;   /* main shell */
+ const lin=arc(.0905,.0805,.40,-1.85,1.85,S,.85,0);lin.material.side=T.BackSide;  /* inner cushion lining in the team colour, seen at the edges */
+ arc(.082,.074,.07,-1.25,1.25,W,.62,-.235).material.side=T.DoubleSide;         /* narrower instep flap: the ankle cut-out either side */
+ for(let k=-2;k<=2;k++){const a=k*.42,r=.093,c=new T.Mesh(new T.CapsuleGeometry(.021,.31,6,12),M(T,R,.58));c.scale.set(1,1,.62);c.position.set(Math.sin(a)*r,-.03,cz+Math.cos(a)*r);c.rotation.y=a;g.add(c)}   /* five wide raised bolsters following the curve */
  const kr=new T.Mesh(new T.TorusGeometry(.094,.028,10,28,3.4),M(T,W,.58));kr.rotation.set(Math.PI/2,0,Math.PI/2-1.7);kr.position.set(0,.165,cz);kr.scale.set(1,1,.9);g.add(kr);   /* knee roll */
  arc(.098,.094,.08,-1.6,1.6,W,.62,.235);                                     /* top flap */
  const tf=new T.Mesh(new T.TorusGeometry(.096,.012,6,24,3.2),M(T,S,.6));tf.rotation.set(Math.PI/2,0,Math.PI/2-1.6);tf.position.set(0,.275,cz);g.add(tf);   /* trim on the flap edge */
  for(const y of[-.18,-.04,.09]){const st=new T.Mesh(new T.TorusGeometry(.086,.009,6,24,3.0),M(T,S,.7));st.rotation.set(Math.PI/2,0,-Math.PI/2-1.5);st.scale.set(1,1,2.2);st.position.set(0,y,cz);g.add(st);   /* strap round the back of the calf */
   const bk=new T.Mesh(new T.BoxGeometry(.012,.024,.02),M(T,'#d9dee7',.3));bk.position.set(.093,y,cz-.01);g.add(bk)}
- const bot=arc(.083,.08,.03,-1.85,1.85,S,.7,-.255);                          /* bottom binding */
+ arc(.0835,.0815,.018,-1.85,1.85,S,.7,-.2);arc(.075,.073,.016,-1.25,1.25,S,.7,-.27);   /* binding along the bottom edges */
  return g}
 /* batting glove: wrapped fingers, thumb, padded back and a long cuff. +y runs toward the fingertips, +z is the back of the hand (flipped for the left hand by the caller) */
 /* keeping glove: one big rounded mitt (no separate finger tubes), wide padded back, dark rubber palm, webbing between thumb and index, short cuff */
