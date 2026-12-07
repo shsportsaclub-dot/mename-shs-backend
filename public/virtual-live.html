@@ -1043,9 +1043,11 @@ const RLOOK={sa:{skin:['#a8714f','#9a6446','#b98463','#8a573a','#c08d6a'],hair:[
   mx:{skin:['#e3b597','#d9a688','#ecc2a6','#c99476','#d9a688','#a8714f','#5a3a28'],hair:['#3b2a1e','#6b4a2e','#a07850','#1a1412','#2a211b','#8a6a44']}};
 function regionLook(name,where){const r=REGION.find(([re])=>re.test(where||''));if(!r)return null;const L=RLOOK[r[1]];let h=0;for(const c of String(name))h=(h*31+c.charCodeAt(0))>>>0;return {skin:L.skin[h%L.skin.length],hair:L.hair[(h>>>8)%L.hair.length],region:r[1]}}
 async function lookFor(who,p){const k=p.name;if(!k)return;if(LOOKQ[k]===undefined){LOOKQ[k]=null;let L=(await photoTone(pimg(p,'bat')))||{};
-    if(!L.skin){const d=await profileOf(p.id),own=d&&(d.country||d.nationality||d.countryName)||'',team=who==='bowl'?CU.bowlT:CU.batT;L=regionLook(k,own)||regionLook(k,team)||L}
+    const d=await profileOf(p.id),own=d&&(d.country||d.nationality||d.countryName)||'',team=who==='bowl'?CU.bowlT:CU.batT;
+    if(!L.skin)L=regionLook(k,own)||regionLook(k,team)||L;
+    L.meta={country:own,team,role:d&&(d.role||d.playingRole)||'',style:d&&(d.bowlingStyle||d.bowling_style)||'',born:d&&(d.dateOfBirth||d.dob||d.born)||''};   /* his record: builds his own 3D body once */
     LOOKQ[k]=L}const L=LOOKQ[k];   /* face from the name even with no usable photo */
-  const sig=k+(L&&L.skin||'');if(LOOKS[who]===sig)return;try{sh3dPost({shb3d:'look',who,name:k,skin:L&&L.skin||null,hair:L&&L.hair||null});LOOKS[who]=sig}catch(e){}}
+  const sig=k+(L&&L.skin||'');if(LOOKS[who]===sig)return;try{sh3dPost({shb3d:'look',who,name:k,skin:L&&L.skin||null,hair:L&&L.hair||null,meta:L&&L.meta||null});LOOKS[who]=sig}catch(e){}}
 const BSTY={};   // bowling style per bowler id (provider player profile): spin -> batters drop the helmet for a cap or bare head
 const PINF={};function profileOf(id){if(!id)return Promise.resolve(null);return PINF[id]||(PINF[id]=J('/api/cric?ep=players_info&id='+encodeURIComponent(id)).then(j=>j&&j.ok&&j.data||null).catch(()=>null))}   /* provider player profile, fetched once */
 async function bowlStyle(bw){const p=bw&&bw.bowler;if(!p||!p.id)return;let st=BSTY[p.id];
