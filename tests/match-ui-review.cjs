@@ -5,7 +5,7 @@ for(const m of h.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi))new vm.S
 assert.ok(h.indexOf('/* SH MATCH CENTRE REVIEW:')>h.indexOf('<script'));
 const a=h.indexOf('/* SH MATCH CENTRE REVIEW:'),b=h.indexOf('/* END SH MATCH CENTRE REVIEW */',a),styles=[];
 const ctx={FLAGS:{canada:'ca',oman:'om',england:'gb-eng',scotland:'gb-sct'},SH_PH:/generic|icon512|default/,esc:s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;'),cbpIni:n=>String(n).split(' ').map(s=>s[0]).slice(0,2).join(''),wIn:()=> 'Starts soon',cbpInfoDate:()=> '16 October 2026',cbpVenue:()=>'',cbpInfo:()=>'',cbpCard:()=>'',cbpBbb:()=>'',wBadge:()=>'',document:{createElement:()=>({}),head:{appendChild:s=>styles.push(s)}}};
-ctx.shIdentityAssets=createSHIdentityAssets();
+ctx.shIdentityAssets=createSHIdentityAssets();ctx.window=ctx;ctx.ar17PitchInner=()=>'PITCH-FALLBACK';
 vm.createContext(ctx);vm.runInContext(h.slice(a,b),ctx);
 assert.match(ctx.shTeamMark({name:'Canada',img:'https://bad.test/generic.png'}),/\/emblems\/country-canada\.webp/);
 assert.match(ctx.shTeamMark({name:'Oman Women'}),/\/emblems\/country-oman\.webp/);
@@ -20,7 +20,7 @@ assert.equal(ctx.shWorldOverData({...W,bb:[{over:0,ball:1,runs:3}]}).rows.length
 assert.match(ctx.shWorldGraphs(W),/width:0%/);assert.match(ctx.shWorldGraphs(W),/Innings comparison/);
 const venue=ctx.shWorldVenueDetails({...W,mi:{venue:{name:'Fixture Stadium',city:'Test City',capacity:20000},pitchReport:{text:'Fixture pitch note',source:'Fixture report'}}});
 assert.match(venue,/20000/);assert.match(venue,/Fixture pitch note/);
-const missing=ctx.shWorldVenueDetails({...W,m:{venue:'TBC, TBC'},mi:{}});assert.match(missing,/confirmation pending/);assert.match(missing,/No sourced pitch report is saved/);
+const missing=ctx.shWorldVenueDetails({...W,m:{venue:'TBC, TBC'},mi:{}});assert.match(missing,/confirmation pending/);assert.match(missing,/PITCH-FALLBACK/);assert.doesNotMatch(missing,/Fixture pitch note/);
 assert.ok(h.includes('SH Pulse'));assert.ok(h.includes('SH Stadium'));
 console.log('PASS: team flags and names, separate innings, zero bars, wicket runs, uncertain delivery exclusion, sourced venue and pitch notes, inline script syntax');
 
