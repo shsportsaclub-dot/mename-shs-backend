@@ -919,7 +919,7 @@ function throwBall(){
 
 // ---- outcome & scoring ----
 function end(r,delay=0.9){
-  if(sim.phase==='dead')return;const dataOut=want==='W';if(want!=null&&/^[0-46]$/.test(want)&&!r.w&&r.r!==+want){const n=+want;r={...r,r:n,how:n===6?'six':n===4?'four':n?'':'dot'}}want=null;if(batter)batter.face={expr:r.w?'shock':r.r===6?'agg':r.r===4?'smile':'focus',t:sim.t};bowler.rig.face={expr:r.w?'cheer':r.r>=4?'shock':'focus'};for(const f of fielders)f.rig.face=r.w?{expr:Math.random()<0.5?'cheer':'smile'}:null;sim.phase='dead';deadInfo=r;resultT=sim.t+delay;
+  if(sim.phase==='dead')return;const call=want,dataOut=want==='W';if(want!=null&&/^[0-46]$/.test(want)&&!r.w&&r.r!==+want){const n=+want;r={...r,r:n,how:n===6?'six':n===4?'four':n?'':'dot'}}want=null;if(batter)batter.face={expr:r.w?'shock':r.r===6?'agg':r.r===4?'smile':'focus',t:sim.t};bowler.rig.face={expr:r.w?'cheer':r.r>=4?'shock':'focus'};for(const f of fielders)f.rig.face=r.w?{expr:Math.random()<0.5?'cheer':'smile'}:null;sim.phase='dead';deadInfo=r;resultT=sim.t+delay;
   const legal=true;if(legal)score.balls++;score.runs+=r.r||0;if(r.w)score.wk++;if(r.r===4)score.fours++;if(r.r===6)score.sixes++;if(!r.r)score.dots++;
   {const bowled=r.w&&/Bowled|Played on/.test(r.how);if(r.w){say(bowled?'wicket':'out');if(/Caught/.test(r.how))audio.catchIt();else if(!bowled)audio.wicket()}else if(r.r===6){say('six');audio.six()}else if(r.r===4){say('four');audio.four()}else if(r.r>0){say('runs',r.r);audio.runs()}else say('dot');
    if(replay.auto&&(r.w||r.r>=4))replay.pending=sim.t+(r.r>=4?1.3:1.0)}
@@ -928,7 +928,10 @@ function end(r,delay=0.9){
   if(r.w&&r.how.includes('·'))info(`<b>${r.how}</b>`);if(r.how&&r.how.startsWith('Not out'))info(ui.info.innerHTML+` · <b>Not out</b>`);
   drawBoard();
   if(r.w||r.r>=4)crowdLift=r.r===6?1:0.8;
-  crowdShot=null;umpSig=null;if(!r.w&&r.r>=4){umpSig={t:sim.t+0.5,six:r.r>=6};const d=ball.p.clone().sub(CENTER).setY(0);if(d.lengthSq()>1){crowdShot={t:sim.t+3.1,dir:d.normalize()};resultT+=4.6}}
+  crowdShot=null;umpSig=null;
+  /* umpire's calls from the live data: wide = both arms straight out, no-ball = one arm out, out (caught/lbw/stumped...) = the raised finger; a clean bowled needs no signal */
+  if(call==='wd')umpSig={t:sim.t+0.4,kind:'wide'};else if(call==='nb')umpSig={t:sim.t+0.4,kind:'nb'};else if(r.w&&!/bowled/i.test(r.how||''))umpSig={t:sim.t+0.9,kind:'out'};
+  if(!r.w&&r.r>=4){umpSig={t:sim.t+0.5,six:r.r>=6};const d=ball.p.clone().sub(CENTER).setY(0);if(d.lengthSq()>1){crowdShot={t:sim.t+3.1,dir:d.normalize()};resultT+=4.6}}
   if(r.w)adsEvent('out');else if(r.r===6)adsEvent('six');else if(r.r===4)adsEvent('four');
   if(runs)resultT=Math.max(resultT,runs.t0+runs.n*LEG+0.6);
   if((r.w||dataOut)&&wkcOn)wkcStart(r);
@@ -950,6 +953,10 @@ function topCam(t){const a=t*0.06,R=BOUNDARY*0.75,H=Math.max(40,BOUNDARY*1.0);re
 let idleT=0,droneT=0,crowdShot=null,umpSig=null,matchOver=false;   // matchOver: result is in, the director stays on the wide overview
 // umpire's boundary signals (Law 2.13): four = arm waved from side to side, finishing across the chest; six = both arms raised above the head
 function umpSignal(){if(!umpSig)return;const u=sim.t-umpSig.t;if(u<0||u>2.6)return;const e=extras[0],R=e.rig,P=idlePose(e.pos,e.yaw,0);R.body(P);const [sL,sR]=R.shoulders();
+  const k0=Math.min(1,u/0.3);
+  if(umpSig.kind==='wide'){R.arms(sL.clone().addScaledVector(P.Lf,0.62*k0).add(V(0,-0.5*(1-k0)-0.02,0)),sR.clone().addScaledVector(P.Lf,-0.62*k0).add(V(0,-0.5*(1-k0)-0.02,0)),P.F.clone().negate(),P.F.clone().negate());return}
+  if(umpSig.kind==='nb'){R.arms(sL.clone().add(V(0,-0.5,0)).addScaledVector(P.Lf,0.06),sR.clone().addScaledVector(P.Lf,-0.62*k0).add(V(0,-0.5*(1-k0)-0.02,0)),P.F.clone().negate(),P.F.clone().negate());return}
+  if(umpSig.kind==='out'){R.arms(sL.clone().add(V(0,-0.5,0)).addScaledVector(P.Lf,0.06),sR.clone().add(V(0,0.45*k0-0.4*(1-k0),0)).addScaledVector(P.F,0.25*k0).addScaledVector(P.Lf,-0.08),P.F.clone().negate(),P.F.clone().negate().add(V(0,-1,0)));R.gripR=1;return}
   if(umpSig.six){const k=Math.min(1,u/0.35);R.arms(sL.clone().add(V(0,0.62*k-0.45*(1-k),0)).addScaledVector(P.Lf,0.05),sR.clone().add(V(0,0.62*k-0.45*(1-k),0)).addScaledVector(P.Lf,-0.05),P.F.clone().negate(),P.F.clone().negate())}
   else{const w=Math.sin(u*5.2)*0.55;R.arms(sL.clone().add(V(0,-0.5,0)).addScaledVector(P.Lf,0.06),sR.clone().add(V(0,-0.18,0)).addScaledVector(P.F,0.42).addScaledVector(P.Lf,w-0.1),P.F.clone().negate(),P.F.clone().negate())}}
 // tell the live page which close-up is on screen, so it can show that player's name strap (batter and bowler straps look different)
@@ -1033,7 +1040,7 @@ function tick(rdt){
   ballMesh.position.copy(ball.p);ballMesh.rotation.x+=ball.v.length()*dt*8;
   if(!ball.held&&!hold&&ball.mode!=='throw'&&sim.phase!=='idle')trailAdd(ball.p,ball.hit);
   for(const f of fielders)fielderMove(f,dt);
-  extras.forEach((e,i)=>{if(!(MOC.ok&&e.rig.anim('Idle_Loop',sim.t*0.9+i*1.7,e.pos,e.yaw))){const P=idlePose(e.pos,e.yaw,e.ns?0.1:0);e.rig.body(P);hangArms(e.rig,P)}e.rig.look(gazeAt(e.pos))});runTick();umpSignal();
+  extras.forEach((e,i)=>{e.rig.gripR=0.3;if(!(MOC.ok&&e.rig.anim('Idle_Loop',sim.t*0.9+i*1.7,e.pos,e.yaw))){const P=idlePose(e.pos,e.yaw,e.ns?0.1:0);e.rig.body(P);hangArms(e.rig,P)}e.rig.look(gazeAt(e.pos))});runTick();umpSignal();
   tickStumps(stumpsBat,dt);adsTick(dt);
   updateCam(Math.min(rdt,0.05));recFrame();
   if(replay.pending&&sim.phase==='dead'&&sim.t>=replay.pending){startReplay();return}

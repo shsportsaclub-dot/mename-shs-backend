@@ -38,15 +38,16 @@ export function buildParams(name, { country = '', team = '', role = '', style = 
   const keeper = /keep|wk/i.test(role);
   let age = 27; const y = +(/(19|20)\d\d/.exec(String(born)) || [])[0]; if (y) age = Math.max(18, Math.min(42, new Date().getFullYear() - y));
   const height = pace ? lerp(0.6, 0.8, rnd(s, 'h')) : keeper ? lerp(0.3, 0.5, rnd(s, 'h')) : lerp(0.4, 0.66, rnd(s, 'h'));
-  const muscle = pace ? lerp(0.66, 0.82, rnd(s, 'mu')) : lerp(0.55, 0.72, rnd(s, 'mu'));
-  const weight = lerp(0.38, 0.58, rnd(s, 'w'));
+  const muscle = pace ? lerp(0.5, 0.64, rnd(s, 'mu')) : lerp(0.4, 0.56, rnd(s, 'mu'));   // lean athletic cricketers, not bodybuilders
+  const weight = lerp(0.32, 0.48, rnd(s, 'w'));
   const mix = MIX[reg](s);
   return {
     name: s.replace(/[^a-z0-9]+/g, '_').slice(0, 40) || 'player', seed: hash(s) % 1000000000, gender: 1, ageYears: age,
     muscle: +muscle.toFixed(3), weight: +weight.toFixed(3), height: +height.toFixed(3), proportions: +lerp(0.7, 0.9, rnd(s, 'p')).toFixed(3),
     african: +mix.african.toFixed(3), asian: +mix.asian.toFixed(3), caucasian: +mix.caucasian.toFixed(3), skin: mix.skin, skinTint: mix.tint,
     hair: pick(s, 'hair', HAIR[reg]), hairTint: reg === 'mx' ? pick(s, 'ht', ['#ffffff', '#ffffff', '#6a5040', '#3a2a22']) : '#2a1f1a', facialHair: 'none', eyes: pick(s, 'eyes', EYES[reg]), eyebrows: 'eyebrow' + String(1 + hash(s + 'eb') % 12).padStart(3, '0'), eyelashes: 'eyelashes01',
-    top: 'football_shirt', bottom: 'trousers', shoes: 'sneakers', outfit: 'none', detail: 'low', rig: 'game', restPose: 'T',
+    top: 'football_shirt', bottom: 'trousers', shoes: 'sneakers', outfit: 'none', detail: 'medium',   // medium: a clearly better face for the close-ups (~2.6 MB)
+    rig: 'game', restPose: 'T',
     faceShapes: true, speechShapes: false, teeth: 'none', tongue: false, animations: false, region: reg, guessed: !known,
   };
 }
