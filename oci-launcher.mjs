@@ -75,11 +75,13 @@ export function createOciLauncher({ db, save, env }) {
       if (!imageId) throw new Error(`image ${img.code} ${(img.j && img.j.message) || ''}`);
       const secret = env.YT_STREAMER_SECRET || '';
       if (!secret) throw new Error('YT_STREAMER_SECRET missing');
-      const userData = Buffer.from(`#!/bin/bash\ncurl -fsSL https://raw.githubusercontent.com/shsportsaclub-dot/mename-shs-backend/main/tools/yt-autolive/install.sh | bash -s -- ${secret} 4 > /var/log/sh-autolive-install.log 2>&1\n`).toString('base64');
-      // full free size first, a smaller free size every other try (smaller often fits when the big one does not)
-      const sizes = st.attempts % 2 ? [[4, 24]] : [[2, 12]];   // one try per round (Oracle limits how fast we may ask)
+      // rotate sizes: smaller shapes fit into tight capacity far more often, so a small box (even 1 core) is grabbed when the big one keeps failing
+      const SIZES = [[1, 6], [2, 12], [4, 24], [1, 6], [2, 12]];
+      const [ocpus, mem] = SIZES[st.attempts % SIZES.length];
+      const maxStreams = ocpus >= 4 ? 4 : ocpus >= 2 ? 2 : 1;   // how many matches at once this box can handle
+      const userData = Buffer.from(`#!/bin/bash\ncurl -fsSL https://raw.githubusercontent.com/shsportsaclub-dot/mename-shs-backend/main/tools/yt-autolive/install.sh | bash -s -- ${secret} ${maxStreams} > /var/log/sh-autolive-install.log 2>&1\n`).toString('base64');
       let lastMsg = '';
-      outer: for (const ad of ads.j.map(a => a.name)) for (const [ocpus, mem] of sizes) {
+      outer: for (const ad of ads.j.map(a => a.name)) {
         const r = await call('POST', iaas, '/20160918/instances', {
           availabilityDomain: ad, compartmentId: env.OCI_TENANCY, displayName: NAME,
           shape: 'VM.Standard.A1.Flex', shapeConfig: { ocpus, memoryInGBs: mem },
