@@ -455,6 +455,10 @@ body.pro.r2on.tk3 #rib .md{clip-path:polygon(6% 0,94% 0,100% 100%,0 100%)}
 body.pro #rib .md .mds:has(img.mlogo){display:grid;grid-template-columns:auto auto;grid-template-areas:"lg sc" "sn ov";column-gap:10px;align-items:center;justify-items:center;justify-content:center}
 body.pro #rib .md .mds img.mlogo{grid-area:lg;display:block;height:46px;width:46px;object-fit:contain;filter:drop-shadow(0 1px 3px #0008)}
 body.pro #rib .md .mds:has(img.mlogo) small{grid-area:sn}body.pro #rib .md .mds:has(img.mlogo) b{grid-area:sc}body.pro #rib .md .mds:has(img.mlogo) em{grid-area:ov}
+
+/* close-ups use the player's real photo, so the picture on the card is big */
+#cu.bat img{width:128px;height:128px}#cu.bowl img{width:126px;height:140px}#cu.out img,#cu.in img{width:112px;height:112px}
+#cu .nm{font-size:40px}
 </style>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&display=swap" rel="stylesheet"></head>
 <body>
@@ -1340,13 +1344,18 @@ function sh3dTeams(force){if(!SH3D.ok||!S.m)return;{const p=kitAgent(S.m.teams);
   const A={name:nA,col:kA},B={name:nB,col:kB},k=JSON.stringify([A,B]);if(!force&&k===SH3D.key)return;SH3D.key=k;sh3dPost({shb3d:'teams',A,B});if(CU.spin!=null)sh3dPost({shb3d:'bowlType',spin:CU.spin});if(S.m&&S.m.ended)sh3dPost({shb3d:'end'})}
 
 // ---- close-up name straps (data from the scorecard; the 3D says who is on screen) ----
+// player card picture: the real photo; with no photo, a clean initials badge in the team colour (no grey silhouette)
+function initialsPic(name,col){const w=String(name||'').trim().split(/\s+/).filter(Boolean),ini=((w[0]||'?')[0]+(w.length>1?w[w.length-1][0]:'')).toUpperCase();
+  const c=String(col||'#1d4ed8').replace(/[^#0-9a-fA-F]/g,'')||'#1d4ed8';
+  return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${c}"/><stop offset="1" stop-color="#0b1220"/></linearGradient></defs><rect width="120" height="120" fill="url(#g)"/><circle cx="60" cy="60" r="46" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="3"/><text x="60" y="75" font-family="Barlow Condensed,Arial,sans-serif" font-weight="800" font-size="46" fill="#fff" text-anchor="middle">${ini.replace(/[<&>"]/g,'')}</text></svg>`)}
+const cuImg=(p,kind,col)=>{const fb=initialsPic(p&&p.name,col);return `<img src="${esc(pimg(p,kind))}" alt="" onerror="this.onerror=null;this.src='${fb}'">`};
 function cuShow(who){if(who&&(S.holdUntil||0)>Date.now())who=null;   /* a held board (highlights, result, awards) wins over the name strap */
   CU.who=who;let el=$('cu');if(!el){el=document.createElement('div');el.id='cu';$('stage').appendChild(el)}
   if(!who||!CU.I){el.className='';document.body.classList.remove('cuon');return}const at=CU.at||[],bw=CU.bw,I=CU.I,col=c=>kitFor(c,C1);let h='',cls=who,cc=col(CU.batT);
-  if(who==='bat'&&at[0]){const b=at[0];h=`<img src="${esc(pimg(b.batsman,'bat'))}" alt="" onerror="this.onerror=null;this.src='${SIL.bat}'"><div><span class="tg">ON STRIKE</span><div class="nm">${esc(b.batsman.name)}</div><div class="ln">${b.r} (${b.b}) · 4s ${b['4s']} · 6s ${b['6s']} · SR ${(+b.sr||0).toFixed(1)}</div></div>`}
-  else if(who==='bowl'&&bw){cc=col(CU.bowlT);h=`<img src="${esc(pimg(bw.bowler,'bowl'))}" alt="" onerror="this.onerror=null;this.src='${SIL.bowl}'"><div class="tx"><span class="tg">BOWLING</span><div class="nm">${esc(bw.bowler.name)}</div><div class="ln">${bw.o}-${bw.m||0}-${bw.r}-${bw.w} · ECON ${(+bw.eco||0).toFixed(2)}</div><div class="ovs">${CU.ovc||''}</div></div>`}
-  else if(who==='out'){const d=(I.batting||[]).filter(b=>!/not out/i.test(String(b['dismissal-text']))&&b['dismissal-text']).slice(-1)[0];if(d)h=`<img src="${esc(pimg(d.batsman,'bat'))}" alt="" onerror="this.onerror=null;this.src='${SIL.bat}'"><div><span class="tg">OUT</span><div class="nm">${esc(d.batsman.name)} ${d.r} (${d.b})</div><div class="ln">${esc(String(d['dismissal-text']).slice(0,60))}</div></div>`}
-  else if(who==='in'){const n=at.slice().sort((a,b)=>a.b-b.b)[0];if(n)h=`<img src="${esc(pimg(n.batsman,'bat'))}" alt="" onerror="this.onerror=null;this.src='${SIL.bat}'"><div><span class="tg">NEW BATTER</span><div class="nm">${esc(n.batsman.name)}</div><div class="ln">${n.r} (${n.b})</div></div>`}
+  if(who==='bat'&&at[0]){const b=at[0];h=`${cuImg(b.batsman,'bat',cc)}<div><span class="tg">ON STRIKE</span><div class="nm">${esc(b.batsman.name)}</div><div class="ln">${b.r} (${b.b}) · 4s ${b['4s']} · 6s ${b['6s']} · SR ${(+b.sr||0).toFixed(1)}</div></div>`}
+  else if(who==='bowl'&&bw){cc=col(CU.bowlT);h=`${cuImg(bw.bowler,'bowl',cc)}<div class="tx"><span class="tg">BOWLING</span><div class="nm">${esc(bw.bowler.name)}</div><div class="ln">${bw.o}-${bw.m||0}-${bw.r}-${bw.w} · ECON ${(+bw.eco||0).toFixed(2)}</div><div class="ovs">${CU.ovc||''}</div></div>`}
+  else if(who==='out'){const d=(I.batting||[]).filter(b=>!/not out/i.test(String(b['dismissal-text']))&&b['dismissal-text']).slice(-1)[0];if(d)h=`${cuImg(d.batsman,'bat',cc)}<div><span class="tg">OUT</span><div class="nm">${esc(d.batsman.name)} ${d.r} (${d.b})</div><div class="ln">${esc(String(d['dismissal-text']).slice(0,60))}</div></div>`}
+  else if(who==='in'){const n=at.slice().sort((a,b)=>a.b-b.b)[0];if(n)h=`${cuImg(n.batsman,'bat',cc)}<div><span class="tg">NEW BATTER</span><div class="nm">${esc(n.batsman.name)}</div><div class="ln">${n.r} (${n.b})</div></div>`}
   document.body.classList.toggle('cuon',!!h);if(!h){el.className='';return}el.style.setProperty('--cc',cc);el.innerHTML=h;el.className='';void el.offsetWidth;el.className='on '+cls}
 addEventListener('message',e=>{if(SH3D.f&&e.source===SH3D.f.contentWindow&&e.data&&e.data.shb3d==='shot')cuShow(e.data.who)});window.__cu=cuShow;
 // the score graphic waits for the 3D bat-ball moment (max 8 s, so a slow phone never holds the score back)

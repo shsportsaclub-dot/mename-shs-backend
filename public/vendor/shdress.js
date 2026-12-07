@@ -112,6 +112,7 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
  const v=new T.Vector3(),w=new T.Vector3(),q=new T.Quaternion(),gq=new T.Quaternion(),up=new T.Vector3(0,1,0),fw=new T.Vector3(0,0,1);
  const loc=(b,out)=>{b.getWorldPosition(out);return g.worldToLocal(out)};
  const HO=real?new T.Vector3(0,.075,.005):new T.Vector3(0,.115,.015);   /* helmet/cap seat on the head bone */
+ if(real)root.traverse(m=>{if(m.isMesh&&m.material&&/^(Skin|Skin details)$/.test(m.material.name)){m.material.roughness=.82;m.material.metalness=0;if('envMapIntensity' in m.material)m.material.envMapIntensity=.35}});   /* matte skin: no plastic shine */
  const hairM=[];root.traverse(m=>{if(m.isMesh&&m.material&&m.material.name==='Hair')hairM.push(m)});
  /* each player gets his own face: head proportions and resting face shapes from a per-player seed (same player, same face every time) */
  const HS=[1,1,1],BASE={},HB=kit==='bat'?.92:.86;
