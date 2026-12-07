@@ -29,20 +29,53 @@
         return I(x0, y0) * (1 - fx) * (1 - fy) + I(x0 + 1, y0) * fx * (1 - fy) + I(x0, y0 + 1) * (1 - fx) * fy + I(x0 + 1, y0 + 1) * fx * fy;
       };
       const texCache = {};
-      const photoTex = (file, flip) => {
-        const k = file + (flip ? '|f' : '');
+      // The photo's navy and maroon are repainted in the team's colours (same shading, same design), so each team's pads match its jersey.
+      const NAVY_REF = 52, RED_REF = 70;   // average brightness of the photo's navy and maroon
+      const lumOf = (r, g, b) => 0.3 * r + 0.59 * g + 0.11 * b;
+      const rgbOf = (hex) => { const h = new T.Color(hex).getHexString(); return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); };
+      function recolor(img, navyHex, redHex) {
+        const c = document.createElement('canvas');
+        c.width = img.naturalWidth || img.width;
+        c.height = img.naturalHeight || img.height;
+        const g = c.getContext('2d', { willReadFrequently: true });
+        g.drawImage(img, 0, 0);
+        if (!navyHex && !redHex) return c;
+        const d = g.getImageData(0, 0, c.width, c.height), p = d.data, N = navyHex ? rgbOf(navyHex) : null, R = redHex ? rgbOf(redHex) : null;
+        for (let i = 0; i < p.length; i += 4) {
+          const r = p[i], gg = p[i + 1], b = p[i + 2], mx = Math.max(r, gg, b), mn = Math.min(r, gg, b);
+          if (mx < 25 || mx - mn < 0.22 * mx) continue;   // white, grey and black stay as they are
+          let h = 0; const dd = mx - mn;
+          if (mx === r) h = ((gg - b) / dd + 6) % 6; else if (mx === gg) h = (b - r) / dd + 2; else h = (r - gg) / dd + 4;
+          h *= 60;
+          const isRed = h > 300 || h < 40, isNavy = h > 190 && h < 280;
+          const T2 = isRed ? R : isNavy ? N : null; if (!T2) continue;
+          const sat = Math.min(1, dd / mx / 0.6), k = lumOf(r, gg, b) / (isRed ? RED_REF : NAVY_REF);
+          const sc = Math.max(0.25, Math.min(2.4, k));
+          for (let j = 0; j < 3; j++) { const v = Math.min(255, T2[j] * sc); p[i + j] = Math.round(p[i + j] * (1 - sat) + v * sat); }
+        }
+        g.putImageData(d, 0, 0);
+        return c;
+      }
+      const photoTex = (file, flip, cols) => {
+        const navy = cols && cols.navy, red = cols && cols.maroon, k = file + (flip ? '|f' : '') + '|' + (navy || '') + '|' + (red || '');
         if (texCache[k]) return texCache[k];
-        const t = new T.TextureLoader().load(BASE + file);
+        const t = new T.CanvasTexture(document.createElement('canvas'));
         t.colorSpace = T.SRGBColorSpace;
         t.anisotropy = 8;
         if (flip) { t.wrapS = T.RepeatWrapping; t.repeat.x = -1; }
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => { t.image = recolor(img, navy, red); t.needsUpdate = true; };
+        img.src = BASE + file;
         return (texCache[k] = t);
       };
+      // a team colour that is too light (white Test kit) would wash the logos out: fall back to the photo's own colour
+      const usable = (hex) => { if (!hex) return null; const [r, g, b] = rgbOf(hex); return lumOf(r, g, b) > 200 ? null : hex; };
 
-      // Colours come from the photo (white, navy, maroon); kept so the locked API below works unchanged
+      // Pad colours from the jersey: the photo's navy takes the team's dark colour, its maroon the team's main colour
       function derivePadsColorsFromJersey(jerseyCfg = {}) {
         const keeping = jerseyCfg.keeping === true || jerseyCfg.subMode === 'KEEPING';
-        return { tint: keeping ? '#f6efdc' : '#ffffff', side: jerseyCfg.side || 'LEFT' };
+        return { tint: keeping ? '#f6efdc' : '#ffffff', navy: usable(jerseyCfg.jerseyDark), maroon: usable(jerseyCfg.jerseyPrimary) || usable(jerseyCfg.jerseySecondary), side: jerseyCfg.side || 'LEFT' };
       }
 
       // One pad. Local frame: +y up the leg (-0.29 .. +0.31), +z the front of the shin, the leg sits inside round z = -0.05.
@@ -70,12 +103,12 @@
         geo.setAttribute('uv', new T.BufferAttribute(uv, 2));
         geo.setIndex(idx);
         geo.computeVertexNormals();
-        const frontMat = new T.MeshStandardMaterial({ map: photoTex('sh-pad-front.webp'), color: opts.tint || '#ffffff', transparent: true, alphaTest: 0.5, roughness: 0.55, metalness: 0.02, side: T.FrontSide });
-        const backMat = new T.MeshStandardMaterial({ map: photoTex('sh-pad-back.webp', true), alphaMap: photoTex('sh-pad-front.webp'), alphaTest: 0.5, roughness: 0.75, side: T.BackSide });
+        const frontMat = new T.MeshStandardMaterial({ map: photoTex('sh-pad-front.webp', false, opts), color: opts.tint || '#ffffff', transparent: true, alphaTest: 0.5, roughness: 0.55, metalness: 0.02, side: T.FrontSide });
+        const backMat = new T.MeshStandardMaterial({ map: photoTex('sh-pad-back.webp', true, opts), alphaMap: photoTex('sh-pad-front.webp'), alphaTest: 0.5, roughness: 0.75, side: T.BackSide });
         padRoot.add(new T.Mesh(geo, frontMat), new T.Mesh(geo, backMat));
 
         // three white SH SPORTS straps (cut from the photo) round the back of the calf: buckle on the inner side, SH tab on the outer side
-        const strapTex = photoTex('sh-pad-strap.webp');
+        const strapTex = photoTex('sh-pad-strap.webp', false, opts);
         const strapMat = new T.MeshStandardMaterial({ map: strapTex, roughness: 0.6, side: T.DoubleSide });
         const buckleMat = new T.MeshStandardMaterial({ color: '#d7dee8', roughness: 0.25, metalness: 0.85 });
         [0.27, 0.5, 0.79].forEach((v) => {
@@ -90,7 +123,13 @@
           padRoot.add(loop);
         });
 
-        padRoot.userData.setColors = ({ tint } = {}) => { if (tint) frontMat.color.set(tint); };
+        padRoot.userData.setColors = (cols = {}) => {
+          if (cols.tint) frontMat.color.set(cols.tint);
+          frontMat.map = photoTex('sh-pad-front.webp', false, cols);
+          backMat.map = photoTex('sh-pad-back.webp', true, cols);
+          strapMat.map = photoTex('sh-pad-strap.webp', false, cols);
+          frontMat.needsUpdate = backMat.needsUpdate = strapMat.needsUpdate = true;
+        };
         return padRoot;
       }
 
