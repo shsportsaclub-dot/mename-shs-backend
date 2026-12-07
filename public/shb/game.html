@@ -860,7 +860,8 @@ function fielderMove(f,dt){
   if(hold&&hold.f===f){const [sL,sR]=R.shoulders();const up=hold.wind?V(0,0.55,0).addScaledVector(P.F,-0.25):P.F.clone().multiplyScalar(0.4).add(V(0,-0.1,0));R.arms(sL.clone().addScaledVector(P.F,0.4),sR.clone().add(up),P.F.clone().negate(),P.F.clone().negate().add(V(0,-1,0)))}
   else if(f.state==='wait'||(f.kind==='k'&&f.state!=='run')){const tp=ball.p.clone();const [sL,sR]=R.shoulders();const near=tp.distanceTo(sR)<2.2;const base=sR.clone().lerp(sL,0.5).addScaledVector(P.F,0.45).add(V(0,f.kind==='k'?-0.35:-0.2,0));const tg=near?tp:base;R.arms(tg.clone().addScaledVector(P.Lf,0.05),tg.clone().addScaledVector(P.Lf,-0.05),V(0,-1,0).addScaledVector(P.F,-0.5),V(0,-1,0).addScaledVector(P.F,-0.5))}
   else hangArms(R,P,P.lean>0.2?1:0,f.ph);
-  if(f.lab){f.lab.visible=showLabels;f.lab.position.set(f.pos.x,2.3,f.pos.z);const k=Math.tan(camera.fov*D2R/2)*(innerWidth<600?0.15:0.1);f.lab.scale.set(k,k*0.25,1)}
+  if(f.lab){f.lab.visible=showLabels&&camera.fov>=28;   /* no floating name tags in close-ups */
+    f.lab.position.set(f.pos.x,2.3,f.pos.z);const k=Math.tan(camera.fov*D2R/2)*(innerWidth<600?0.15:0.1);f.lab.scale.set(k,k*0.25,1)}
 }
 function resolveChase(){
   if(!chase||sim.t<chase.t)return;const f=chase.f;const c=chase;chase=null;
@@ -1220,8 +1221,10 @@ async function realPlayers(o={}){
   return true}
 let RP=null;   // the live rig builder, kept so a new striker, non-striker or bowler can get his own body
 // one body per player name (same player, same face every time); swapped only between balls
-function bodyFor(name){if(!RP||!RP.men.length||!name)return -1;let h=7;for(const c of String(name))h=(h*31+c.charCodeAt(0))>>>0;return h%RP.men.length}
-function rebody(who,name){const ix=bodyFor(name);if(ix<0)return;const T=teams;
+function bodyFor(name,who){if(!RP||!RP.men.length||!name)return -1;let h=7;for(const c of String(name))h=(h*31+c.charCodeAt(0))>>>0;const n=RP.men.length;let ix=h%n;
+  const ns=(extras.find(e=>e.ns)||{}).rig,taken=[who!=='bat'&&batter&&batter.bodyIx,who!=='ns'&&ns&&ns.bodyIx,who!=='bowl'&&bowler.rig&&bowler.rig.bodyIx];
+  for(let k=0;k<n&&taken.includes(ix);k++)ix=(ix+1)%n;return ix}   /* never the same face as the other batter or the bowler on screen */
+function rebody(who,name){const ix=bodyFor(name,who);if(ix<0)return;const T=teams;
   if(who==='bat'){if(batter.bodyIx===ix)return;if(sim.phase!=='idle'||ent||wkc){setTimeout(()=>rebody(who,name),1200);return}setBatter(RP.make(T.A.col,'bat',{bodyIx:ix}));headGear(batter)}
   else if(who==='ns'){const e=extras.find(e=>e.ns);if(!e||e.rig.bodyIx===ix)return;if(sim.phase!=='idle'||ent||wkc){setTimeout(()=>rebody(who,name),1200);return}const r=RP.make(T.A.col,'bat',{bodyIx:ix});RP.swap(e,r);addBack(r,7,'A');headGear(r)}
   else if(who==='bowl'){if(bowler.rig.bodyIx===ix)return;if(sim.phase!=='idle'||ent||wkc){setTimeout(()=>rebody(who,name),1200);return}const r=RP.make(T.B.col,'bowl',{bodyIx:ix,head:'none'});RP.swap(bowler,r);addBack(r,11,'B')}
