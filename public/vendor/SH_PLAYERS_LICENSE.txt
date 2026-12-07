@@ -3,3 +3,4 @@ Generated with Ara 3D Gen (https://github.com/olatunde85/3d-gen, MIT licence) fr
 Settings: male, 26 years, athletic build, collared sports shirt, trousers, sneakers, Mixamo-named game rig, T-pose, facial blend shapes, no animations.
 Textures resized to 512 px and normal maps removed for phone loading. No real person's likeness is used.
 sh_f1.glb, sh_f2.glb, sh_f3.glb — women athletes (22 years, athletic, same kit, tied hair), made the same way, used automatically for women's matches.
+sh_p4.glb … sh_p9.glb — six more men with different faces (ethnic mix, age 22-33, hair, eyebrows, moustache/stubble/goatee, height, build), made the same way (Ara 3D Gen, MakeHuman CC0), textures 512 px. Each player name always gets the same body.

@@ -1191,7 +1191,7 @@ const kitUpdates=[];
 // head gear by the law of the game in practice: bowlers and most fielders bare-headed or in caps, never helmets; batters wear helmets against pace, and against spin a cap or nothing
 let bowlSpin=false;function headGear(r){if(r&&r.dress&&r.dress.setHead)r.dress.setHead(bowlSpin?(r.spinHead||'cap'):'helmet')}
 // players' skin and hair tone read from their photos (sent by the page): who = bat | ns | bowl
-const LOOK={};function setLook(who,skin,hair,name){LOOK[who]=[skin,hair,name];const r=who==='bowl'?bowler.rig:who==='ns'?(extras.find(e=>e.ns)||{}).rig:batter;if(!r||!r.dress)return;if(name&&r.dress.setFace&&r.faceOf!==name){r.faceOf=name;r.dress.setFace(name)}if(r.dress.setLook)r.dress.setLook(skin,hair)}
+const LOOK={};function setLook(who,skin,hair,name){LOOK[who]=[skin,hair,name];if(name)rebody(who,name);const r=who==='bowl'?bowler.rig:who==='ns'?(extras.find(e=>e.ns)||{}).rig:batter;if(!r||!r.dress)return;if(name&&r.dress.setFace&&r.faceOf!==name){r.faceOf=name;r.dress.setFace(name)}if(r.dress.setLook)r.dress.setLook(skin,hair)}
 function reLook(){for(const w in LOOK)setLook(w,...LOOK[w])}
 function setBowlType(spin){bowlSpin=!!spin;headGear(batter);for(const e of extras)if(e.ns)headGear(e.rig)}
 async function realPlayers(o={}){
@@ -1201,18 +1201,31 @@ async function realPlayers(o={}){
   const load=pre=>Promise.allSettled([1,2,3].map(i=>loader.loadAsync(base+pre+i+'.glb'))).then(rs=>rs.filter(r=>r.status==='fulfilled').map(r=>r.value));
   const [men,women]=o.real===false?[[],[]]:await Promise.all([load('sh_p'),o.women?load('sh_f'):Promise.resolve([])]);   // women's matches: women athletes; umpires from the men's set
   const gx=men.length||women.length?null:await loader.loadAsync(base+'Xbot.glb');
-  let bi=0;const pickBody=kit=>{const set=kit!=='ump'&&women.length?women:men.length?men:women;if(!set.length)return {gl:gx,h:1.78};return {gl:set[(bi++)%set.length],h:set===women?1.70:1.78}};
+  let bi=0;const pickBody=(kit,ix)=>{const set=kit!=='ump'&&women.length?women:men.length?men:women;if(!set.length)return {gl:gx,h:1.78,ix:-1};const i=ix!=null?ix%set.length:(bi++)%set.length;return {gl:set[i],h:set===women?1.70:1.78,ix:i}};
   const T=o.teams||teams,hex=c=>'#'+new THREE.Color(c).getHexString();
-  const make=(col,kit,extra)=>{const pb=pickBody(kit),gl=pb.gl,clone=SU.clone(gl.scene);clone.updateMatrixWorld(true);const rig=rigFromGLTF(clone,pb.h);let d=null;
+  const make=(col,kit,extra)=>{const pb=pickBody(kit,extra&&extra.bodyIx),gl=pb.gl,clone=SU.clone(gl.scene);clone.updateMatrixWorld(true);const rig=rigFromGLTF(clone,pb.h);let d=null;
     try{d=D.dress(THREE,gl,clone,rig.root,Object.assign({shirt:hex(col),kit},extra||{}))}catch(e){console.warn('kit',e)}
-    if(d&&d.update)kitUpdates.push(()=>d.update(rig.face||{t:sim.t}));rig.kitted=!!d;rig.dress=d;if(kit==='bat'){rig.spinHead=Math.random()<0.55?'cap':'none';headGear(rig)}return rig};
+    if(d&&d.update)kitUpdates.push(()=>d.update(rig.face||{t:sim.t}));rig.kitted=!!d;rig.dress=d;rig.bodyIx=pb.ix;if(kit==='bat'){rig.spinHead=Math.random()<0.55?'cap':'none';headGear(rig)}return rig};
   const swap=(holder,rig)=>{scene.remove(holder.rig.root);for(let i=backs.length-1;i>=0;i--)if(backs[i].rig===holder.rig)backs.splice(i,1);holder.rig=rig;scene.add(rig.root)};
   const nums=[45,10,33,3,23,99,12,1,8,17];
   fielders.forEach((f,i)=>{const r=make(T.B.col,f.kind==='k'?'wk':'field',f.kind==='k'||i%3!==1?null:{head:'none'});swap(f,r);addBack(r,nums[i]||i+2,'B')});
   {const r=make(T.B.col,'bowl',{head:'none'});swap(bowler,r);addBack(r,11,'B')}
   for(const e of extras){if(e.ns){const r=make(T.A.col,'bat');swap(e,r);addBack(r,7,'A')}else{const r=make('#f8fafc','ump');swap(e,r)}}
   setBatter(make(T.A.col,'bat'));
-  refreshBacks(T);headGear(batter);for(const e of extras)if(e.ns)headGear(e.rig);reLook();return true}
+  refreshBacks(T);headGear(batter);for(const e of extras)if(e.ns)headGear(e.rig);
+  RP={make,swap,men,women,T};reLook();
+  // more faces: six more CC0 bodies load in the background; then the fielders are re-dressed so the side shows nine different faces
+  if(!women.length&&men.length&&o.more!==false)Promise.allSettled([4,5,6,7,8,9].map(i=>loader.loadAsync(base+'sh_p'+i+'.glb'))).then(rs=>{const add=rs.filter(r=>r.status==='fulfilled').map(r=>r.value);if(!add.length)return;men.push(...add);
+    const go=()=>{if(sim.phase!=='idle'||wkc||ent){setTimeout(go,1500);return}fielders.forEach((f,i)=>{const r=make(teams.B.col,f.kind==='k'?'wk':'field',Object.assign({bodyIx:(i*4+1)%men.length},f.kind==='k'||i%3!==1?{}:{head:'none'}));swap(f,r);addBack(r,nums[i]||i+2,'B')});refreshBacks(teams);reLook()};go()});
+  return true}
+let RP=null;   // the live rig builder, kept so a new striker, non-striker or bowler can get his own body
+// one body per player name (same player, same face every time); swapped only between balls
+function bodyFor(name){if(!RP||!RP.men.length||!name)return -1;let h=7;for(const c of String(name))h=(h*31+c.charCodeAt(0))>>>0;return h%RP.men.length}
+function rebody(who,name){const ix=bodyFor(name);if(ix<0)return;const T=teams;
+  if(who==='bat'){if(batter.bodyIx===ix)return;if(sim.phase!=='idle'||ent||wkc){setTimeout(()=>rebody(who,name),1200);return}setBatter(RP.make(T.A.col,'bat',{bodyIx:ix}));headGear(batter)}
+  else if(who==='ns'){const e=extras.find(e=>e.ns);if(!e||e.rig.bodyIx===ix)return;if(sim.phase!=='idle'||ent||wkc){setTimeout(()=>rebody(who,name),1200);return}const r=RP.make(T.A.col,'bat',{bodyIx:ix});RP.swap(e,r);addBack(r,7,'A');headGear(r)}
+  else if(who==='bowl'){if(bowler.rig.bodyIx===ix)return;if(sim.phase!=='idle'||ent||wkc){setTimeout(()=>rebody(who,name),1200);return}const r=RP.make(T.B.col,'bowl',{bodyIx:ix,head:'none'});RP.swap(bowler,r);addBack(r,11,'B')}
+  refreshBacks(T);const L=LOOK[who];if(L)setLook(who,...L)}
 function loadGLB(buf,name){return new Promise((res,rej)=>loader.parse(buf,'',g=>{try{const r=rigFromGLTF(g.scene);setBatter(r);$('rigMsg').textContent=`Loaded ${name}: hands locked to the bat with IK.`;res(r)}catch(e){$('rigMsg').textContent=`${name}: ${e.message}. Using the classic cricketer.`;rej(e)}},e=>{$('rigMsg').textContent=`Could not read ${name}.`;rej(e)}))}
 $('glbIn').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;$('rigMsg').textContent='Loading '+f.name+'…';try{await loadGLB(await f.arrayBuffer(),f.name)}catch(err){}});
 $('charP').addEventListener('click',()=>{setBatter(procBatter());$('rigMsg').textContent='Classic cricketer selected.'});
