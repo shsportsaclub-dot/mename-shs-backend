@@ -5,7 +5,7 @@
  * Same style as the helmet module (sh-helmet.js). The LockedPadsAPI block at the
  * end is the owner's own code, unchanged. Above it: the pad itself.
  *
- *  - derivePadsColorsFromJersey: pad colours from the team jersey
+ *  - derivePadsColorsFromJersey: the SH pad colours (white, navy, maroon), team can override
  *  - buildCricketPads: one pad. Local frame: +y up the leg (about -0.28 .. +0.31),
  *    +z the front of the shin, the leg sits inside around z = -0.05.
  *    opts.side 'LEFT' | 'RIGHT' puts the strap buckles on the outer side.
@@ -18,193 +18,283 @@
 (function (global) {
       const T = global.THREE;
 
-      // 1. SH SCORING HEROES badge for the knee roll
-      function makePadBadgeTex(accentHex, darkHex) {
-        const c = document.createElement('canvas');
-        c.width = 256;
-        c.height = 128;
-        const g = c.getContext('2d');
-        g.clearRect(0, 0, 256, 128);
-        g.fillStyle = darkHex || '#0f2d6b';
+      // Design taken from the owner's SH pad photo: white pad, tall flap with "SH", knee roll with the red/navy SH swoosh,
+      // five white bolsters, navy-to-maroon outer wing with "SH SPORTS", tagline on the inner edge, swoosh at the foot,
+      // two lobes over the foot; back: navy/maroon padding, white centre with "SH SPORTS", three white SH SPORTS straps.
+      const W = 512, H = 1024;
+
+      // 1. The red/navy SH swoosh (two blades)
+      function drawSwoosh(g, cx, cy, s, red, navy) {
+        g.save();
+        g.translate(cx, cy);
+        g.scale(s, s);
+        g.fillStyle = red;
         g.beginPath();
-        g.roundRect(6, 10, 244, 108, 22);
+        g.moveTo(-40, 8);
+        g.bezierCurveTo(-30, -24, 6, -42, 46, -46);
+        g.bezierCurveTo(20, -30, 4, -14, -6, 6);
+        g.closePath();
         g.fill();
-        g.lineWidth = 6;
-        g.strokeStyle = accentHex || '#1d74d8';
-        g.stroke();
-        g.fillStyle = '#ffffff';
+        g.fillStyle = navy;
+        g.beginPath();
+        g.moveTo(-30, 46);
+        g.bezierCurveTo(-4, 40, 26, 22, 40, -6);
+        g.lineTo(6, -6);
+        g.bezierCurveTo(-2, 16, -16, 32, -30, 46);
+        g.closePath();
+        g.fill();
+        g.restore();
+      }
+
+      // 2. Pad outline on the canvas: rounded flap top, two lobes over the foot
+      function padOutline(g) {
+        g.beginPath();
+        g.moveTo(0, 150);
+        g.bezierCurveTo(10, 30, 120, 14, 256, 14);
+        g.bezierCurveTo(392, 14, 502, 30, 512, 150);
+        g.lineTo(512, 960);
+        g.quadraticCurveTo(512, 1010, 440, 1012);
+        g.quadraticCurveTo(350, 1012, 330, 950);
+        g.quadraticCurveTo(256, 910, 182, 950);
+        g.quadraticCurveTo(162, 1012, 72, 1012);
+        g.quadraticCurveTo(0, 1010, 0, 960);
+        g.closePath();
+      }
+
+      // 3. Front face texture (outer = +1: outer side on the right of the canvas)
+      function makePadFrontTex(c0, outer) {
+        const c = document.createElement('canvas');
+        c.width = W;
+        c.height = H;
+        const g = c.getContext('2d');
+        g.clearRect(0, 0, W, H);
+        g.save();
+        padOutline(g);
+        g.clip();
+        g.fillStyle = c0.face;
+        g.fillRect(0, 0, W, H);
+        for (let i = 0; i < 4000; i++) {
+          g.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,0.02)' : 'rgba(255,255,255,0.05)';
+          g.fillRect(Math.random() * W, Math.random() * H, 2, 2);
+        }
+        const groove = (x0, y0, x1, y1) => {
+          g.strokeStyle = 'rgba(120,130,150,0.35)';
+          g.lineWidth = 3;
+          g.beginPath();
+          g.moveTo(x0, y0);
+          g.lineTo(x1, y1);
+          g.stroke();
+        };
+        const ox = (x) => (outer > 0 ? x : W - x);   // mirror for the other leg
+        // flap: vertical bolster grooves and the embossed SH
+        [150, 210, 256, 302, 362].forEach((x) => groove(x, 60, x, 300));
+        g.fillStyle = 'rgba(150,160,175,0.55)';
+        g.font = 'italic 900 64px Arial Black, Arial, sans-serif';
         g.textAlign = 'center';
         g.textBaseline = 'middle';
-        g.font = 'italic 900 52px Arial Black, Arial, sans-serif';
-        g.fillText('SH', 128, 52);
-        g.font = '900 20px Arial, sans-serif';
-        g.fillText('SCORING HEROES', 128, 96);
+        g.fillText('SH', 256, 92);
+        // knee roll band
+        g.fillStyle = 'rgba(0,0,0,0.05)';
+        g.fillRect(0, 300, W, 8);
+        g.fillRect(0, 418, W, 8);
+        [150, 230, 290, 360].forEach((x) => {
+          g.fillStyle = 'rgba(130,140,160,0.5)';
+          g.beginPath();
+          g.arc(x, 360, 3.5, 0, Math.PI * 2);
+          g.fill();
+        });
+        drawSwoosh(g, ox(372), 358, 0.9, c0.maroon, c0.navy);
+        // shin grooves between the five bolsters
+        [150, 200, 250, 300].forEach((x) => groove(ox(x), 430, ox(x), 900));
+        // outer wing: navy into maroon, SH SPORTS running down it
+        const wx = outer > 0 ? 352 : 512 - 352 - 96;
+        const grd = g.createLinearGradient(0, 430, 0, 960);
+        grd.addColorStop(0, c0.navy);
+        grd.addColorStop(1, c0.maroon);
+        g.fillStyle = grd;
+        g.fillRect(wx, 430, 96, 530);
+        g.save();
+        g.translate(outer > 0 ? 400 : 112, 690);
+        g.rotate(outer > 0 ? Math.PI / 2 : -Math.PI / 2);
+        g.fillStyle = 'rgba(255,255,255,0.35)';
+        g.font = '900 30px Arial Black, Arial, sans-serif';
+        g.fillText('SH SPORTS', 0, 0);
+        g.restore();
+        // inner side: big swoosh, tagline along the edge
+        drawSwoosh(g, ox(118), 600, 1.1, c0.maroon, c0.navy);
+        g.save();
+        g.translate(ox(70), 800);
+        g.rotate(outer > 0 ? -Math.PI / 2 : Math.PI / 2);
+        g.fillStyle = 'rgba(110,120,135,0.8)';
+        g.font = '700 16px Arial, sans-serif';
+        g.fillText('PLAY ANY THING. TRUST ONE.', 0, 0);
+        g.restore();
+        // swoosh over the foot
+        drawSwoosh(g, 256, 905, 0.6, c0.maroon, c0.navy);
+        g.restore();
+        // edge binding
+        g.lineWidth = 6;
+        g.strokeStyle = 'rgba(200,205,215,1)';
+        padOutline(g);
+        g.stroke();
         const tex = new T.CanvasTexture(c);
         tex.colorSpace = T.SRGBColorSpace;
         tex.anisotropy = 8;
         return tex;
       }
 
-      // 2. Light leather grain for the pad face
-      function makePadLeatherTex(baseHex) {
+      // 4. Back (inside) texture: navy/maroon padding, white centre with SH SPORTS
+      function makePadBackTex(c0) {
         const c = document.createElement('canvas');
         c.width = 256;
-        c.height = 256;
+        c.height = 512;
         const g = c.getContext('2d');
-        g.fillStyle = baseHex || '#f7f7f4';
-        g.fillRect(0, 0, 256, 256);
-        for (let i = 0; i < 2600; i++) {
-          g.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,0.025)' : 'rgba(255,255,255,0.05)';
-          g.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
-        }
+        const grd = g.createLinearGradient(0, 0, 0, 512);
+        grd.addColorStop(0, c0.navy);
+        grd.addColorStop(1, c0.maroon);
+        g.fillStyle = grd;
+        g.fillRect(0, 0, 256, 512);
+        g.fillStyle = '#f1f2f5';
+        g.fillRect(100, 0, 56, 512);
+        g.save();
+        g.translate(128, 260);
+        g.rotate(-Math.PI / 2);
+        g.fillStyle = c0.navy;
+        g.font = '900 30px Arial Black, Arial, sans-serif';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillText('SH SPORTS', 0, 0);
+        g.restore();
         const tex = new T.CanvasTexture(c);
         tex.colorSpace = T.SRGBColorSpace;
-        tex.wrapS = T.RepeatWrapping;
-        tex.wrapT = T.RepeatWrapping;
-        tex.repeat.set(2, 3);
         return tex;
       }
 
-      // 3. Pad colours from the jersey: white pad, team-colour trim and straps
+      // 5. White strap printed SH SPORTS
+      function makeStrapTex(c0) {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 48;
+        const g = c.getContext('2d');
+        g.fillStyle = '#f4f5f8';
+        g.fillRect(0, 0, 512, 48);
+        g.fillStyle = c0.navy;
+        g.fillRect(0, 0, 512, 4);
+        g.fillRect(0, 44, 512, 4);
+        g.font = '900 26px Arial, sans-serif';
+        g.textAlign = 'center';
+        g.textBaseline = 'middle';
+        g.fillStyle = c0.navy;
+        g.fillText('SH', 140, 25);
+        g.fillStyle = c0.maroon;
+        g.fillText('SPORTS', 220, 25);
+        g.fillStyle = c0.navy;
+        g.fillText('SH', 330, 25);
+        g.fillStyle = c0.maroon;
+        g.fillText('SPORTS', 410, 25);
+        const tex = new T.CanvasTexture(c);
+        tex.colorSpace = T.SRGBColorSpace;
+        return tex;
+      }
+
+      // 6. Colours: the SH pad is white with navy and maroon (the photo); a team can pass its own navy/maroon
       function derivePadsColorsFromJersey(jerseyCfg = {}) {
-        const primary = jerseyCfg.jerseyPrimary || jerseyCfg.accent || '#1d74d8';
-        const secondary = jerseyCfg.jerseySecondary || jerseyCfg.trim || '#f97316';
-        const dark = jerseyCfg.jerseyDark || jerseyCfg.sole || '#0f2d6b';
         const keeping = jerseyCfg.keeping === true || jerseyCfg.subMode === 'KEEPING';
         return {
-          face: keeping ? '#ece7d6' : '#f7f7f4',
-          bolster: keeping ? '#e1d9c2' : '#eef0f5',
-          accent: primary,
-          trim: secondary,
-          strap: dark,
+          face: keeping ? '#f1ede2' : '#f7f7f5',
+          navy: jerseyCfg.padNavy || '#1f2a5c',
+          maroon: jerseyCfg.padMaroon || '#8e1b2e',
           side: jerseyCfg.side || 'LEFT'
         };
       }
 
-      // 4. One pro batting pad
+      // 7. One pad
       function buildCricketPads(opts = {}) {
-        const faceHex = opts.face || '#f7f7f4';
-        const bolsterHex = opts.bolster || '#eef0f5';
-        const accentHex = opts.accent || '#1d74d8';
-        const trimHex = opts.trim || '#f97316';
-        const strapHex = opts.strap || '#0f2d6b';
+        const c0 = { face: opts.face || '#f7f7f5', navy: opts.navy || '#1f2a5c', maroon: opts.maroon || '#8e1b2e' };
         const outer = opts.side === 'RIGHT' ? -1 : 1;
-        const CZ = -0.05;
-
+        const CZ = -0.05, Y0 = -0.29, HH = 0.6, A = 1.7;
         const padRoot = new T.Group();
         padRoot.name = 'cricket_pad_mesh';
 
-        const faceMat = new T.MeshStandardMaterial({ color: '#ffffff', map: makePadLeatherTex(faceHex), roughness: 0.6, metalness: 0.02 });
-        const bolsterMat = new T.MeshStandardMaterial({ color: bolsterHex, roughness: 0.55, metalness: 0.02 });
-        const accentMat = new T.MeshStandardMaterial({ color: accentHex, roughness: 0.5, metalness: 0.05 });
-        const trimMat = new T.MeshStandardMaterial({ color: trimHex, roughness: 0.5, metalness: 0.05 });
-        const strapMat = new T.MeshStandardMaterial({ color: strapHex, roughness: 0.72, metalness: 0.02 });
-        const linerMat = new T.MeshStandardMaterial({ color: strapHex, roughness: 0.85, side: T.BackSide });
-        const buckleMat = new T.MeshStandardMaterial({ color: '#e2e8f0', roughness: 0.22, metalness: 0.88 });
-        const stitchMat = new T.MeshStandardMaterial({ color: '#cbd5e1', roughness: 0.7 });
+        // front face: one curved sheet wrapped round the shin, design painted on, outline cut by the alpha
+        const frontMat = new T.MeshStandardMaterial({ map: makePadFrontTex(c0, outer), transparent: true, alphaTest: 0.5, roughness: 0.55, metalness: 0.02, side: T.FrontSide });
+        const backMat = new T.MeshStandardMaterial({ map: makePadBackTex(c0), roughness: 0.75, side: T.BackSide });
+        const shellGeo = new T.CylinderGeometry(0.094, 0.086, HH, 48, 24, true, -A, 2 * A);
+        const sp = shellGeo.attributes.position;
+        for (let i = 0; i < sp.count; i++) {   // flap leans out over the knee, foot lobes curl forward
+          const y = sp.getY(i), k = y / HH + 0.5, x = sp.getX(i), z = sp.getZ(i), r = Math.hypot(x, z) || 1;
+          const bulge = 1 + (k > 0.6 ? (k - 0.6) * 0.75 : 0) + (k < 0.12 ? (0.12 - k) * 0.5 : 0);
+          sp.setX(i, (x / r) * r * bulge);
+          sp.setZ(i, (z / r) * r * bulge);
+        }
+        shellGeo.computeVertexNormals();
+        const shell = new T.Mesh(shellGeo, frontMat);
+        shell.position.set(0, Y0 + HH / 2, CZ);
+        padRoot.add(shell);
+        backMat.alphaMap = frontMat.map;   // same outline as the front
+        backMat.alphaTest = 0.5;
+        const lining = new T.Mesh(shellGeo, backMat);
+        lining.position.copy(shell.position);
+        padRoot.add(lining);
 
-        const shellPart = (rt, rb, h, a0, a1, mat, y, seg) => {
-          const m = new T.Mesh(new T.CylinderGeometry(rt, rb, h, seg || 32, 6, true, a0, a1 - a0), mat);
-          m.position.set(0, y, CZ);
-          padRoot.add(m);
-          return m;
-        };
+        const vY = (row) => Y0 + (1 - row / H) * HH;
+        const bolsterMat = new T.MeshStandardMaterial({ color: c0.face, roughness: 0.5, metalness: 0.02 });
 
-        // A. Main shell wrapped round the shin, inner lining in the strap colour
-        shellPart(0.092, 0.082, 0.4, -1.85, 1.85, faceMat, 0);
-        shellPart(0.0905, 0.0805, 0.4, -1.85, 1.85, linerMat, 0);
-
-        // B. Instep flap over the top of the foot, with the ankle cut-outs either side
-        const instep = shellPart(0.082, 0.072, 0.075, -1.2, 1.2, faceMat, -0.237);
-        instep.material = faceMat;
-
-        // C. Seven raised vertical bolsters following the curve, each with a stitch line
-        for (let k = -3; k <= 3; k++) {
-          const a = k * 0.3;
-          const r = 0.094;
-          const b = new T.Mesh(new T.CapsuleGeometry(0.017, 0.31, 6, 12), bolsterMat);
-          b.scale.set(1, 1, 0.6);
-          b.position.set(Math.sin(a) * r, -0.03, CZ + Math.cos(a) * r);
+        // five raised shin bolsters (between the knee roll and the foot)
+        for (let k = -2; k <= 2; k++) {
+          const a = k * 0.27 - outer * 0.16;
+          const r = 0.097;
+          const b = new T.Mesh(new T.CapsuleGeometry(0.016, vY(440) - vY(880), 6, 12), bolsterMat);
+          b.scale.set(1, 1, 0.55);
+          b.position.set(Math.sin(a) * r, (vY(440) + vY(880)) / 2, CZ + Math.cos(a) * r);
           b.rotation.y = a;
           padRoot.add(b);
-          const st = new T.Mesh(new T.BoxGeometry(0.0016, 0.3, 0.0016), stitchMat);
-          st.position.set(Math.sin(a + 0.15) * (r + 0.006), -0.03, CZ + Math.cos(a + 0.15) * (r + 0.006));
-          padRoot.add(st);
         }
+        // knee roll
+        const kr = new T.Mesh(new T.TorusGeometry(0.104, 0.03, 12, 32, 3.2), bolsterMat);
+        kr.rotation.set(Math.PI / 2, 0, Math.PI / 2 - 1.6);
+        kr.position.set(0, vY(362), CZ);
+        kr.scale.set(1, 1, 1.5);
+        padRoot.add(kr);
+        // red/navy SH swoosh on the outer front of the knee roll
+        const swc = document.createElement('canvas');
+        swc.width = swc.height = 128;
+        drawSwoosh(swc.getContext('2d'), 64, 64, 1.2, c0.maroon, c0.navy);
+        const swTex = new T.CanvasTexture(swc);
+        swTex.colorSpace = T.SRGBColorSpace;
+        const swMat = new T.MeshStandardMaterial({ map: swTex, transparent: true, alphaTest: 0.3, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -4 });
+        const sw = new T.Mesh(new T.PlaneGeometry(0.05, 0.05), swMat);
+        const sa = outer * 0.75;
+        sw.position.set(Math.sin(sa) * 0.137, vY(362), CZ + Math.cos(sa) * 0.137);
+        sw.rotation.y = sa;
+        if (outer < 0) sw.scale.x = -1;
+        padRoot.add(sw);
 
-        // D. Side wings: the flat outer edge that protects the side of the leg
-        [-1, 1].forEach((sd) => {
-          const w = new T.Mesh(new T.BoxGeometry(0.012, 0.34, 0.05), bolsterMat);
-          w.position.set(sd * 0.088, -0.02, CZ + 0.035);
-          w.rotation.y = sd * -0.5;
-          padRoot.add(w);
-        });
-
-        // E. Knee roll with the SH SCORING HEROES badge on the front
-        const kneeRoll = new T.Mesh(new T.TorusGeometry(0.094, 0.028, 12, 32, 3.4), faceMat);
-        kneeRoll.rotation.set(Math.PI / 2, 0, Math.PI / 2 - 1.7);
-        kneeRoll.position.set(0, 0.165, CZ);
-        kneeRoll.scale.set(1, 1, 0.9);
-        padRoot.add(kneeRoll);
-
-        const badgeGeo = new T.PlaneGeometry(0.07, 0.035, 8, 4);
-        const bp = badgeGeo.attributes.position;
-        for (let i = 0; i < bp.count; i++) bp.setZ(i, -(bp.getX(i) * bp.getX(i)) * 6);
-        badgeGeo.computeVertexNormals();
-        const badgeMat = new T.MeshStandardMaterial({ map: makePadBadgeTex(accentHex, strapHex), transparent: true, alphaTest: 0.05, roughness: 0.45, polygonOffset: true, polygonOffsetFactor: -4 });
-        const badge = new T.Mesh(badgeGeo, badgeMat);
-        badge.position.set(0, 0.165, CZ + 0.124);
-        padRoot.add(badge);
-
-        // F. Top flap above the knee with the team-colour trim on its edge
-        shellPart(0.098, 0.094, 0.08, -1.6, 1.6, faceMat, 0.235);
-        const flapTrim = new T.Mesh(new T.TorusGeometry(0.1, 0.011, 8, 28, 3.2), accentMat);
-        flapTrim.rotation.set(Math.PI / 2, 0, Math.PI / 2 - 1.6);
-        flapTrim.position.set(0, 0.277, CZ);
-        padRoot.add(flapTrim);
-
-        // G. Team-colour stripe down the outer bolster
-        const stripe = new T.Mesh(new T.BoxGeometry(0.006, 0.3, 0.012), trimMat);
-        stripe.position.set(outer * Math.sin(0.9) * 0.112, -0.03, CZ + Math.cos(0.9) * 0.112);
-        stripe.rotation.y = outer * 0.9;
-        padRoot.add(stripe);
-
-        // H. Three straps round the back of the calf, buckles on the outer side
-        [-0.18, -0.04, 0.09].forEach((y) => {
-          const strap = new T.Mesh(new T.TorusGeometry(0.086, 0.009, 6, 24, 3.0), strapMat);
-          strap.rotation.set(Math.PI / 2, 0, -Math.PI / 2 - 1.5);
-          strap.scale.set(1, 1, 2.2);
-          strap.position.set(0, y, CZ);
-          padRoot.add(strap);
-          const buckle = new T.Mesh(new T.BoxGeometry(0.012, 0.026, 0.022), buckleMat);
-          buckle.position.set(outer * 0.093, y, CZ - 0.01);
-          padRoot.add(buckle);
-          const tab = new T.Mesh(new T.BoxGeometry(0.008, 0.018, 0.03), strapMat);
-          tab.position.set(outer * 0.096, y, CZ - 0.035);
+        // three white SH SPORTS straps round the back of the calf, SH tab on the outer side
+        const strapMat = new T.MeshStandardMaterial({ map: makeStrapTex(c0), roughness: 0.6, side: T.DoubleSide });
+        const tabMat = new T.MeshStandardMaterial({ color: '#f4f5f8', roughness: 0.5 });
+        const buckleMat = new T.MeshStandardMaterial({ color: '#d7dee8', roughness: 0.25, metalness: 0.85 });
+        [vY(260), vY(560), vY(830)].forEach((y) => {
+          const band = new T.Mesh(new T.CylinderGeometry(0.1, 0.1, 0.032, 32, 1, true, Math.PI - 1.45, 2.9), strapMat);
+          band.scale.set(1, 1, 1.3);
+          band.position.set(0, y, CZ);
+          padRoot.add(band);
+          const tab = new T.Mesh(new T.BoxGeometry(0.012, 0.034, 0.04), tabMat);
+          tab.position.set(outer * 0.1, y, CZ - 0.02);
           padRoot.add(tab);
+          const bk = new T.Mesh(new T.BoxGeometry(0.004, 0.03, 0.012), buckleMat);
+          bk.position.set(outer * 0.107, y, CZ + 0.002);
+          padRoot.add(bk);
         });
 
-        // I. Binding along the bottom edges in the jersey colour
-        shellPart(0.0835, 0.0815, 0.018, -1.85, 1.85, accentMat, -0.2);
-        shellPart(0.075, 0.073, 0.016, -1.2, 1.2, accentMat, -0.272);
-
-        // Dynamic colour updater (used by syncToJersey)
-        padRoot.userData.setColors = ({ face, bolster, accent, trim, strap } = {}) => {
-          if (face) {
-            faceMat.map = makePadLeatherTex(face);
-            faceMat.needsUpdate = true;
-          }
-          if (bolster) bolsterMat.color.set(bolster);
-          if (accent) {
-            accentMat.color.set(accent);
-            badgeMat.map = makePadBadgeTex(accent, strap || strapHex);
-            badgeMat.needsUpdate = true;
-          }
-          if (trim) trimMat.color.set(trim);
-          if (strap) {
-            strapMat.color.set(strap);
-            linerMat.color.set(strap);
-          }
+        padRoot.userData.setColors = ({ face, navy, maroon } = {}) => {
+          if (navy) c0.navy = navy;
+          if (maroon) c0.maroon = maroon;
+          if (face) { c0.face = face; bolsterMat.color.set(face); }
+          frontMat.map = makePadFrontTex(c0, outer);
+          frontMat.needsUpdate = true;
+          strapMat.map = makeStrapTex(c0);
+          strapMat.needsUpdate = true;
         };
 
         return padRoot;
