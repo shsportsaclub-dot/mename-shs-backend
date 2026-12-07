@@ -702,7 +702,7 @@ const DELIV={
 function bowl(){
   if(sim.phase!=='idle'||ent)return;
   let type=$('delivery').value;if(type==='random'){const ks=Object.keys(DELIV);type=ks[Math.floor(Math.random()*ks.length)]}
-  bw.del={...DELIV[type](),type,sw:rand(-0.7,0.7),seam:rand(-0.3,0.3)};bw.t=0;bw.rel=false;sim.phase='runup';if(batter)batter.face=null;replay.pending=null;recStart();$('comm').textContent='';nextLang();
+  bw.del={...DELIV[type](),type,sw:rand(-0.7,0.7),seam:rand(-0.3,0.3)};bw.t=0;bw.rel=false;sim.phase='runup';if(batter)batter.face=null;bowler.rig.face=null;for(const f of fielders)f.rig.face=null;replay.pending=null;recStart();$('comm').textContent='';nextLang();
   info('');$('bowl').disabled=true;
 }
 function resetBall(){
@@ -765,19 +765,21 @@ function setMood(m){if(m==='auto'||!MOODS[m])m=moodFor(new Date().getHours());co
   for(const l of lamps)l.material.color.setHex(M.lamp);stands.material.emissiveIntensity=M.crowd;renderer.toneMappingExposure=M.exp;return m}
 function bowlerUpdate(dt){
   const R=bowler.rig;let P;
-  if(sim.phase==='idle'||(sim.phase!=='runup'&&!bw.rel)){P=idlePose(V(0.45,0,RUN0),0);R.body(P);hangArms(R,P);bowler.pos.set(0.45,0,RUN0);return}
+  if(sim.phase==='idle'||(sim.phase!=='runup'&&!bw.rel)){if(!(MOC.ok&&R.anim('Idle_Loop',sim.t*0.9,V(0.45,0,RUN0),0))){P=idlePose(V(0.45,0,RUN0),0);R.body(P);hangArms(R,P)}bowler.pos.set(0.45,0,RUN0);return}
   bw.t+=dt;const t=bw.t;
   if(['run','wait','tostumps'].includes(bowler.state)||(hold&&hold.f===bowler)){fielderMove(bowler,dt);return}
   let z,ph,amp=1;
-  if(t<T_D){z=RUN0+6.3*t-0.6*Math.max(0,1-t)*t;ph=t*12.2;P=runPose(V(0.45,0,z),0,ph,Math.min(1,t*1.6))}
+  let mo=null;
+  if(t<T_D){z=RUN0+6.3*t-0.6*Math.max(0,1-t)*t;ph=t*12.2;mo=MOC.ok?R.anim(t<0.35?'Jog_Fwd_Loop':'Sprint_Loop',t*1.1,V(0.45,0,z),0):null;P=mo||runPose(V(0.45,0,z),0,ph,Math.min(1,t*1.6))}
   else if(t<T_R+0.35){const u=(t-T_D)/(T_R+0.35-T_D);z=lerp(RUN0+6.3*T_D,BOWL_POP-0.3,clamp((t-T_D)/(T_R-T_D),0,1))+Math.max(0,t-T_R)*2.5;
     const yaw=t<T_R?-1.25*smooth(clamp((t-T_D)/0.25,0,1)):lerp(-1.25,0.5,smooth(clamp((t-T_R)/0.3,0,1)));
     P={pelvis:V(0.45,0.9+0.26*Math.sin(Math.PI*clamp((t-T_D)/0.25,0,1)),z),yaw,lean:t<T_R?-0.15:0.6*smooth(clamp((t-T_R)/0.3,0,1)),side:t<T_R?-0.12*Math.sin(Math.PI*clamp((t-T_D)/0.25,0,1)):0.08,twist:t<T_R?-0.25*smooth(clamp((t-T_D)/(T_R-T_D),0,1)):lerp(-0.25,0.2,smooth(clamp((t-T_R)/0.25,0,1))),F:V(Math.sin(yaw),0,Math.cos(yaw))};P.Lf=V().crossVectors(UP,P.F);
     P.footR=V(0.5,0,Math.min(z+0.1,-20.2));P.footL=V(0.3,0,t<T_R-0.12?z+0.4:BOWL_POP-0.35);P.liftL=t<T_R-0.12?0.25*Math.sin(Math.PI*clamp((t-T_D)/(T_R-0.12-T_D),0,1)):0;P.liftR=t>T_R+0.1?0.15:0}
   else{const t2=t-T_R-0.35;const dist=Math.min(5,t2*3.2);ph=t2*10;P=runPose(V(0.45+dist*0.3,0,BOWL_POP+0.5+dist),0.3,ph,Math.max(0,1-t2*0.6));if(t2>1.6&&!bw.done){bw.done=true;bowler.pos.copy(P.pelvis).setY(0)}}
-  R.body(P);bowler.pos.set(P.pelvis.x,0,P.pelvis.z);bowler.yaw=P.yaw;
+  if(!mo)R.body(P);bowler.pos.set(P.pelvis.x,0,P.pelvis.z);bowler.yaw=P.yaw;
+  if(sim.phase==='runup'||sim.phase==='delivery')R.face={expr:t>T_D-0.15&&t<T_R+0.45?'agg':'focus'};
   const [sL,sR]=R.shoulders();
-  if(t<T_D){hangArms(R,P,1,ph)}
+  if(t<T_D){if(!mo)hangArms(R,P,1,ph)}
   else{const a=Math.PI*(0.5+0.62*smooth(clamp((t-T_D)/(T_R-T_D),0,1)))+Math.PI*0.85*clamp((t-T_R)/0.3,0,1);
     const hr=sR.clone().add(V(0,-Math.cos(a),-Math.sin(a)).multiplyScalar(0.58));
     const hl=t<T_R-0.05?sL.clone().add(V(0.1,0.35,0.4)):sL.clone().add(V(0.15,-0.45,-0.15));
@@ -881,17 +883,20 @@ function turnTo(a,b,max){let d=((b-a+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)
 // where a player looks: the ball while it is live, the bowler while he runs in, otherwise the striker (small per-player drift so heads don't move in lockstep)
 function gazeAt(pos){if(sim.phase==='idle'||sim.phase==='dead')return BATTER_POS.clone().add(V(Math.sin(sim.t*0.3+pos.x)*0.6,1.3,0));
   if(ball.held)return wp(bowler.rig.b.head);return ball.p.clone()}
+// real human locomotion when the mocap clips are loaded: walk / jog / sprint chosen by speed, played at a rate matched to the ground speed
+const MOC_SPD={Walk_Loop:1.15,Jog_Fwd_Loop:3.0,Sprint_Loop:5.6};
+function mocRun(R,o,sp,dt,pos,yaw){if(!MOC.ok)return null;const cl=sp>4.3?'Sprint_Loop':sp>2.2?'Jog_Fwd_Loop':'Walk_Loop';o.mt=(o.mt??(pos.x*1.7+pos.z)%2)+dt*clamp(sp/MOC_SPD[cl],0.6,1.5);return R.anim(cl,o.mt,pos,yaw)}
 function fielderMove(f,dt){
   const R=f.rig;let P;
   if((f.state==='run'||f.state==='tostumps'||f.state==='walk')&&f.target){const d=f.target.clone().sub(f.pos);d.y=0;const L2=d.length();const sp=f.state==='walk'?(f.jog||2):f.speed;
-    if(L2>0.05){f.yaw=turnTo(f.yaw,Math.atan2(d.x,d.z),9*dt);f.pos.addScaledVector(d,Math.min(1,sp*dt/L2));f.ph+=sp*dt*1.9;P=runPose(f.pos,f.yaw,f.ph,clamp(L2*2,0,1)*(sp>3?1:0.5))}
+    if(L2>0.05){f.yaw=turnTo(f.yaw,Math.atan2(d.x,d.z),9*dt);f.pos.addScaledVector(d,Math.min(1,sp*dt/L2));f.ph+=sp*dt*1.9;P=mocRun(R,f,L2<0.4?Math.min(sp,1.2):sp,dt,f.pos,f.yaw);if(P)P.moc=true;else P=runPose(f.pos,f.yaw,f.ph,clamp(L2*2,0,1)*(sp>3?1:0.5))}
     else{f.state=f.state==='tostumps'?'atstumps':'wait';}}
   if(!P){const tgt=ball.held||(hold&&hold.f===f)?BATTER_POS:ball.p,dx=tgt.x-f.pos.x,dz=tgt.z-f.pos.z;if(dx*dx+dz*dz>1.5)f.yaw=turnTo(f.yaw,Math.atan2(dx,dz),6*dt);
     const cr=f.kind==='k'&&f.state==='set'?1:f.kind==='c'&&f.state==='set'?0.65:(f.state==='set'?0.3:0.15);P=idlePose(f.pos,f.yaw,cr)}
-  R.body(P);
+  if(!P.moc)R.body(P);
   if(hold&&hold.f===f){const [sL,sR]=R.shoulders();const up=hold.wind?V(0,0.55,0).addScaledVector(P.F,-0.25):P.F.clone().multiplyScalar(0.4).add(V(0,-0.1,0));R.arms(sL.clone().addScaledVector(P.F,0.4),sR.clone().add(up),P.F.clone().negate(),P.F.clone().negate().add(V(0,-1,0)))}
   else if(f.state==='wait'||(f.kind==='k'&&f.state!=='run')){const tp=ball.p.clone();const [sL,sR]=R.shoulders();const near=tp.distanceTo(sR)<2.2;const base=sR.clone().lerp(sL,0.5).addScaledVector(P.F,0.45).add(V(0,f.kind==='k'?-0.35:-0.2,0));const tg=near?tp:base;R.arms(tg.clone().addScaledVector(P.Lf,0.05),tg.clone().addScaledVector(P.Lf,-0.05),V(0,-1,0).addScaledVector(P.F,-0.5),V(0,-1,0).addScaledVector(P.F,-0.5))}
-  else hangArms(R,P,P.lean>0.3?1:P.lean>0.2?0.45:0,f.ph);   /* sprint = full arm drive, walk-in = easy swing */
+  else if(!P.moc)hangArms(R,P,P.lean>0.3?1:P.lean>0.2?0.45:0,f.ph);   /* sprint = full arm drive, walk-in = easy swing */
   if(!(hold&&hold.f===f))R.look(gazeAt(f.pos));   /* every fielder's eyes follow the ball (or the batter between balls) */
   if(f.lab){f.lab.visible=showLabels&&camera.fov>=28;   /* no floating name tags in close-ups */
     f.lab.position.set(f.pos.x,2.3,f.pos.z);const k=Math.tan(camera.fov*D2R/2)*(innerWidth<600?0.15:0.1);f.lab.scale.set(k,k*0.25,1)}
@@ -910,7 +915,7 @@ function throwBall(){
 
 // ---- outcome & scoring ----
 function end(r,delay=0.9){
-  if(sim.phase==='dead')return;const dataOut=want==='W';if(want!=null&&/^[0-46]$/.test(want)&&!r.w&&r.r!==+want){const n=+want;r={...r,r:n,how:n===6?'six':n===4?'four':n?'':'dot'}}want=null;if(batter)batter.face={expr:r.w?'shock':r.r===6?'agg':r.r===4?'smile':'focus',t:sim.t};sim.phase='dead';deadInfo=r;resultT=sim.t+delay;
+  if(sim.phase==='dead')return;const dataOut=want==='W';if(want!=null&&/^[0-46]$/.test(want)&&!r.w&&r.r!==+want){const n=+want;r={...r,r:n,how:n===6?'six':n===4?'four':n?'':'dot'}}want=null;if(batter)batter.face={expr:r.w?'shock':r.r===6?'agg':r.r===4?'smile':'focus',t:sim.t};bowler.rig.face={expr:r.w?'cheer':r.r>=4?'shock':'focus'};for(const f of fielders)f.rig.face=r.w?{expr:Math.random()<0.5?'cheer':'smile'}:null;sim.phase='dead';deadInfo=r;resultT=sim.t+delay;
   const legal=true;if(legal)score.balls++;score.runs+=r.r||0;if(r.w)score.wk++;if(r.r===4)score.fours++;if(r.r===6)score.sixes++;if(!r.r)score.dots++;
   {const bowled=r.w&&/Bowled|Played on/.test(r.how);if(r.w){say(bowled?'wicket':'out');if(/Caught/.test(r.how))audio.catchIt();else if(!bowled)audio.wicket()}else if(r.r===6){say('six');audio.six()}else if(r.r===4){say('four');audio.four()}else if(r.r>0){say('runs',r.r);audio.runs()}else say('dot');
    if(replay.auto&&(r.w||r.r>=4))replay.pending=sim.t+(r.r>=4?1.3:1.0)}
@@ -996,13 +1001,13 @@ function tick(rdt){
   FANS.tick(crowdLift,sim.t);
   if(crowdLift>0){crowdLift=Math.max(0,crowdLift-dt*0.35);stands.material.emissiveIntensity=MOODS[mood].crowd+crowdLift*.9;crowd.offset.y=Math.abs(Math.sin(sim.t*14))*0.02*crowdLift}
   bowlerUpdate(dt);
-  if(ball.held)ball.p.copy(palm(bowler.rig));   /* the ball sits in the palm, fingers closed round it */
+  if(ball.held){bowler.rig.gripR=0.62;poseFingers(bowler.rig);ball.p.copy(palm(bowler.rig))}   /* the ball sits in the palm, fingers closed round it */
   if(bs.state==='trigger'&&bs.autoAt!=null&&sim.t>=bs.autoAt)commit(bs.autoKey,true);
   prevBat.p.copy(curBat.p);prevBat.q.copy(curBat.q);
   batterPose();curBat.p.copy(bat.position);curBat.q.copy(bat.quaternion);
   const ss=batPt(BAT.ss);batVel.copy(ss).sub(prevSS).divideScalar(Math.max(dt,1e-4));prevSS.copy(ss);
   if(!ball.held){
-    if(hold){ball.p.copy(palm(hold.f.rig));if(sim.phase==='hit'&&sim.t-hold.t>0.35){hold.wind=true;if(sim.t-hold.t>0.6)throwBall()}}
+    if(hold){hold.f.rig.gripR=0.62;poseFingers(hold.f.rig);ball.p.copy(palm(hold.f.rig));if(sim.phase==='hit'&&sim.t-hold.t>0.35){hold.wind=true;if(sim.t-hold.t>0.6)throwBall()}}
     else{const span=sim.t-(ball.time??sim.t),n=Math.max(1,Math.ceil(span/0.0014)),h=span/n,tb=ball.time??sim.t;ball.time=sim.t;
       for(let i=0;i<(span>0?n:0);i++){const pz=ball.p.z;const wasAir=!ball.grounded;stepBall(ball,h);
         if(ball.mode==='throw'){if(throwInfo&&sim.t>=throwInfo.T){ball.mode='air';ball.v.set(0,0,0);const k=fielders[0];hold={f:k,wind:false,t:sim.t};const tt=sim.t-hitT;const runs=clamp(Math.floor((tt-0.2)/2.6),0,3);end({r:runs,how:runs?'':'dot'},0.6);throwInfo=null;break}continue}
@@ -1024,7 +1029,7 @@ function tick(rdt){
   ballMesh.position.copy(ball.p);ballMesh.rotation.x+=ball.v.length()*dt*8;
   if(!ball.held&&!hold&&ball.mode!=='throw'&&sim.phase!=='idle')trailAdd(ball.p,ball.hit);
   for(const f of fielders)fielderMove(f,dt);
-  extras.forEach(e=>{const P=idlePose(e.pos,e.yaw,e.ns?0.1:0);e.rig.body(P);hangArms(e.rig,P);e.rig.look(gazeAt(e.pos))});runTick();umpSignal();
+  extras.forEach((e,i)=>{if(!(MOC.ok&&e.rig.anim('Idle_Loop',sim.t*0.9+i*1.7,e.pos,e.yaw))){const P=idlePose(e.pos,e.yaw,e.ns?0.1:0);e.rig.body(P);hangArms(e.rig,P)}e.rig.look(gazeAt(e.pos))});runTick();umpSignal();
   tickStumps(stumpsBat,dt);adsTick(dt);
   updateCam(Math.min(rdt,0.05));recFrame();
   if(replay.pending&&sim.phase==='dead'&&sim.t>=replay.pending){startReplay();return}
@@ -1069,7 +1074,7 @@ function entStart(){if(wkc||sim.phase!=='idle')return false;const gB=V(-(BOUNDAR
 function entT(){return sim.t-ent.t0}
 function entAt(k){const [a,b,st,sp]=ent.w[k],d=b.clone().sub(a);d.y=0;const L=d.length(),s=Math.min(L,Math.max(0,entT()-st)*sp);d.normalize();   /* where each walker is now */
   return {pos:a.clone().addScaledVector(d,s),yaw:Math.atan2(d.x,d.z),moving:entT()>st&&s<L,done:s>=L}}
-function walkRig(R,w,amp,endYaw){const P=w.moving?runPose(w.pos,w.yaw,sim.t*(amp>0.5?8:6.5),amp):idlePose(w.pos,endYaw??w.yaw,0);R.body(P);hangArms(R,P,w.moving?amp:0,sim.t*7);return P}
+function walkRig(R,w,amp,endYaw){if(MOC.ok){const P=w.moving?R.anim('Walk_Loop',sim.t*1.05,w.pos,w.yaw):R.anim('Idle_Loop',sim.t*0.9,w.pos,endYaw??w.yaw);if(P)return P}const P=w.moving?runPose(w.pos,w.yaw,sim.t*(amp>0.5?8:6.5),amp):idlePose(w.pos,endYaw??w.yaw,0);R.body(P);hangArms(R,P,w.moving?amp:0,sim.t*7);return P}
 function entTick(dt){const T=entT();
   walkRig(extras[0].rig,entAt('u0'),0.35,extras[0].yaw);walkRig(extras[1].rig,entAt('u1'),0.35,extras[1].yaw);
   const ns=extras.find(e=>e.ns);if(ns)walkRig(ns.rig,entAt('ns'),0.42,ns.yaw);
@@ -1232,6 +1237,50 @@ function palm(rig){const h=wp(rig.b.armR[2]),f=rig.fing&&rig.fing.R,m=f&&f.find(
 function poseFingers(rig){if(!rig||!rig.fing)return;for(const sd of ['L','R']){const amt=clamp((sd==='R'?rig.gripR:rig.gripL)*0.85+0.12,0.12,0.98),sgn=sd==='R'?FINGER_SIGN:-FINGER_SIGN;
   for(const ch of rig.fing[sd]){const th=ch.f==='Thumb',k=th?amt*0.55:amt;ch.c.forEach((bn,j)=>{_fq.setFromAxisAngle(th?FAX_T:FAX,sgn*k*[0.95,1.15,0.8][j]);bn.quaternion.copy(ch.q0[j]).multiply(_fq)})}}}
 const loader=new GLTFLoader();
+// ---- motion capture: Quaternius Universal Animation Library (CC0) clips retargeted live onto our MakeHuman bodies.
+//      Delta-from-T-pose in world space: W = Ry(yaw)·A0·Ws(t)·Pre, Pre = Ws(T)^-1·A0^-1·Wt(T) (target T-pose built once per body by matching bone directions)
+const MOC={ok:false,cache:new Map(),fr:0};
+const MOC_MAP=(()=>{const m=[['hips','hips'],['spine001','spine'],['spine002','spine1'],['spine003','spine2'],['neck','neck'],['head','head']];
+  for(const [s,S] of [['l','left'],['r','right']]){m.push(['shoulder'+s,S+'shoulder'],['upperarm'+s,S+'arm'],['forearm'+s,S+'forearm'],['hand'+s,S+'hand']);
+    for(const [f,F] of [['index','index'],['middle','middle'],['ring','ring'],['pinky','pinky']])for(const i of [1,2,3])m.push(['f'+f+'0'+i+s,S+'hand'+F+i]);
+    for(const i of [1,2,3])m.push(['thumb0'+i+s,S+'handthumb'+i]);
+    m.push(['thigh'+s,S+'upleg'],['shin'+s,S+'leg'],['foot'+s,S+'foot'],['toe'+s,S+'toebase'])}
+  return m.map(([a,b])=>['def'+a,b])})();
+const MOC_KID={defhips:'defspine001',defspine001:'defspine002',defspine002:'defspine003',defspine003:'defneck',defneck:'defhead'};
+for(const s of ['l','r']){Object.assign(MOC_KID,{['defshoulder'+s]:'defupperarm'+s,['defupperarm'+s]:'defforearm'+s,['defforearm'+s]:'defhand'+s,['defhand'+s]:'deffmiddle01'+s,['defthigh'+s]:'defshin'+s,['defshin'+s]:'deffoot'+s,['deffoot'+s]:'deftoe'+s,['defthumb01'+s]:'defthumb02'+s,['defthumb02'+s]:'defthumb03'+s});
+  for(const f of ['index','middle','ring','pinky']){MOC_KID['deff'+f+'01'+s]='deff'+f+'02'+s;MOC_KID['deff'+f+'02'+s]='deff'+f+'03'+s}}
+async function mocLoad(url){try{const g=await loader.loadAsync(url);const src=g.scene;src.updateMatrixWorld(true);const nodes={};src.traverse(o=>{nodes[nrm(o.name)]=o});
+  MOC.src=src;MOC.nodes=nodes;MOC.mixer=new THREE.AnimationMixer(src);MOC.clips={};MOC.act={};for(const c of g.animations){MOC.clips[c.name]=c;MOC.act[c.name]=MOC.mixer.clipAction(c)}
+  MOC.T=mocSample('A_TPose',0,true);const l=MOC.T.p.defupperarml.clone().sub(MOC.T.p.defupperarmr);l.y=0;const fw=V().crossVectors(l.normalize(),UP).normalize();
+  MOC.A0=new THREE.Quaternion().setFromUnitVectors(fw,V(0,0,1));MOC.A0i=MOC.A0.clone().invert();MOC.ok=true;return true}catch(e){console.warn('mocap clips not loaded',e);return false}}
+function mocSample(name,t,raw){const c=MOC.clips[name];if(!c)return null;const tt=((t%c.duration)+c.duration)%c.duration,key=name+'|'+Math.round(tt*60);
+  if(!raw&&MOC.cache.has(key))return MOC.cache.get(key);
+  MOC.mixer.stopAllAction();const a=MOC.act[name];a.reset();a.play();a.time=tt;MOC.mixer.update(0);MOC.src.updateMatrixWorld(true);
+  const q={},p={};for(const [sn] of MOC_MAP){const o=MOC.nodes[sn];if(o){q[sn]=wq(o);p[sn]=wp(o)}}const S={q,p};if(!raw)MOC.cache.set(key,S);return S}
+const _Ry=new THREE.Quaternion(),_mq=new THREE.Quaternion();
+Rig.prototype.mocInit=function(){const r=this.root,R=this;for(const [o,p,q] of this.rest){o.position.copy(p);o.quaternion.copy(q)}
+  r.position.set(0,0,0);r.quaternion.setFromAxisAngle(UP,this.yaw0);r.updateMatrixWorld(true);
+  const bones={};r.traverse(o=>{if(o.isBone||o.type==='Bone')bones[nrm(o.name)]=o});const pairs=[];
+  for(const [sn,tn] of MOC_MAP){const tb=bones[tn];if(tb&&MOC.T.q[sn])pairs.push([sn,tb])}
+  const tOf=Object.fromEntries(pairs);
+  for(const [sn,tb] of pairs){const kid=MOC_KID[sn];if(!kid||!tOf[kid])continue;   /* pose this body into the clip library's T-pose, bone by bone */
+    const d=MOC.T.p[kid].clone().sub(MOC.T.p[sn]).applyQuaternion(MOC.A0);swingTo(tb,wp(tOf[kid]),wp(tb).add(d))}
+  this.moc={pairs:pairs.map(([sn,tb])=>[sn,tb,null])};
+  for(const e of this.moc.pairs){e[2]=MOC.T.q[e[0]].clone().invert().multiply(MOC.A0i).multiply(wq(e[1]))}   /* Pre */
+  this.mocK=this.hipY/MOC.T.p.defhips.y};
+Rig.prototype.anim=function(name,t,pos,yaw){if(!MOC.ok)return null;if(!this.moc)this.mocInit();const S=mocSample(name,t);if(!S)return null;
+  for(const [o,p,q] of this.rest){o.position.copy(p);o.quaternion.copy(q)}
+  const r=this.root;r.position.set(0,0,0);r.quaternion.setFromAxisAngle(UP,yaw+this.yaw0);r.updateMatrixWorld(true);
+  _Ry.setFromAxisAngle(UP,yaw);const k=this.mocK,hs=S.p.defhips,hT=MOC.T.p.defhips;
+  const want=V((hs.x-hT.x)*k,hs.y*k,(hs.z-hT.z)*k).applyQuaternion(MOC.A0).applyQuaternion(_Ry).add(pos);want.y=hs.y*k;
+  r.position.add(want.sub(wp(this.b.hips)));r.updateMatrixWorld(true);
+  /* parents first: local = (parent world)^-1 · wanted world, then one matrix update for the whole body (cheap enough for every fielder on a phone) */
+  const W=this.mocW||(this.mocW=new Map());W.clear();
+  for(const [sn,tb,pre] of this.moc.pairs){const qs=S.q[sn];if(!qs)continue;const w=(W.get(tb)||new THREE.Quaternion()).copy(_Ry).multiply(MOC.A0).multiply(qs).multiply(pre);W.set(tb,w);
+    const pw=W.get(tb.parent)||wq(tb.parent);tb.quaternion.copy(pw.clone().invert().multiply(w))}
+  r.updateMatrixWorld(true);
+  const F=V(Math.sin(yaw),0,Math.cos(yaw));this.F=F;this.Lf=V().crossVectors(UP,F);return {pelvis:wp(this.b.hips),yaw,F,Lf:this.Lf,lean:0}};
+
 // ---- SH athletes: the app's own smooth skinned body (Xbot skeleton) dressed in the SH kit, for every player ----
 const kitUpdates=[];
 // head gear by the law of the game in practice: bowlers and most fielders bare-headed or in caps, never helmets; batters wear helmets against pace, and against spin a cap or nothing
@@ -1248,10 +1297,11 @@ async function realPlayers(o={}){
   const [men,women]=o.real===false?[[],[]]:await Promise.all([load('sh_p'),o.women?load('sh_f'):Promise.resolve([])]);   // women's matches: women athletes; umpires from the men's set
   const gx=men.length||women.length?null:await loader.loadAsync(base+'Xbot.glb');
   let bi=0;const pickBody=(kit,ix)=>{const set=kit!=='ump'&&women.length?women:men.length?men:women;if(!set.length)return {gl:gx,h:1.78,ix:-1};const i=ix!=null?ix%set.length:(bi++)%set.length;return {gl:set[i],h:set===women?1.70:1.78,ix:i}};
+  if(o.moc!==false)mocLoad(base+'sh_anim.glb');   /* motion-capture clips load alongside; everything falls back to the code poses until they arrive */
   const T=o.teams||teams,hex=c=>'#'+new THREE.Color(c).getHexString();
   const make=(col,kit,extra)=>{const pb=pickBody(kit,extra&&extra.bodyIx),gl=pb.gl,clone=SU.clone(gl.scene);clone.updateMatrixWorld(true);const rig=rigFromGLTF(clone,pb.h);let d=null;
     try{d=D.dress(THREE,gl,clone,rig.root,Object.assign({shirt:hex(col),kit},extra||{}))}catch(e){console.warn('kit',e)}
-    if(d&&d.update)kitUpdates.push(()=>d.update(rig.face||{t:sim.t}));rig.kitted=!!d;rig.dress=d;rig.bodyIx=pb.ix;if(kit==='bat'){rig.spinHead=Math.random()<0.55?'cap':'none';headGear(rig)}return rig};
+    if(d&&d.update)kitUpdates.push(()=>d.update({expr:rig.face&&rig.face.expr,t:sim.t}));rig.kitted=!!d;rig.dress=d;rig.bodyIx=pb.ix;if(kit==='bat'){rig.spinHead=Math.random()<0.55?'cap':'none';headGear(rig)}return rig};
   const swap=(holder,rig)=>{scene.remove(holder.rig.root);for(let i=backs.length-1;i>=0;i--)if(backs[i].rig===holder.rig)backs.splice(i,1);holder.rig=rig;scene.add(rig.root)};
   const nums=[45,10,33,3,23,99,12,1,8,17];
   fielders.forEach((f,i)=>{const r=make(T.B.col,f.kind==='k'?'wk':'field',f.kind==='k'||i%3!==1?null:{head:'none'});swap(f,r);addBack(r,nums[i]||i+2,'B')});
@@ -1285,7 +1335,7 @@ addEventListener('resize',resize);resize();
 setBatter(procBatter());
 setMood(new URLSearchParams(location.search).get('sky')||'auto');
 let last=performance.now();
-window.CRK={matchEnd:()=>{matchOver=true},entry:entStart,busy:()=>!!(ent||wkc),setLook,setBowlType,pushLive,teams,replay,audio,startReplay,score,bowler,fielders,bw,manual:false,tick,render:()=>{for(const u of kitUpdates)u();renderer.render(scene,camera)},realPlayers,setMood,setVenue,bowl,commit,setShot:k=>{selShot=k},set auto(v){autoTiming=v},state:()=>({phase:sim.phase,bs:bs.state,key:bs.committed,score:{...score},info:ui.info.textContent,toast:ui.toast.textContent,ball:ball.p.toArray().map(n=>+n.toFixed(2)),dead:deadInfo}),ball,sim,bs,setDelivery:v=>{$('delivery').value=v},loadSample,camModeSet:m=>{camMode=m;camShot=null},setLofted:v=>{lofted=!!v},setVoice:v=>{voiceOn=!!v},applyTeams,drawBoard,batterRig:()=>batter,extras,wicketShow:v=>{wkcOn=!!v},wkc:()=>wkc,target:v=>{want=v==null?null:String(v)},batYaw:v=>{BAT_YAW_OFF=v;if(batter)batter.yawOff=v},bat};
+window.CRK={mocLoad,mocClips:()=>MOC.clips,mocS:(n,t)=>mocSample(n,t,true),mocA0:()=>MOC.A0,matchEnd:()=>{matchOver=true},entry:entStart,busy:()=>!!(ent||wkc),setLook,setBowlType,pushLive,teams,replay,audio,startReplay,score,bowler,fielders,bw,manual:false,tick,render:()=>{for(const u of kitUpdates)u();renderer.render(scene,camera)},realPlayers,setMood,setVenue,bowl,commit,setShot:k=>{selShot=k},set auto(v){autoTiming=v},state:()=>({phase:sim.phase,bs:bs.state,key:bs.committed,score:{...score},info:ui.info.textContent,toast:ui.toast.textContent,ball:ball.p.toArray().map(n=>+n.toFixed(2)),dead:deadInfo}),ball,sim,bs,setDelivery:v=>{$('delivery').value=v},loadSample,camModeSet:m=>{camMode=m;camShot=null},setLofted:v=>{lofted=!!v},setVoice:v=>{voiceOn=!!v},applyTeams,drawBoard,batterRig:()=>batter,extras,wicketShow:v=>{wkcOn=!!v},wkc:()=>wkc,target:v=>{want=v==null?null:String(v)},batYaw:v=>{BAT_YAW_OFF=v;if(batter)batter.yawOff=v},bat};
 function loop(now){requestAnimationFrame(loop);const dt=(now-last)/1000;last=now;if(!window.CRK.manual){tick(dt);for(const u of kitUpdates)u();renderer.render(scene,camera)}}
 drawBoard();applyTeams();requestAnimationFrame(loop);
 // photo of the current 3D frame (rendered and read in the same task, so no preserveDrawingBuffer cost)
