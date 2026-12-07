@@ -973,7 +973,7 @@ const TLOGO=new Map();let TLOGOP=null;
 function logoAgent(){if(TLOGOP||!S.id)return TLOGOP;return TLOGOP=J('/api/cric?ep=match_info&id='+encodeURIComponent(S.id)).then(j=>{const i=j&&j.ok&&j.data;for(const t of (i&&i.teamInfo)||[]){const u=provImg(t);if(u){TLOGO.set(nk(t.name),u);if(t.shortname)TLOGO.set(nk(t.shortname),u)}}paintAll()}).catch(()=>{})}
 const teamLogo=t=>logoOf(t)||provImg(t)||TLOGO.get(nk(t&&t.name))||TLOGO.get(nk(t&&t.short))||'';
 const crest=(t,col)=>{const l=teamLogo(t);return l?`<img src="${l}" alt="" style="width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 6px #0009)">`:badge(col)};
-const pimg=(p,kind)=>{const n=p&&p.name||'',im=p&&p.img||'';return im&&!/icon512|placeholder|default|no[-_]?image/i.test(im)?im:n?'/api/player-pic?name='+encodeURIComponent(n):SIL[kind]};
+const pimg=(p,kind)=>{const n=p&&p.name||'',im=p&&p.img||'';return im&&!/icon512|placeholder|default|no[-_]?image|\/avatars?\/|silhouette|\.svg(\?|$)/i.test(im)?im:n?'/api/player-pic?name='+encodeURIComponent(n):SIL[kind]};
 const sideOf=nmx=>{const T2=(S.m&&S.m.teams)||[],n=String(nmx||'').toLowerCase();return T2.findIndex(t=>t&&t.name&&n.startsWith(String(t.name).toLowerCase()))};
 const setH=(el,h)=>{if(el&&el._h!==h){el._h=h;el.innerHTML=h;return true}return false};
 const setT=(el,t,anim)=>{if(el&&el.textContent!==String(t)){el.textContent=t;if(anim){el.classList.remove('chg');void el.offsetWidth;el.classList.add('chg')}}};
