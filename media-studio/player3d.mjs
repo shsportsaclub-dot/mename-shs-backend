@@ -39,7 +39,7 @@ export function buildParams(name, { country = '', team = '', role = '', style = 
   let age = 27; const y = +(/(19|20)\d\d/.exec(String(born)) || [])[0]; if (y) age = Math.max(18, Math.min(42, new Date().getFullYear() - y));
   const height = pace ? lerp(0.6, 0.8, rnd(s, 'h')) : keeper ? lerp(0.3, 0.5, rnd(s, 'h')) : lerp(0.4, 0.66, rnd(s, 'h'));
   const muscle = pace ? lerp(0.5, 0.64, rnd(s, 'mu')) : lerp(0.4, 0.56, rnd(s, 'mu'));   // lean athletic cricketers, not bodybuilders
-  const weight = lerp(0.32, 0.48, rnd(s, 'w'));
+  const weight = lerp(0.28, 0.42, rnd(s, 'w'));
   const mix = MIX[reg](s);
   return {
     name: s.replace(/[^a-z0-9]+/g, '_').slice(0, 40) || 'player', seed: hash(s) % 1000000000, gender: 1, ageYears: age,
@@ -48,16 +48,19 @@ export function buildParams(name, { country = '', team = '', role = '', style = 
     hair: pick(s, 'hair', HAIR[reg]), hairTint: reg === 'mx' ? pick(s, 'ht', ['#ffffff', '#ffffff', '#6a5040', '#3a2a22']) : '#2a1f1a', facialHair: 'none', eyes: pick(s, 'eyes', EYES[reg]), eyebrows: 'eyebrow' + String(1 + hash(s + 'eb') % 12).padStart(3, '0'), eyelashes: 'eyelashes01',
     top: 'football_shirt', bottom: 'trousers', shoes: 'sneakers', outfit: 'none', detail: 'medium',   // medium: a clearly better face for the close-ups (~2.6 MB)
     rig: 'game', restPose: 'T',
+    modifiers: MALE_CHEST, bodyV: 2,   // men's chest: flat, firm pectorals and a V-shaped torso (no soft, breast-like chest)
     faceShapes: true, speechShapes: false, teeth: 'none', tongue: false, animations: false, region: reg, guessed: !known,
   };
 }
+
+export const MALE_CHEST = { 'breast/breast-volume-vert': -0.8, 'breast/breast-point': -0.7, 'torso/torso-muscle-pectoral': 0.35, 'torso/torso-vshape': 0.35 };
 
 const CLI = () => path.join(process.cwd(), 'node_modules', 'ara3d', 'dist', 'cli.js');
 export function available() { try { return fs.existsSync(CLI()); } catch { return false; } }
 
 // run the Ara command line once for this recipe -> raw GLB bytes
 export async function generate(params, timeoutMs = 120000) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'p3d-')), f = path.join(dir, 'p.json'), { region, guessed, own, ...p } = params;
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'p3d-')), f = path.join(dir, 'p.json'), { region, guessed, own, bodyV, ...p } = params;
   fs.writeFileSync(f, JSON.stringify({ kind: 'ara-character', version: 1, params: p }));
   try {
     await new Promise((res, rej) => {

@@ -979,7 +979,8 @@ const setH=(el,h)=>{if(el&&el._h!==h){el._h=h;el.innerHTML=h;return true}return 
 const setT=(el,t,anim)=>{if(el&&el.textContent!==String(t)){el.textContent=t;if(anim){el.classList.remove('chg');void el.offsetWidth;el.classList.add('chg')}}};
 const chip=b=>!b?'<i class="ch6 e"></i>':`<i class="ch6 ${b.wicket?'w':b.six?'s':b.four?'f':b.wide||b.noball?'x':''}">${b.wicket?'W':b.wide?'WD':b.noball?'NB':+b.runs?b.runs:'•'}</i>`;
 let PPW=0;function photoAgent(){if(PPW||!S.id)return;PPW=1;fetch('/api/player-pics/warm?id='+encodeURIComponent(S.id)).catch(()=>{})}   /* ask the photo agent to fetch every squad player's picture now */
-function paintPro(){if(!PRO)return;const m=S.m;if(!m)return;logoAgent();photoAgent();matchPoster();entryCheck();const T2=m.teams||[],S1=(S.sc&&S.sc.scorecard)||[],I=inn(),q=quota();
+let FSW=0;function faceSweep(){if(FSW||!S.id||!adminTok())return;FSW=1;setTimeout(()=>J('/api/avatar-face/todo?id='+encodeURIComponent(S.id)).then(j=>{for(const n of (j&&j.todo)||[])faceAgent(n)}).catch(()=>{}),20000)}   /* admin: every squad player's face, after the photo agent has had time to fetch the photos */
+function paintPro(){if(!PRO)return;const m=S.m;if(!m)return;logoAgent();photoAgent();faceSweep();matchPoster();entryCheck();const T2=m.teams||[],S1=(S.sc&&S.sc.scorecard)||[],I=inn(),q=quota();
   const batSide=I?sideOf(String(I.inning).replace(/ Inning.*/,'')):-1;
   [['A',0,C1],['B',1,C2]].forEach(([k,i,col])=>{const t=T2[i]||{},nmx=t.short||String(t.name||'').slice(0,3).toUpperCase()||'—',L=S1.filter(x=>sideOf(String(x.inning).replace(/ Inning.*/,''))===i),last=L[L.length-1];
     setH($('bi'+k),crest(t,col));setT($('n'+k),nmx);
@@ -1042,7 +1043,19 @@ const RLOOK={sa:{skin:['#a8714f','#9a6446','#b98463','#8a573a','#c08d6a'],hair:[
   pa:{skin:['#6b4430','#5a3a28','#7a5038'],hair:['#120e0c']},ea:{skin:['#d2a985','#c49b78','#b88e6a'],hair:['#141010']},
   mx:{skin:['#e3b597','#d9a688','#ecc2a6','#c99476','#d9a688','#a8714f','#5a3a28'],hair:['#3b2a1e','#6b4a2e','#a07850','#1a1412','#2a211b','#8a6a44']}};
 function regionLook(name,where){const r=REGION.find(([re])=>re.test(where||''));if(!r)return null;const L=RLOOK[r[1]];let h=0;for(const c of String(name))h=(h*31+c.charCodeAt(0))>>>0;return {skin:L.skin[h%L.skin.length],hair:L.hair[(h>>>8)%L.hair.length],region:r[1]}}
-async function lookFor(who,p){const k=p.name;if(!k)return;if(LOOKQ[k]===undefined){LOOKQ[k]=null;let L=(await photoTone(pimg(p,'bat')))||{};
+/* Face agent (admins only): takes the face from each on-screen player's licensed photo once and saves it, so every viewer's 3D player has his own face */
+const FAQ=[],FAT={};let FAR=0;
+function adminTok(){try{const v=JSON.parse(localStorage.getItem('sh.sess.v1')||'null');return v&&v.tok&&v.user&&v.user.role==='admin'?v.tok:null}catch(e){return null}}
+function faceAgent(name){if(!name||FAT[name]||!adminTok())return;FAT[name]=1;FAQ.push(name);faceRun()}
+async function faceRun(){if(FAR)return;FAR=1;try{const tok=adminTok();
+  while(FAQ.length){const batch=FAQ.splice(0,FAQ.length),has=((await J('/api/avatar-face/has?names='+encodeURIComponent(batch.join('|'))))||{}).has||[];
+   for(const n of batch){if(has.includes(n))continue;
+    try{if(!window.SHFace)await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='/vendor/shface.js';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)});
+     const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src='/api/player-pic?name='+encodeURIComponent(n)});
+     if((img.naturalWidth||0)<80)continue;const fc=await window.SHFace.crop(img);if(!fc)continue;
+     const r=await fetch('/api/avatar-face',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({name:n,img:fc.img})}).then(r=>r.json()).catch(()=>null);
+     if(r&&r.ok)sh3dPost({shb3d:'face',name:n})}catch(e){}}}}finally{FAR=0}}
+async function lookFor(who,p){const k=p.name;if(!k)return;faceAgent(k);if(LOOKQ[k]===undefined){LOOKQ[k]=null;let L=(await photoTone(pimg(p,'bat')))||{};
     const d=await profileOf(p.id),own=d&&(d.country||d.nationality||d.countryName)||'',team=who==='bowl'?CU.bowlT:CU.batT;
     if(!L.skin)L=regionLook(k,own)||regionLook(k,team)||L;
     L.meta={country:own,team,role:d&&(d.role||d.playingRole)||'',style:d&&(d.bowlingStyle||d.bowling_style)||'',born:d&&(d.dateOfBirth||d.dob||d.born)||''};   /* his record: builds his own 3D body once */

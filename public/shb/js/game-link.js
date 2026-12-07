@@ -89,6 +89,7 @@ wait().then(CRK => {
 //   {shb3d:'teams', A:{name,col}, B:{name,col}}   A = batting side, B = fielding side
 //   {shb3d:'look', who:'bat'|'ns'|'bowl', skin:'#rrggbb', hair:'#rrggbb', meta:{country,team,role,style,born}}   tones read from the player's photo; meta builds his own 3D body
 //   {shb3d:'entry'}   innings start: umpires, fielding side and openers walk out
+//   {shb3d:'face', name}   that player's face was just saved: repaint his head
 //   {shb3d:'bowlType', spin:true|false}   batter: helmet against pace, cap or bare head against spin
 //   {shb3d:'ball', k:'4'|'6'|'W'|'wd'|'nb'|'0'|'1'|'2'|'3'}
 function embed(CRK) {
@@ -131,6 +132,7 @@ function embed(CRK) {
       // first team colours known: swap the stick players for the app's SH athletes (skinned body + SH kit), when the app serves them
       if (!embed.real && CRK.realPlayers) { embed.real = 1; const women = ['A', 'B'].some(k => /\bwomen\b|\bwomens\b|\(w\)|\bw$/i.test((d[k] && d[k].name) || '')); CRK.realPlayers({ base: '/vendor/', women }).catch(e => console.warn('SH athletes not available', e)); }
     } else if (d.shb3d === 'ball' && K[String(d.k)]) { queue.push(String(d.k)); if (queue.length > 2) queue.splice(0, queue.length - 2); }
+    else if (d.shb3d === 'face' && CRK.faceNew) CRK.faceNew(String(d.name || '').slice(0, 80));   // a player's face was just saved: show it now
     else if (d.shb3d === 'sky' && CRK.setMood) CRK.setMood(String(d.sky));
     else if (d.shb3d === 'venue' && CRK.setVenue) CRK.setVenue(String(d.name || '').slice(0, 40));
     else if (d.shb3d === 'look' && CRK.setLook && /^(bat|ns|bowl)$/.test(d.who)) CRK.setLook(d.who, /^#[0-9a-f]{6}$/i.test(d.skin) ? d.skin : null, /^#[0-9a-f]{6}$/i.test(d.hair) ? d.hair : null, String(d.name || '').slice(0, 60), d.meta && typeof d.meta === 'object' ? Object.fromEntries(['country', 'team', 'role', 'style', 'born'].map(k => [k, String(d.meta[k] || '').slice(0, 60)])) : null);

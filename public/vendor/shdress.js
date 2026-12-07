@@ -1,4 +1,7 @@
 /* Scoring Heroes: original kit for the animated human model. Everything here is generated in code (colours painted per body part from the skin weights, helmet, pads, gloves, caps, hats, name on the back). No bought or copied assets. */
+import * as THREE_NS from 'three';
+/* the owner's own pro helmet module (sh-helmet.js, used exactly as he made it): it reads THREE from window and registers window.ScoringHeroesHelmet */
+try{if(!window.THREE)window.THREE=THREE_NS;if(!window.ScoringHeroesHelmet)await import(new URL('./sh-helmet.js',import.meta.url).href)}catch(e){console.warn('SH helmet module',e)}
 const geoCache=new Map(),matCache=new Map(),texCache=new Map();
 function groupOf(b){b=b.replace('mixamorig','').replace(/^(Left|Right)/,'');
  if(/Head|Neck|Eye/.test(b))return'skin';
@@ -20,15 +23,50 @@ function nameTex(T,name,col){const k=name+'|'+col;let t=texCache.get(k);if(t)ret
 const M=(T,c,r)=>new T.MeshStandardMaterial({color:c,roughness:r==null?.6:r,metalness:.05});
 function cap(T,col){const g=new T.Group(),m=M(T,col,.72),btn=M(T,new T.Color(col).multiplyScalar(.75),.75);const d=new T.Mesh(new T.SphereGeometry(.126,20,12,0,Math.PI*2,0,Math.PI*.55),m);g.add(d);const topBtn=new T.Mesh(new T.SphereGeometry(.014,10,8),btn);topBtn.position.set(0,.128,0);g.add(topBtn);const pk=new T.Mesh(new T.CylinderGeometry(.105,.105,.009,24,1,false,-Math.PI*.42,Math.PI*.84),m);pk.scale.z=1.05;pk.position.set(0,.03,.07);pk.rotation.x=.2;g.add(pk);return g}
 function hairShell(T,col){const g=new T.Group(),m=M(T,col,.9),A=new T.Mesh(new T.SphereGeometry(.134,20,10,0,Math.PI*2,0,Math.PI*.3),m),B=new T.Mesh(new T.SphereGeometry(.134,20,10,Math.PI/2+.95,Math.PI*2-1.9,Math.PI*.3,Math.PI*.3),m);A.scale.set(1,1,1.08);B.scale.set(1,1,1.08);g.add(A,B);return g}
-function helmet(T,col){const g=new T.Group(),m=M(T,col,.32),d=new T.Mesh(new T.SphereGeometry(.134,24,16,0,Math.PI*2,0,Math.PI*.68),m);d.scale.set(1.02,1,1.12);g.add(d);const mt=M(T,'#cbd5e1',.22),dk=M(T,'#111827',.65);
- const pk=new T.Mesh(new T.BoxGeometry(.205,.012,.095),m);pk.position.set(0,.046,.152);pk.rotation.x=.08;g.add(pk);
- const rim=new T.Mesh(new T.TorusGeometry(.132,.007,8,24,Math.PI*1.3),dk);rim.rotation.x=Math.PI/2;rim.rotation.z=-Math.PI*.15;rim.position.set(0,.035,.01);g.add(rim);
- /* curved face cage like a real helmet: horizontal bars bend round the face into the side mounts */
- const CR=.132,CZ=.016,ARC=Math.PI*.85;
- for(const y of[.005,-.025,-.055]){const gm=new T.TorusGeometry(CR,.0036,6,28,ARC);gm.rotateZ(Math.PI/2-ARC/2);gm.rotateX(Math.PI/2);const c=new T.Mesh(gm,mt);c.position.set(0,y,CZ);g.add(c)}
- for(const x of[-.064,-.021,.021,.064]){const c=new T.Mesh(new T.CylinderGeometry(.0036,.0036,.098,8),mt);c.position.set(x,-.025,CZ+Math.sqrt(CR*CR-x*x));c.rotation.x=-.08;g.add(c)}
- for(const s of[-1,1]){const c=new T.Mesh(new T.BoxGeometry(.012,.075,.085),m);c.position.set(s*.125,-.03,.06);const btn=new T.Mesh(new T.CylinderGeometry(.01,.01,.012,12),mt);btn.rotation.z=Math.PI/2;btn.position.set(s*.133,-.012,.085);g.add(c,btn)}
- const strap=new T.Mesh(new T.TorusGeometry(.075,.005,6,16,Math.PI),M(T,'#111827',.7));strap.rotation.x=Math.PI;strap.position.set(0,-.085,.05);g.add(strap);return g}
+/* Pro batting helmet, all generated here: cloth-weave shell in the team colour with stitched panel seams, crown button and vents, a cambered peak,
+   the SH / SCORING HEROES crest on the front, temple plates carrying the grille, and an open-jaw titanium grille so the player's own face shows. */
+function helmetCloth(T,col){const k='hcloth|'+col;let t=texCache.get(k);if(t)return t;const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.fillStyle=col;x.fillRect(0,0,256,256);
+ x.fillStyle='rgba(255,255,255,.05)';for(let y=0;y<256;y+=3)x.fillRect(0,y,256,1);x.fillStyle='rgba(0,0,0,.06)';for(let q=0;q<256;q+=3)x.fillRect(q,0,1,256);
+ t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(4,3);texCache.set(k,t);return t}
+function crestTex(T){let t=texCache.get('hcrest');if(t)return t;const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
+ x.beginPath();x.moveTo(128,14);x.lineTo(226,50);x.lineTo(214,150);x.quadraticCurveTo(196,212,128,244);x.quadraticCurveTo(60,212,42,150);x.lineTo(30,50);x.closePath();   /* shield */
+ const g=x.createLinearGradient(0,0,256,256);g.addColorStop(0,'#0b1a3a');g.addColorStop(1,'#14306b');x.fillStyle=g;x.fill();x.lineWidth=10;x.strokeStyle='#e8ecf4';x.stroke();x.lineWidth=4;x.strokeStyle='#c8102e';x.stroke();
+ x.fillStyle='#c8102e';x.beginPath();x.moveTo(52,92);x.lineTo(204,60);x.lineTo(196,84);x.lineTo(56,112);x.fill();x.fillStyle='#2563eb';x.beginPath();x.moveTo(60,186);x.lineTo(200,154);x.lineTo(190,176);x.lineTo(70,204);x.fill();
+ x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';x.font='italic 900 74px Arial Black,Arial,sans-serif';x.fillText('SH',128,128);x.font='900 19px Arial,sans-serif';x.fillText('SCORING',128,174);x.fillText('HEROES',128,196);
+ t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;texCache.set('hcrest',t);return t}
+function plateTex(T){let t=texCache.get('hplate');if(t)return t;const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');const g=x.createLinearGradient(0,0,256,64);g.addColorStop(0,'#0b1220');g.addColorStop(.5,'#1e293b');g.addColorStop(1,'#0b1220');x.fillStyle=g;x.fillRect(0,0,256,64);
+ x.strokeStyle='#c8102e';x.lineWidth=4;x.strokeRect(3,3,250,58);x.fillStyle='#fff';x.font='900 21px Arial,sans-serif';x.textBaseline='middle';x.fillText('SCORING',58,22);x.fillStyle='#60a5fa';x.fillText('HEROES',58,44);x.fillStyle='#fff';x.font='italic 900 30px Arial Black,Arial';x.fillText('SH',8,33);
+ t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;texCache.set('hplate',t);return t}
+/* his helmet, sized onto our head seat: his dome centre sits 0.118 above its origin and is ~0.106 wide, ours is centred at the seat and 0.137 wide */
+function ownerHelmet(T,col,shirt){const H=window.ScoringHeroesHelmet;if(!H||!H.create)return null;const hx=c=>'#'+new T.Color(c).getHexString();
+ const inner=H.create({jerseyPrimary:hx(shirt||col),jerseySecondary:'#c8102e',jerseyDark:hx(col)}),g=new T.Group();inner.position.y=-.118;g.add(inner);g.scale.setScalar(1.27);return g}
+function helmet(T,col,shirt){const own=ownerHelmet(T,col,shirt);if(own)return own;const g=new T.Group(),hex='#'+new T.Color(col).getHexString(),R=.134,SX=1.02,SZ=1.12;
+ const m=new T.MeshStandardMaterial({color:'#ffffff',map:helmetCloth(T,hex),roughness:.78,metalness:.03}),mt=new T.MeshStandardMaterial({color:'#d7dee8',roughness:.2,metalness:.9}),dk=M(T,'#111827',.75),pad=M(T,'#334155',.5);
+ const shell=new T.SphereGeometry(R,48,24,0,Math.PI*2,0,Math.PI*.66),P=shell.attributes.position;   /* edge: high at the front (just above the brows, the face stays open), over the ears at the sides, low at the back */
+ for(let i=0;i<P.count;i++){const x=P.getX(i),y=P.getY(i),z=P.getZ(i),th=Math.atan2(x,z),ph=Math.acos(Math.max(-1,Math.min(1,y/R))),c=Math.cos(th),lim=Math.PI*(c>0?.66-.2*Math.pow(c,1.5):.66+.04*-c),p2=ph/(Math.PI*.66)*lim;
+  P.setXYZ(i,R*Math.sin(p2)*Math.sin(th),R*Math.cos(p2),R*Math.sin(p2)*Math.cos(th))}
+ shell.computeVertexNormals();const d=new T.Mesh(shell,m);d.scale.set(SX,1,SZ);g.add(d);
+ const liner=new T.Mesh(new T.SphereGeometry(R*.96,24,14,0,Math.PI*2,0,Math.PI*.62),new T.MeshStandardMaterial({color:'#0f172a',roughness:.9,side:T.BackSide}));liner.scale.set(SX,1,SZ);g.add(liner);
+ const on=(th,ph,o=0)=>new T.Vector3((R+o)*SX*Math.sin(ph)*Math.sin(th),(R+o)*Math.cos(ph),(R+o)*SZ*Math.sin(ph)*Math.cos(th));
+ for(const th of[0,Math.PI/2,Math.PI,Math.PI*1.5]){const pts=[];for(let k=0;k<=16;k++)pts.push(on(th,k/16*Math.PI*(th===0?.43:.58),.0012));g.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),20,.0014,6,false),m))}   /* stitched seams */
+ const btn=new T.Mesh(new T.CylinderGeometry(.013,.015,.005,16),m);btn.position.y=R+.002;g.add(btn);
+ for(const [th,ph] of[[.75,.5],[-.75,.5],[2.4,.5],[-2.4,.5]]){const p=on(th,ph,.0008),v=new T.Mesh(new T.TorusGeometry(.008,.002,6,14),dk);v.position.copy(p);v.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),p.clone().normalize());g.add(v)}   /* air vents */
+ const sh=new T.Shape();sh.moveTo(-.118,0);sh.quadraticCurveTo(0,.012,.118,0);sh.quadraticCurveTo(.11,.06,.05,.088);sh.quadraticCurveTo(0,.097,-.05,.088);sh.quadraticCurveTo(-.11,.06,-.118,0);   /* peak, cambered down at the sides */
+ const pg=new T.ExtrudeGeometry(sh,{depth:.006,bevelEnabled:true,bevelSize:.002,bevelThickness:.002,bevelSegments:3});pg.rotateX(Math.PI/2);const PP=pg.attributes.position;for(let i=0;i<PP.count;i++){const x=PP.getX(i),z=PP.getZ(i);PP.setY(i,PP.getY(i)-x*x*1.3-Math.max(0,z)*.12)}pg.computeVertexNormals();
+ const pk=new T.Mesh(pg,m);pk.position.set(0,.05,R*SZ*.8);g.add(pk);
+ const cg=new T.PlaneGeometry(.06,.06,8,8),CP=cg.attributes.position;for(let i=0;i<CP.count;i++){const x=CP.getX(i),y=CP.getY(i);CP.setZ(i,-(x*x+y*y)*4)}cg.computeVertexNormals();
+ const crest=new T.Mesh(cg,new T.MeshStandardMaterial({map:crestTex(T),transparent:true,alphaTest:.05,roughness:.35,metalness:.25,polygonOffset:true,polygonOffsetFactor:-4}));crest.position.set(0,.086,R*SZ*.9);crest.rotation.x=-.42;g.add(crest);
+ const pm=new T.MeshStandardMaterial({map:plateTex(T),roughness:.35,metalness:.4});
+ for(const s of[-1,1]){const pl=new T.Mesh(new T.BoxGeometry(.004,.022,.084),[pm,pm,dk,dk,dk,dk]);pl.position.set(s*R*SX*1.0,.012,.05);pl.rotation.y=s*-.12;g.add(pl);
+  for(const z of[.022,.078]){const sc=new T.Mesh(new T.CylinderGeometry(.004,.0045,.003,12),mt);sc.rotation.z=Math.PI/2;sc.position.set(s*(R*SX+.004),.012,z);g.add(sc)}
+  const ck=new T.Mesh(new T.BoxGeometry(.012,.05,.05),pad);ck.position.set(s*.112,-.03,.055);ck.rotation.y=s*.15;g.add(ck)}
+ /* open-jaw titanium grille: three bars round the face into the temple mounts, two uprights, nothing over the mouth or chin */
+ const wire=pts=>g.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(p=>new T.Vector3(...p))),32,.0028,8,false),mt));
+ wire([[-.137,.012,.03],[-.13,-.004,.1],[-.085,-.008,.168],[0,-.008,.19],[.085,-.008,.168],[.13,-.004,.1],[.137,.012,.03]]);
+ wire([[-.128,-.03,.05],[-.115,-.04,.115],[-.07,-.044,.168],[0,-.045,.184],[.07,-.044,.168],[.115,-.04,.115],[.128,-.03,.05]]);
+ wire([[-.12,-.05,.04],[-.1,-.075,.1],[-.055,-.088,.15],[0,-.09,.165],[.055,-.088,.15],[.1,-.075,.1],[.12,-.05,.04]]);
+ for(const s of[-1,1])wire([[s*.06,-.006,.179],[s*.057,-.044,.176],[s*.05,-.088,.152]]);
+ const strap=new T.Mesh(new T.TorusGeometry(.075,.005,6,16,Math.PI),dk);strap.rotation.x=Math.PI;strap.position.set(0,-.085,.05);g.add(strap);return g}
 function hat(T){const g=new T.Group(),m=M(T,'#2b2e33',.8);const cr=new T.Mesh(new T.CylinderGeometry(.1,.115,.1,18),m);cr.position.y=.1;g.add(cr);const br=new T.Mesh(new T.CylinderGeometry(.24,.24,.012,24),m);br.position.y=.04;g.add(br);return g}
 /* root: cloned skinned model, g: the person group. returns {update(o)} */
 /* stylised face built from primitives: brows, eyes, nose, beard, hair; front is +z of the head bone */
@@ -117,7 +155,7 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
  const add=(k,obj)=>{K.add(obj);parts[k]=obj;return obj};
  const hcol=new T.Color(o.shirt||'#2563eb').multiplyScalar(.75);
  const HG={};   /* batter head gear: helmet against pace; cap or bare head against spin (switched live by setHead) */
- if(kit==='bat'){if(!o.nohelm){const hg=new T.Group();HG.helm=helmet(T,hcol);HG.cap=cap(T,hcol);HG.cap.scale.setScalar(.98);HG.cap.position.y=-.012;HG.cap.visible=false;hg.add(HG.helm,HG.cap);add('head',hg)}}
+ if(kit==='bat'){if(!o.nohelm){const hg=new T.Group();HG.helm=helmet(T,hcol,o.shirt);HG.cap=cap(T,hcol);HG.cap.scale.setScalar(.98);HG.cap.position.y=-.012;HG.cap.visible=false;hg.add(HG.helm,HG.cap);add('head',hg)}}
  else if((kit==='bowl'||kit==='field'||kit==='wk')&&o.head!=='none')add('head',cap(T,hcol));   /* bowlers and fielders never wear a helmet; some play bare-headed */
  else if(kit==='ump')add('head',hat(T));
  if(!real){const sk=pal.skin.getStyle?'#'+pal.skin.getHexString():'#c68a5a';const bd=(o.name||'').length%3!==1;add('face',o.photo?photoCap(T,o.photo):faceGroup(T,sk,bd,(kit==='bat'||kit==='ump')?null:'#1a1410'))}
@@ -141,9 +179,15 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
  const faceFrom=seed=>{if(!real)return;let sd=0;for(const c of String(seed))sd=(sd*31+c.charCodeAt(0))>>>0;const rr=i=>((Math.sin(sd*0.0001+i*12.9898)*43758.5453)%1+1)%1;
    HS[0]=1+(rr(1)-.5)*.14;HS[1]=1+(rr(2)-.5)*.1;HS[2]=1+(rr(3)-.5)*.1;if(bn.hd)bn.hd.scale.set(HS[0],HS[1],HS[2]);
    for(const k in BASE)delete BASE[k];Object.assign(BASE,{jawForward:rr(4)*.5,cheekPuff:rr(5)*.35,mouthDimpleLeft:rr(6)*.5,mouthDimpleRight:rr(6)*.5,noseSneerLeft:rr(7)*.3,noseSneerRight:rr(7)*.3,eyeSquintLeft:rr(8)*.3,eyeSquintRight:rr(8)*.3,browInnerUp:rr(9)*.3,browDownLeft:rr(12)*.25,browDownRight:rr(12)*.25,mouthRollLower:rr(10)*.3,mouthFrownLeft:rr(13)*.2,mouthFrownRight:rr(13)*.2,jawLeft:(rr(11)-.5)*.14});
-   if(parts.head)parts.head.scale.setScalar(HB*Math.max(HS[0],HS[2]))};
+   if(parts.head)parts.head.scale.setScalar(parts.head.userData.fit||HB*Math.max(HS[0],HS[2]))};
  faceFrom(o.seed||o.name||Math.random());   /* each player gets his own face (head proportions + resting face shapes) from his name; re-seeded when the player at that place changes */
- if(real&&parts.head){parts.head.scale.setScalar(HB*Math.max(HS[0],HS[2]));hairM.forEach(m=>m.visible=false)}   /* the real head is smaller than the Xbot head; hair sits under the helmet, cap or hat */
+ /* head gear fitted to this head: width and depth of the skin that moves with the head bone, measured on the model, so a bigger head gets a bigger helmet/cap */
+ const headFit=()=>{try{let sk=null;root.traverse(m=>{if(!sk&&m.isSkinnedMesh&&m.material&&m.material.name==='Skin')sk=m});if(!sk||!bn.hd)return null;const hi=sk.skeleton.bones.indexOf(bn.hd);if(hi<0)return null;
+   sk.updateMatrixWorld(true);const P=sk.geometry.attributes.position,SI=sk.geometry.attributes.skinIndex,SW=sk.geometry.attributes.skinWeight,v=new T.Vector3();let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9,n=0;
+   for(let i=0;i<P.count;i++){let w=0;for(let j=0;j<4;j++)if(SI.getComponent(i,j)===hi)w+=SW.getComponent(i,j);if(w<.6)continue;v.fromBufferAttribute(P,i).applyMatrix4(sk.matrixWorld);x0=Math.min(x0,v.x);x1=Math.max(x1,v.x);z0=Math.min(z0,v.z);z1=Math.max(z1,v.z);n++}
+   if(n<50)return null;const s=bn.hd.getWorldScale(new T.Vector3()).x||1,hw=(x1-x0)/2*HS[0],hd=(z1-z0)/2*HS[2];
+   return Math.max(1.1*hw/(.1346*s),1.08*hd/(.1626*s))}catch(e){return null}};
+ if(real&&parts.head){const k=headFit();parts.head.scale.setScalar(k&&k>.5&&k<1.6?k:HB*Math.max(HS[0],HS[2]));parts.head.userData.fit=k;hairM.forEach(m=>m.visible=false)}   /* the real head is smaller than the Xbot head; hair sits under the helmet, cap or hat */
  const morphs=[];if(real)root.traverse(m=>{if(m.isMesh&&m.morphTargetDictionary&&m.material&&/^(Skin|Eyebrows|Eyelashes|Skin details)$/.test(m.material.name))morphs.push(m)});
  const EX={focus:{browDownLeft:.35,browDownRight:.35,eyeSquintLeft:.25,eyeSquintRight:.25,mouthPress:.4},smile:{mouthSmile:.85,eyeSquintLeft:.3,eyeSquintRight:.3,browInnerUp:.2},agg:{browDownLeft:.9,browDownRight:.9,jawOpen:.12,mouthStretch:.6,noseSneerLeft:.5,noseSneerRight:.5},shock:{eyeWideLeft:.9,eyeWideRight:.9,browInnerUp:.9,browOuterUpLeft:.7,browOuterUpRight:.7,jawOpen:.18,mouthFrown:.6},cheer:{jawOpen:.16,mouthSmile:.75,mouthStretch:.3,browInnerUp:.5,browOuterUpLeft:.4,browOuterUpRight:.4,eyeWideLeft:.35,eyeWideRight:.35}};   /* cheer: open-mouthed shout for a wicket */
  const face=(st)=>{if(!morphs.length)return;const ex=EX[st.expr||'focus']||EX.focus,t=st.t||0,bl=(Math.sin(t*1.7)>0.985)?1:0;   /* real face: expression blend shapes plus a blink */
