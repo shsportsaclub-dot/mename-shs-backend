@@ -363,7 +363,7 @@ class Rig{
     const set=new Set();root.traverse(o=>{if(o.isBone)set.add(o)});[b.hips,b.spine,b.chest,b.head,...b.armL,...b.armR,...b.legL,...b.legR].forEach(o=>o&&set.add(o));
     this.rest=[...set].map(o=>[o,o.position.clone(),o.quaternion.clone()]);
     for(const k of ['armL','armR','legL','legR']){const c=b[k];c.l1=wp(c[0]).distanceTo(wp(c[1]));c.l2=wp(c[1]).distanceTo(wp(c[2]))}
-    this.reach=(b.armL.l1+b.armL.l2)*0.97;
+    this.reach=(b.armL.l1+b.armL.l2)*0.97;this.hipY=wp(b.hips).y;this.legY=wp(b.legL[0]).y;
     this.ankL=wp(b.legL[2]).y;this.ankR=wp(b.legR[2]).y;this.fqL=wq(b.legL[2]);this.fqR=wq(b.legR[2]);
     const nf=V(0,0,1).applyAxisAngle(UP,-yaw0);this.headFwd=nf.applyQuaternion(wq(b.head).invert());
   }
@@ -371,6 +371,7 @@ class Rig{
     for(const [o,p,q] of this.rest){o.position.copy(p);o.quaternion.copy(q)}
     const yw=P.yaw+(this.yawOff||0);   // batter: chest to the off side, slightly open to the bowler (not back to the camera)
     const r=this.root;r.position.set(0,0,0);r.quaternion.setFromAxisAngle(UP,yw+this.yaw0);r.updateMatrixWorld(true);
+    if(P.nat){P.pelvis=P.pelvis.clone();P.pelvis.y=this.hipY-P.nat.d-0.012*P.nat.k}
     const h0=wp(this.b.hips);r.position.copy(P.pelvis).sub(h0);r.updateMatrixWorld(true);
     const F=V(Math.sin(yw),0,Math.cos(yw)),Lf=V().crossVectors(UP,F);this.F=F;this.Lf=Lf;
     {const q=new THREE.Quaternion().setFromAxisAngle(Lf,(P.lean||0)*0.5).multiply(new THREE.Quaternion().setFromAxisAngle(F,-(P.side||0)*0.5));rotateWorld(this.b.spine,q);rotateWorld(this.b.chest,q)}
@@ -493,8 +494,13 @@ function solveRelease(rel,pitchPt,speed,sw,seam){
 // ---- people ----
 const rigs=[];
 // nobody stands frozen: a slow weight shift from foot to foot, breathing, a little turn of the shoulders (each player on his own rhythm)
-function idlePose(pos,yaw,crouch=0){const ph=pos.x*2.3+pos.z*1.7,t=sim.t,w=Math.sin(t*0.55+ph);yaw+=0.035*Math.sin(t*0.4+ph*0.7);const F=V(Math.sin(yaw),0,Math.cos(yaw)),Lf=V().crossVectors(UP,F);
-  return {pelvis:pos.clone().setY(0.96-crouch*0.4-0.012*(1+Math.sin(t*1.6+ph))).addScaledVector(Lf,0.022*w),yaw,lean:crouch*0.7+0.02*Math.sin(t*1.6+ph),twist:0.05*Math.sin(t*0.5+ph*1.3),footL:pos.clone().addScaledVector(Lf,0.16+crouch*0.08),footR:pos.clone().addScaledVector(Lf,-0.16-crouch*0.08),F,Lf}}
+function idlePose(pos,yaw,crouch=0){const ph=pos.x*2.3+pos.z*1.7,t=sim.t,w=Math.sin(t*0.55+ph),br=Math.sin(t*1.6+ph);yaw+=0.035*Math.sin(t*0.4+ph*0.7);const F=V(Math.sin(yaw),0,Math.cos(yaw)),Lf=V().crossVectors(UP,F);
+  if(crouch<0.2){/* natural standing (contrapposto): weight on one straight leg, hips over it; the other knee eases, heel lifts, foot a little forward; swaps slowly */
+    const a=clamp(w*1.6,-1,1),rl=Math.abs(a),relL=a<0;
+    const P={pelvis:pos.clone().addScaledVector(Lf,0.035*a),nat:{d:0.006+0.003*(1+br)+crouch*0.15,rel:relL?'L':'R',k:rl},yaw,lean:0.015*br+crouch*0.5,side:-0.06*a,twist:0.05*Math.sin(t*0.5+ph*1.3)+0.04*a,F,Lf};
+    P.footL=pos.clone().addScaledVector(Lf,0.12).addScaledVector(F,relL?0.08*rl:0);P.footR=pos.clone().addScaledVector(Lf,-0.12).addScaledVector(F,relL?0:0.08*rl);
+    P.liftL=relL?0.035*rl:0;P.liftR=relL?0:0.035*rl;return P}
+  return {pelvis:pos.clone().setY(0.96-crouch*0.4-0.012*(1+br)).addScaledVector(Lf,0.022*w),yaw,lean:crouch*0.7+0.02*br,twist:0.05*Math.sin(t*0.5+ph*1.3),footL:pos.clone().addScaledVector(Lf,0.16+crouch*0.08),footR:pos.clone().addScaledVector(Lf,-0.16-crouch*0.08),F,Lf}}
 function runPose(pos,yaw,ph,amp){const F=V(Math.sin(yaw),0,Math.cos(yaw)),Lf=V().crossVectors(UP,F);const P={pelvis:pos.clone().setY(0.97-0.06*amp+0.05*amp*Math.abs(Math.sin(ph))),yaw,lean:0.14+0.3*amp,twist:0.22*amp*Math.sin(ph),F,Lf};
   P.footL=pos.clone().addScaledVector(Lf,0.11).addScaledVector(F,0.6*amp*Math.cos(ph));P.liftL=Math.max(0,Math.sin(ph))*0.4*amp;
   P.footR=pos.clone().addScaledVector(Lf,-0.11).addScaledVector(F,-0.6*amp*Math.cos(ph));P.liftR=Math.max(0,-Math.sin(ph))*0.4*amp;return P}
