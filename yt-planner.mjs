@@ -47,7 +47,7 @@ export function createYtPlanner({ db, save, env = process.env, accessToken, live
   // ---------- words people search for ----------
   function words(m, lang) {
     const [a, b] = m.teams || [], A = a?.name || 'Team A', B = b?.name || 'Team B', ca = code(a || {}), cb = code(b || {}), f = FMT(m.type), L = LANG[lang];
-    const t0 = gmt(m), series = String(m.series || '').replace(/\s+/g, ' ').trim();
+    const t0 = gmt(m), series = String(m.series || '').replace(/\b(Men|Women) s\b/g, "$1's").replace(/\s+/g, ' ').trim();
     let title = `🔴 LIVE: ${A} vs ${B} | ${f}${lang !== 'en' ? ' | ' + L.name + ' Commentary' : ''} | Live Score`;
     if (lang === 'te') title += ' తెలుగు'; if (lang === 'hi') title += ' हिंदी';
     if (title.length > 100) title = `🔴 LIVE: ${ca} vs ${cb} | ${f} | ${L.name} Commentary | Live Score`.slice(0, 100);
@@ -90,7 +90,7 @@ export function createYtPlanner({ db, save, env = process.env, accessToken, live
   let LOGO = ''; try { LOGO = 'data:image/png;base64,' + fs.readFileSync(path.join(HERE, 'assets/sh-logo.png')).toString('base64'); } catch {}
   function svgThumb(m, lang, bg, fa, fb) {
     const [a, b] = m.teams || [{}, {}], ca = code(a || {}), cb = code(b || {}), L = LANG[lang], f = FMT(m.type), t0 = gmt(m), art = artPrompt(m);
-    const series = String(m.series || '').replace(/\s+/g, ' ').trim().toUpperCase().slice(0, 48), sw = Math.min(900, 60 + series.length * 17.5);
+    const series = String(m.series || '').replace(/\b(Men|Women) s\b/g, "$1's").replace(/\s+/g, ' ').trim().toUpperCase().slice(0, 48), sw = Math.min(900, 60 + series.length * 17.5);
     const nm = t => String(t?.name || '').toUpperCase(), na = nm(a), nb = nm(b), nfs = Math.max(30, Math.min(52, Math.round(52 * 11 / Math.max(11, na.length, nb.length))));
     const d = t0 ? ist(t0) : null, day = d ? `${['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'][d.getUTCDay()]}, ${d.getUTCDate()} ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}` : 'LIVE NOW';
     const tm = d ? `${((d.getUTCHours() + 11) % 12) + 1}:${String(d.getUTCMinutes()).padStart(2, '0')} ${d.getUTCHours() < 12 ? 'AM' : 'PM'} IST` : '';
