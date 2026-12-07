@@ -243,6 +243,8 @@ const hemi=new THREE.HemisphereLight(0xdbe8ff,0x1d3a1a,1.0);scene.add(hemi);cons
 const sun=new THREE.DirectionalLight(0xfff6e5,2.1);sun.position.set(9,28,8);sun.target.position.set(0,0,-8);
 sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-16,right:16,top:20,bottom:-20,near:1,far:70});sun.shadow.bias=-0.0004;
 scene.add(sun,sun.target);
+/* floodlight rim from the far side: a cool edge light on shoulders, helmets and pads so players separate from the grass (no shadows, cheap) */
+const rim=new THREE.DirectionalLight(0xdbeafe,0.75);rim.position.set(-14,18,-26);scene.add(rim);
 
 function canvasTex(w,h,draw,rep){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;if(rep){t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(...rep)}return t}
 const mat=(c,r=0.75,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
