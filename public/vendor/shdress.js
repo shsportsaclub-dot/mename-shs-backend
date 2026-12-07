@@ -2,7 +2,7 @@
 import * as THREE_NS from 'three';
 /* the owner's own pro helmet module (sh-helmet.js, used exactly as he made it): it reads THREE from window and registers window.ScoringHeroesHelmet */
 try{if(!window.THREE)window.THREE=THREE_NS;if(!window.ScoringHeroesHelmet)await import(new URL('./sh-helmet.js',import.meta.url).href)}catch(e){console.warn('SH helmet module',e)}
-try{if(!window.ScoringHeroesPads)await import(new URL('./sh-pads.js',import.meta.url).href)}catch(e){console.warn('SH pads module',e)}   /* the owner's pads module (same API as his helmet) */
+try{window.SH_VENDOR_BASE=window.SH_VENDOR_BASE||new URL('./',import.meta.url).href;if(!window.ScoringHeroesPads)await import(new URL('./sh-pads.js',import.meta.url).href)}catch(e){console.warn('SH pads module',e)}   /* the owner's pads module (same API as his helmet) */
 const geoCache=new Map(),matCache=new Map(),texCache=new Map();
 function groupOf(b){b=b.replace('mixamorig','').replace(/^(Left|Right)/,'');
  if(/Head|Neck|Eye/.test(b))return'skin';
@@ -88,7 +88,7 @@ function gAlign(T,hb){const c=hb.children.find(x=>/Middle1$/.test(x.name));const
 /* batting pad: rounded shell, seven padded cane ridges, domed top flap, knee roll and two straps (length 0.5 along y, scaled to the shin) */
 /* batting / keeping pad: a curved shell that wraps the front and sides of the shin (open at the back), raised vertical cane bolsters following the curve,
    a rounded knee roll, a curved top flap over the thigh, and straps in the team colour wrapping round the calf with a buckle on the outside */
-function padMesh(T,wk,sc,side,shirt){const P=window.ScoringHeroesPads;if(P&&P.create){try{const hx=c=>'#'+new T.Color(c).getHexString();return P.create({jerseyPrimary:hx(shirt||sc||'#1d74d8'),jerseySecondary:'#c8102e',jerseyDark:hx(sc||'#0f2d6b'),keeping:!!wk,side:side==='r'?'RIGHT':'LEFT'})}catch(e){console.warn('pads',e)}}
+function padMesh(T,wk,sc,side,shirt){const P=window.ScoringHeroesPads;if(P&&P.create){try{const hx=c=>'#'+new T.Color(c).getHexString();return P.create({jerseyPrimary:hx(shirt||sc||'#1d74d8'),jerseyDark:hx(sc||'#0f2d6b'),keeping:!!wk,side:side==='r'?'RIGHT':'LEFT'})}catch(e){console.warn('pads',e)}}
  return padMesh0(T,wk,sc)}
 function padMesh0(T,wk,sc){const g=new T.Group(),W=wk?'#ece7d6':'#f7f7f4',R=wk?'#e1d9c2':'#eef0f5',S=sc||'#27386b',cz=-.05,DS=T.DoubleSide;
  const arc=(rt,rb,h,a0,a1,c,ro,y,seg)=>{const m=new T.Mesh(new T.CylinderGeometry(rt,rb,h,seg||28,1,true,a0,a1-a0),new T.MeshStandardMaterial({color:c,roughness:ro,metalness:.03,side:DS}));m.position.set(0,y,cz);g.add(m);return m};
@@ -185,6 +185,11 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
    if(parts.head)parts.head.scale.setScalar(parts.head.userData.fit||HB*Math.max(HS[0],HS[2]))};
  faceFrom(o.seed||o.name||Math.random());   /* each player gets his own face (head proportions + resting face shapes) from his name; re-seeded when the player at that place changes */
  /* head gear fitted to this head: width and depth of the skin that moves with the head bone, measured on the model, so a bigger head gets a bigger helmet/cap */
+ /* pads fitted to this player's legs: average distance of the shin skin from the shin line (knee to ankle), measured on the model */
+ const legFit=(kb,ab)=>{try{let sk=null;root.traverse(m=>{if(!sk&&m.isSkinnedMesh&&m.material&&m.material.name==='Skin')sk=m});if(!sk||!kb||!ab)return 1;const bi=sk.skeleton.bones.indexOf(kb);if(bi<0)return 1;sk.updateMatrixWorld(true);
+   const K=kb.getWorldPosition(new T.Vector3()),A=ab.getWorldPosition(new T.Vector3()),ax=A.clone().sub(K),L2=ax.lengthSq(),P=sk.geometry.attributes.position,SI=sk.geometry.attributes.skinIndex,SW=sk.geometry.attributes.skinWeight,v=new T.Vector3();let sum=0,n=0;
+   for(let i=0;i<P.count;i++){let w=0;for(let j=0;j<4;j++)if(SI.getComponent(i,j)===bi)w+=SW.getComponent(i,j);if(w<.7)continue;v.fromBufferAttribute(P,i).applyMatrix4(sk.matrixWorld);const t=v.clone().sub(K).dot(ax)/L2;if(t<.2||t>.8)continue;sum+=v.sub(K.clone().addScaledVector(ax,t)).length();n++}
+   if(n<30)return 1;const s=kb.getWorldScale(new T.Vector3()).x||1,r=sum/n/s;return Math.max(.8,Math.min(1.4,r*1.15/.088))}catch(e){return 1}};
  const headFit=()=>{try{let sk=null;root.traverse(m=>{if(!sk&&m.isSkinnedMesh&&m.material&&m.material.name==='Skin')sk=m});if(!sk||!bn.hd)return null;const hi=sk.skeleton.bones.indexOf(bn.hd);if(hi<0)return null;
    sk.updateMatrixWorld(true);const P=sk.geometry.attributes.position,SI=sk.geometry.attributes.skinIndex,SW=sk.geometry.attributes.skinWeight,v=new T.Vector3();let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9,n=0;
    for(let i=0;i<P.count;i++){let w=0;for(let j=0;j<4;j++)if(SI.getComponent(i,j)===hi)w+=SW.getComponent(i,j);if(w<.6)continue;v.fromBufferAttribute(P,i).applyMatrix4(sk.matrixWorld);x0=Math.min(x0,v.x);x1=Math.max(x1,v.x);z0=Math.min(z0,v.z);z1=Math.max(z1,v.z);n++}
@@ -208,7 +213,7 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
    const gx=T.MathUtils.clamp((st.lookX||0)*.005,-.004,.004)+Math.sin(t*2.1)*.0008;irises.forEach(ir=>{ir.position.x=gx})}
   if(parts.head&&bn.hd){loc(bn.hd,v);bn.hd.getWorldQuaternion(q);q.premultiply(gq);parts.head.position.copy(v).add(HO.clone().applyQuaternion(q));parts.head.quaternion.copy(q)}
   if(parts.face&&bn.hd){loc(bn.hd,v);bn.hd.getWorldQuaternion(q);q.premultiply(gq);parts.face.position.copy(v).add(new T.Vector3(0,.115,.015).applyQuaternion(q));parts.face.quaternion.copy(q)}
-  for(const s of['l','r']){const p=parts['pad'+s];if(p){const a=loc(s==='l'?bn.lk:bn.rk,v).clone(),b=loc(s==='l'?bn.la:bn.ra,w).clone(),d=b.clone().sub(a),len=d.length();p.scale.set(kit==='wk'?.82:1,len*(kit==='wk'?.92:1.02)/.5,kit==='wk'?.9:1);   /* keeping pads are shorter and narrower than batting pads */p.position.copy(a).add(b).multiplyScalar(.5);const kb=s==='l'?bn.lk:bn.rk;kb.getWorldQuaternion(q);q.premultiply(gq);let fz=new T.Vector3(0,0,1).applyQuaternion(q);const hu=s==='l'?bn.lu:bn.ru;if(hu){const h=loc(hu,new T.Vector3()),kd=a.clone().sub(h.add(b).multiplyScalar(.5));if(kd.length()>.04)fz=kd.normalize()}   /* knee points forward: the pad sits on that side */
+  for(const s of['l','r']){const p=parts['pad'+s];if(p){const a=loc(s==='l'?bn.lk:bn.rk,v).clone(),b=loc(s==='l'?bn.la:bn.ra,w).clone(),d=b.clone().sub(a),len=d.length();const wf=p.userData.wfit||(p.userData.wfit=legFit(s==='l'?bn.lk:bn.rk,s==='l'?bn.la:bn.ra));p.scale.set((kit==='wk'?.82:1)*wf,len*(kit==='wk'?.92:1.02)/.5,(kit==='wk'?.9:1)*wf);   /* width and depth fitted to his shin */   /* keeping pads are shorter and narrower than batting pads */p.position.copy(a).add(b).multiplyScalar(.5);const kb=s==='l'?bn.lk:bn.rk;kb.getWorldQuaternion(q);q.premultiply(gq);let fz=new T.Vector3(0,0,1).applyQuaternion(q);const hu=s==='l'?bn.lu:bn.ru;if(hu){const h=loc(hu,new T.Vector3()),kd=a.clone().sub(h.add(b).multiplyScalar(.5));if(kd.length()>.04)fz=kd.normalize()}   /* knee points forward: the pad sits on that side */
    p.position.add(fz.clone().multiplyScalar(.045));   /* pad face follows the front of the shin, so it never twists sideways (keeper squat) */
    const Y=d.normalize().negate(),Z=fz.sub(Y.clone().multiplyScalar(fz.dot(Y))).normalize(),X=new T.Vector3().crossVectors(Y,Z);p.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(X,Y,Z))}
    const gv=parts['gl'+s];if(gv){const hb=s==='l'?bn.lh:bn.rh;loc(hb,v);gv.position.copy(v);hb.getWorldQuaternion(q);q.premultiply(gq);gv.quaternion.copy(q).multiply(gv.userData.al||(gv.userData.al=gAlign(T,hb)))}}
