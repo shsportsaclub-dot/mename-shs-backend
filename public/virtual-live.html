@@ -827,7 +827,7 @@ async function tick(){
     if(AUTO&&(!S.id||(S.ended&&Date.now()>(S.switchAt||0)))){const m=await pickMatch();if(m&&m.id!==S.id){Object.assign(S,{id:m.id,m,sc:null,balls:[],last:null,boot:true,ended:false,tossDone:0,closeSaid:0});Object.assign(C,{dots:0,bnd:0,inn:0,bats:null,innN:0});tension(false)}else if(!m){showIdle();return}}
     if(!S.id){showIdle();return}
     const [m,sc,bb]=await Promise.all([loadList().catch(()=>S.m),J('/api/cric?ep=match_scorecard&id='+encodeURIComponent(S.id)).catch(()=>null),J('/api/cric?ep=match_bbb&id='+encodeURIComponent(S.id)).catch(()=>null)]);
-    if(m)S.m=m;if(sc&&sc.ok&&sc.data)S.sc=normSc(sc.data);
+    if(m)S.m=m;if(sc&&sc.ok&&sc.data){S.sc=normSc(sc.data);reconcile()}
     const raw=bb&&bb.ok&&bb.data?(Array.isArray(bb.data.bbb)?bb.data.bbb:Array.isArray(bb.data)?bb.data:null):null,balls=raw?normBalls(raw):null;
     if(balls)ingest(balls);
     scoreEvents();meters();tossCard();recordsAgent();
@@ -1148,8 +1148,13 @@ function tiger(k){const t=TIG[k];if(!t)return;const el=$('tiger');el.className='
   const img=new Image();img.onload=()=>{const fh=el.offsetHeight||300,fw=img.width/t[1]*fh/img.height;el.style.width=fw+'px';el.style.backgroundSize=`${fw*t[1]}px ${fh}px`;let f=0;clearInterval(el._i);el._i=setInterval(()=>{el.style.backgroundPosition=`${-fw*(f%t[1])}px 0`;f++;if(f>t[1]*3)clearInterval(el._i)},180);void el.offsetWidth;el.className='on'};img.src=`/mascots/${t[0]}.webp`}
 function flash(cls,text){const b=$('box');b.className='';void b.offsetWidth;$('fx').textContent=text;b.className='ev '+cls;clearTimeout(b._t);b._t=setTimeout(()=>{b.className='';paint();paintAll()},2600);setTimeout(()=>take(cls,text),P3ok&&(cls==='four'||cls==='six')?1500:0);fansUp(2)}
 let capT=0;function caption(t){const c=$('cap');c.textContent=t;c.classList.add('on');clearTimeout(capT);capT=setTimeout(()=>c.classList.remove('on'),6500)}
+/* the provider's ball-by-ball often runs ahead of its scorecard: once a ball has been shown, the totals in every ticker follow that ball's own score
+   (only ever forward — never lower than the scorecard), so a four on screen is never followed by an unchanged score */
+function reconcile(){const sc=S.sc&&S.sc.scorecard,b=S.cur;if(!sc||!sc.length||!b||(+b.inning||0)!==sc.length)return;const m=/(\d{1,3})\s*[\/-]\s*(\d{1,2})/.exec(String(b.score||''));if(!m)return;
+  const I=sc[sc.length-1],t=I.totals||(I.totals={r:0,w:0,o:0,rr:0}),r=+m[1],w=+m[2];if(r<t.r||(r===t.r&&w<=t.w))return;
+  const bl=Math.min(6,+b.ball||0),o=Math.max(+t.o||0,(+b.over||0)+bl/10),lb=ovToB(o);Object.assign(t,{r,w:Math.max(w,t.w),o:bl===6?(+b.over||0)+1:o,rr:lb?+(r*6/lb).toFixed(2):t.rr})}
 function ballScore(b){const m=/(\d{1,3})\s*[\/-]\s*(\d{1,2})/.exec(String(b&&b.score||''));return m?m[1]+'/'+m[2]:''}
-function play(b,quiet,now){if(!b)return;if(!quiet&&!now&&p3dPlay(b)){if(SH3D.ok)sh3dWait(()=>play(b,false,1));else setTimeout(()=>play(b,false,1),2050);return}S.cur=b;if(!quiet)S.lastBallAt=Date.now();const own=lineFor(b),bs=ballScore(b);if(bs){S.shown=bs;S.shownInn=+b.inning||0}if(quiet){caption(own);paint();paintAll();return}
+function play(b,quiet,now){if(!b)return;if(!quiet&&!now&&p3dPlay(b)){if(SH3D.ok)sh3dWait(()=>play(b,false,1));else setTimeout(()=>play(b,false,1),2050);return}S.cur=b;if(!quiet)S.lastBallAt=Date.now();const own=lineFor(b),bs=ballScore(b);if(bs){S.shown=bs;S.shownInn=+b.inning||0;reconcile()}if(quiet){caption(own);paint();paintAll();return}
   paintAll();if(SH3D.ok){document.body.classList.add('stats');clearTimeout(SH3D.st);SH3D.st=setTimeout(()=>document.body.classList.remove('stats'),7000)}const big=b.wicket||b.six||b.four;tvLine(b).then(t=>{const line=t||own;caption(line);say(line,big)});
   if(b.wicket){flash('wkt','OUT');roar('wkt');tiger('wkt');const wc=wicketCard(b);setTimeout(()=>holdBoard(wc),PRO?3300:0)}
   else if(b.six){flash('six','SIX');roar('six');tiger('six')}
