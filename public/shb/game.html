@@ -1001,13 +1001,13 @@ function tick(rdt){
   FANS.tick(crowdLift,sim.t);
   if(crowdLift>0){crowdLift=Math.max(0,crowdLift-dt*0.35);stands.material.emissiveIntensity=MOODS[mood].crowd+crowdLift*.9;crowd.offset.y=Math.abs(Math.sin(sim.t*14))*0.02*crowdLift}
   bowlerUpdate(dt);
-  if(ball.held){bowler.rig.gripR=0.62;poseFingers(bowler.rig);ball.p.copy(palm(bowler.rig))}   /* the ball sits in the palm, fingers closed round it */
+  if(ball.held){bowler.rig.gripR=0.7;poseFingers(bowler.rig);ball.p.copy(palm(bowler.rig))}   /* the ball sits in the palm, fingers closed round it */
   if(bs.state==='trigger'&&bs.autoAt!=null&&sim.t>=bs.autoAt)commit(bs.autoKey,true);
   prevBat.p.copy(curBat.p);prevBat.q.copy(curBat.q);
   batterPose();curBat.p.copy(bat.position);curBat.q.copy(bat.quaternion);
   const ss=batPt(BAT.ss);batVel.copy(ss).sub(prevSS).divideScalar(Math.max(dt,1e-4));prevSS.copy(ss);
   if(!ball.held){
-    if(hold){hold.f.rig.gripR=0.62;poseFingers(hold.f.rig);ball.p.copy(palm(hold.f.rig));if(sim.phase==='hit'&&sim.t-hold.t>0.35){hold.wind=true;if(sim.t-hold.t>0.6)throwBall()}}
+    if(hold){hold.f.rig.gripR=0.7;poseFingers(hold.f.rig);ball.p.copy(palm(hold.f.rig));if(sim.phase==='hit'&&sim.t-hold.t>0.35){hold.wind=true;if(sim.t-hold.t>0.6)throwBall()}}
     else{const span=sim.t-(ball.time??sim.t),n=Math.max(1,Math.ceil(span/0.0014)),h=span/n,tb=ball.time??sim.t;ball.time=sim.t;
       for(let i=0;i<(span>0?n:0);i++){const pz=ball.p.z;const wasAir=!ball.grounded;stepBall(ball,h);
         if(ball.mode==='throw'){if(throwInfo&&sim.t>=throwInfo.T){ball.mode='air';ball.v.set(0,0,0);const k=fielders[0];hold={f:k,wind:false,t:sim.t};const tt=sim.t-hitT;const runs=clamp(Math.floor((tt-0.2)/2.6),0,3);end({r:runs,how:runs?'':'dot'},0.6);throwInfo=null;break}continue}
@@ -1037,7 +1037,7 @@ function tick(rdt){
   if(wkc)wkcTick(dt);
   if(ent)entTick(dt);
   else if(sim.phase==='dead'&&!replay.pending&&sim.t>resultT+1.3){resetBall();if(autoNext)setTimeout(bowl,500)}
-  {bowler.rig.gripR=ball.held?0.62:0.3;for(const f of fielders)f.rig.gripR=hold&&hold.f===f?0.62:0.3;   /* relaxed hands; a grip only round the ball */
+  {bowler.rig.gripR=ball.held?0.7:0.3;for(const f of fielders)f.rig.gripR=hold&&hold.f===f?0.7:0.3;   /* relaxed hands; a grip only round the ball */
    poseFingers(bowler.rig);for(const f of fielders)poseFingers(f.rig);for(const e of extras)poseFingers(e.rig);if(batter){batter.gripR=batter.gripL=1;poseFingers(batter)}}
 }
 
@@ -1233,7 +1233,7 @@ const FAX=new THREE.Vector3(FINGER_AXIS[0],FINGER_AXIS[1],FINGER_AXIS[2]),_fq=ne
 function palm(rig){const h=wp(rig.b.armR[2]),f=rig.fing&&rig.fing.R,m=f&&f.find(c=>c.f==='Middle');if(!m)return h.add(V(0,-0.06,0.03));
   /* palm side = the way the curled fingertips point; the ball sits there, against the palm, inside the fingers */
   const m1=wp(m.c[0]),tip=wp(m.c[m.c.length-1]),al=m1.clone().sub(h).normalize(),n=tip.clone().sub(m1);n.addScaledVector(al,-n.dot(al));n.normalize();
-  return h.clone().lerp(m1,0.75).addScaledVector(n,0.05)}
+  return h.clone().lerp(m1,0.7).addScaledVector(n,0.045)}
 function poseFingers(rig){if(!rig||!rig.fing)return;for(const sd of ['L','R']){const amt=clamp((sd==='R'?rig.gripR:rig.gripL)*0.85+0.12,0.12,0.98),sgn=sd==='R'?FINGER_SIGN:-FINGER_SIGN;
   for(const ch of rig.fing[sd]){const th=ch.f==='Thumb',k=th?amt*0.55:amt;ch.c.forEach((bn,j)=>{_fq.setFromAxisAngle(th?FAX_T:FAX,sgn*k*[0.95,1.15,0.8][j]);bn.quaternion.copy(ch.q0[j]).multiply(_fq)})}}}
 const loader=new GLTFLoader();
