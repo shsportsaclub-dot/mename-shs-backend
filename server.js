@@ -421,7 +421,7 @@ async function fetchLiveMatches() {
     }
     const seen = new Set(), rows = [...currentRows, ...sched.rows].filter(m => m && m.id && !seen.has(m.id) && seen.add(m.id));
     const matches = rows.map(m => ({
-      id: m.id, name: m.name, type: m.matchType, seriesId: m.series_id || m.seriesId || '', seriesName: m.seriesName || m.series_name || '', status: m.status, venue: m.venue, date: m.date, time: m.dateTimeGMT || '',
+      id: m.id, name: m.name, type: m.matchType, seriesId: m.series_id || m.seriesId || '', seriesName: m.seriesName || m.series_name || '', status: liveStatusFix({ status: m.status, score: m.score, type: m.matchType, ended: m.matchEnded }).status, venue: m.venue, date: m.date, time: m.dateTimeGMT || '',
       started: !!m.matchStarted, ended: !!m.matchEnded,
       teams: (m.teamInfo && m.teamInfo.length ? m.teamInfo : (m.teams || []).map(n => ({ name: n, shortname: '' })))
         .map(t => ({ name: t.name, short: shTeamCode(t.name, t.shortname), img: t.img || '' })),
@@ -836,6 +836,18 @@ routes['POST /api/vl-commentary'] = async (req, body, ip) => {   // TV-style com
 };
 routes['GET /api/yorker/score'] = async (req, body) => (await import('./yorker-score.mjs')).yorker('score', body.id);
 routes['GET /api/yorker/commentary'] = async (req, body) => (await import('./yorker-score.mjs')).yorker('commentary', body.id);
+// Data providers often keep "Innings Break" as the status after the chase has started. Once the next innings has balls, show the live position instead.
+function liveStatusFix(m, scoreArg) {
+  if (!m || typeof m !== 'object' || Array.isArray(m)) return m;
+  if (!/innings break/i.test(String(m.status || '')) || m.matchEnded || m.ended) return m;
+  const sc = scoreArg || m.score || [], last = sc[sc.length - 1], balls = x => { const [a, b] = String(x ?? '').split('.'); return (+a || 0) * 6 + (+b || 0); };
+  if (sc.length < 2 || !last || !(balls(last.o) > 0)) return m;
+  const team = String(last.inning || '').replace(/\s+inning.*$/i, '').trim(), type = String(m.matchType || m.type || '').toLowerCase();
+  const ov = /odi/.test(type) ? 50 : /t20/.test(type) ? 20 : 0;
+  if (ov && sc.length === 2) { const need = (+sc[0].r || 0) + 1 - (+last.r || 0), left = ov * 6 - balls(last.o); if (need > 0 && left > 0) { m.status = `${team} need ${need} runs in ${left} balls`; return m; } }
+  m.status = team ? team + ' batting' : 'Live';
+  return m;
+}
 routes['GET /api/cric'] = async (req, body, ip) => {
   const ep = String(body.ep || ''), id = String(body.id || '');
   if (!['match_scorecard', 'players_info', 'match_info', 'match_squad', 'match_bbb'].includes(ep) || !/^(sm)?[0-9a-z-]{1,40}$/i.test(id)) return [400, { ok: false, error: 'Bad request' }];
@@ -891,7 +903,7 @@ routes['GET /api/cric'] = async (req, body, ip) => {
   } catch {matchJournal.record(id,ep,null,{error:'Cricket API unreachable'}); return [502, { ok: false, error: 'Cricket API unreachable' }]; }
 };
 
-
+{ const cric0 = routes['GET /api/cric']; routes['GET /api/cric'] = async (...a) => { const r = await cric0(...a); try { const d = r && r[1] && r[1].data; if (d && !Array.isArray(d)) liveStatusFix(d); } catch {} return r; }; }
 
 const moPending = new Map();  // ref -> {code,phone,exp,verified,used}
 const pick = (b, ...k) => { for (const x of k) if (b[x] != null && b[x] !== '') return String(b[x]); return ''; };
@@ -1097,7 +1109,7 @@ routes['POST /api/polls/vote'] = async (req, body, ip) => {
   p.votes[voter] = opt; saveDb();
   return [200, { ok: true, polls: pollView(id, voter) }];
 };
-routes['GET /api/match-journal']=async(req,body,ip)=>{const id=String(body.id||'');if(!/^(sm)?[0-9a-z-]{1,40}$/i.test(id))return [400,{ok:false,error:'Bad match id'}];if(limited('journal-read:'+ip,1800,36e5))return [429,{ok:false,error:'Too many journal reads'}];let j=matchJournal.view(id);if(!j){await restoreArchivedJournal(id);j=matchJournal.view(id)}if(!j)return [404,{ok:false,error:'Match history is not recorded yet. Match history starts recording automatically once the match is live.'}];hydrateJournalProfiles(j);for(const inn of j.sc?.scorecard||[]){for(const b of inn.batting||[])b.batsman=journalProfile(b.batsman||{});for(const b of inn.bowling||[])b.bowler=journalProfile(b.bowler||{})}if(!j.ended){if(matchWatch.has(id)||matchWatch.size<40){const w=matchWatch.get(id)||{};w.until=Date.now()+30*60000;w.viewed=Date.now();matchWatch.set(id,w);if(!w.tryAt||Date.now()-w.tryAt>19000){w.tryAt=Date.now();pollMatchJournal(id)}}}return [200,{ok:true,journal:j,context:matchContext(id,j),storage:{...journalStorage,retention:'Latest 12 matches in memory; saved matches replay from archive. Up to 6000 delivery records and 6000 updates per match',durability:neonOk?'Database and server file':'Server file; free-host redeploy can clear history'}}]};
+routes['GET /api/match-journal']=async(req,body,ip)=>{const id=String(body.id||'');if(!/^(sm)?[0-9a-z-]{1,40}$/i.test(id))return [400,{ok:false,error:'Bad match id'}];if(limited('journal-read:'+ip,1800,36e5))return [429,{ok:false,error:'Too many journal reads'}];let j=matchJournal.view(id);if(!j){await restoreArchivedJournal(id);j=matchJournal.view(id)}if(!j)return [404,{ok:false,error:'Match history is not recorded yet. Match history starts recording automatically once the match is live.'}];hydrateJournalProfiles(j);try{if(j.mi)liveStatusFix(j.mi,j.score);if(j.sc)liveStatusFix(j.sc,j.score)}catch{}for(const inn of j.sc?.scorecard||[]){for(const b of inn.batting||[])b.batsman=journalProfile(b.batsman||{});for(const b of inn.bowling||[])b.bowler=journalProfile(b.bowler||{})}if(!j.ended){if(matchWatch.has(id)||matchWatch.size<40){const w=matchWatch.get(id)||{};w.until=Date.now()+30*60000;w.viewed=Date.now();matchWatch.set(id,w);if(!w.tryAt||Date.now()-w.tryAt>19000){w.tryAt=Date.now();pollMatchJournal(id)}}}return [200,{ok:true,journal:j,context:matchContext(id,j),storage:{...journalStorage,retention:'Latest 12 matches in memory; saved matches replay from archive. Up to 6000 delivery records and 6000 updates per match',durability:neonOk?'Database and server file':'Server file; free-host redeploy can clear history'}}]};
 
 const histSince = () => new Date().getUTCFullYear() - HISTORY_YEARS;
 const HK = 'history-v1:';
