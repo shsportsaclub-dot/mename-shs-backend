@@ -88,7 +88,7 @@ function gAlign(T,hb){const c=hb.children.find(x=>/Middle1$/.test(x.name));const
 /* batting pad: rounded shell, seven padded cane ridges, domed top flap, knee roll and two straps (length 0.5 along y, scaled to the shin) */
 /* batting / keeping pad: a curved shell that wraps the front and sides of the shin (open at the back), raised vertical cane bolsters following the curve,
    a rounded knee roll, a curved top flap over the thigh, and straps in the team colour wrapping round the calf with a buckle on the outside */
-function padMesh(T,wk,sc,side,shirt){const P=window.ScoringHeroesPads;if(P&&P.create){try{const hx=c=>'#'+new T.Color(c).getHexString();return P.create({jerseyPrimary:hx(shirt||sc||'#1d74d8'),jerseySecondary:'#c8102e',jerseyDark:hx(sc||'#0f2d6b'),keeping:!!wk,side:side==='r'?'RIGHT':'LEFT'})}catch(e){console.warn('pads',e)}}
+function padMesh(T,wk,sc,side,shirt){const P=window.ScoringHeroesPads;if(P&&P.create){try{const hx=c=>'#'+new T.Color(c).getHexString();return P.create({jerseyPrimary:hx(shirt||sc||'#1d74d8'),jerseyDark:hx(sc||'#0f2d6b'),keeping:!!wk,side:side==='r'?'RIGHT':'LEFT'})}catch(e){console.warn('pads',e)}}
  return padMesh0(T,wk,sc)}
 function padMesh0(T,wk,sc){const g=new T.Group(),W=wk?'#ece7d6':'#f7f7f4',R=wk?'#e1d9c2':'#eef0f5',S=sc||'#27386b',cz=-.05,DS=T.DoubleSide;
  const arc=(rt,rb,h,a0,a1,c,ro,y,seg)=>{const m=new T.Mesh(new T.CylinderGeometry(rt,rb,h,seg||28,1,true,a0,a1-a0),new T.MeshStandardMaterial({color:c,roughness:ro,metalness:.03,side:DS}));m.position.set(0,y,cz);g.add(m);return m};

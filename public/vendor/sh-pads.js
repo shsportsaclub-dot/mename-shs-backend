@@ -33,17 +33,22 @@
       const NAVY_REF = 52, RED_REF = 70;   // average brightness of the photo's navy and maroon
       const lumOf = (r, g, b) => 0.3 * r + 0.59 * g + 0.11 * b;
       const rgbOf = (hex) => { const h = new T.Color(hex).getHexString(); return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)); };
-      function recolor(img, navyHex, redHex) {
+      const WHITE_REF = 225;   // the photo's white padding, so its folds and shading carry over onto the team colour
+      function recolor(img, navyHex, redHex, bodyHex) {
         const c = document.createElement('canvas');
         c.width = img.naturalWidth || img.width;
         c.height = img.naturalHeight || img.height;
         const g = c.getContext('2d', { willReadFrequently: true });
         g.drawImage(img, 0, 0);
-        if (!navyHex && !redHex) return c;
-        const d = g.getImageData(0, 0, c.width, c.height), p = d.data, N = navyHex ? rgbOf(navyHex) : null, R = redHex ? rgbOf(redHex) : null;
+        if (!navyHex && !redHex && !bodyHex) return c;
+        const d = g.getImageData(0, 0, c.width, c.height), p = d.data, N = navyHex ? rgbOf(navyHex) : null, R = redHex ? rgbOf(redHex) : null, B = bodyHex ? rgbOf(bodyHex) : null;
         for (let i = 0; i < p.length; i += 4) {
           const r = p[i], gg = p[i + 1], b = p[i + 2], mx = Math.max(r, gg, b), mn = Math.min(r, gg, b);
-          if (mx < 25 || mx - mn < 0.22 * mx) continue;   // white, grey and black stay as they are
+          if (mx < 25) continue;   // black stays black
+          if (mx - mn < 0.22 * mx) {   // the white body takes the jersey colour, keeping the photo's shading
+            if (B && mx >= 120) { const k = Math.max(0.45, Math.min(1.12, lumOf(r, gg, b) / WHITE_REF)); for (let j = 0; j < 3; j++) p[i + j] = Math.min(255, Math.round(B[j] * k + (k > 1 ? (k - 1) * 255 : 0))); }
+            continue;
+          }
           let h = 0; const dd = mx - mn;
           if (mx === r) h = ((gg - b) / dd + 6) % 6; else if (mx === gg) h = (b - r) / dd + 2; else h = (r - gg) / dd + 4;
           h *= 60;
@@ -57,7 +62,7 @@
         return c;
       }
       const photoTex = (file, flip, cols) => {
-        const navy = cols && cols.navy, red = cols && cols.maroon, k = file + (flip ? '|f' : '') + '|' + (navy || '') + '|' + (red || '');
+        const navy = cols && cols.navy, red = cols && cols.maroon, body = cols && cols.body, k = file + (flip ? '|f' : '') + '|' + (navy || '') + '|' + (red || '') + '|' + (body || '');
         if (texCache[k]) return texCache[k];
         const t = new T.CanvasTexture(document.createElement('canvas'));
         t.colorSpace = T.SRGBColorSpace;
@@ -65,17 +70,23 @@
         if (flip) { t.wrapS = T.RepeatWrapping; t.repeat.x = -1; }
         const img = new Image();
         img.crossOrigin = 'anonymous';
-        img.onload = () => { t.image = recolor(img, navy, red); t.needsUpdate = true; };
+        img.onload = () => { t.image = recolor(img, navy, red, body); t.needsUpdate = true; };
         img.src = BASE + file;
         return (texCache[k] = t);
       };
       // a team colour that is too light (white Test kit) would wash the logos out: fall back to the photo's own colour
       const usable = (hex) => { if (!hex) return null; const [r, g, b] = rgbOf(hex); return lumOf(r, g, b) > 200 ? null : hex; };
 
-      // Pad colours from the jersey: the photo's navy takes the team's dark colour, its maroon the team's main colour
+      const near = (a, b) => { const A = rgbOf(a), B = rgbOf(b); return Math.abs(A[0] - B[0]) + Math.abs(A[1] - B[1]) + Math.abs(A[2] - B[2]) < 90; };
+      // Pad colours from the jersey: the white body takes the jersey colour, the photo's navy the team's dark colour, its maroon a white or contrast stripe.
+      // A white (Test) kit keeps white pads with the team colours on the logos.
       function derivePadsColorsFromJersey(jerseyCfg = {}) {
         const keeping = jerseyCfg.keeping === true || jerseyCfg.subMode === 'KEEPING';
-        return { tint: keeping ? '#f6efdc' : '#ffffff', navy: usable(jerseyCfg.jerseyDark), maroon: usable(jerseyCfg.jerseyPrimary) || usable(jerseyCfg.jerseySecondary), side: jerseyCfg.side || 'LEFT' };
+        const body = usable(jerseyCfg.jerseyPrimary);
+        if (!body) return { tint: keeping ? '#f6efdc' : '#ffffff', navy: usable(jerseyCfg.jerseyDark), maroon: usable(jerseyCfg.jerseySecondary), body: null, side: jerseyCfg.side || 'LEFT' };
+        let navy = usable(jerseyCfg.jerseyDark); if (!navy || near(navy, body)) navy = '#ffffff';
+        let maroon = jerseyCfg.jerseyAccent && !near(jerseyCfg.jerseyAccent, body) ? jerseyCfg.jerseyAccent : '#ffffff';
+        return { tint: '#ffffff', navy, maroon, body, side: jerseyCfg.side || 'LEFT' };
       }
 
       // One pad. Local frame: +y up the leg (-0.29 .. +0.31), +z the front of the shin, the leg sits inside round z = -0.05.
