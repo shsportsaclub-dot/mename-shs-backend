@@ -672,7 +672,7 @@ async function ppGet(name) {
 }
 const ppWarmAt = new Map(), ppJobs = new Map();
 function ppSquadNames(data) {   // every squad player (name + whether the provider already has an image for him)
-  const out = new Map(), bad = /icon512|placeholder|default|no[-_]?image/i;
+  const out = new Map(), bad = /icon512|placeholder|default|no[-_]?image|\/avatars?\/|silhouette|\.svg(\?|$)/i;   // generic avatar/silhouette images are not photos
   const walk = (v, inPlayers) => { if (Array.isArray(v)) { for (const x of v) walk(x, inPlayers); return; } if (!v || typeof v !== 'object') return;
     if (inPlayers && typeof v.name === 'string' && v.name.trim()) { const img = String(v.playerImg || v.img || v.image || ''); const n = v.name.trim(); if (!out.has(n)) out.set(n, !!img && !bad.test(img)); }
     for (const [kk, x] of Object.entries(v)) if (x && typeof x === 'object') walk(x, inPlayers || /players|squad|playing/i.test(kk)); };
@@ -681,7 +681,7 @@ function ppSquadNames(data) {   // every squad player (name + whether the provid
 async function ppWarm(id) {
   id = String(id || ''); if (!/^(sm)?[0-9a-z-]{1,40}$/i.test(id)) return { ok: false, error: 'Bad match id' };
   if (ppJobs.has(id)) return ppJobs.get(id).status;
-  const last = ppWarmAt.get(id); if (last && Date.now() - last.t < 6 * 36e5) return last.status;
+  const last = ppWarmAt.get(id); if (last && Date.now() - last.t < (last.status.players ? 6 * 36e5 : 5 * 6e4)) return last.status;   // an empty squad (provider not ready yet) is retried after 5 minutes
   let names = new Map();
   try { const r = await routes['GET /api/cric']({ headers: {}, socket: {}, url: '/api/cric' }, { ep: 'match_squad', id }, 'photo-agent'); names = ppSquadNames(Array.isArray(r) ? r[1] : r); } catch {}
   const todo = [...names].filter(([n, has]) => !has && !(db.faces && db.faces[faceKey(n)]) && !(db.avatars && db.avatars[faceKey(n)])).map(([n]) => n);
