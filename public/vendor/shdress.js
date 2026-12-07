@@ -47,13 +47,19 @@ function photoCap(T,img){window.__shPhoto=(window.__shPhoto||0)+1;const t=new T.
  const m=new T.Mesh(new T.SphereGeometry(.125,28,18,Math.PI/2-.55,1.1,Math.PI*.3,Math.PI*.4),new T.MeshStandardMaterial({map:t,roughness:.85,metalness:0,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));return m}
 function gAlign(T,hb){const c=hb.children.find(x=>/Middle1$/.test(x.name));const d=c?c.position.clone().normalize():new T.Vector3(0,1,0);return new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),d)}
 /* batting pad: rounded shell, seven padded cane ridges, domed top flap, knee roll and two straps (length 0.5 along y, scaled to the shin) */
-function padMesh(T,wk,sc){const g=new T.Group(),W=wk?'#e9e4d2':'#f7f7f4',R=wk?'#d8cfb4':'#e6e9f2',S=sc||'#27386b';   /* straps and buckles in the team colour */
- const shell=new T.Mesh(new T.BoxGeometry(.17,.5,.04),M(T,W,.65));g.add(shell);
- for(let i=-3;i<=3;i++){const c=new T.Mesh(new T.CapsuleGeometry(.0115,.34,4,8),M(T,R,.7));c.position.set(i*.02,-.03,.026);g.add(c)}
- const flap=new T.Mesh(new T.BoxGeometry(.17,.07,.05),M(T,W,.65));flap.position.set(0,.215,.01);g.add(flap);
- const knee=new T.Mesh(new T.CapsuleGeometry(.03,.1,4,10),M(T,W,.6));knee.rotation.z=Math.PI/2;knee.position.set(0,.17,.04);g.add(knee);
- for(const y of[-.14,-.02,.10]){const st=new T.Mesh(new T.BoxGeometry(.178,.018,.044),M(T,S,.7));st.position.set(0,y,0);const bk=new T.Mesh(new T.BoxGeometry(.022,.022,.012),M(T,'#e2e8f0',.3));bk.position.set(.075,y,.022);g.add(st,bk)}
- for(const sx of[-1,1]){const wing=new T.Mesh(new T.BoxGeometry(.024,.32,.03),M(T,W,.65));wing.position.set(sx*.092,-.04,.005);wing.rotation.z=sx*-.18;g.add(wing)}return g}
+/* batting / keeping pad: a curved shell that wraps the front and sides of the shin (open at the back), raised vertical cane bolsters following the curve,
+   a rounded knee roll, a curved top flap over the thigh, and straps in the team colour wrapping round the calf with a buckle on the outside */
+function padMesh(T,wk,sc){const g=new T.Group(),W=wk?'#ece7d6':'#f7f7f4',R=wk?'#e1d9c2':'#eef0f5',S=sc||'#27386b',cz=-.05,DS=T.DoubleSide;
+ const arc=(rt,rb,h,a0,a1,c,ro,y,seg)=>{const m=new T.Mesh(new T.CylinderGeometry(rt,rb,h,seg||28,1,true,a0,a1-a0),new T.MeshStandardMaterial({color:c,roughness:ro,metalness:.03,side:DS}));m.position.set(0,y,cz);g.add(m);return m};
+ arc(.092,.082,.46,-1.85,1.85,W,.62,-.03);                                    /* main shell */
+ for(let k=-3;k<=3;k++){const a=k*.26,r=.094-.002*Math.abs(k),c=new T.Mesh(new T.CapsuleGeometry(.0125,.36,4,10),M(T,R,.6));c.position.set(Math.sin(a)*r,-.04,cz+Math.cos(a)*r);c.rotation.z=-Math.sin(a)*.02;g.add(c)}   /* canes */
+ const kr=new T.Mesh(new T.TorusGeometry(.094,.028,10,28,3.4),M(T,W,.58));kr.rotation.set(Math.PI/2,0,Math.PI/2-1.7);kr.position.set(0,.165,cz);kr.scale.set(1,1,.9);g.add(kr);   /* knee roll */
+ arc(.098,.094,.08,-1.6,1.6,W,.62,.235);                                     /* top flap */
+ const tf=new T.Mesh(new T.TorusGeometry(.096,.012,6,24,3.2),M(T,S,.6));tf.rotation.set(Math.PI/2,0,Math.PI/2-1.6);tf.position.set(0,.275,cz);g.add(tf);   /* trim on the flap edge */
+ for(const y of[-.18,-.04,.09]){const st=new T.Mesh(new T.TorusGeometry(.086,.009,6,24,3.0),M(T,S,.7));st.rotation.set(Math.PI/2,0,-Math.PI/2-1.5);st.scale.set(1,1,2.2);st.position.set(0,y,cz);g.add(st);   /* strap round the back of the calf */
+  const bk=new T.Mesh(new T.BoxGeometry(.012,.024,.02),M(T,'#d9dee7',.3));bk.position.set(.093,y,cz-.01);g.add(bk)}
+ const bot=arc(.083,.08,.03,-1.85,1.85,S,.7,-.255);                          /* bottom binding */
+ return g}
 /* batting glove: wrapped fingers, thumb, padded back and a long cuff. +y runs toward the fingertips, +z is the back of the hand (flipped for the left hand by the caller) */
 /* keeping glove: one big rounded mitt (no separate finger tubes), wide padded back, dark rubber palm, webbing between thumb and index, short cuff */
 function keeperMitt(T,side){const g=new T.Group(),inner=new T.Group(),W='#f2efe6',P='#2a2420',L=side==='l'?1:-1;inner.name='glv';g.add(inner);
@@ -67,14 +73,17 @@ function keeperMitt(T,side){const g=new T.Group(),inner=new T.Group(),W='#f2efe6
  const band=new T.Mesh(new T.TorusGeometry(.054,.008,6,20),M(T,'#27386b',.6));band.rotation.x=Math.PI/2;band.position.set(0,-.062,0);band.scale.y=.72;inner.add(band);
  for(let i=0;i<3;i++){const r=new T.Mesh(new T.BoxGeometry(.1,.006,.01),M(T,'#d6d1c4',.8));r.position.set(0,.03+i*.03,.038);inner.add(r)}   /* stitched padding ridges on the back */
  g.userData.fl=1;return g}
-function gloveMesh(T,wk,side){if(wk)return keeperMitt(T,side);const g=new T.Group(),inner=new T.Group(),W=wk?'#d8c9a0':'#f4f4f1',P='#e9edf6';inner.name='glv';inner.scale.set(1.38,1.18,1.45);g.add(inner);   /* chunkier gloves like the reference */
- const palm=new T.Mesh(new T.BoxGeometry(.088,.085,.036),M(T,W,.8));palm.position.set(0,.045,0);inner.add(palm);
- const cuff=new T.Mesh(new T.CylinderGeometry(.046,.04,.1,14),M(T,W,.8));cuff.position.set(0,-.04,0);cuff.scale.z=.8;inner.add(cuff);
- const band=new T.Mesh(new T.TorusGeometry(.044,.007,6,16),M(T,'#27386b',.6));band.rotation.x=Math.PI/2;band.position.set(0,-.085,0);band.scale.y=.8;inner.add(band);
- for(let i=0;i<4;i++){const x=-.033+i*.022,f=new T.Mesh(new T.CapsuleGeometry(.0115,.04,4,8),M(T,W,.8));f.rotation.x=Math.PI/2;f.position.set(x,.088,-.02);inner.add(f);
-  const pd=new T.Mesh(new T.BoxGeometry(.02,.024,.012),M(T,P,.7));pd.position.set(x,.073,.026);inner.add(pd)}
- const th=new T.Mesh(new T.CapsuleGeometry(.0125,.04,4,8),M(T,W,.8));th.position.set(side==='l'?.05:-.05,.05,-.015);th.rotation.z=side==='l'?-.7:.7;inner.add(th);
- const bk=new T.Mesh(new T.BoxGeometry(.076,.054,.016),M(T,P,.7));bk.position.set(0,.04,.03);const kn=new T.Mesh(new T.BoxGeometry(.082,.014,.02),M(T,'#27386b',.6));kn.position.set(0,.065,.032);inner.add(bk,kn);
+function gloveMesh(T,wk,side,sc){if(wk)return keeperMitt(T,side);const g=new T.Group(),inner=new T.Group(),W='#f4f4f1',P='#e3e7ef',S=sc||'#27386b';inner.name='glv';inner.scale.set(1.38,1.18,1.45);g.add(inner);   /* chunkier gloves like the reference */
+ const sph=(r,c,sx,sy,sz,x,y,z,ro)=>{const m=new T.Mesh(new T.SphereGeometry(r,20,14),M(T,c,ro));m.scale.set(sx,sy,sz);m.position.set(x,y,z);inner.add(m);return m};
+ sph(.05,W,.92,.92,.42,0,.045,0,.8);                                          /* rounded palm and padded back, no box */
+ const cuff=new T.Mesh(new T.CylinderGeometry(.046,.04,.1,18),M(T,W,.8));cuff.position.set(0,-.04,0);cuff.scale.z=.8;inner.add(cuff);
+ const band=new T.Mesh(new T.TorusGeometry(.044,.008,8,20),M(T,S,.6));band.rotation.x=Math.PI/2;band.position.set(0,-.085,0);band.scale.y=.8;inner.add(band);
+ const strap=new T.Mesh(new T.TorusGeometry(.043,.006,6,20),M(T,S,.6));strap.rotation.x=Math.PI/2;strap.position.set(0,-.005,0);strap.scale.y=.8;inner.add(strap);   /* wrist strap */
+ for(let i=0;i<4;i++){const x=-.033+i*.022;   /* each finger curled round the handle, with two padded "sausage" rolls on the back */
+  const f=new T.Mesh(new T.CapsuleGeometry(.0115,.04,6,10),M(T,W,.8));f.rotation.x=Math.PI/2;f.position.set(x,.088,-.02);inner.add(f);
+  for(const [y,z] of[[.062,.028],[.082,.022]]){const r=new T.Mesh(new T.CapsuleGeometry(.0105,.012,6,10),M(T,P,.75));r.rotation.z=Math.PI/2;r.position.set(x,y,z);inner.add(r)}}
+ const th=new T.Mesh(new T.CapsuleGeometry(.0125,.04,6,10),M(T,W,.8));th.position.set(side==='l'?.05:-.05,.05,-.015);th.rotation.z=side==='l'?-.7:.7;inner.add(th);
+ const kn=new T.Mesh(new T.CapsuleGeometry(.009,.06,4,10),M(T,S,.6));kn.rotation.z=Math.PI/2;kn.position.set(0,.04,.03);inner.add(kn);   /* team-colour knuckle bar */
  g.userData.fl=1;return g}
 export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
  const shirtMat=matCache.get('s')||(matCache.set('s',new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.62,metalness:.04})),matCache.get('s'));
@@ -112,7 +121,7 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
  if(!real){const sk=pal.skin.getStyle?'#'+pal.skin.getHexString():'#c68a5a';const bd=(o.name||'').length%3!==1;add('face',o.photo?photoCap(T,o.photo):faceGroup(T,sk,bd,(kit==='bat'||kit==='ump')?null:'#1a1410'))}
  if(kit==='bat'&&o.nohelm&&!real)add('head',hairShell(T,'#1d1612'));
  if(kit==='bat'||kit==='wk'){for(const s of['l','r'])add('pad'+s,padMesh(T,kit==='wk','#'+hcol.getHexString()))}
- if(kit==='bat'||kit==='wk')for(const s of['l','r'])add('gl'+s,gloveMesh(T,kit==='wk',s))
+ if(kit==='bat'||kit==='wk')for(const s of['l','r'])add('gl'+s,gloveMesh(T,kit==='wk',s,'#'+hcol.getHexString()))
  if(kit==='bat'||kit==='wk')for(const hb of[bn.lh,bn.rh])if(hb)for(const c of hb.children)if(c.isBone)c.scale.setScalar(.22);   /* bare fingers tucked inside the batting gloves */
  const GOLD=M(T,'#d4af37',.35),showKit=kit==='bat'||kit==='bowl'||kit==='field'||kit==='wk'||kit==='soccer';
  if(showKit&&!real){const col=new T.Mesh(new T.TorusGeometry(.082,.012,8,24),GOLD);col.rotation.x=Math.PI/2;col.scale.z=.35;add('collar',col);for(const s of['l','r']){const b=new T.Mesh(new T.TorusGeometry(.046,.007,6,16),GOLD);add('band'+s,b)}if(kit==='bat'||kit==='wk')for(const s of['l','r']){const w=new T.Mesh(new T.CylinderGeometry(.036,.034,.05,14,1,true),new T.MeshStandardMaterial({color:o.accent||'#d7263d',roughness:.9,side:T.DoubleSide}));w.rotation.x=Math.PI/2;const wg=new T.Group();wg.add(w);add('wr'+s,wg)}   /* red wristbands like the reference */
