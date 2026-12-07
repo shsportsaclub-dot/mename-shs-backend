@@ -155,7 +155,7 @@ async function restoreArchivedJournal(id){let row;try{row=JSON.parse(fs.readFile
 
 const matchJournal=createMatchJournal({state:journalState,save:saveMatchJournal,load:id=>{try{return JSON.parse(fs.readFileSync(path.join(JOURNAL_FILE+'.matches',id+'.json'),'utf8'))}catch{return null}}});
 const matchWatch=new Map(),matchWatchBusy=new Set();
-async function pollMatchJournal(id){if(matchWatchBusy.has(id))return;const watch=matchWatch.get(id);if(!watch)return;matchWatchBusy.add(id);try{const n=Date.now(),j=matchJournal.view(id),eps=['match_scorecard'];if(!watch.infoAt||n-watch.infoAt>=60000){eps.push('match_info');watch.infoAt=n}if(!watch.squadAt||n-watch.squadAt>=300000){eps.push('match_squad');watch.squadAt=n}if(!watch.ballAt||n-watch.ballAt>=(j?.balls?.length?20000:60000)){eps.push('match_bbb');watch.ballAt=n}await Promise.allSettled(eps.map(ep=>routes['GET /api/cric']({}, {ep,id},'journal-monitor-'+id)))}finally{matchWatchBusy.delete(id)}}
+async function pollMatchJournal(id){if(matchWatchBusy.has(id))return;if(!ppWarmAt.has(id)&&!ppJobs.has(id))ppWarm(id).catch(()=>{});const watch=matchWatch.get(id);if(!watch)return;matchWatchBusy.add(id);try{const n=Date.now(),j=matchJournal.view(id),eps=['match_scorecard'];if(!watch.infoAt||n-watch.infoAt>=60000){eps.push('match_info');watch.infoAt=n}if(!watch.squadAt||n-watch.squadAt>=300000){eps.push('match_squad');watch.squadAt=n}if(!watch.ballAt||n-watch.ballAt>=(j?.balls?.length?20000:60000)){eps.push('match_bbb');watch.ballAt=n}await Promise.allSettled(eps.map(ep=>routes['GET /api/cric']({}, {ep,id},'journal-monitor-'+id)))}finally{matchWatchBusy.delete(id)}}
 setInterval(()=>{const now=Date.now();for(const [id,w]of matchWatch){if(w.until<now||matchJournal.view(id)?.ended){matchWatch.delete(id);continue}if(w.auto&&!(w.viewed&&now-w.viewed<90000)&&now-(w.autoAt||0)<44000)continue;w.autoAt=now;pollMatchJournal(id)}},20000).unref();
 // Auto-record: every live match (and one about to start, for the toss) is journalled without anyone opening it, so the full history exists from the first ball
 const AUTO_REC_MAX=Math.max(0,Math.min(25,parseInt(E.AUTO_RECORD_MAX,10)||12));
@@ -653,6 +653,47 @@ async function infoOf(id) {
 // Universal rule for every sport: provider odds > valid win probability > blank.
 // Namespaced keys prevent two sports with the same fixture ID from colliding.
 // Match data captured from player-supplied screenshots: every JSON in imports/match-data is served automatically, so adding a file and pushing is enough.
+// ---- player photo agent: as soon as a match is opened (or the server starts watching it) every squad player's photo is fetched
+//      ahead of time, so close-up cards already have the picture when that player comes on. Only licensed photos (see player-photo.mjs);
+//      players whose provider record already carries an image are skipped. Kept on disk + db so a restart does not start over.
+const ppDisk = n => path.join(NEWS_IMG_DIR, 'pf-' + crypto.createHash('sha1').update(faceKey(n)).digest('hex').slice(0, 16) + '.bin');
+async function ppGet(name) {
+  const k = String(name || '').toLowerCase(), fk = faceKey(name); let rec = ykPhotos.get(k);
+  if (rec && Date.now() - rec.t < (rec.ok ? 30 * 864e5 : 3 * 864e5)) return rec;
+  const meta = (db.ppAgent || {})[fk];
+  if (meta && meta.ok) { try { rec = { t: Date.now(), ok: true, mime: meta.mime, bytes: fs.readFileSync(ppDisk(name)) }; ykPhotos.set(k, rec); return rec; } catch {} }
+  if (meta && !meta.ok && Date.now() - meta.at < 3 * 864e5) { rec = { t: Date.now(), ok: false }; ykPhotos.set(k, rec); return rec; }
+  while (ykPhotoBusy >= 2) await new Promise(z => setTimeout(z, 250));
+  ykPhotoBusy++; try { const r = await findPlayerPhoto(name); rec = { t: Date.now(), ...r }; } catch { rec = { t: Date.now(), ok: false }; } finally { ykPhotoBusy--; }
+  ykPhotos.set(k, rec); if (ykPhotos.size > 3000) ykPhotos.clear();
+  db.ppAgent ||= {}; db.ppAgent[fk] = rec.ok ? { ok: true, mime: rec.mime, credit: rec.credit, license: rec.license, page: rec.page, at: Date.now() } : { ok: false, at: Date.now() };
+  if (rec.ok) { try { fs.mkdirSync(NEWS_IMG_DIR, { recursive: true }); fs.writeFileSync(ppDisk(name), rec.bytes); } catch {} }
+  saveDb(); return rec;
+}
+const ppWarmAt = new Map(), ppJobs = new Map();
+function ppSquadNames(data) {   // every squad player (name + whether the provider already has an image for him)
+  const out = new Map(), bad = /icon512|placeholder|default|no[-_]?image/i;
+  const walk = (v, inPlayers) => { if (Array.isArray(v)) { for (const x of v) walk(x, inPlayers); return; } if (!v || typeof v !== 'object') return;
+    if (inPlayers && typeof v.name === 'string' && v.name.trim()) { const img = String(v.playerImg || v.img || v.image || ''); const n = v.name.trim(); if (!out.has(n)) out.set(n, !!img && !bad.test(img)); }
+    for (const [kk, x] of Object.entries(v)) if (x && typeof x === 'object') walk(x, inPlayers || /players|squad|playing/i.test(kk)); };
+  walk(data, false); return out;
+}
+async function ppWarm(id) {
+  id = String(id || ''); if (!/^(sm)?[0-9a-z-]{1,40}$/i.test(id)) return { ok: false, error: 'Bad match id' };
+  if (ppJobs.has(id)) return ppJobs.get(id).status;
+  const last = ppWarmAt.get(id); if (last && Date.now() - last.t < 6 * 36e5) return last.status;
+  let names = new Map();
+  try { const r = await routes['GET /api/cric']({ headers: {}, socket: {}, url: '/api/cric' }, { ep: 'match_squad', id }, 'photo-agent'); names = ppSquadNames(Array.isArray(r) ? r[1] : r); } catch {}
+  const todo = [...names].filter(([n, has]) => !has && !(db.faces && db.faces[faceKey(n)]) && !(db.avatars && db.avatars[faceKey(n)])).map(([n]) => n);
+  const status = { ok: true, players: names.size, fromProvider: [...names.values()].filter(Boolean).length, fetching: todo.length, found: 0, done: 0 };
+  ppJobs.set(id, { status });
+  (async () => { for (const n of todo) { try { const r = await ppGet(n); if (r.ok) status.found++; } catch {} status.done++; } ppJobs.delete(id); ppWarmAt.set(id, { t: Date.now(), status }); })();
+  return status;
+}
+routes['GET /api/player-pics/warm'] = async (req, body, ip) => {
+  if (limited('ppwarm:' + ip, 120, 36e5)) return [429, { ok: false }];
+  return [200, await ppWarm(body.id)];
+};
 routes['GET /api/match-data'] = async () => {
   const dir = path.join(process.cwd(), 'imports', 'match-data'); const out = {};
   try { for (const f of fs.readdirSync(dir)) if (/^\d+\.json$/.test(f)) { const d = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); out[d.meta && d.meta.match_id || f.replace('.json', '')] = d; } }
@@ -2766,12 +2807,7 @@ http.createServer(async (req, res) => {
     let pic = fromData(db.faces && db.faces[fk] && db.faces[fk].img) || fromData(db.avatars && db.avatars[fk] && db.avatars[fk].img);
     if (!pic) {
       if (limited('ppic:' + (req.socket.remoteAddress || ''), 1200, 36e5)) return out(429, { ok: false });
-      const k = name.toLowerCase(); let rec = ykPhotos.get(k);
-      if (!rec || Date.now() - rec.t > (rec.ok ? 30 * 864e5 : 3 * 864e5)) {
-        while (ykPhotoBusy >= 2) await new Promise(z => setTimeout(z, 250));
-        ykPhotoBusy++; try { const r = await findPlayerPhoto(name); rec = { t: Date.now(), ...r }; } catch { rec = { t: Date.now(), ok: false }; } finally { ykPhotoBusy--; }
-        ykPhotos.set(k, rec); if (ykPhotos.size > 3000) ykPhotos.clear();
-      }
+      const rec = await ppGet(name);   // photo agent cache: memory -> disk -> licensed Wikimedia photo
       if (rec.ok) pic = { mime: rec.mime, bytes: rec.bytes };
     }
     if (!pic) { res.writeHead(404, { 'content-type': 'application/json', 'cache-control': 'public, max-age=21600' }); return res.end('{"ok":false}'); }
