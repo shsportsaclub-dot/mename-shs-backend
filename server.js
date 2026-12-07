@@ -1354,6 +1354,30 @@ routes['GET /api/gfx/poll'] = async (req, body) => {
   const q = GFX.get(k) || { seq: 0, items: [] }, after = body.after === '' || body.after == null ? null : +body.after;
   return [200, { ok: true, seq: q.seq, items: after == null ? [] : q.items.filter(i => i.id > after) }];
 };
+// ---- My avatar (profile): the user takes a selfie or uploads a photo; we keep a recipe for his own 3D body (skin and hair from the photo, build from his
+//      role) and queue the photo for the free GPU worker, which makes the stylised portrait. The photo itself is only kept until the GPU has used it.
+const hexOk = h => /^#[0-9a-f]{6}$/i.test(String(h || ''));
+const mixHex = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
+const lum = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+routes['POST /api/my-avatar'] = async (req, body) => {
+  const s = grUser(req); if (!s) return [401, { ok: false, error: 'Please log in first' }];
+  const name = String(s.u.name || '').trim(); if (faceKey(name).length < 2) return [400, { ok: false, error: 'Add your name in your profile first' }];
+  const fk = faceKey(name), role = String(body.role || '').slice(0, 30), style = String(body.style || '').slice(0, 40), born = String(body.born || s.u.dob || '').slice(0, 20);
+  const p = P3D.buildParams(name, { country: String(body.country || s.u.country || 'India').slice(0, 40), role, style, born });
+  if (hexOk(body.skin)) { const sk = String(body.skin); if (lum(sk) < 0.16) { p.skin = 'young_african_male'; p.skinTint = '#ffffff'; p.african = 0.85; p.caucasian = 0.15; } else { p.skin = 'young_caucasian_male'; p.skinTint = mixHex(sk, '#ffffff', 0.25); } }   // skin from his own photo
+  if (hexOk(body.hair)) p.hairTint = mixHex(String(body.hair), '#000000', 0.15);
+  if (/^(short0[1-4]|buzz|afro01|cornrows)$/.test(String(body.hairStyle || ''))) p.hair = String(body.hairStyle);
+  p.guessed = false; p.own = true;
+  db.player3d ||= {}; db.player3d[fk] = { params: p, name, at: Date.now(), own: { number: String(body.number || '').replace(/\D/g, '').slice(0, 2), shirt: String(body.shirt || name).slice(0, 14), role } };
+  let queued = false; const ph = String(body.photo || '');
+  if (/^data:image\/jpeg;base64,/.test(ph) && ph.length <= 90000) { db.avatarQueue ||= {}; db.avatarQueue[fk] = { name: name.slice(0, 60), photo: ph, team: 'Scoring Heroes', colour: '#c8102e' }; if (db.avatars) delete db.avatars[fk]; queued = true; }
+  saveDb(); return [200, { ok: true, name, queued, glb: '/api/player-3d?name=' + encodeURIComponent(name) }];
+};
+routes['GET /api/my-avatar'] = async (req) => {
+  const s = grUser(req); if (!s) return [401, { ok: false }];
+  const name = String(s.u.name || '').trim(), fk = faceKey(name), rec = (db.player3d || {})[fk];
+  return [200, { ok: true, name, has3d: !!(rec && rec.params && rec.params.own), own: rec && rec.own || null, glb: '/api/player-3d?name=' + encodeURIComponent(name), img: (db.avatars && db.avatars[fk] && db.avatars[fk].img) || null, queued: !!(db.avatarQueue && db.avatarQueue[fk]), gpu: !!process.env.AVATAR_GPU_KEY }];
+};
 const avKey = req => { const k = process.env.AVATAR_GPU_KEY; return !!k && String(req.headers['x-avatar-key'] || '') === k; };
 routes['POST /api/avatars/queue'] = async (req, body) => {
   const s = grUser(req); if (!s || s.u.role !== 'admin') return [403, { ok: false, error: 'Only an admin can queue avatars' }];
@@ -2807,7 +2831,7 @@ http.createServer(async (req, res) => {
     if (fk.length < 3 || !P3D.available()) return out(404, { ok: false });
     const meta = { country: String(q.get('country') || '').slice(0, 40), team: String(q.get('team') || '').slice(0, 60), role: String(q.get('role') || '').slice(0, 40), style: String(q.get('style') || '').slice(0, 60), born: String(q.get('born') || '').slice(0, 30) };
     db.player3d ||= {}; let rec = db.player3d[fk];
-    if (!rec || (rec.params.guessed && P3D.regionOf(meta.country || meta.team))) { rec = { params: P3D.buildParams(name, meta), name, at: Date.now() }; db.player3d[fk] = rec; saveDb(); }   // a guessed region is replaced once the country is known
+    if (!rec || (rec.params.guessed && !rec.params.own && P3D.regionOf(meta.country || meta.team))) { rec = { params: P3D.buildParams(name, meta), name, at: Date.now() }; db.player3d[fk] = rec; saveDb(); }   // a guessed region is replaced once the country is known
     const dir = P3D_DIR, file = P3D_FILE('c-' + crypto.createHash('sha1').update(fk + JSON.stringify(rec.params)).digest('hex').slice(0, 16) + '.glb');
     if (!fs.existsSync(file)) {
       if (limited('p3d:' + (req.socket.remoteAddress || ''), 90, 36e5)) return out(429, { ok: false });
@@ -3001,6 +3025,9 @@ http.createServer(async (req, res) => {
       res.writeHead(200, { 'content-type': f.endsWith('.css') ? 'text/css; charset=utf-8' : f.endsWith('.js') ? 'text/javascript; charset=utf-8' : 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' });
       return res.end(body);
     } catch { return out(404, { ok: false, error: 'Broadcast module not installed' }); }
+  }
+  if (req.method === 'GET' && (path === '/avatar-view' || path === '/avatar-view.html')) {   // the profile's 360° 3D avatar viewer (embedded in My profile)
+    try { const html = fs.readFileSync(new URL('./public/avatar-view.html', import.meta.url)); res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' }); return res.end(html); } catch { return out(404, { ok: false }); }
   }
   if (req.method === 'GET' && (path === '/virtual-live' || path === '/virtual-live.html')) {   // virtual broadcast: provider live data drawn as TV graphics with own commentary, AI voice and crowd sound (in-app Watch live and the YouTube auto-streamer)
     try { const html = fs.readFileSync(new URL('./public/virtual-live.html', import.meta.url)); res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' }); return res.end(html); }
