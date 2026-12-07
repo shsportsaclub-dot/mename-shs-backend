@@ -9,13 +9,14 @@
   canvas{display:block;width:100%;height:100%;touch-action:none}
   #st{position:absolute;left:0;right:0;bottom:2px;text-align:center;font:800 12px system-ui;letter-spacing:1px;color:#fff}
   #st b{display:block;font-size:11px;color:#ff5a6e;letter-spacing:2px}
+  #zm{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;gap:6px;z-index:2}#zm button{width:38px;height:38px;border-radius:50%;border:1px solid #ff5a6e66;background:#2a060cdd;color:#fff;font:800 20px system-ui;cursor:pointer}
   #msg{position:absolute;inset:0;display:grid;place-items:center;font:700 13px system-ui;color:#ffb3bd;text-align:center;padding:20px;pointer-events:none}
 </style>
 <script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.169.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.169.0/examples/jsm/"}}</script>
 </head>
 <body>
 <div id="msg">Building your 3D avatar…</div>
-<div id="st"><b>360°</b>drag to turn</div>
+<div id="st"><b>360°</b>drag to turn · pinch to zoom</div>
 <script type="module">
 // Profile 3D avatar: the user's own body (recipe kept on the server, built once), in the Scoring Heroes kit, on a glowing stand; drag to turn it round.
 import * as THREE from 'three';
@@ -33,13 +34,26 @@ const rim2 = new THREE.DirectionalLight(0x5aa0ff, 0.9); rim2.position.set(2.8, 1
 for (const [r, w, o] of [[0.62, 0.018, 1], [0.46, 0.008, 0.7], [0.3, 0.006, 0.55]]) { const m = new THREE.Mesh(new THREE.TorusGeometry(r, w, 8, 80), new THREE.MeshBasicMaterial({ color: 0xff2d45, transparent: true, opacity: o })); m.rotation.x = Math.PI / 2; m.position.y = 0.005; scene.add(m); }
 const glow = new THREE.Mesh(new THREE.CircleGeometry(0.66, 64), new THREE.MeshBasicMaterial({ color: 0xff1030, transparent: true, opacity: 0.16 })); glow.rotation.x = -Math.PI / 2; glow.position.y = 0.003; scene.add(glow);
 const holder = new THREE.Group(); scene.add(holder);
-const fit = () => { const w = innerWidth, h = innerHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); const d = h > w ? 4.6 : 4.0; cam.position.set(0, 1.05, d); cam.lookAt(0, 0.92, 0); };
+// camera: zoom 1 = whole player, up to 5 = face close-up; pinch, mouse wheel or the + / - buttons
+let zoom = +(q.get('zoom') || 1), headY = 1.62;
+const place = () => { const w = innerWidth, h = innerHeight, k = Math.max(0, Math.min(1, (zoom - 1) / 4)), d0 = h > w ? 4.6 : 4.0;
+  const ty = 0.92 + (headY - 0.92) * Math.pow(k, 0.7), d = d0 / zoom; cam.position.set(0, ty + 0.13 * (1 - k), Math.max(0.45, d)); cam.lookAt(0, ty, 0); };
+const fit = () => { const w = innerWidth, h = innerHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); place(); };
 addEventListener('resize', fit); fit();
+const setZoom = z => { zoom = Math.max(1, Math.min(5, z)); place(); idle = 0; };
 // drag to turn (360°), slow turn when left alone
 let yaw = +(q.get('yaw') || 0.35), drag = null, idle = 0; const spin = q.get('spin') !== '0';
-R.domElement.addEventListener('pointerdown', e => { drag = { x: e.clientX, y: yaw }; R.domElement.setPointerCapture(e.pointerId); });
-R.domElement.addEventListener('pointermove', e => { if (drag) { yaw = drag.y + (e.clientX - drag.x) * 0.012; idle = 0; } });
-R.domElement.addEventListener('pointerup', () => { drag = null; });
+const pts = new Map(); let pinch0 = null;
+R.domElement.addEventListener('pointerdown', e => { pts.set(e.pointerId, e.clientX + ',' + e.clientY); R.domElement.setPointerCapture(e.pointerId);
+  if (pts.size === 2) { const [a, b] = [...pts.values()].map(v => v.split(',').map(Number)); pinch0 = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: zoom }; drag = null; } else drag = { x: e.clientX, y: yaw }; });
+R.domElement.addEventListener('pointermove', e => { if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, e.clientX + ',' + e.clientY);
+  if (pinch0 && pts.size === 2) { const [a, b] = [...pts.values()].map(v => v.split(',').map(Number)); setZoom(pinch0.z * Math.hypot(a[0] - b[0], a[1] - b[1]) / (pinch0.d || 1)); }
+  else if (drag) { yaw = drag.y + (e.clientX - drag.x) * 0.012; idle = 0; } });
+const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch0 = null; if (!pts.size) drag = null; };
+R.domElement.addEventListener('pointerup', up); R.domElement.addEventListener('pointercancel', up);
+R.domElement.addEventListener('wheel', e => { e.preventDefault(); setZoom(zoom * Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+if (q.get('ui') === '0') document.getElementById('st').remove(); else { const z = document.createElement('div'); z.id = 'zm'; z.innerHTML = '<button aria-label="Zoom in">+</button><button aria-label="Zoom out">−</button>'; document.body.appendChild(z);
+  const [bi, bo] = z.querySelectorAll('button'); bi.onclick = () => setZoom(zoom * 1.35); bo.onclick = () => setZoom(zoom / 1.35); }
 const wp = o => o.getWorldPosition(new THREE.Vector3()), wq = o => o.getWorldQuaternion(new THREE.Quaternion());
 // swing a bone in world space so its child lands on 'to'
 const swing = (b, c, to) => { const cur = wp(c).sub(wp(b)).normalize(), want = to.clone().normalize(); const q = new THREE.Quaternion().setFromUnitVectors(cur, want); const pw = wq(b.parent), bw = wq(b); b.quaternion.copy(pw.invert().multiply(q.multiply(bw))); b.updateMatrixWorld(true); };
@@ -52,15 +66,17 @@ async function load() {
   const bb = new THREE.Box3().setFromObject(root), h = bb.max.y - bb.min.y || 1.8; g.scale.setScalar(1.8 / h); root.position.y = -bb.min.y;
   try { if (D) D.dress(THREE, gl, root, g, { shirt: kitCol, kit: 'field', head: 'none' }); } catch (e) { console.warn('kit', e); }
   shKit(root);
-  try { await realFace(root); } catch (e) { console.warn('face', e); }
+  if (q.get('plain') !== '1') try { await realFace(root); } catch (e) { console.warn('face', e); }
   holder.add(g); g.updateMatrixWorld(true);
   const by = {}; root.traverse(o => { if (o.isBone) by[o.name.toLowerCase().replace(/^mixamorig:?/, '')] = o; });
   bones = { la: by.leftarm, lf: by.leftforearm, lh: by.lefthand, ra: by.rightarm, rf: by.rightforearm, rh: by.righthand };
+  for (const sd of ['left', 'right']) for (const f of ['thumb', 'index', 'middle', 'ring', 'pinky']) for (let k = 1; k <= 4; k++) { const b = by[sd + 'hand' + f + k]; if (b) bones[sd[0] + f + k] = b; }
   // face the camera
   if (bones.la && bones.ra && wp(bones.la).x < wp(bones.ra).x) root.rotation.y = Math.PI;
   root.updateMatrixWorld(true);
+  { const hb = by.head; if (hb) { headY = wp(hb).y + 0.03; place(); } }
   bones.rest = Object.fromEntries(Object.entries(bones).filter(([, v]) => v).map(([k, v]) => [k, v.quaternion.clone()]));
-  msg.remove();
+  msg.remove(); window.__ready = true; if (parent !== window) parent.postMessage({ shAvatar: 'ready', name }, '*');
 }
 // Scoring Heroes kit (SH_DRESS design): navy shirt with red and royal-blue diagonal flashes down the sides, red collar and cuffs,
 // navy trousers with a red side stripe, NAME and number on the back, club crest and sponsor on the chest. Drawn in the shader from the
@@ -159,13 +175,36 @@ async function realFace(root) {
     mat.customProgramCacheKey = () => 'shface-' + mat.name + (prev ? '+' : '');
   }
 }
-function pose(t) {   // relaxed stand: arms down a little away from the body, soft elbows, slow breathing
+const crossed = q.get('pose') !== 'relaxed';
+const FING = ['index', 'middle', 'ring', 'pinky'];
+function pose(t) {   // proud player stance: arms folded on the chest (or relaxed by the sides with pose=relaxed), slow breathing
   if (!bones || !bones.la) return; for (const [k, qq] of Object.entries(bones.rest)) bones[k].quaternion.copy(qq); holder.updateMatrixWorld(true);
-  const br = Math.sin(t * 1.4) * 0.012, F = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw), L = new THREE.Vector3(1, 0, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
-  for (const [a, f, hnd, s] of [['la', 'lf', 'lh', 1], ['ra', 'rf', 'rh', -1]]) { if (!bones[a] || !bones[f]) continue;
-    swing(bones[a], bones[f], new THREE.Vector3(0, -1, 0).addScaledVector(L, s * (0.2 + br)).addScaledVector(F, 0.06));
-    if (bones[hnd]) swing(bones[f], bones[hnd], new THREE.Vector3(0, -1, 0).addScaledVector(L, s * 0.08).addScaledVector(F, 0.22)); }
+  const br = Math.sin(t * 1.4) * 0.012, Y = new THREE.Vector3(0, 1, 0), F = new THREE.Vector3(0, 0, 1).applyAxisAngle(Y, yaw), L = new THREE.Vector3(1, 0, 0).applyAxisAngle(Y, yaw);
+  if (!crossed) { for (const [a, f, hnd, s] of [['la', 'lf', 'lh', 1], ['ra', 'rf', 'rh', -1]]) { if (!bones[a] || !bones[f]) continue;
+      swing(bones[a], bones[f], new THREE.Vector3(0, -1, 0).addScaledVector(L, s * (0.2 + br)).addScaledVector(F, 0.06));
+      if (bones[hnd]) swing(bones[f], bones[hnd], new THREE.Vector3(0, -1, 0).addScaledVector(L, s * 0.08).addScaledVector(F, 0.22)); } return; }
+  // 1. upper arms: elbows brought forward and a little in, so the forearms can fold across the chest
+  for (const [a, f, s] of [['la', 'lf', 1], ['ra', 'rf', -1]]) if (bones[a] && bones[f]) swing(bones[a], bones[f], new THREE.Vector3(0, -1, 0).addScaledVector(L, s * (0.05 + br)).addScaledVector(F, 0.62));
+  // 2. forearms across the chest towards the other elbow; the left forearm lies over (in front of) the right one
+  const side = { l: ['la', 'lf', 'lh', 1, 'r'], r: ['ra', 'rf', 'rh', -1, 'l'] };
+  const elbow = k => wp(bones[side[k][1]]);
+  for (const k of ['r', 'l']) { const [, f, hnd, , o] = side[k]; if (!bones[f] || !bones[hnd]) continue;
+    const g = elbow(k).lerp(elbow(o), 0.95).addScaledVector(Y, 0.07).addScaledVector(F, k === 'l' ? 0.075 : 0.015);
+    swing(bones[f], bones[hnd], g.sub(wp(bones[f]))); }
+  // 3. hands over the other arm and fingers wrapped round it (thumb stays on top)
+  for (const k of ['l', 'r']) { const [, , hnd, s, o] = side[k], h = bones[hnd]; if (!h) continue;
+    const kid = bones[k + 'middle1'] || h.children[0]; if (kid) { const tg = elbow(o).addScaledVector(Y, 0.1).addScaledVector(F, 0.03).addScaledVector(L, -s * 0.06); swing(h, kid, tg.sub(wp(h))); }   // hand onto the other arm's biceps
+    for (const f of FING) { const dirs = [L.clone().multiplyScalar(-s * 0.35).addScaledVector(Y, -1).addScaledVector(F, 0.1), new THREE.Vector3().addScaledVector(Y, -0.6).addScaledVector(F, -1), L.clone().multiplyScalar(s * 0.5).addScaledVector(F, -1).addScaledVector(Y, 0.2)];
+      for (let n = 1; n <= 3; n++) { const b = bones[k + f + n], c = bones[k + f + (n + 1)]; if (b && c) swing(b, c, dirs[n - 1]); } }
+    const t1 = bones[k + 'thumb2'], t2 = bones[k + 'thumb3']; if (t1 && t2) swing(t1, t2, L.clone().multiplyScalar(-s).addScaledVector(Y, 0.3).addScaledVector(F, 0.2)); }
 }
+function snapshot() {
+  const z0 = zoom, y0 = yaw, W = 640; zoom = 3.6; yaw = 0.28; holder.rotation.y = yaw; pose(0);
+  const w0 = innerWidth, h0 = innerHeight; R.setSize(W, W, false); cam.aspect = 1; cam.updateProjectionMatrix(); place(); cam.lookAt(0, headY - 0.13, 0);
+  const bg = scene.background; scene.background = new THREE.Color('#1a0309'); R.render(scene, cam); const img = R.domElement.toDataURL('image/jpeg', 0.82); scene.background = bg;
+  zoom = z0; yaw = y0; R.setSize(w0, h0, false); fit(); return img;
+}
+addEventListener('message', e => { if (e.data && e.data.shAvatar === 'snap' && window.__ready) (e.source || parent).postMessage({ shAvatar: 'snap', img: snapshot() }, '*'); });
 function loop(now) { const t = (now - t0) / 1000; idle += 1 / 60; if (spin && !drag && idle > 2.5) yaw += 0.004; holder.rotation.y = yaw; holder.position.y = Math.sin(t * 1.4) * 0.003; pose(t); R.render(scene, cam); requestAnimationFrame(loop); }
 load().catch(e => { msg.textContent = 'Your 3D avatar could not be built right now. Try again in a minute.'; console.warn(e); });
 requestAnimationFrame(loop);

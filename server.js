@@ -1364,6 +1364,7 @@ const lum = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) 
 routes['POST /api/my-avatar'] = async (req, body) => {
   const s = grUser(req); if (!s) return [401, { ok: false, error: 'Please log in first' }];
   const name = String(s.u.name || '').trim(); if (faceKey(name).length < 2) return [400, { ok: false, error: 'Add your name in your profile first' }];
+  { const cur = (db.player3d || {})[faceKey(name)]; if (cur && cur.locked && body.remake !== true) return [409, { ok: false, locked: true, error: 'Your avatar is locked. Tap "Make again" to build a new one.' }]; }   // made once, kept: no rebuild unless he asks
   const fk = faceKey(name), role = String(body.role || '').slice(0, 30), style = String(body.style || '').slice(0, 40), born = String(body.born || s.u.dob || '').slice(0, 20);
   const p = P3D.buildParams(name, { country: String(body.country || s.u.country || 'India').slice(0, 40), role, style, born });
   if (hexOk(body.skin)) { const sk = String(body.skin); if (lum(sk) < 0.16) { p.skin = 'young_african_male'; p.skinTint = '#ffffff'; p.african = 0.85; p.caucasian = 0.15; } else { p.skin = 'young_caucasian_male'; p.skinTint = mixHex(sk, '#ffffff', 0.25); } }   // skin from his own photo
@@ -1371,18 +1372,28 @@ routes['POST /api/my-avatar'] = async (req, body) => {
   if (/^(short0[1-4]|buzz|afro01|cornrows|bob0[12]|braid01|long01|ponytail01|culturalibre_hair_0[125]|elvs_(double_mh_braid|french_braid_variation|reverse_french_braid_bun)|rehmanpolanski_hair_bun_brown|toigo_(blunt|curled_under|inverted)_bob(_with_bangs)?)$/.test(String(body.hairStyle || ''))) p.hair = String(body.hairStyle);   // hair style read from his photo (or chosen)
   if (body.woman === true || body.woman === 'true') { p.gender = 0; p.skin = p.skin.replace(/_male$/, '_female'); p.muscle = Math.min(p.muscle, 0.5); }
   p.guessed = false; p.own = true;
-  db.player3d ||= {}; db.player3d[fk] = { params: p, name, at: Date.now(), own: { woman: p.gender === 0, hairStyle: p.hair, number: String(body.number || '').replace(/\D/g, '').slice(0, 2), shirt: String(body.shirt || name).slice(0, 14), role } };
+  db.player3d ||= {}; db.player3d[fk] = { params: p, name, at: Date.now(), locked: false, own: { woman: p.gender === 0, hairStyle: p.hair, number: String(body.number || '').replace(/\D/g, '').slice(0, 2), shirt: String(body.shirt || name).slice(0, 14), role } };
   const fc = String(body.face || '');   // aligned face crop (eyes found on the phone) -> painted onto the 3D head
   if (/^data:image\/jpeg;base64,/.test(fc) && fc.length <= 160000) { db.faceTex ||= {}; db.faceTex[fk] = { img: fc, t: Date.now() }; }
   else if (body.removeFace && db.faceTex) delete db.faceTex[fk];
   let queued = false; const ph = String(body.photo || '');
-  if (/^data:image\/jpeg;base64,/.test(ph) && ph.length <= 90000) { db.avatarQueue ||= {}; db.avatarQueue[fk] = { name: name.slice(0, 60), photo: ph, team: 'Scoring Heroes', colour: '#c8102e' }; if (db.avatars) delete db.avatars[fk]; queued = true; }
+  if (!fc && /^data:image\/jpeg;base64,/.test(ph) && ph.length <= 90000) { db.avatarQueue ||= {}; db.avatarQueue[fk] = { name: name.slice(0, 60), photo: ph, team: 'Scoring Heroes', colour: '#c8102e' }; if (db.avatars) delete db.avatars[fk]; queued = true; }
   saveDb(); return [200, { ok: true, name, queued, glb: '/api/player-3d?name=' + encodeURIComponent(name) }];
+};
+// the finished avatar's portrait (arms crossed, in the kit) becomes his picture everywhere and locks the avatar
+routes['POST /api/my-avatar/dp'] = async (req, body) => {
+  const s = grUser(req); if (!s) return [401, { ok: false, error: 'Please log in first' }];
+  const name = String(s.u.name || '').trim(), fk = faceKey(name), rec = (db.player3d || {})[fk], img = String(body.img || '');
+  if (!rec || !rec.params || !rec.params.own) return [400, { ok: false, error: 'Make your avatar first' }];
+  if (!/^data:image\/jpeg;base64,/.test(img) || img.length > 160000) return [400, { ok: false, error: 'Bad picture' }];
+  db.avatars ||= {}; db.avatars[fk] = { img, name: name.slice(0, 60), t: Date.now(), by: '3d' };
+  rec.locked = true; rec.lockedAt = Date.now(); if (db.avatarQueue) delete db.avatarQueue[fk];
+  saveDb(); return [200, { ok: true, locked: true }];
 };
 routes['GET /api/my-avatar'] = async (req) => {
   const s = grUser(req); if (!s) return [401, { ok: false }];
   const name = String(s.u.name || '').trim(), fk = faceKey(name), rec = (db.player3d || {})[fk];
-  return [200, { ok: true, name, has3d: !!(rec && rec.params && rec.params.own), face: !!(db.faceTex && db.faceTex[fk]), own: rec && rec.own || null, glb: '/api/player-3d?name=' + encodeURIComponent(name), img: (db.avatars && db.avatars[fk] && db.avatars[fk].img) || null, queued: !!(db.avatarQueue && db.avatarQueue[fk]), gpu: !!process.env.AVATAR_GPU_KEY }];
+  return [200, { ok: true, name, has3d: !!(rec && rec.params && rec.params.own), locked: !!(rec && rec.locked), dp: rec && rec.locked && db.avatars && db.avatars[fk] ? db.avatars[fk].img : null, face: !!(db.faceTex && db.faceTex[fk]), own: rec && rec.own || null, glb: '/api/player-3d?name=' + encodeURIComponent(name), img: (db.avatars && db.avatars[fk] && db.avatars[fk].img) || null, queued: !!(db.avatarQueue && db.avatarQueue[fk]), gpu: !!process.env.AVATAR_GPU_KEY }];
 };
 const avKey = req => { const k = process.env.AVATAR_GPU_KEY; return !!k && String(req.headers['x-avatar-key'] || '') === k; };
 routes['POST /api/avatars/queue'] = async (req, body) => {
@@ -3485,7 +3496,7 @@ http.createServer(async (req, res) => {
   const h = routes[req.method + ' ' + pth];
   if (!h) return out(404, { ok: false, error: 'Not found' });
   let raw = '';
-  for await (const c of req) { raw += c; if (raw.length > (pth === '/api/paper' ? 300000 : pth === '/api/admin/home-config' ? 400000 : pth === '/api/grounds/photo' ? 330000 : pth === '/api/faces' ? 130000 : pth === '/api/my-avatar' ? 300000 : pth === '/api/avatars/save' || pth === '/api/avatars/push' ? 420000 : pth === '/api/avatars/queue' ? 60000 : pth === '/api/avatars/generate' ? 130000 : pth === '/api/editorial' ? 120000 : 20000)) return out(413, { ok: false, error: 'Too large' }); }
+  for await (const c of req) { raw += c; if (raw.length > (pth === '/api/paper' ? 300000 : pth === '/api/admin/home-config' ? 400000 : pth === '/api/grounds/photo' ? 330000 : pth === '/api/faces' ? 130000 : pth === '/api/my-avatar' ? 300000 : pth === '/api/my-avatar/dp' ? 200000 : pth === '/api/avatars/save' || pth === '/api/avatars/push' ? 420000 : pth === '/api/avatars/queue' ? 60000 : pth === '/api/avatars/generate' ? 130000 : pth === '/api/editorial' ? 120000 : 20000)) return out(413, { ok: false, error: 'Too large' }); }
   let body = {};
   try { body = raw ? (raw.trim().startsWith('{') ? JSON.parse(raw) : Object.fromEntries(new URLSearchParams(raw))) : {}; } catch { return out(400, { ok: false, error: 'Bad body' }); }
   if (req.method === 'GET') body = { ...Object.fromEntries(new URL(req.url, 'http://x').searchParams), ...body };
