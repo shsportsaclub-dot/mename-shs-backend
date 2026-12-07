@@ -204,7 +204,12 @@ ${tm ? `<text x="640" y="572" text-anchor="middle" font-family="Anton" font-size
   async function slot(id, lang) {
     if (!LANG[lang]) lang = 'en';
     const p = P(), k = id + '|' + lang;
-    if (p.items[k] && !p.items[k].removed) { p.items[k].aired = true; save(); return p.items[k]; }
+    if (p.items[k] && !p.items[k].removed) {
+      if (p.items[k].aired) {   // already used once (e.g. the home computer handed over): only reuse it if it is not finished
+        try { const r = await yt('GET', `liveBroadcasts?part=status&id=${p.items[k].broadcast}`); const s = r.items?.[0]?.status?.lifeCycleStatus; if (!s || /complete|revoked/.test(s)) delete p.items[k]; } catch {}
+      }
+      if (p.items[k]) { p.items[k].aired = true; save(); return p.items[k]; }
+    }
     const d = await liveMatches(), m = ((d && d.matches) || []).find(x => String(x.id) === String(id));
     if (!m) throw new Error('match not found');
     const it = await serial(() => p.items[k] && !p.items[k].removed ? p.items[k] : create(m, lang));

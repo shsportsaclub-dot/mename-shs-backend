@@ -50,6 +50,8 @@ if (LOCAL_TTS) http.createServer(async (q, r) => {
     r.writeHead(200, { ...h, 'content-type': 'audio/wav' }); r.end(b); } catch (e) { r.writeHead(500, h); r.end(); }
 }).listen(TTS_PORT, '127.0.0.1');
 const SECRET = String(E.YT_STREAMER_SECRET || '').trim();
+// cloud = the always-on server; pc = a home computer that streams only until the cloud server is up, then steps aside
+const WHO = E.STREAMER_WHO === 'pc' ? 'pc' : 'cloud';
 const PRIVACY = ['public', 'unlisted', 'private'].includes(E.PRIVACY) ? E.PRIVACY : 'public';
 const LANGS = { en: 'English', te: 'Telugu', hi: 'Hindi' };
 const keyOf = l => String(E['YT_KEY_' + l.toUpperCase()] || (l === 'en' ? E.YT_STREAM_KEY : '') || '').trim();
@@ -157,6 +159,12 @@ function plan(list) {
 await sound();
 log(`Scoring Heroes auto-streamer: ${MODE} mode, up to ${MAX} streams, ${W}x${H} ${FPS}fps`);
 for (;;) {
+  let beat = null;
+  if (MODE === 'api') try { beat = await (await fetch(`${APP}/api/yt/beat?k=${encodeURIComponent(SECRET)}&who=${WHO}`, { signal: AbortSignal.timeout(20000) })).json(); } catch {}
+  if (WHO === 'pc' && beat && beat.cloud) {   // the cloud server streams now: this computer hands over
+    if (slots.size) { log('the cloud server is streaming now: this computer stops'); for (const s of [...slots.values()]) await stopSlot(s, 'handed over to the cloud server'); }
+    await sleep(CHECK); continue;
+  }
   const list = await liveList();
   if (list) {
     const want = plan(list), wantKeys = new Set(want.map(([m, l]) => m.id + '|' + l)), byId = new Map(list.map(m => [m.id, m]));

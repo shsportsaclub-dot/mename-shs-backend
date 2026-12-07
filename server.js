@@ -2966,6 +2966,13 @@ http.createServer(async (req, res) => {
     const q = new URL(req.url, 'http://x').searchParams, [c, b] = await YTL.api(q); if (c !== 200) return out(c, b);
     try { const it = await YTP.slot(String(q.get('id') || ''), String(q.get('lang') || 'en')); return out(200, { ok: true, broadcast: it.broadcast, target: it.target, title: it.title }); } catch (e) { return out(502, { ok: false, error: String(e.message || e) }); }
   }
+  if (req.method === 'GET' && path === '/api/yt/beat') {   // streamer heartbeat: cloud server or home computer; tells the computer when the cloud runs
+    const q = new URL(req.url, 'http://x').searchParams, k = String(q.get('k') || ''), sec = String(E.YT_STREAMER_SECRET || '');
+    if (!sec || k.length !== sec.length || !crypto.timingSafeEqual(Buffer.from(k), Buffer.from(sec))) return out(403, { ok: false });
+    const who = q.get('who') === 'pc' ? 'pc' : 'cloud'; db.ytBeat = db.ytBeat || {}; db.ytBeat[who] = Date.now(); db.ytSeen = Date.now();
+    if (Date.now() - ytSeenSaved > 30 * 60e3) { ytSeenSaved = Date.now(); saveDb(); }
+    return out(200, { ok: true, cloud: Date.now() - (db.ytBeat.cloud || 0) < 5 * 60e3, pc: Date.now() - (db.ytBeat.pc || 0) < 5 * 60e3 });
+  }
   if (req.method === 'GET' && path === '/api/yt/plan') return out(200, YTP.status());
   if (req.method === 'GET' && path === '/api/yt/thumb') {   // preview of a match thumbnail (PNG)
     const q = new URL(req.url, 'http://x').searchParams, d = await liveMatches(), m = ((d && d.matches) || []).find(x => String(x.id) === String(q.get('id'))) || ((d && d.matches) || [])[0];
