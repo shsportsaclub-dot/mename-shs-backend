@@ -1368,7 +1368,7 @@ routes['POST /api/my-avatar'] = async (req, body) => {
   if (hexOk(body.skin)) { const sk = String(body.skin); if (lum(sk) < 0.16) { p.skin = 'young_african_male'; p.skinTint = '#ffffff'; p.african = 0.85; p.caucasian = 0.15; } else { p.skin = 'young_caucasian_male'; p.skinTint = mixHex(sk, '#ffffff', 0.25); } }   // skin from his own photo
   if (hexOk(body.hair)) p.hairTint = mixHex(String(body.hair), '#000000', 0.15);
   if (/^(short0[1-4]|buzz|afro01|cornrows|bob0[12]|braid01|long01|ponytail01|culturalibre_hair_0[125]|elvs_(double_mh_braid|french_braid_variation|reverse_french_braid_bun)|rehmanpolanski_hair_bun_brown|toigo_(blunt|curled_under|inverted)_bob(_with_bangs)?)$/.test(String(body.hairStyle || ''))) p.hair = String(body.hairStyle);   // hair style read from his photo (or chosen)
-  if (body.woman === true || body.woman === 'true') { p.gender = 0; p.skin = p.skin.replace(/_male$/, '_female'); p.muscle = Math.min(p.muscle, 0.5); }
+  if (body.woman === true || body.woman === 'true') { p.gender = 0; p.modifiers = {}; p.skin = p.skin.replace(/_male$/, '_female'); p.muscle = Math.min(p.muscle, 0.5); }
   p.guessed = false; p.own = true;
   db.player3d ||= {}; db.player3d[fk] = { params: p, name, at: Date.now(), locked: false, own: { woman: p.gender === 0, hairStyle: p.hair, number: String(body.number || '').replace(/\D/g, '').slice(0, 2), shirt: String(body.shirt || name).slice(0, 14), role } };
   const fc = String(body.face || '');   // aligned face crop (eyes found on the phone) -> painted onto the 3D head
@@ -1377,6 +1377,26 @@ routes['POST /api/my-avatar'] = async (req, body) => {
   let queued = false; const ph = String(body.photo || '');
   if (!fc && /^data:image\/jpeg;base64,/.test(ph) && ph.length <= 90000) { db.avatarQueue ||= {}; db.avatarQueue[fk] = { name: name.slice(0, 60), photo: ph, team: 'Scoring Heroes', colour: '#c8102e' }; if (db.avatars) delete db.avatars[fk]; queued = true; }
   saveDb(); return [200, { ok: true, name, queued, glb: '/api/player-3d?name=' + encodeURIComponent(name) }];
+};
+// Face agent: an admin's browser finds the face in a player's licensed photo (same crop as the selfie flow) and saves it once,
+// so every viewer sees that player with his own face. A player's own selfie face is never replaced.
+routes['POST /api/avatar-face'] = async (req, body) => {
+  const s = grUser(req); if (!s || s.u.role !== 'admin') return [403, { ok: false, error: 'Admins only' }];
+  const name = String(body.name || '').trim().slice(0, 80), fk = faceKey(name), img = String(body.img || '');
+  if (!name || !/^data:image\/jpeg;base64,/.test(img) || img.length > 160000) return [400, { ok: false, error: 'Bad face' }];
+  const own = (db.player3d || {})[fk]; if (own && own.params && own.params.own && db.faceTex && db.faceTex[fk]) return [200, { ok: true, kept: 'own' }];
+  db.faceTex ||= {}; db.faceTex[fk] = { img, t: Date.now(), by: 'agent' }; saveDb(); return [200, { ok: true }];
+};
+routes['GET /api/avatar-face/todo'] = async (req, body, ip) => {   // whole squad of a match: players with no saved face yet (own selfies and 3D portraits are left alone)
+  const id = String(body.id || ''); if (!/^(sm)?[0-9a-z-]{1,40}$/i.test(id)) return [400, { ok: false }];
+  if (limited('facetodo:' + ip, 60, 36e5)) return [429, { ok: false }];
+  let names = new Map(); try { const r = await routes['GET /api/cric']({ headers: {}, socket: {}, url: '/api/cric' }, { ep: 'match_squad', id }, 'face-agent'); names = ppSquadNames(Array.isArray(r) ? r[1] : r); } catch {}
+  const todo = [...names.keys()].filter(n => { const fk = faceKey(n); return !(db.faceTex && db.faceTex[fk]) && !(db.avatars && db.avatars[fk]) && !((db.player3d || {})[fk] && db.player3d[fk].params && db.player3d[fk].params.own); });
+  return [200, { ok: true, players: names.size, todo }];
+};
+routes['GET /api/avatar-face/has'] = async (req, body) => {
+  const names = String(body.names || '').split('|').map(x => x.trim()).filter(Boolean).slice(0, 40);
+  return [200, { ok: true, has: names.filter(n => db.faceTex && db.faceTex[faceKey(n)]) }];
 };
 // the finished avatar's portrait (arms crossed, in the kit) becomes his picture everywhere and locks the avatar
 routes['POST /api/my-avatar/dp'] = async (req, body) => {
@@ -2846,7 +2866,8 @@ http.createServer(async (req, res) => {
     if (fk.length < 3 || !P3D.available()) return out(404, { ok: false });
     const meta = { country: String(q.get('country') || '').slice(0, 40), team: String(q.get('team') || '').slice(0, 60), role: String(q.get('role') || '').slice(0, 40), style: String(q.get('style') || '').slice(0, 60), born: String(q.get('born') || '').slice(0, 30) };
     db.player3d ||= {}; let rec = db.player3d[fk];
-    if (!rec || (rec.params.guessed && !rec.params.own && P3D.regionOf(meta.country || meta.team))) { rec = { params: P3D.buildParams(name, meta), name, at: Date.now() }; db.player3d[fk] = rec; saveDb(); }   // a guessed region is replaced once the country is known
+    if (rec && rec.params.own && rec.params.gender !== 0 && rec.params.bodyV !== 2) { rec.params = { ...rec.params, modifiers: { ...P3D.MALE_CHEST, ...(rec.params.modifiers || {}) }, weight: Math.min(rec.params.weight, 0.42), bodyV: 2 }; saveDb(); }   // his own avatar keeps his face and hair; only the chest is made a man's
+    if (!rec || (!rec.params.own && rec.params.bodyV !== 2) || (rec.params.guessed && !rec.params.own && P3D.regionOf(meta.country || meta.team))) {   /* older stock recipes are remade once with the men's chest fix */ rec = { params: P3D.buildParams(name, meta), name, at: Date.now() }; db.player3d[fk] = rec; saveDb(); }   // a guessed region is replaced once the country is known
     const dir = P3D_DIR, file = P3D_FILE('c-' + crypto.createHash('sha1').update(fk + JSON.stringify(rec.params)).digest('hex').slice(0, 16) + '.glb');
     if (!fs.existsSync(file)) {
       if (limited('p3d:' + (req.socket.remoteAddress || ''), 90, 36e5)) return out(429, { ok: false });
@@ -2928,7 +2949,7 @@ http.createServer(async (req, res) => {
         url: f.url, type: f.type === 'mp4' ? 'video/mp4' : 'application/vnd.apple.mpegurl' }));
     return out(200, { ok: true, matchId, territory, feeds, reason: feeds.length ? null : 'No authorized stream configured for this match and territory' });
   }
-  if (req.method === 'GET' && /^\/vendor\/(three\.core\.js|three\.module\.js|GLTFLoader\.js|SkeletonUtils\.js|BufferGeometryUtils\.js|shdress\.js|shface\.js|shstadium\.js|shbody\.js|shbat\.js|shbatplay\.js|shplay3d\.js|batting-master\.js|shglyph\.js|shfx3d\.js|shea\.js|shout\.js|Xbot\.glb|sh_(?:p[1-9]|f[1-3]|anim)\.glb)$/.test(path)) {   // 3D engine and the animated human model used by the game streams
+  if (req.method === 'GET' && /^\/vendor\/(three\.core\.js|three\.module\.js|GLTFLoader\.js|SkeletonUtils\.js|BufferGeometryUtils\.js|shdress\.js|shface\.js|shface3d\.js|sh-helmet\.js|shstadium\.js|shbody\.js|shbat\.js|shbatplay\.js|shplay3d\.js|batting-master\.js|shglyph\.js|shfx3d\.js|shea\.js|shout\.js|Xbot\.glb|sh_(?:p[1-9]|f[1-3]|anim)\.glb)$/.test(path)) {   // 3D engine and the animated human model used by the game streams
     try {
       const f = path.slice('/vendor/'.length), body = fs.readFileSync(new URL('./public/vendor/' + f, import.meta.url));
       res.writeHead(200, { 'content-type': f.endsWith('.glb') ? 'model/gltf-binary' : 'text/javascript; charset=utf-8', 'cache-control': /^(sh[a-z]*|batting-master)\.js$/.test(f) ? 'public, max-age=300' : 'public, max-age=604800', 'access-control-allow-origin': '*', 'x-content-type-options': 'nosniff' });
@@ -3494,7 +3515,7 @@ http.createServer(async (req, res) => {
   const h = routes[req.method + ' ' + pth];
   if (!h) return out(404, { ok: false, error: 'Not found' });
   let raw = '';
-  for await (const c of req) { raw += c; if (raw.length > (pth === '/api/paper' ? 300000 : pth === '/api/admin/home-config' ? 400000 : pth === '/api/grounds/photo' ? 330000 : pth === '/api/faces' ? 130000 : pth === '/api/my-avatar' ? 300000 : pth === '/api/my-avatar/dp' ? 200000 : pth === '/api/avatars/save' || pth === '/api/avatars/push' ? 420000 : pth === '/api/avatars/queue' ? 60000 : pth === '/api/avatars/generate' ? 130000 : pth === '/api/editorial' ? 120000 : 20000)) return out(413, { ok: false, error: 'Too large' }); }
+  for await (const c of req) { raw += c; if (raw.length > (pth === '/api/paper' ? 300000 : pth === '/api/admin/home-config' ? 400000 : pth === '/api/grounds/photo' ? 330000 : pth === '/api/faces' ? 130000 : pth === '/api/my-avatar' ? 300000 : pth === '/api/my-avatar/dp' ? 200000 : pth === '/api/avatar-face' ? 200000 : pth === '/api/avatars/save' || pth === '/api/avatars/push' ? 420000 : pth === '/api/avatars/queue' ? 60000 : pth === '/api/avatars/generate' ? 130000 : pth === '/api/editorial' ? 120000 : 20000)) return out(413, { ok: false, error: 'Too large' }); }
   let body = {};
   try { body = raw ? (raw.trim().startsWith('{') ? JSON.parse(raw) : Object.fromEntries(new URLSearchParams(raw))) : {}; } catch { return out(400, { ok: false, error: 'Bad body' }); }
   if (req.method === 'GET') body = { ...Object.fromEntries(new URL(req.url, 'http://x').searchParams), ...body };
