@@ -56,10 +56,11 @@
     if (MK) {   // the model's own hair pixels
       const hp = (x, y) => { x = Math.round(x); y = Math.round(y); return x >= 0 && y >= 0 && x < S && y < S && MK[y * S + x] === 1; };
       const fr2 = (x0, x1, y0, y1) => { let n = 0, t = 0; for (let y = y0; y <= y1; y += 2) for (let x = Math.min(x0, x1); x <= Math.max(x0, x1); x += 2) { if (!px(x, y)) continue; t++; if (hp(x, y)) n++; } return t < 6 ? 0 : n / t; };
-      const hairPx = []; for (let y = 0; y < S; y += 2) for (let x = 0; x < S; x += 2) if (hp(x, y) && y < chin[1]) { const p = px(x, y); if (p) hairPx.push(p); }
-      const bald2 = hairPx.length < 40 || fr2(top[0] - 0.6 * e, top[0] + 0.6 * e, top[1] - 0.6 * e, top[1] - 0.05 * e) < 0.12;
+      // colour from hair right at the hairline over this face only (not the background or people next to him)
+      const hairPx = []; for (let y = Math.max(0, top[1] - 0.8 * e); y < top[1] + 0.3 * e; y += 1) for (let x = fl[0] - 0.2 * e; x < fr[0] + 0.2 * e; x += 1) if (hp(x, y)) { const p = px(x, y); if (p) hairPx.push(p); }
+      const bald2 = hairPx.length < 30 || fr2(top[0] - 0.6 * e, top[0] + 0.6 * e, top[1] - 0.6 * e, top[1] - 0.05 * e) < 0.12;
       hairPx.sort((a, b) => lum(a) - lum(b)); const c2 = bald2 ? null : mean(hairPx.slice(hairPx.length >> 2, (hairPx.length * 3) >> 2));
-      let tH = 0; for (let y = top[1]; y > 0; y -= 0.05 * e) if (fr2(top[0] - 0.4 * e, top[0] + 0.4 * e, y - 2, y + 2) > 0.35) tH = (top[1] - y) / e;
+      let tH = 0, miss = 0; for (let y = top[1]; y > Math.max(0, top[1] - 2.2 * e); y -= 0.05 * e) { if (fr2(top[0] - 0.4 * e, top[0] + 0.4 * e, y - 2, y + 2) > 0.35) { tH = (top[1] - y) / e; miss = 0; } else if (tH && ++miss > 2) break; }
       const out = { seg: true, color: c2 ? '#' + c2.map(v => Math.round(v).toString(16).padStart(2, '0')).join('') : null, bald: bald2, top: +tH.toFixed(2),
         fringe: +fr2(top[0] - 0.5 * e, top[0] + 0.5 * e, top[1] + 0.3 * (brow - top[1]), brow - 0.12 * e).toFixed(2),
         jaw: +((fr2(fl[0] - 0.55 * e, fl[0] - 0.1 * e, mouth[1], chin[1]) + fr2(fr[0] + 0.1 * e, fr[0] + 0.55 * e, mouth[1], chin[1])) / 2).toFixed(2),
@@ -95,7 +96,7 @@
     if (h.jaw > 0.4) return h.fringe > 0.5 ? 'toigo_blunt_bob_with_bangs' : 'toigo_blunt_bob';
     if (h.top < 0.22) return 'short04';
     if (h.fringe > 0.5) return woman ? 'short03' : 'short02';
-    if (h.top > 0.75) return 'culturalibre_hair_05';
+    if (h.top > 1.1) return 'culturalibre_hair_05';
     return woman ? 'short03' : 'short01';
   }
   window.SHFace = { crop, load, style };
