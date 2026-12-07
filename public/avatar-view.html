@@ -70,6 +70,7 @@ async function load() {
   holder.add(g); g.updateMatrixWorld(true);
   const by = {}; root.traverse(o => { if (o.isBone) by[o.name.toLowerCase().replace(/^mixamorig:?/, '')] = o; });
   bones = { la: by.leftarm, lf: by.leftforearm, lh: by.lefthand, ra: by.rightarm, rf: by.rightforearm, rh: by.righthand };
+  for (const sd of ['left', 'right']) for (const f of ['thumb', 'index', 'middle', 'ring', 'pinky']) for (let k = 1; k <= 4; k++) { const b = by[sd + 'hand' + f + k]; if (b) bones[sd[0] + f + k] = b; }
   // face the camera
   if (bones.la && bones.ra && wp(bones.la).x < wp(bones.ra).x) root.rotation.y = Math.PI;
   root.updateMatrixWorld(true);
@@ -175,21 +176,28 @@ async function realFace(root) {
   }
 }
 const crossed = q.get('pose') !== 'relaxed';
-function pose(t) {   // proud player stance: arms crossed on the chest (or relaxed by the sides with pose=relaxed), slow breathing
+const FING = ['index', 'middle', 'ring', 'pinky'];
+function pose(t) {   // proud player stance: arms folded on the chest (or relaxed by the sides with pose=relaxed), slow breathing
   if (!bones || !bones.la) return; for (const [k, qq] of Object.entries(bones.rest)) bones[k].quaternion.copy(qq); holder.updateMatrixWorld(true);
   const br = Math.sin(t * 1.4) * 0.012, Y = new THREE.Vector3(0, 1, 0), F = new THREE.Vector3(0, 0, 1).applyAxisAngle(Y, yaw), L = new THREE.Vector3(1, 0, 0).applyAxisAngle(Y, yaw);
-  for (const [a, f, hnd, s] of [['la', 'lf', 'lh', 1], ['ra', 'rf', 'rh', -1]]) { if (!bones[a] || !bones[f]) continue;
-    if (crossed) {   // upper arm down and a little forward; forearm across the chest, the left one in front and a touch lower
-      const front = s > 0 ? 0.08 : 0, low = s > 0 ? -0.05 : 0.04;
-      swing(bones[a], bones[f], new THREE.Vector3(0, -1, 0).addScaledVector(L, s * (0.16 + br)).addScaledVector(F, 0.3));
-      if (bones[hnd]) swing(bones[f], bones[hnd], L.clone().multiplyScalar(-s).addScaledVector(Y, 0.5 + low).addScaledVector(F, 0.42 + front));
-      if (bones[hnd] && bones[hnd].children[0]) swing(bones[hnd], bones[hnd].children[0], L.clone().multiplyScalar(-s).addScaledVector(F, -0.25).addScaledVector(Y, 0.05));
-    } else {
+  if (!crossed) { for (const [a, f, hnd, s] of [['la', 'lf', 'lh', 1], ['ra', 'rf', 'rh', -1]]) { if (!bones[a] || !bones[f]) continue;
       swing(bones[a], bones[f], new THREE.Vector3(0, -1, 0).addScaledVector(L, s * (0.2 + br)).addScaledVector(F, 0.06));
-      if (bones[hnd]) swing(bones[f], bones[hnd], new THREE.Vector3(0, -1, 0).addScaledVector(L, s * 0.08).addScaledVector(F, 0.22)); }
-  }
+      if (bones[hnd]) swing(bones[f], bones[hnd], new THREE.Vector3(0, -1, 0).addScaledVector(L, s * 0.08).addScaledVector(F, 0.22)); } return; }
+  // 1. upper arms: elbows brought forward and a little in, so the forearms can fold across the chest
+  for (const [a, f, s] of [['la', 'lf', 1], ['ra', 'rf', -1]]) if (bones[a] && bones[f]) swing(bones[a], bones[f], new THREE.Vector3(0, -1, 0).addScaledVector(L, s * (0.05 + br)).addScaledVector(F, 0.62));
+  // 2. forearms across the chest towards the other elbow; the left forearm lies over (in front of) the right one
+  const side = { l: ['la', 'lf', 'lh', 1, 'r'], r: ['ra', 'rf', 'rh', -1, 'l'] };
+  const elbow = k => wp(bones[side[k][1]]);
+  for (const k of ['r', 'l']) { const [, f, hnd, , o] = side[k]; if (!bones[f] || !bones[hnd]) continue;
+    const g = elbow(k).lerp(elbow(o), 0.95).addScaledVector(Y, 0.07).addScaledVector(F, k === 'l' ? 0.075 : 0.015);
+    swing(bones[f], bones[hnd], g.sub(wp(bones[f]))); }
+  // 3. hands over the other arm and fingers wrapped round it (thumb stays on top)
+  for (const k of ['l', 'r']) { const [, , hnd, s, o] = side[k], h = bones[hnd]; if (!h) continue;
+    const kid = bones[k + 'middle1'] || h.children[0]; if (kid) { const tg = elbow(o).addScaledVector(Y, 0.1).addScaledVector(F, 0.03).addScaledVector(L, -s * 0.06); swing(h, kid, tg.sub(wp(h))); }   // hand onto the other arm's biceps
+    for (const f of FING) { const dirs = [L.clone().multiplyScalar(-s * 0.35).addScaledVector(Y, -1).addScaledVector(F, 0.1), new THREE.Vector3().addScaledVector(Y, -0.6).addScaledVector(F, -1), L.clone().multiplyScalar(s * 0.5).addScaledVector(F, -1).addScaledVector(Y, 0.2)];
+      for (let n = 1; n <= 3; n++) { const b = bones[k + f + n], c = bones[k + f + (n + 1)]; if (b && c) swing(b, c, dirs[n - 1]); } }
+    const t1 = bones[k + 'thumb2'], t2 = bones[k + 'thumb3']; if (t1 && t2) swing(t1, t2, L.clone().multiplyScalar(-s).addScaledVector(Y, 0.3).addScaledVector(F, 0.2)); }
 }
-// portrait for his profile picture: chest up, arms crossed, slight turn, square JPEG
 function snapshot() {
   const z0 = zoom, y0 = yaw, W = 640; zoom = 3.6; yaw = 0.28; holder.rotation.y = yaw; pose(0);
   const w0 = innerWidth, h0 = innerHeight; R.setSize(W, W, false); cam.aspect = 1; cam.updateProjectionMatrix(); place(); cam.lookAt(0, headY - 0.13, 0);
