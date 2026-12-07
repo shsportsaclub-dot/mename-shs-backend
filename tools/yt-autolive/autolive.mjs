@@ -52,6 +52,10 @@ if (LOCAL_TTS) http.createServer(async (q, r) => {
 const SECRET = String(E.YT_STREAMER_SECRET || '').trim();
 // cloud = the always-on server; pc = a home computer that streams only until the cloud server is up, then steps aside
 const WHO = E.STREAMER_WHO === 'pc' ? 'pc' : 'cloud';
+const rtmpOut = t => E.RTMPS === '1' ? String(t).replace(/^rtmp:\/\/([a-z0-9.-]*?)\.rtmp\.youtube\.com(:\d+)?\//, 'rtmps://$1.rtmps.youtube.com:443/') : t;
+const SELF_URL = E.SPACE_HOST ? 'https://' + E.SPACE_HOST : (E.SELF_URL || '');
+// small status page (hosts such as Hugging Face Spaces need the app to answer on a port)
+if (E.PORT) http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'application/json' }); r.end(JSON.stringify({ ok: true, who: WHO, mode: MODE, streams: [...slots.values()].map(x => ({ name: x.name, lang: x.lang })), up: Math.round(process.uptime()) })); }).listen(+E.PORT, '0.0.0.0');
 const PRIVACY = ['public', 'unlisted', 'private'].includes(E.PRIVACY) ? E.PRIVACY : 'public';
 const LANGS = { en: 'English', te: 'Telugu', hi: 'Hindi' };
 const keyOf = l => String(E['YT_KEY_' + l.toUpperCase()] || (l === 'en' ? E.YT_STREAM_KEY : '') || '').trim();
@@ -132,7 +136,7 @@ async function startSlot(m, lang) {
     b.on('exit', () => { if (slots.get(s.key) === s && !s.stopping) { log(s.key, 'browser closed, reopening'); setTimeout(() => s.browser(), 3000); } }); s.kids.push(b); };
   s.encoder = () => { const f = run('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'warning', '-f', 'x11grab', '-video_size', `${W}x${H}`, '-framerate', String(FPS), '-draw_mouse', '0', '-i', s.disp + '.0', '-f', 'pulse', '-i', s.sink + '.monitor',
     '-c:v', 'libx264', '-preset', 'veryfast', '-tune', 'zerolatency', '-pix_fmt', 'yuv420p', '-b:v', '2500k', '-maxrate', '2500k', '-bufsize', '5000k', '-g', String(FPS * 2), '-keyint_min', String(FPS * 2),
-    '-af', 'acompressor=threshold=0.25:ratio=4:attack=5:release=200,alimiter=limit=0.89', '-c:a', 'aac', '-b:a', '128k', '-ar', '44100', '-ac', '2', '-f', 'flv', s.target], { env });
+    '-af', 'acompressor=threshold=0.25:ratio=4:attack=5:release=200,alimiter=limit=0.89', '-c:a', 'aac', '-b:a', '128k', '-ar', '44100', '-ac', '2', '-f', 'flv', rtmpOut(s.target)], { env });
     f.on('exit', code => { if (slots.get(s.key) === s && !s.stopping) { log(s.key, 'encoder stopped', code, '- restarting'); setTimeout(() => s.encoder(), 3000); } }); s.kids.push(f); };
   s.browser(); await sleep(7000); s.encoder();
   log('ON AIR', m.name, `(${LANGS[lang]})`, MODE === 'api' ? 'youtube.com/watch?v=' + s.broadcast : MODE);
@@ -160,7 +164,7 @@ await sound();
 log(`Scoring Heroes auto-streamer: ${MODE} mode, up to ${MAX} streams, ${W}x${H} ${FPS}fps`);
 for (;;) {
   let beat = null;
-  if (MODE === 'api') try { beat = await (await fetch(`${APP}/api/yt/beat?k=${encodeURIComponent(SECRET)}&who=${WHO}`, { signal: AbortSignal.timeout(20000) })).json(); } catch {}
+  if (MODE === 'api') try { beat = await (await fetch(`${APP}/api/yt/beat?k=${encodeURIComponent(SECRET)}&who=${WHO}${SELF_URL ? '&url=' + encodeURIComponent(SELF_URL) : ''}`, { signal: AbortSignal.timeout(20000) })).json(); } catch {}
   if (WHO === 'pc' && beat && beat.cloud) {   // the cloud server streams now: this computer hands over
     if (slots.size) { log('the cloud server is streaming now: this computer stops'); for (const s of [...slots.values()]) await stopSlot(s, 'handed over to the cloud server'); }
     await sleep(CHECK); continue;

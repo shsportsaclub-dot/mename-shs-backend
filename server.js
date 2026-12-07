@@ -122,7 +122,9 @@ const YTP = createYtPlanner({ db: () => db, save: () => saveDb(), env: E, access
       const v = { mime: r.bytes[0] === 0x89 ? 'image/png' : 'image/jpeg', bytes: r.bytes }; mem.set(k, v); if (mem.size > 40) mem.delete(mem.keys().next().value); return v; };
   })(), base: 'https://scoring-heroes-api.onrender.com',
   streamerAlive: () => Date.now() - (db.ytSeen || 0) < 24 * 36e5 || !!OCI.status().created });
-setTimeout(() => YTP.start(), 60000);   // YouTube channel connection for the automatic match streams   // permanent Player / Match IDs
+setTimeout(() => YTP.start(), 60000);
+// a streamer on a free host that sleeps when nobody visits (Hugging Face Space): visit it every 3 hours
+setInterval(() => { if (db.ytWakeUrl) fetch(db.ytWakeUrl, { signal: AbortSignal.timeout(60000) }).catch(() => {}); }, 3 * 36e5);   // YouTube channel connection for the automatic match streams   // permanent Player / Match IDs
 const userPid = (phone, u) => { if (!u) return null; if (u.shPid) return u.shPid; try { const em = String(phone).startsWith('e:'); const r = IDS.allocPlayer({ phone: em ? '' : phone, email: em ? String(phone).slice(2) : (u.email || ''), ref: 'u:' + phone, name: u.nick || u.name || '', verified: true }); u.shPid = r.public_player_id; saveDb(); return u.shPid; } catch (e) { console.error('player id', e.message); return null; } };
 if (DATABASE_URL) {
   try {
@@ -3002,7 +3004,7 @@ http.createServer(async (req, res) => {
   if (req.method === 'GET' && path === '/api/yt/beat') {   // streamer heartbeat: cloud server or home computer; tells the computer when the cloud runs
     const q = new URL(req.url, 'http://x').searchParams, k = String(q.get('k') || ''), sec = String(E.YT_STREAMER_SECRET || '');
     if (!sec || k.length !== sec.length || !crypto.timingSafeEqual(Buffer.from(k), Buffer.from(sec))) return out(403, { ok: false });
-    const who = q.get('who') === 'pc' ? 'pc' : 'cloud'; db.ytBeat = db.ytBeat || {}; db.ytBeat[who] = Date.now(); db.ytSeen = Date.now();
+    const who = q.get('who') === 'pc' ? 'pc' : 'cloud'; db.ytBeat = db.ytBeat || {}; db.ytBeat[who] = Date.now(); db.ytSeen = Date.now(); const su = String(q.get('url') || ''); if (/^https:\/\/[a-z0-9-]+\.hf\.space$/.test(su)) db.ytWakeUrl = su;
     if (Date.now() - ytSeenSaved > 30 * 60e3) { ytSeenSaved = Date.now(); saveDb(); }
     return out(200, { ok: true, cloud: Date.now() - (db.ytBeat.cloud || 0) < 5 * 60e3, pc: Date.now() - (db.ytBeat.pc || 0) < 5 * 60e3 });
   }
