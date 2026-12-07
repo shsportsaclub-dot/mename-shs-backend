@@ -856,6 +856,9 @@ function planChase(){
 }
 // players turn at a human rate along the short way round; they never snap or spin on the spot
 function turnTo(a,b,max){let d=((b-a+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;return a+clamp(d,-max,max)}
+// where a player looks: the ball while it is live, the bowler while he runs in, otherwise the striker (small per-player drift so heads don't move in lockstep)
+function gazeAt(pos){if(sim.phase==='idle'||sim.phase==='dead')return BATTER_POS.clone().add(V(Math.sin(sim.t*0.3+pos.x)*0.6,1.3,0));
+  if(ball.held)return wp(bowler.rig.b.head);return ball.p.clone()}
 function fielderMove(f,dt){
   const R=f.rig;let P;
   if((f.state==='run'||f.state==='tostumps'||f.state==='walk')&&f.target){const d=f.target.clone().sub(f.pos);d.y=0;const L2=d.length();const sp=f.state==='walk'?(f.jog||2):f.speed;
@@ -866,7 +869,8 @@ function fielderMove(f,dt){
   R.body(P);
   if(hold&&hold.f===f){const [sL,sR]=R.shoulders();const up=hold.wind?V(0,0.55,0).addScaledVector(P.F,-0.25):P.F.clone().multiplyScalar(0.4).add(V(0,-0.1,0));R.arms(sL.clone().addScaledVector(P.F,0.4),sR.clone().add(up),P.F.clone().negate(),P.F.clone().negate().add(V(0,-1,0)))}
   else if(f.state==='wait'||(f.kind==='k'&&f.state!=='run')){const tp=ball.p.clone();const [sL,sR]=R.shoulders();const near=tp.distanceTo(sR)<2.2;const base=sR.clone().lerp(sL,0.5).addScaledVector(P.F,0.45).add(V(0,f.kind==='k'?-0.35:-0.2,0));const tg=near?tp:base;R.arms(tg.clone().addScaledVector(P.Lf,0.05),tg.clone().addScaledVector(P.Lf,-0.05),V(0,-1,0).addScaledVector(P.F,-0.5),V(0,-1,0).addScaledVector(P.F,-0.5))}
-  else hangArms(R,P,P.lean>0.2?1:0,f.ph);
+  else hangArms(R,P,P.lean>0.3?1:P.lean>0.2?0.45:0,f.ph);   /* sprint = full arm drive, walk-in = easy swing */
+  if(!(hold&&hold.f===f))R.look(gazeAt(f.pos));   /* every fielder's eyes follow the ball (or the batter between balls) */
   if(f.lab){f.lab.visible=showLabels&&camera.fov>=28;   /* no floating name tags in close-ups */
     f.lab.position.set(f.pos.x,2.3,f.pos.z);const k=Math.tan(camera.fov*D2R/2)*(innerWidth<600?0.15:0.1);f.lab.scale.set(k,k*0.25,1)}
 }
@@ -998,7 +1002,7 @@ function tick(rdt){
   ballMesh.position.copy(ball.p);ballMesh.rotation.x+=ball.v.length()*dt*8;
   if(!ball.held&&!hold&&ball.mode!=='throw'&&sim.phase!=='idle')trailAdd(ball.p,ball.hit);
   for(const f of fielders)fielderMove(f,dt);
-  extras.forEach(e=>{const P=idlePose(e.pos,e.yaw,e.ns?0.1:0);e.rig.body(P);hangArms(e.rig,P)});runTick();umpSignal();
+  extras.forEach(e=>{const P=idlePose(e.pos,e.yaw,e.ns?0.1:0);e.rig.body(P);hangArms(e.rig,P);e.rig.look(gazeAt(e.pos))});runTick();umpSignal();
   tickStumps(stumpsBat,dt);adsTick(dt);
   updateCam(Math.min(rdt,0.05));recFrame();
   if(replay.pending&&sim.phase==='dead'&&sim.t>=replay.pending){startReplay();return}
