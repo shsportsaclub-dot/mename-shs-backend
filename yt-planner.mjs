@@ -29,7 +29,7 @@ const whenIst = t => { if (!t) return ''; const d = ist(t), h = d.getUTCHours(),
 const code = t => String(t.short || t.name || '?').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 5) || '?';
 const hue = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 
-export function createYtPlanner({ db, save, env = process.env, accessToken, liveMatches, background, base, streamerAlive }) {
+export function createYtPlanner({ db, save, env = process.env, accessToken, liveMatches, background, art = async () => null, base, streamerAlive }) {
   const PRIV = ['public', 'unlisted', 'private'].includes(env.YT_PRIVACY) ? env.YT_PRIVACY : 'public';
   const DAILY = Math.max(1, +env.YT_PLAN_DAILY || 24), AHEAD = Math.max(1, +env.YT_PLAN_AHEAD_H || 24) * 36e5;
   const st = { last: null, lastError: '', made: 0, running: false };
@@ -83,33 +83,44 @@ export function createYtPlanner({ db, save, env = process.env, accessToken, live
       if (r.ok && b.length < 400000) { const mime = /svg/.test(ty) || /<svg/.test(b.slice(0, 300).toString()) ? 'image/svg+xml' : b[0] === 0x89 ? 'image/png' : b[0] === 0xff ? 'image/jpeg' : ''; if (mime) out = `data:${mime};base64,${b.toString('base64')}`; } } catch {}
     flagCache.set(url, out); if (flagCache.size > 300) flagCache.clear(); return out;
   }
+  // team colours (kit) for the artwork and the name plates; unknown teams get a steady colour from their name
+  const KIT = { india: ['#1565ff', 'royal blue'], australia: ['#ffc400', 'golden yellow'], england: ['#1d3f8f', 'navy blue'], pakistan: ['#0b8a3e', 'dark green'], 'south africa': ['#0a7a3c', 'green and gold'], 'new zealand': ['#111111', 'black'], 'sri lanka': ['#1a3fa8', 'blue and yellow'], bangladesh: ['#0b6e3c', 'green and red'], afghanistan: ['#1d4fd6', 'blue and red'], 'west indies': ['#7a1131', 'maroon'], ireland: ['#1f9e4a', 'green'], zimbabwe: ['#d62828', 'red'], netherlands: ['#ff7a00', 'orange'], scotland: ['#5a3d9a', 'purple'], nepal: ['#c8102e', 'crimson red'], 'united arab emirates': ['#c8102e', 'red'], usa: ['#0a3161', 'navy blue'], oman: ['#d4202c', 'red'] };
+  const kit = (t, alt) => { const n = String(t?.name || '').toLowerCase().replace(/\s+(women|w|a|u19|xi)\b.*$/, '').trim(); if (KIT[n]) return KIT[n]; const h = hue(n + (alt ? 'x' : '')); return [`hsl(${h},75%,45%)`, ['red', 'orange', 'yellow', 'green', 'teal', 'sky blue', 'blue', 'purple', 'pink'][Math.floor(h / 40) % 9]]; };
+  const artPrompt = (m) => { const [a, b] = m.teams || [], ka = kit(a), kb = kit(b, ka[1] === kit(b)[1]); return { prompt: `epic cinematic cricket match poster background, on the far left edge a cricket batsman in ${ka[1]} kit and helmet swinging the bat in dramatic rim light, on the far right edge a fast bowler in ${kb[1]} kit in delivery stride, split background ${ka[1]} storm sky on the left and ${kb[1]} fire glow on the right, stadium floodlights, smoke and sparks, dark empty centre, faces in shadow, no text, no letters, no logos, no watermark`, ca: ka[0], cb: kb[0] }; };
+  let LOGO = ''; try { LOGO = 'data:image/png;base64,' + fs.readFileSync(path.join(HERE, 'assets/sh-logo.png')).toString('base64'); } catch {}
   function svgThumb(m, lang, bg, fa, fb) {
-    const [a, b] = m.teams || [{}, {}], ca = code(a || {}), cb = code(b || {}), L = LANG[lang], f = FMT(m.type), t0 = gmt(m);
-    const names = `${(a?.name || '').toUpperCase()}  vs  ${(b?.name || '').toUpperCase()}`, ns = names.length > 34 ? Math.max(26, Math.round(44 * 34 / names.length)) : 44;
-    const series = String(m.series || '').toUpperCase().slice(0, 62);
-    const side = (x, cd, fl, h) => `<g transform="translate(${x},300)"><circle r="128" fill="#0b1630" stroke="url(#gold)" stroke-width="8"/>
-      ${fl ? `<clipPath id="c${x}"><circle r="118"/></clipPath><image href="${fl}" x="-160" y="-118" width="320" height="236" preserveAspectRatio="xMidYMid slice" clip-path="url(#c${x})"/>` : `<circle r="118" fill="hsl(${h},70%,38%)"/><text y="34" text-anchor="middle" font-family="Anton" font-size="92" fill="#fff">${esc(cd.slice(0, 3))}</text>`}
-      ${fl ? `<text y="212" text-anchor="middle" font-family="Anton" font-size="${cd.length > 4 ? 76 : 92}" fill="#fff" stroke="#000" stroke-width="3" paint-order="stroke">${esc(cd)}</text>` : ''}</g>`;
-    const lab = LABELS[lang], lk = lab ? Math.min(44 / lab.upem, 490 / lab.w) : 0;
-    const label = lab ? `<path d="${lab.d}" transform="translate(34,644) scale(${lk.toFixed(5)})" fill="#0b1630"/>` : `<text x="34" y="646" font-family="Inter" font-weight="800" font-size="40" fill="#0b1630">${esc(L.native)}</text>`;
+    const [a, b] = m.teams || [{}, {}], ca = code(a || {}), cb = code(b || {}), L = LANG[lang], f = FMT(m.type), t0 = gmt(m), art = artPrompt(m);
+    const series = String(m.series || '').replace(/\s+/g, ' ').trim().toUpperCase().slice(0, 48), sw = Math.min(900, 60 + series.length * 17.5);
+    const nm = t => String(t?.name || '').toUpperCase(), na = nm(a), nb = nm(b), nfs = Math.max(30, Math.min(52, Math.round(52 * 11 / Math.max(11, na.length, nb.length))));
+    const d = t0 ? ist(t0) : null, day = d ? `${['SUNDAY', 'MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY'][d.getUTCDay()]}, ${d.getUTCDate()} ${MON[d.getUTCMonth()]} ${d.getUTCFullYear()}` : 'LIVE NOW';
+    const tm = d ? `${((d.getUTCHours() + 11) % 12) + 1}:${String(d.getUTCMinutes()).padStart(2, '0')} ${d.getUTCHours() < 12 ? 'AM' : 'PM'} IST` : '';
+    const lab = LABELS[lang], lk = lab ? Math.min(40 / lab.upem, 430 / lab.w) : 0;
+    const label = lab ? `<path d="${lab.d}" transform="translate(${640 - lab.w * lk / 2},${688}) scale(${lk.toFixed(5)})" fill="#0b1630"/>` : `<text x="640" y="688" text-anchor="middle" font-family="Anton" font-size="40" fill="#0b1630" letter-spacing="2">${esc(L.native)}</text>`;
+    const crest = (x, fl, cd, col) => `<g transform="translate(${x},392)"><circle r="62" fill="#fff"/><circle r="56" fill="${col}"/>${fl ? `<clipPath id="k${x}"><circle r="54"/></clipPath><image href="${fl}" x="-74" y="-54" width="148" height="108" preserveAspectRatio="xMidYMid slice" clip-path="url(#k${x})"/>` : `<text y="20" text-anchor="middle" font-family="Anton" font-size="${cd.length > 3 ? 40 : 54}" fill="#fff">${esc(cd.slice(0, 4))}</text>`}</g>`;
     return `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
-<defs><linearGradient id="gold" x2="1" y2="1"><stop stop-color="#ffe9a3"/><stop offset=".5" stop-color="#ffc21a"/><stop offset="1" stop-color="#c98a00"/></linearGradient>
-<linearGradient id="sh" x2="0" y2="1"><stop stop-color="#020a1f" stop-opacity=".55"/><stop offset=".55" stop-color="#03102e" stop-opacity=".35"/><stop offset="1" stop-color="#020a1f" stop-opacity=".92"/></linearGradient>
-<radialGradient id="bgg" cx=".5" cy=".35" r=".8"><stop stop-color="#1b5fb8"/><stop offset=".6" stop-color="#0a2a66"/><stop offset="1" stop-color="#050d26"/></radialGradient>
-<linearGradient id="red" x2="1"><stop stop-color="#ff2d2d"/><stop offset="1" stop-color="#c40000"/></linearGradient></defs>
-${bg ? `<image href="${bg}" width="1280" height="720" preserveAspectRatio="xMidYMid slice"/>` : `<rect width="1280" height="720" fill="url(#bgg)"/><ellipse cx="640" cy="760" rx="900" ry="300" fill="#1c8a3a" opacity=".55"/>`}
-<rect width="1280" height="720" fill="url(#sh)"/>
-<rect x="34" y="30" width="170" height="64" rx="12" fill="url(#red)"/><circle cx="68" cy="62" r="11" fill="#fff"/><text x="90" y="80" font-family="Anton" font-size="46" fill="#fff">LIVE</text>
-<text x="228" y="78" font-family="Anton" font-size="44" fill="#fff" letter-spacing="2">SCORING <tspan fill="#ffc21a">HEROES</tspan></text>
-<rect x="${1246 - 30 * f.length - 30}" y="30" width="${30 * f.length + 30}" height="64" rx="12" fill="url(#gold)"/><text x="${1246 - (30 * f.length + 30) / 2}" y="80" text-anchor="middle" font-family="Anton" font-size="46" fill="#0b1630">${esc(f)}</text>
-${side(300, ca, fa, hue(ca))}${side(980, cb, fb, hue(cb))}
-<circle cx="640" cy="300" r="74" fill="url(#gold)" stroke="#0b1630" stroke-width="6"/><text x="640" y="330" text-anchor="middle" font-family="Anton" font-size="84" fill="#0b1630">VS</text>
-<text x="640" y="560" text-anchor="middle" font-family="Inter" font-weight="800" font-size="${ns}" fill="#fff" stroke="#000" stroke-width="2" paint-order="stroke">${esc(names)}</text>
-<rect x="0" y="590" width="1280" height="130" fill="#020a1f" opacity=".85"/>
-<rect x="0" y="590" width="560" height="78" fill="url(#gold)"/><path d="M560 590h40l-40 78z" fill="url(#gold)"/>
-${label}
-<text x="1246" y="646" text-anchor="end" font-family="Anton" font-size="44" fill="#fff">${esc(whenIst(t0))}</text>
-<text x="34" y="702" font-family="Inter" font-weight="800" font-size="24" fill="#9fc3ff">${esc(series)}</text>
+<defs><linearGradient id="gold" x2="1" y2="1"><stop stop-color="#fff1b8"/><stop offset=".5" stop-color="#ffc21a"/><stop offset="1" stop-color="#c98a00"/></linearGradient>
+<radialGradient id="vig" cx=".5" cy=".5" r=".62"><stop stop-color="#000" stop-opacity=".62"/><stop offset=".55" stop-color="#000" stop-opacity=".25"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+<linearGradient id="split" x2="1"><stop stop-color="${art.ca}" stop-opacity=".55"/><stop offset=".48" stop-color="${art.ca}" stop-opacity="0"/><stop offset=".52" stop-color="${art.cb}" stop-opacity="0"/><stop offset="1" stop-color="${art.cb}" stop-opacity=".55"/></linearGradient>
+<linearGradient id="pa" x2="1"><stop stop-color="${art.ca}"/><stop offset="1" stop-color="#0b1630"/></linearGradient><linearGradient id="pb" x2="1"><stop stop-color="#0b1630"/><stop offset="1" stop-color="${art.cb}"/></linearGradient>
+<linearGradient id="bot" x2="0" y2="1"><stop stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".85"/></linearGradient>
+<filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+${bg ? `<image href="${bg}" width="1280" height="720" preserveAspectRatio="xMidYMin slice"/>` : `<rect width="1280" height="720" fill="#071433"/><path d="M0 0H700L560 720H0Z" fill="${art.ca}" opacity=".7"/><path d="M700 0H1280V720H560Z" fill="${art.cb}" opacity=".7"/>`}
+<rect width="1280" height="720" fill="url(#split)"/><rect width="1280" height="720" fill="url(#vig)"/><rect y="520" width="1280" height="200" fill="url(#bot)"/>
+${LOGO ? `<image href="${LOGO}" x="22" y="14" width="330" height="118"/>` : ''}
+<g transform="translate(1110,30)"><rect width="148" height="56" rx="10" fill="#e8141b"/><circle cx="28" cy="28" r="10" fill="#fff"/><text x="48" y="45" font-family="Anton" font-size="38" fill="#fff">LIVE</text></g>
+<g transform="translate(640,${series ? 150 : 120})"><rect x="${-sw / 2}" y="-34" width="${sw}" height="58" rx="29" fill="#fff" stroke="url(#gold)" stroke-width="4"/><text y="8" text-anchor="middle" font-family="Anton" font-size="34" fill="#c8102e" letter-spacing="1">${esc(series || 'CRICKET LIVE')}</text></g>
+<text x="640" y="258" text-anchor="middle" font-family="Anton" font-size="54" fill="#fff" letter-spacing="10" filter="url(#glow)">${esc(f)} CRICKET</text>
+<text x="640" y="350" text-anchor="middle" font-family="Anton" font-size="104" fill="url(#gold)" stroke="#2a1600" stroke-width="3" paint-order="stroke" letter-spacing="4">MATCH DAY</text>
+<path d="M120 362H600L570 422H90Z" fill="url(#pa)" stroke="#fff" stroke-width="3"/><path d="M680 362H1190L1160 422H650Z" fill="url(#pb)" stroke="#fff" stroke-width="3"/>
+<text x="${(150 + 590) / 2 + 40}" y="${392 + nfs * .36}" text-anchor="middle" font-family="Anton" font-size="${nfs}" fill="#fff">${esc(na.slice(0, 22))}</text>
+<text x="${(690 + 1130) / 2 - 40}" y="${392 + nfs * .36}" text-anchor="middle" font-family="Anton" font-size="${nfs}" fill="#fff">${esc(nb.slice(0, 22))}</text>
+${crest(118, fa, ca, art.ca)}${crest(1162, fb, cb, art.cb)}
+<g transform="translate(640,392)"><path d="M-14 -58L22 -6H4L18 58L-24 2H-6Z" fill="#ff3b1f" filter="url(#glow)"/><circle r="40" fill="url(#gold)" stroke="#0b1630" stroke-width="5"/><text y="17" text-anchor="middle" font-family="Anton" font-size="46" fill="#0b1630">VS</text></g>
+<g transform="translate(640,500)"><rect x="-300" y="-30" width="600" height="56" rx="28" fill="#0b1630" stroke="url(#gold)" stroke-width="3"/><text y="10" text-anchor="middle" font-family="Anton" font-size="34" fill="#fff" letter-spacing="2">${esc(day)}</text></g>
+${tm ? `<text x="640" y="572" text-anchor="middle" font-family="Anton" font-size="44" fill="#ffd23f" letter-spacing="2">AT ${esc(tm)}</text>` : ''}
+<path d="M380 642H900L880 700H400Z" fill="url(#gold)"/>${label}
+<g transform="translate(30,650)"><rect width="196" height="44" rx="8" fill="#e8141b"/><circle cx="22" cy="22" r="8" fill="#fff"/><text x="114" y="32" text-anchor="middle" font-family="Anton" font-size="26" fill="#fff" letter-spacing="1">LIVE STREAM</text></g>
+<text x="1250" y="684" text-anchor="end" font-family="Inter" font-weight="800" font-size="22" fill="#fff">YouTube • SH SPORT'S CLUB</text>
 </svg>`;
   }
   let RV;
@@ -122,7 +133,8 @@ ${label}
     const [a, b] = m.teams || [];
     const [fa, fb] = await Promise.all([flag(a?.img), flag(b?.img)]);
     let bg = '';
-    try { const h = ist(gmt(m) || Date.now()).getUTCHours(); const im = await background(h >= 18 || h < 6 ? 'night-h' : h >= 16 ? 'dusk-h' : 'day-h'); if (im && im.bytes) bg = `data:${im.mime};base64,${im.bytes.toString('base64')}`; } catch {}
+    try { const ap = artPrompt(m), seed = 500 + hue(String(m.id)) % 60; const im = await art(ap.prompt, seed); if (im && im.bytes) bg = `data:${im.mime};base64,${im.bytes.toString('base64')}`; } catch {}
+    if (!bg) try { const im = await background('night-h'); if (im && im.bytes) bg = `data:${im.mime};base64,${im.bytes.toString('base64')}`; } catch {}
     let out = await png(svgThumb(m, lang, bg, fa, fb));
     if (out && out.length > 1950000) out = await png(svgThumb(m, lang, '', fa, fb));   // YouTube takes at most 2 MB
     return out;

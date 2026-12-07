@@ -110,7 +110,16 @@ const VLBG = (() => {
 })();
 const YTL = (await import('./yt-live.mjs')).createYtLive({ db: () => db, save: () => saveDb() });
 let ytSeenSaved = 0;   // the streamer checks in through /api/yt/token: lives are listed on YouTube only while it runs
-const YTP = createYtPlanner({ db: () => db, save: () => saveDb(), env: E, accessToken: () => YTL.accessToken(), liveMatches: () => liveMatches(), background: k => VLBG.get(k), base: 'https://scoring-heroes-api.onrender.com',
+const YTP = createYtPlanner({ db: () => db, save: () => saveDb(), env: E, accessToken: () => YTL.accessToken(), liveMatches: () => liveMatches(), background: k => VLBG.get(k), art: (() => {   // match-poster artwork (free Pollinations picture), kept on disk and in memory
+    const dir = path.join(path.dirname(DATA_FILE), 'yt-art'), mem = new Map();
+    return async (prompt, seed) => { const k = crypto.createHash('md5').update(prompt + '|' + seed).digest('hex').slice(0, 16), f = path.join(dir, k + '.img');
+      if (mem.has(k)) return mem.get(k);
+      try { const b = fs.readFileSync(f); const v = { mime: b[0] === 0x89 ? 'image/png' : 'image/jpeg', bytes: b }; mem.set(k, v); return v; } catch {}
+      const r = await generateImage({ prompt, seed, provider: 'pollinations', width: 1280, height: 790, timeoutMs: 90000 }).catch(() => null);
+      if (!r || !r.ok || !r.bytes || r.bytes.length < 20000 || !/^(\xff|\x89)/.test(r.bytes.slice(0, 1).toString('latin1'))) return null;
+      try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(f, r.bytes); } catch {}
+      const v = { mime: r.bytes[0] === 0x89 ? 'image/png' : 'image/jpeg', bytes: r.bytes }; mem.set(k, v); if (mem.size > 40) mem.delete(mem.keys().next().value); return v; };
+  })(), base: 'https://scoring-heroes-api.onrender.com',
   streamerAlive: () => Date.now() - (db.ytSeen || 0) < 24 * 36e5 || !!OCI.status().created });
 setTimeout(() => YTP.start(), 60000);   // YouTube channel connection for the automatic match streams   // permanent Player / Match IDs
 const userPid = (phone, u) => { if (!u) return null; if (u.shPid) return u.shPid; try { const em = String(phone).startsWith('e:'); const r = IDS.allocPlayer({ phone: em ? '' : phone, email: em ? String(phone).slice(2) : (u.email || ''), ref: 'u:' + phone, name: u.nick || u.name || '', verified: true }); u.shPid = r.public_player_id; saveDb(); return u.shPid; } catch (e) { console.error('player id', e.message); return null; } };
