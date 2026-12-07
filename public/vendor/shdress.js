@@ -83,11 +83,20 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
  let real=false;root.traverse(m=>{if(m.isMesh&&m.material&&m.material.name==='Skin')real=true});
  if(real){   /* realistic CC0 body (Ara 3D Gen / MakeHuman): keep its skin, face, eyes and hair; colour its shirt and trousers as the team kit */
   const sc=new T.Color(o.shirt||'#2563eb'),dark=sc.clone().lerp(new T.Color('#141a26'),.86),ump=kit==='ump',helm=kit==='bat'&&!o.nohelm;const mc=new Map();
-  const tint=(m,c)=>{const k=m.uuid+c.getHex();if(!mc.has(k)){const n=m.clone();n.map=null;n.color=c.clone();n.roughness=.7;n.metalness=0;mc.set(k,n)}return mc.get(k)};   /* plain team colour: the fabric texture is dark */
+  root.updateMatrixWorld(true);
+  /* real cricket kit hangs off the body: push the cloth out along its (skinned) normals so the shirt and trousers stand off the skin instead of looking painted on;
+     the shirt stands further out than the trousers so its hem visibly overlaps the waistband. A fine knit weave breaks the flat plastic look. */
+  const weave=matCache.get('weave')||(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,64,64);
+    for(let y=0;y<64;y+=4)for(let i=(y%8?2:0);i<64;i+=4){x.fillStyle='rgba(0,0,0,.10)';x.fillRect(i,y,2,2);x.fillStyle='rgba(0,0,0,.04)';x.fillRect(i+1,y+2,2,1)}
+    const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(24,24);t.colorSpace=T.SRGBColorSpace;matCache.set('weave',t);return t})();
+  const tint=(m,c,mesh,loose)=>{const sw=mesh?new T.Vector3().setFromMatrixScale(mesh.matrixWorld).x||1:1,inf=(loose||0)/sw,k=m.uuid+c.getHex()+'|'+inf.toFixed(4);
+   if(!mc.has(k)){const n=m.clone();n.map=loose?weave:null;n.color=c.clone();n.roughness=.86;n.metalness=0;
+    if(inf){n.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <skinning_vertex>','#include <skinning_vertex>\n transformed += normalize(objectNormal) * '+inf.toFixed(5)+';')};n.customProgramCacheKey=()=>'loose'+inf.toFixed(5)}
+    mc.set(k,n)}return mc.get(k)};
   root.traverse(m=>{if(!m.isMesh||!m.material)return;m.frustumCulled=false;m.castShadow=true;const n=m.material.name||'';
-   if(n==='Football shirt')m.material=tint(m.material,ump?new T.Color('#f4f4f2'):sc);
-   else if(n==='Football shirt collar and cuffs')m.material=tint(m.material,ump?new T.Color('#1f2937'):dark);
-   else if(n==='Trousers')m.material=tint(m.material,ump?new T.Color('#2a2f3a'):dark);
+   if(n==='Football shirt')m.material=tint(m.material,ump?new T.Color('#f4f4f2'):sc,m,.018);
+   else if(n==='Football shirt collar and cuffs')m.material=tint(m.material,ump?new T.Color('#1f2937'):dark,m,.02);
+   else if(n==='Trousers')m.material=tint(m.material,ump?new T.Color('#2a2f3a'):dark,m,.012);
    else if(/^Jersey number/.test(n))m.visible=false;   /* our own name and number go on the back */
    else if(n==='Hair'&&(helm||kit==='ump'))m.visible=false;   /* under the helmet / umpire hat */
   })}
