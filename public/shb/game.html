@@ -370,7 +370,7 @@ class Rig{
     this.ankL=wp(b.legL[2]).y;this.ankR=wp(b.legR[2]).y;this.fqL=wq(b.legL[2]);this.fqR=wq(b.legR[2]);
     const nf=V(0,0,1).applyAxisAngle(UP,-yaw0);this.headFwd=nf.applyQuaternion(wq(b.head).invert());
   }
-  body(P){
+  body(P){this.mode='ik';
     for(const [o,p,q] of this.rest){o.position.copy(p);o.quaternion.copy(q)}
     const yw=P.yaw+(this.yawOff||0);   // batter: chest to the off side, slightly open to the bowler (not back to the camera)
     const r=this.root;r.position.set(0,0,0);r.quaternion.setFromAxisAngle(UP,yw+this.yaw0);r.updateMatrixWorld(true);
@@ -1004,7 +1004,7 @@ function tick(rdt){
   const dt=Math.min(rdt,0.05)*sim.scale;sim.t+=dt;
   FANS.tick(crowdLift,sim.t);
   if(crowdLift>0){crowdLift=Math.max(0,crowdLift-dt*0.35);stands.material.emissiveIntensity=MOODS[mood].crowd+crowdLift*.9;crowd.offset.y=Math.abs(Math.sin(sim.t*14))*0.02*crowdLift}
-  bowlerUpdate(dt);
+  bowlerUpdate(dt);bowler.rig.endFrame&&bowler.rig.endFrame(dt);bowler.rig._ef=1;
   if(ball.held){bowler.rig.gripR=0.7;poseFingers(bowler.rig);ball.p.copy(palm(bowler.rig))}   /* the ball sits in the palm, fingers closed round it */
   if(bs.state==='trigger'&&bs.autoAt!=null&&sim.t>=bs.autoAt)commit(bs.autoKey,true);
   prevBat.p.copy(curBat.p);prevBat.q.copy(curBat.q);
@@ -1042,7 +1042,7 @@ function tick(rdt){
   if(ent)entTick(dt);
   else if(sim.phase==='dead'&&!replay.pending&&sim.t>resultT+1.3){resetBall();if(autoNext)setTimeout(bowl,500)}
   {bowler.rig.gripR=ball.held?0.7:0.3;for(const f of fielders)f.rig.gripR=hold&&hold.f===f?0.7:0.3;   /* relaxed hands; a grip only round the ball */
-   poseFingers(bowler.rig);for(const f of fielders)poseFingers(f.rig);for(const e of extras)poseFingers(e.rig);if(batter){batter.gripR=batter.gripL=1;poseFingers(batter)}}
+   poseFingers(bowler.rig);for(const f of fielders)poseFingers(f.rig);for(const e of extras)poseFingers(e.rig);for(const f of fielders)if(f.rig.endFrame&&f.rig!==bowler.rig)f.rig.endFrame(dt,!!(hold&&hold.f===f));for(const e of extras)if(e.rig.endFrame)e.rig.endFrame(dt);if(batter){batter.gripR=batter.gripL=1;poseFingers(batter)}}
 }
 
 
@@ -1261,7 +1261,13 @@ function mocSample(name,t,raw){const c=MOC.clips[name];if(!c)return null;const t
   if(!raw&&MOC.cache.has(key))return MOC.cache.get(key);
   MOC.mixer.stopAllAction();const a=MOC.act[name];a.reset();a.play();a.time=tt;MOC.mixer.update(0);MOC.src.updateMatrixWorld(true);
   const q={},p={};for(const [sn] of MOC_MAP){const o=MOC.nodes[sn];if(o){q[sn]=wq(o);p[sn]=wp(o)}}const S={q,p};if(!raw)MOC.cache.set(key,S);return S}
-const _Ry=new THREE.Quaternion(),_mq=new THREE.Quaternion();
+const _Ry=new THREE.Quaternion(),_mq=new THREE.Quaternion(),_bq=new THREE.Quaternion();
+/* cross-fade: when a player switches between motion sources (sprint -> gather, run -> stand, walk -> jog, clip -> code pose) the whole skeleton blends
+   from last frame's pose over 0.28 s instead of snapping, like an animation cross-fade in a game engine */
+Rig.prototype.endFrame=function(dt,noBlend){const B=this.blB||(this.blB=this.rest.map(e=>e[0]));
+  if(this.mode!==this.lastMode&&this.lastMode&&this.prevQ){this.bFrom=this.prevQ.map(q=>q.clone());this.bFromR=this.prevR.clone();this.bT=0}this.lastMode=this.mode;if(noBlend)this.bFrom=null;
+  if(this.bFrom){this.bT+=dt;const k=smooth(clamp(this.bT/0.28,0,1));if(k>=1)this.bFrom=null;else{B.forEach((b,i)=>{_bq.copy(b.quaternion);b.quaternion.slerpQuaternions(this.bFrom[i],_bq,k)});_bq.copy(this.root.quaternion);this.root.quaternion.slerpQuaternions(this.bFromR,_bq,k);this.root.updateMatrixWorld(true)}}
+  if(!this.prevQ){this.prevQ=B.map(b=>b.quaternion.clone());this.prevR=this.root.quaternion.clone()}else{B.forEach((b,i)=>this.prevQ[i].copy(b.quaternion));this.prevR.copy(this.root.quaternion)}};
 Rig.prototype.mocInit=function(){const r=this.root,R=this;for(const [o,p,q] of this.rest){o.position.copy(p);o.quaternion.copy(q)}
   r.position.set(0,0,0);r.quaternion.setFromAxisAngle(UP,this.yaw0);r.updateMatrixWorld(true);
   const bones={};r.traverse(o=>{if(o.isBone||o.type==='Bone')bones[nrm(o.name)]=o});const pairs=[];
@@ -1272,7 +1278,7 @@ Rig.prototype.mocInit=function(){const r=this.root,R=this;for(const [o,p,q] of t
   this.moc={pairs:pairs.map(([sn,tb])=>[sn,tb,null])};
   for(const e of this.moc.pairs){e[2]=MOC.T.q[e[0]].clone().invert().multiply(MOC.A0i).multiply(wq(e[1]))}   /* Pre */
   this.mocK=this.hipY/MOC.T.p.defhips.y};
-Rig.prototype.anim=function(name,t,pos,yaw){if(!MOC.ok)return null;if(!this.moc)this.mocInit();const S=mocSample(name,t);if(!S)return null;
+Rig.prototype.anim=function(name,t,pos,yaw){if(!MOC.ok)return null;if(!this.moc)this.mocInit();const S=mocSample(name,t);if(!S)return null;this.mode='moc:'+name;
   for(const [o,p,q] of this.rest){o.position.copy(p);o.quaternion.copy(q)}
   const r=this.root;r.position.set(0,0,0);r.quaternion.setFromAxisAngle(UP,yaw+this.yaw0);r.updateMatrixWorld(true);
   _Ry.setFromAxisAngle(UP,yaw);const k=this.mocK,hs=S.p.defhips,hT=MOC.T.p.defhips;
