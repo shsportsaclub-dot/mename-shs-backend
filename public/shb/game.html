@@ -921,14 +921,14 @@ function updateCam(dt){
   // between balls the director lifts to the drone shot; it cuts back to the batter close-up when the bowler starts his run
   // between balls: a bowler close-up at his mark most of the time, the drone overview only every third ball
   const ib=matchOver&&idleT>1.5?'drone':idleT>4.5?['bf','drone','bat','ump','screen','side'][(Math.floor((idleT-4.5)/6)+score.balls)%6]:null;   /* between balls the director rotates six different views, never the same one twice in a row: bowler, overview, batter, umpire's eye, stadium screen, square-leg side view; each about 6 s */
-  if(camMode==='auto'&&ib==='bat'){const h=wp(batter.b.head),pos=h.clone().add(V(-0.9,0.05,-2.8)),k=1-Math.exp(-3*dt);if(updateCam.shot!=='bc'){updateCam.shot='bc';camPos.copy(pos);camTgt.copy(h)}postShot('bat');
-    camPos.lerp(pos,k);camTgt.lerp(h,k);camera.fov=lerp(camera.fov,22,k);camera.position.copy(camPos);camera.lookAt(camTgt);camera.updateProjectionMatrix();camShot=null;return}
+  if(camMode==='auto'&&ib==='bat'){const h=wp(batter.b.head).add(V(0,-0.55,0)),pos=h.clone().add(V(-2.0,0.25,-6.2)),k=1-Math.exp(-3*dt);if(updateCam.shot!=='bc'){updateCam.shot='bc';camPos.copy(pos);camTgt.copy(h)}postShot('bat');
+    camPos.lerp(pos,k);camTgt.lerp(h,k);camera.fov=lerp(camera.fov,28,k);camera.position.copy(camPos);camera.lookAt(camTgt);camera.updateProjectionMatrix();camShot=null;return}
   if(camMode==='auto'&&ib==='screen'&&screens[0]){const g=screens[1]||screens[0],sp=g.position.clone(),tgt=sp.clone(),pos=CENTER.clone().lerp(sp,0.55).add(V(0,-4,0)),k=1-Math.exp(-3*dt);if(updateCam.shot!=='scr'){updateCam.shot='scr';camPos.copy(pos);camTgt.copy(tgt)}postShot(null);
     camPos.lerp(pos,k);camTgt.lerp(tgt,k);camera.fov=lerp(camera.fov,34,k);camera.position.copy(camPos);camera.lookAt(camTgt);camera.updateProjectionMatrix();camShot=null;return}
   if(camMode==='auto'&&(ib==='ump'||ib==='side')){const e=extras[0],sp=ib==='ump'?e.pos.clone().add(V(0.12,1.86,0.3)):V(-19,2.6,-1.2),tgt=ib==='ump'?V(-0.3,1.1,-1.3):V(0,1.0,-1.0),k=1-Math.exp(-3*dt);   /* over the umpire's shoulder down the pitch / square-leg side-on */
     if(updateCam.shot!==ib){updateCam.shot=ib;camPos.copy(sp);camTgt.copy(tgt)}postShot(null);camPos.lerp(sp,k);camTgt.lerp(tgt,k);camera.fov=lerp(camera.fov,ib==='ump'?24:30,k);camera.position.copy(camPos);camera.lookAt(camTgt);camera.updateProjectionMatrix();camShot=null;return}
-  if(camMode==='auto'&&ib==='bf'){const h=wp(bowler.rig.b.head),pos=h.clone().add(V(1.1,0.05,3.2-Math.min(1.2,(idleT-4.5)*0.12))),k=1-Math.exp(-3*dt);if(updateCam.shot!=='bf'){updateCam.shot='bf';camPos.copy(pos);camTgt.copy(h)}postShot('bowl');
-    camPos.lerp(pos,k);camTgt.lerp(h,k);camera.fov=lerp(camera.fov,20,k);camera.position.copy(camPos);camera.lookAt(camTgt);camera.updateProjectionMatrix();camShot=null;return}
+  if(camMode==='auto'&&ib==='bf'){const h=wp(bowler.rig.b.head).add(V(0,-0.55,0)),pos=h.clone().add(V(2.4,0.25,7.0-Math.min(1.2,(idleT-4.5)*0.12))),k=1-Math.exp(-3*dt);if(updateCam.shot!=='bf'){updateCam.shot='bf';camPos.copy(pos);camTgt.copy(h)}postShot('bowl');
+    camPos.lerp(pos,k);camTgt.lerp(h,k);camera.fov=lerp(camera.fov,28,k);camera.position.copy(camPos);camera.lookAt(camTgt);camera.updateProjectionMatrix();camShot=null;return}
   if(camMode==='auto'&&sim.phase==='dead'&&umpSig&&sim.t>umpSig.t&&sim.t<umpSig.t+2.5){const e=extras[0],tgt=e.pos.clone().add(V(0,1.35,0)),pos=e.pos.clone().add(V(0.9,1.55,5.2));   /* umpire facing the TV camera at the striker's end */
     if(updateCam.shot!=='ump'){updateCam.shot='ump';camPos.copy(pos);camTgt.copy(tgt)}const k=1-Math.exp(-5*dt);camPos.lerp(pos,k);camTgt.lerp(tgt,k);camera.fov=lerp(camera.fov,26,k);camera.position.copy(camPos);camera.lookAt(camTgt);camera.updateProjectionMatrix();camShot=null;postShot(null);return}
   if(camMode==='auto'&&sim.phase==='dead'&&crowdShot&&sim.t>crowdShot.t&&sim.t<crowdShot.t+3.2){const u=sim.t-crowdShot.t,dir=crowdShot.dir,side=V().crossVectors(UP,dir),pos=CENTER.clone().addScaledVector(dir,BOUNDARY-8).addScaledVector(side,-4+u*2.2).add(V(0,2.2,0)),tgt=CENTER.clone().addScaledVector(dir,BOUNDARY+30).addScaledVector(side,-4+u*2.6).add(V(0,7.5,0));
@@ -941,12 +941,12 @@ function updateCam(dt){
     camPos.lerp(w.pos,k);camTgt.lerp(w.tgt,k);camera.fov=lerp(camera.fov,w.fov,k);camera.position.copy(camPos);camera.lookAt(camTgt);camera.updateProjectionMatrix();return}
   // delivery sequence like TV: bowler running in with the ball, cut to the batter's face, then the end-on view for the leap, release and the shot
   const runIn=camMode==='auto'&&sim.phase==='runup'&&bw.t<0.75&&!replay.on;
-  if(runIn){const h=wp(bowler.rig.b.head),pos=h.clone().add(V(1.1,0.0,4.2)),k=1-Math.exp(-6*dt);if(updateCam.shot!=="run"){updateCam.shot='run';camPos.copy(pos);camTgt.copy(h)}postShot('bowl');
-    camPos.lerp(pos,k);camTgt.lerp(h,k);camera.fov=lerp(camera.fov,26,k);camera.position.copy(camPos);camera.lookAt(camTgt);camera.updateProjectionMatrix();camShot=null;updateCam.wasClose=null;return}
+  if(runIn){const h=wp(bowler.rig.b.head).add(V(0,-0.7,0)),pos=h.clone().add(V(2.6,0.4,8.5)),k=1-Math.exp(-6*dt);if(updateCam.shot!=="run"){updateCam.shot='run';camPos.copy(pos);camTgt.copy(h)}postShot('bowl');
+    camPos.lerp(pos,k);camTgt.lerp(h,k);camera.fov=lerp(camera.fov,30,k);camera.position.copy(camPos);camera.lookAt(camTgt);camera.updateProjectionMatrix();camShot=null;updateCam.wasClose=null;return}
   const close=camMode==='auto'&&sim.phase==='runup'&&bw.t<1.35&&!replay.on;
   postShot(close?'bat':null);
   if(close!==updateCam.wasClose){updateCam.wasClose=close;camShot=null}   // broadcast cut, not a pan
-  let want=close?{pos:V(3.6,1.45,-4.9),tgt:V(-0.45,1.0,-1.35),fov:Math.max(24,2*Math.atan(Math.tan(15*D2R)/camera.aspect)/D2R)}:camMode==='side'?sideCam():camMode==='pov'?povCam():camMode==='boundary'?boundaryCam():tvCam();
+  let want=close?{pos:V(5.6,1.65,-7.6),tgt:V(-0.45,0.95,-1.35),fov:Math.max(24,2*Math.atan(Math.tan(15*D2R)/camera.aspect)/D2R)}:camMode==='side'?sideCam():camMode==='pov'?povCam():camMode==='boundary'?boundaryCam():tvCam();
   const following=camMode==='auto'&&(sim.phase==='hit'||(sim.phase==='dead'&&lastHit))&&lastHit&&lastHit.spd>9;
   if(following){const b=ball.p,dir=V(b.x-BATTER_POS.x,0,b.z-BATTER_POS.z);const L2=dir.length();dir.normalize();
     want={pos:BATTER_POS.clone().addScaledVector(dir,Math.max(-6,L2*0.45-10)).add(V(0,6+L2*0.12,0)),tgt:b.clone(),fov:Math.max(32,2*Math.atan(Math.tan(20*D2R)/camera.aspect)/D2R)}}
