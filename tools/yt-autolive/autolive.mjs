@@ -27,7 +27,10 @@ const RTMP = String(E.RTMP_URL || 'rtmp://a.rtmp.youtube.com/live2').replace(/\/
 const OUT_DIR = E.OUT_DIR || '';
 const VERT = E.FORMAT === 'v';
 const [W, H] = VERT ? [720, 1280] : [1280, 720];
-const FPS = Math.max(15, Math.min(60, +E.FPS || 30));
+import os from 'node:os';
+const CORES = os.cpus().length || 1;
+// a 1-core box (smallest free Oracle size) cannot draw the 3D ground and encode 30 frames a second at once: use 20 there
+const FPS = Math.max(15, Math.min(60, +E.FPS || (CORES <= 1 ? 20 : 30)));
 const CHECK = Math.max(15, +E.CHECK_SECONDS || 30) * 1000;
 const DELAY = Math.max(0, Math.min(30, +E.DELAY || 0));
 const MAX = Math.max(1, Math.min(12, +E.MAX_STREAMS || 4));
@@ -131,18 +134,47 @@ async function startSlot(m, lang) {
   await sleep(1500);
   const url = `${APP}/virtual-live?id=${encodeURIComponent(m.id)}&auto=1&lang=${lang}${VERT ? '&fmt=v' : ''}${DELAY ? '&delay=' + DELAY : ''}${LOCAL_TTS ? '&tts=local&ttsport=' + TTS_PORT : ''}`;
   s.browser = () => { const b = run(CHROME, ['--kiosk', `--app=${url}`, `--window-size=${W},${H}`, '--window-position=0,0', '--autoplay-policy=no-user-gesture-required', '--enable-speech-dispatcher',
-    '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-first-run', '--no-default-browser-check', '--disable-infobars', '--hide-scrollbars',
+    ...GL_MODES[s.gl || 0], '--no-first-run', '--no-default-browser-check', '--disable-infobars', '--hide-scrollbars',
     '--disable-translate', '--disable-features=Translate,MediaRouter,PrivateNetworkAccessSendPreflights,PrivateNetworkAccessRespectPreflightResults,BlockInsecurePrivateNetworkRequests,LocalNetworkAccessChecks', '--disable-session-crashed-bubble', '--noerrdialogs', '--no-sandbox', '--disable-dev-shm-usage', `--user-data-dir=/tmp/sh-autolive-${i}`], { env, stdio: 'ignore' });
-    b.on('exit', () => { if (slots.get(s.key) === s && !s.stopping) { log(s.key, 'browser closed, reopening'); setTimeout(() => s.browser(), 3000); } }); s.kids.push(b); };
+    s.bp = b; b.on('exit', () => { if (slots.get(s.key) === s && !s.stopping) { log(s.key, 'browser closed, reopening'); setTimeout(() => s.browser(), 3000); } }); s.kids.push(b); };
   s.encoder = () => { const f = run('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'warning', '-f', 'x11grab', '-video_size', `${W}x${H}`, '-framerate', String(FPS), '-draw_mouse', '0', '-i', s.disp + '.0', '-f', 'pulse', '-i', s.sink + '.monitor',
-    '-c:v', 'libx264', '-preset', 'veryfast', '-tune', 'zerolatency', '-pix_fmt', 'yuv420p', '-b:v', '2500k', '-maxrate', '2500k', '-bufsize', '5000k', '-g', String(FPS * 2), '-keyint_min', String(FPS * 2),
+    '-c:v', 'libx264', '-preset', CORES <= 1 ? 'ultrafast' : 'veryfast', '-tune', 'zerolatency', '-pix_fmt', 'yuv420p', '-b:v', '2500k', '-maxrate', '2500k', '-bufsize', '5000k', '-g', String(FPS * 2), '-keyint_min', String(FPS * 2),
     '-af', 'acompressor=threshold=0.25:ratio=4:attack=5:release=200,alimiter=limit=0.89', '-c:a', 'aac', '-b:a', '128k', '-ar', '44100', '-ac', '2', '-f', 'flv', rtmpOut(s.target)], { env });
     f.on('exit', code => { if (slots.get(s.key) === s && !s.stopping) { log(s.key, 'encoder stopped', code, '- restarting'); setTimeout(() => s.encoder(), 3000); } }); s.kids.push(f); };
   s.browser(); await sleep(7000); s.encoder();
+  s.watch = setInterval(() => watchSlot(s).catch(() => {}), 20000);
   log('ON AIR', m.name, `(${LANGS[lang]})`, MODE === 'api' ? 'youtube.com/watch?v=' + s.broadcast : MODE);
 }
+// ---------- picture watchdog: a stream must never stay black ----------
+// Every 20 s a tiny grey copy of the virtual screen is taken. A black screen for a minute means the browser is not drawing:
+// it is restarted, and from the second time with a safer drawing mode
+// (0: 3D by SwiftShader, 1: same with software page drawing, 2: no GPU at all - graphics and score still show).
+const GL_MODES = [
+  ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+  ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-gpu-compositing'],
+  ['--disable-gpu', '--disable-gpu-compositing']];
+function grabTiny(disp) {
+  return new Promise(res => { const out = []; const p = spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-f', 'x11grab', '-video_size', `${W}x${H}`, '-i', disp + '.0', '-frames:v', '1', '-vf', 'scale=32:18,format=gray', '-f', 'rawvideo', '-'], { stdio: ['ignore', 'pipe', 'ignore'] });
+    const t = setTimeout(() => { try { p.kill('SIGKILL'); } catch {} }, 15000);
+    p.stdout.on('data', d => out.push(d)); p.on('exit', () => { clearTimeout(t); const b = Buffer.concat(out); res(b.length >= 32 * 18 ? b.subarray(0, 32 * 18) : null); }); p.on('error', () => { clearTimeout(t); res(null); }); });
+}
+async function watchSlot(s) {
+  if (s.stopping || s.checking || Date.now() - (s.browserAt || s.since) < 90e3) return;   // give a fresh browser 90 s to load
+  s.checking = true;
+  try {
+    const f = await grabTiny(s.disp); if (!f) return;
+    let sum = 0, lo = 255, hi = 0; for (let k = 0; k < f.length; k++) { sum += f[k]; lo = Math.min(lo, f[k]); hi = Math.max(hi, f[k]); }
+    const lum = sum / f.length, black = lum < 14 && hi - lo < 16;   // an empty screen is one flat dark colour; a dark scene still has detail
+    s.bad = black ? (s.bad || 0) + 1 : 0; s.health = { lum: Math.round(lum), black, gl: s.gl || 0, restarts: s.restarts || 0, at: Date.now() };
+    if (s.bad >= 3) {
+      s.restarts = (s.restarts || 0) + 1; if (s.restarts >= 2) s.gl = Math.min(GL_MODES.length - 1, (s.gl || 0) + 1);
+      log(s.key, 'picture is black - restarting the browser, drawing mode', s.gl || 0);
+      s.bad = 0; s.browserAt = Date.now(); try { s.bp && s.bp.kill('SIGKILL'); } catch {}
+    }
+  } finally { s.checking = false; }
+}
 async function stopSlot(s, why) {
-  s.stopping = true; log('off air', s.name, `(${LANGS[s.lang]})`, '-', why);
+  s.stopping = true; clearInterval(s.watch); log('off air', s.name, `(${LANGS[s.lang]})`, '-', why);
   for (const k of s.kids.slice().reverse()) try { k.kill('SIGINT'); } catch {}
   await sleep(1500); for (const k of s.kids) try { k.kill('SIGKILL'); } catch {}
   if (MODE === 'api') await endLive(s);
@@ -169,7 +201,7 @@ await sound();
 log(`Scoring Heroes auto-streamer: ${MODE} mode, up to ${MAX} streams, ${W}x${H} ${FPS}fps`);
 for (;;) {
   let beat = null;
-  if (MODE === 'api') try { beat = await (await fetch(`${APP}/api/yt/beat?k=${encodeURIComponent(SECRET)}&who=${WHO}${SELF_URL ? '&url=' + encodeURIComponent(SELF_URL) : ''}`, { signal: AbortSignal.timeout(20000) })).json(); } catch {}
+  if (MODE === 'api') try { beat = await (await fetch(`${APP}/api/yt/beat?k=${encodeURIComponent(SECRET)}&who=${WHO}${SELF_URL ? '&url=' + encodeURIComponent(SELF_URL) : ''}&st=${encodeURIComponent(JSON.stringify({ cores: CORES, fps: FPS, slots: [...slots.values()].map(x => ({ name: x.name, lang: x.lang, since: x.since, ...(x.health || {}) })) }).slice(0, 1800))}`, { signal: AbortSignal.timeout(20000) })).json(); } catch {}
   if (WHO === 'pc' && beat && beat.cloud) {   // the cloud server streams now: this computer hands over
     if (slots.size) { log('the cloud server is streaming now: this computer stops'); for (const s of [...slots.values()]) await stopSlot(s, 'handed over to the cloud server'); }
     await sleep(CHECK); continue;
