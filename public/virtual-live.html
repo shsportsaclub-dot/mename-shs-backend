@@ -542,7 +542,7 @@ bgInit();(function loop(t){bgDraw(t);requestAnimationFrame(loop)})(0);
 const ST={on:false};
 async function stadium3d(){if(CLEAR||Q.get('flat')==='1')return;try{
   const T=await import('/vendor/three.module.js'),SM=await import('/vendor/shstadium.js');const c=$('s3d'),W=VERT?720:1280,H=VERT?1280:720;c.width=W;c.height=H;
-  const ren=new T.WebGLRenderer({canvas:c,antialias:true,preserveDrawingBuffer:true});ren.setPixelRatio(1);ren.setSize(W,H,false);ren.outputColorSpace=T.SRGBColorSpace;ren.toneMapping=T.ACESFilmicToneMapping;ren.toneMappingExposure=1.05;ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;
+  const WV=/; wv\)|ScoringHeroesApp/.test(navigator.userAgent);const ren=new T.WebGLRenderer({canvas:c,antialias:!WV,preserveDrawingBuffer:true});ren.setPixelRatio(1);ren.setSize(W,H,false);ren.outputColorSpace=T.SRGBColorSpace;ren.toneMapping=T.ACESFilmicToneMapping;ren.toneMappingExposure=1.05;ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;
   const scene=new T.Scene();scene.fog=new T.Fog(0xb9d0ee,160,420);const A=SM.build(T,{});scene.add(A.group);
   const cam=new T.PerspectiveCamera(VERT?62:44,W/H,.1,900);
   const CZ=10;const cp=(Q.get('cam')||'').split(',').map(Number);if(cp.length===5&&cp.every(isFinite)){cam.position.set(0,cp[0],cp[1]);cam.lookAt(0,cp[2],cp[3]);cam.fov=cp[4];cam.updateProjectionMatrix()}else if(VERT){cam.position.set(0,30,-55);cam.lookAt(0,0,CZ+20);cam.fov=60;cam.updateProjectionMatrix()}else{cam.position.set(0,22,-62);cam.lookAt(0,6,CZ+40);cam.fov=46;cam.updateProjectionMatrix()}
@@ -1409,7 +1409,8 @@ const VENUE_YD=[[/zayed|abu dhabi/i,75],[/dubai international|dubai cricket/i,76
   [/wanderers/i,70],[/newlands/i,70],[/kingsmead/i,68],[/centurion|supersport/i,70],[/eden park/i,62],[/hagley|basin reserve|wellington/i,70],
   [/kensington oval/i,68],[/providence/i,72],[/sabina park/i,68],[/premadasa/i,72],[/galle/i,68],[/shere bangla|mirpur/i,70],[/tribhuvan|kirtipur/i,65],[/mulpani/i,62]];
 const groundFor=v=>{v=String(v||'');for(const [re,y] of VENUE_YD)if(re.test(v))return y;return 70};
-function sh3dMake(){if(SH3D.f||CLEAR||Q.get('sh3d')==='0')return;const yd=/^\d{2}$/.test(Q.get('ground')||'')?+Q.get('ground'):groundFor(S.m&&S.m.venue);
+const SH_LITE=(()=>{try{return Q.get('lite')==='1'||sessionStorage.getItem('shLite')==='1'}catch(e){return Q.get('lite')==='1'}})();   /* light mode (Android app after a 3D overload): stadium picture + graphics, no 3D players */
+function sh3dMake(){if(SH3D.f||CLEAR||SH_LITE||Q.get('sh3d')==='0')return;const yd=/^\d{2}$/.test(Q.get('ground')||'')?+Q.get('ground'):groundFor(S.m&&S.m.venue);
   const f=document.createElement('iframe');f.id='sh3d';f.setAttribute('aria-hidden','true');f.tabIndex=-1;f.src='/shb/game.html?mode=embed&ground='+yd;$('ph').after(f);SH3D.f=f;SH3D.yd=yd;SH3D.tries=(SH3D.tries||0)+1;
   /* a phone gets 45 s; the YouTube streamer (auto=1, a small server drawing 3D without a graphics card) gets 3 minutes, and if the 3D still
      has not started it is tried again a minute later, again and again: the stadium photo is only a stand-in, never the final picture */

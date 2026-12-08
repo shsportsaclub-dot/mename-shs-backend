@@ -15,6 +15,7 @@ import android.widget.FrameLayout;
 import android.view.WindowInsets;
 import android.os.Build;
 import android.webkit.PermissionRequest;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -33,6 +34,10 @@ public class MainActivity extends Activity {
     private static final int REQ_CAMERA = 12;
 
     private WebView web;
+    private FrameLayout root;
+    private View fullView;
+    private WebChromeClient.CustomViewCallback fullCb;
+    private int crashes = 0;
     private Button broadcastButton;
     private ValueCallback<Uri[]> filePicker;
     private PermissionRequest pendingCamera;
@@ -41,10 +46,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        web = new WebView(this);
-        FrameLayout root = new FrameLayout(this);
-        root.addView(web, new FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        root = new FrameLayout(this);
         broadcastButton = new Button(this);
         broadcastButton.setText("LIVE TV DEMO");
         broadcastButton.setAllCaps(false);
@@ -57,6 +59,16 @@ public class MainActivity extends Activity {
         root.addView(broadcastButton, broadcastLayout);
         broadcastButton.setOnClickListener(v -> web.loadUrl(HOME + "broadcast-demo"));
         setContentView(root);
+        setupWeb(savedInstanceState, null);
+    }
+
+    /** Builds the WebView. Also used to rebuild it after its drawing process stopped (3D / video ran out of memory): the app stays open and reloads the page. */
+    @SuppressLint("SetJavaScriptEnabled")
+    private void setupWeb(Bundle savedInstanceState, String reloadUrl) {
+        web = new WebView(this);
+        root.addView(web, 0, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        web.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         // Keep the app inside the visible screen: leave room for the status bar, the navigation / gesture bar and any camera cut-out,
         // whether or not the system draws edge-to-edge (forced on Android 15+).
         web.setOnApplyWindowInsetsListener((v, ins) -> {
@@ -106,6 +118,26 @@ public class MainActivity extends Activity {
             }
 
             @Override
+            public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+                // The page's drawing process stopped (usually out of memory on a heavy 3D page). Without this the whole app closes.
+                // Keep the app open: throw away the dead WebView, build a fresh one and reload in light mode (no 3D).
+                String last = view.getUrl();
+                if (view == web) {
+                    root.removeView(web);
+                    web.destroy();
+                    web = null;
+                    crashes++;
+                    String url = (last == null || last.startsWith("file:")) ? HOME : last;
+                    url = url + (url.contains("?") ? "&" : "?") + "lite=1";
+                    if (crashes > 3) url = HOME + "?lite=1";
+                    setupWeb(null, url);
+                } else {
+                    view.destroy();
+                }
+                return true;
+            }
+
+            @Override
             public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 if (request.isForMainFrame()) {
                     view.loadUrl("file:///android_asset/offline.html");
@@ -114,6 +146,22 @@ public class MainActivity extends Activity {
         });
 
         web.setWebChromeClient(new WebChromeClient() {
+            // full screen for the live player / 3D game (a WebView has no full screen of its own)
+            @Override
+            public void onShowCustomView(View view, CustomViewCallback callback) {
+                if (fullView != null) { callback.onCustomViewHidden(); return; }
+                fullView = view;
+                fullCb = callback;
+                root.addView(view, new FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+                broadcastButton.setVisibility(View.GONE);
+            }
+
+            @Override
+            public void onHideCustomView() {
+                hideFull();
+            }
+
             @Override
             public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> callback, FileChooserParams params) {
                 if (filePicker != null) {
@@ -155,11 +203,23 @@ public class MainActivity extends Activity {
             }
         });
 
-        if (savedInstanceState != null) {
+        if (reloadUrl != null) {
+            web.loadUrl(reloadUrl);
+        } else if (savedInstanceState != null) {
             web.restoreState(savedInstanceState);
         } else {
             web.loadUrl(HOME);
         }
+    }
+
+    private void hideFull() {
+        if (fullView == null) return;
+        root.removeView(fullView);
+        fullView = null;
+        WebChromeClient.CustomViewCallback cb = fullCb;
+        fullCb = null;
+        if (cb != null) cb.onCustomViewHidden();
+        broadcastButton.setVisibility(View.VISIBLE);
     }
 
     private void openOutside(Uri u) {
@@ -199,6 +259,11 @@ public class MainActivity extends Activity {
     /** Back goes one screen back inside the app (modal, player, match, article, then Home); on Home it leaves the app. */
     @Override
     public void onBackPressed() {
+        if (fullView != null) {
+            hideFull();
+            return;
+        }
+        if (web == null) { super.onBackPressed(); return; }
         String js = "(function(){try{"
                 + "if(UI.modal){UI.modal=null;render();return 1}"
                 + "if(UI.view==='wplayer'){A.wpBack();return 1}"
@@ -223,18 +288,18 @@ public class MainActivity extends Activity {
     @Override
     protected void onSaveInstanceState(Bundle outState) {
         super.onSaveInstanceState(outState);
-        web.saveState(outState);
+        if (web != null) web.saveState(outState);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
-        web.onResume();
+        if (web != null) web.onResume();
     }
 
     @Override
     protected void onPause() {
-        web.onPause();
+        if (web != null) web.onPause();
         super.onPause();
     }
 }
