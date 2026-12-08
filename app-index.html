@@ -17215,6 +17215,9 @@ if(window.shTk){
    <select id="myavhair" aria-label="Hair style" onchange="myAvRedo()"><option value="auto">Hair: from my photo</option>${Object.entries({buzz:'Buzz cut',short04:'Very short',short01:'Short',short02:'Short with fringe',short03:'Side fringe',culturalibre_hair_05:'Short tousled',culturalibre_hair_02:'Slicked back',toigo_blunt_bob:'Bob',toigo_blunt_bob_with_bangs:'Bob with fringe',culturalibre_hair_01:'Long straight',long01:'Long with fringe',ponytail01:'Ponytail',rehmanpolanski_hair_bun_brown:'Bun',elvs_french_braid_variation:'Braid',afro01:'Afro'}).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')}</select></div>
    <div id="myavmsg" class="mu sm" style="margin-top:6px"></div></div>`+o};
 })();
+/* Players with no photo get the Scoring Heroes helmet picture (one image for everyone) instead of the coloured drawn helmets */
+window.shHelmetURI=()=>((typeof apiBase==='function'&&apiBase())||'')+'/balls/sh_helmet_avatar.webp';
+{const st=document.createElement('style');st.textContent='img[src$="/balls/sh_helmet_avatar.webp"]{object-fit:contain!important;padding:7%;box-sizing:border-box}';document.head.appendChild(st)}
 </script>
 </body>
 </html>
