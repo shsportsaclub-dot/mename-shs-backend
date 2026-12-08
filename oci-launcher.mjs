@@ -56,18 +56,30 @@ export function createOciLauncher({ db, save, env }) {
   const q = o => Object.entries(o).map(([k, v]) => k + '=' + encodeURIComponent(v)).join('&');
   const configured = () => !!(env.OCI_TENANCY && env.OCI_USER);
 
-  async function existing() {
-    const r = await call('GET', iaas, `/20160918/instances?${q({ compartmentId: env.OCI_TENANCY, displayName: NAME })}`);
+  // one small box per language, so all three (Hindi, English, Telugu) stream at once within the free limit (3 x 1 OCPU = 3 of 4 free OCPU).
+  // Hindi first (the user's main language). A box's name says its language; the first box ever made (plain "sh-autolive") counts as English.
+  const LANGS = (env.OCI_LANGS || 'hi,en,te').split(',').map(s => s.trim()).filter(Boolean);
+  const nameFor = l => `${NAME}-${l}`;
+  const langOfName = n => n === NAME ? 'en' : (n.startsWith(NAME + '-') ? n.slice(NAME.length + 1) : null);
+
+  async function listBoxes() {
+    const r = await call('GET', iaas, `/20160918/instances?${q({ compartmentId: env.OCI_TENANCY })}`);
     if (r.code !== 200) throw new Error(`list ${r.code} ${(r.j && r.j.message) || r.t.slice(0, 120)}`);
-    return (r.j || []).find(i => !/TERMINAT/.test(i.lifecycleState));
+    return (r.j || []).filter(i => !/TERMINAT/.test(i.lifecycleState) && String(i.displayName || '').startsWith(NAME));
   }
 
   async function attempt() {
-    if (!configured() || st.running || st.done) return;
+    if (!configured() || st.running) return;
     st.running = true; st.attempts++; st.last = new Date().toISOString();
     try {
-      const have = await existing();
-      if (have) { st.done = true; st.instance = { id: have.id, state: have.lifecycleState, shape: have.shape }; box().instance = st.instance; save(); st.lastError = ''; return; }
+      const boxes = await listBoxes();
+      const covered = new Set(boxes.map(b => langOfName(b.displayName)).filter(Boolean));
+      const totalOcpu = boxes.reduce((s, b) => s + ((b.shapeConfig && b.shapeConfig.ocpus) || 1), 0);
+      box().instances = boxes.map(b => ({ id: b.id, name: b.displayName, lang: langOfName(b.displayName), state: b.lifecycleState, shape: b.shape }));
+      st.done = boxes.length > 0; st.instance = box().instances[0] || null; save();
+      const need = LANGS.find(l => !covered.has(l));
+      if (!need) { st.lastError = ''; return; }                  // every language has its box
+      if (totalOcpu + 1 > 4) { st.lastError = `free limit reached (${totalOcpu} OCPU used)`; return; }
       const ads = await call('GET', idn, `/20160918/availabilityDomains?${q({ compartmentId: env.OCI_TENANCY })}`);
       if (ads.code !== 200) throw new Error(`ADs ${ads.code} ${(ads.j && ads.j.message) || ''}`);
       const img = await call('GET', iaas, `/20160918/images?${q({ compartmentId: env.OCI_TENANCY, operatingSystem: 'Canonical Ubuntu', operatingSystemVersion: '22.04', shape: 'VM.Standard.A1.Flex', sortBy: 'TIMECREATED', sortOrder: 'DESC', limit: 1 })}`);
@@ -75,22 +87,18 @@ export function createOciLauncher({ db, save, env }) {
       if (!imageId) throw new Error(`image ${img.code} ${(img.j && img.j.message) || ''}`);
       const secret = env.YT_STREAMER_SECRET || '';
       if (!secret) throw new Error('YT_STREAMER_SECRET missing');
-      // rotate sizes: smaller shapes fit into tight capacity far more often, so a small box (even 1 core) is grabbed when the big one keeps failing
-      const SIZES = [[1, 6], [2, 12], [4, 24], [1, 6], [2, 12]];
-      const [ocpus, mem] = SIZES[st.attempts % SIZES.length];
-      const maxStreams = ocpus >= 4 ? 4 : ocpus >= 2 ? 2 : 1;   // how many matches at once this box can handle
-      const userData = Buffer.from(`#!/bin/bash\ncurl -fsSL https://raw.githubusercontent.com/shsportsaclub-dot/mename-shs-backend/main/tools/yt-autolive/install.sh | bash -s -- ${secret} ${maxStreams} > /var/log/sh-autolive-install.log 2>&1\n`).toString('base64');
+      const userData = Buffer.from(`#!/bin/bash\ncurl -fsSL https://raw.githubusercontent.com/shsportsaclub-dot/mename-shs-backend/main/tools/yt-autolive/install.sh | bash -s -- ${secret} 1 ${need} > /var/log/sh-autolive-install.log 2>&1\n`).toString('base64');
       let lastMsg = '';
       outer: for (const ad of ads.j.map(a => a.name)) {
         const r = await call('POST', iaas, '/20160918/instances', {
-          availabilityDomain: ad, compartmentId: env.OCI_TENANCY, displayName: NAME,
-          shape: 'VM.Standard.A1.Flex', shapeConfig: { ocpus, memoryInGBs: mem },
+          availabilityDomain: ad, compartmentId: env.OCI_TENANCY, displayName: nameFor(need),
+          shape: 'VM.Standard.A1.Flex', shapeConfig: { ocpus: 1, memoryInGBs: 6 },
           sourceDetails: { sourceType: 'image', imageId, bootVolumeSizeInGBs: 50 },
           createVnicDetails: { subnetId: subnet, assignPublicIp: false },
           metadata: { user_data: userData },
         });
-        if (r.code === 200) { st.done = true; st.instance = { id: r.j.id, state: r.j.lifecycleState, shape: `A1 ${ocpus} OCPU / ${mem} GB`, at: new Date().toISOString() }; box().instance = st.instance; save(); st.lastError = ''; console.log('OCI streamer server created', r.j.id); return; }
-        lastMsg = `${r.code} ${(r.j && (r.j.code + ': ' + r.j.message)) || r.t.slice(0, 160)}`;
+        if (r.code === 200) { console.log(`OCI streamer box for ${need} created`, r.j.id); st.lastError = ''; box().instances.push({ id: r.j.id, name: nameFor(need), lang: need, state: r.j.lifecycleState }); save(); return; }
+        lastMsg = `${need}: ${r.code} ${(r.j && (r.j.code + ': ' + r.j.message)) || r.t.slice(0, 160)}`;
         if (!/capacity|LimitExceeded|TooManyRequests/i.test(lastMsg)) throw new Error(lastMsg);
         if (/TooManyRequests/i.test(lastMsg)) break outer;   // Oracle asks to slow down: next round
         await new Promise(r => setTimeout(r, 6000));
@@ -107,7 +115,7 @@ export function createOciLauncher({ db, save, env }) {
 
   function status() {
     const k = keys();
-    return { configured: configured(), region, publicKey: k.pem, fingerprint: k.fp, attempts: st.attempts, lastTry: st.last, lastError: st.lastError, created: st.done, instance: st.instance || box().instance || null };
+    return { configured: configured(), region, publicKey: k.pem, fingerprint: k.fp, attempts: st.attempts, lastTry: st.last, lastError: st.lastError, created: st.done, want: LANGS, instances: box().instances || [], instance: st.instance || box().instance || null };
   }
   return { start, status, attempt };
 }

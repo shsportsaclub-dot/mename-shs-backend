@@ -151,9 +151,14 @@ async function stopSlot(s, why) {
 
 // ---------- what should be on air right now ----------
 const endedAt = new Map(), failed = new Map();
+const PRIMARY = ['en', 'te', 'hi'].includes(String(E.PRIMARY_LANG || '').toLowerCase()) ? String(E.PRIMARY_LANG).toLowerCase() : '';
 function plan(list) {
   const live = list.filter(m => m.started && !m.ended).sort((a, b) => prio(a) - prio(b));
   const want = [];
+  if (PRIMARY) {   // this box is dedicated to one language: top match first, then the next matches, all in that language
+    for (const m of live) want.push([m, PRIMARY]);
+    return want.slice(0, MAX);
+  }
   const langsTop = MODE === 'keys' ? ['en', 'te', 'hi'].filter(keyOf) : ['en', 'te', 'hi'];
   if (live[0]) for (const l of langsTop) want.push([live[0], l]);
   if (MODE !== 'keys') for (const m of live.slice(1)) want.push([m, 'en']);
