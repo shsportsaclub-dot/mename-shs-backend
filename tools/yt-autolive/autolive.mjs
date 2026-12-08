@@ -194,7 +194,7 @@ function plan(list) {
     for (const m of live) want.push([m, PRIMARY]);
     return want.slice(0, MAX);
   }
-  const langsTop = MODE === 'keys' ? ['en', 'te', 'hi'].filter(keyOf) : ['en', 'te', 'hi'];
+  const langsTop = MODE === 'keys' ? ['hi', 'en', 'te'].filter(keyOf) : ['hi', 'en', 'te'];
   if (live[0]) for (const l of langsTop) want.push([live[0], l]);
   if (MODE !== 'keys') for (const m of live.slice(1)) want.push([m, 'en']);
   return want.slice(0, MAX);

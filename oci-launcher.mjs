@@ -76,32 +76,47 @@ export function createOciLauncher({ db, save, env }) {
       // one-shot rebuild: terminate the exact instance ids in OCI_TERMINATE (they never come back, so new boxes with fresh ids are safe)
       const kill = (env.OCI_TERMINATE || '').split(',').map(s => s.trim()).filter(Boolean);
       if (kill.length) { const gone = []; for (const b of boxes) if (kill.includes(b.id)) { try { await call('DELETE', iaas, `/20160918/instances/${b.id}?preserveBootVolume=false`); console.log('terminated for rebuild', b.displayName); gone.push(b.id); } catch (e) { st.lastError = 'terminate: ' + e.message; } } if (gone.length) boxes = boxes.filter(b => !gone.includes(b.id)); }
-      const covered = new Set(boxes.map(b => langOfName(b.displayName)).filter(Boolean));
-      const totalOcpu = boxes.reduce((s, b) => s + ((b.shapeConfig && b.shapeConfig.ocpus) || 1), 0);
-      box().instances = boxes.map(b => ({ id: b.id, name: b.displayName, lang: langOfName(b.displayName), state: b.lifecycleState, shape: b.shape }));
+      box().instances = boxes.map(b => ({ id: b.id, name: b.displayName, lang: langOfName(b.displayName), ocpus: (b.shapeConfig && b.shapeConfig.ocpus) || 1, state: b.lifecycleState, shape: b.shape }));
       st.done = boxes.length > 0; st.instance = box().instances[0] || null; save();
+      // the main box (name "sh-autolive") covers the first N languages, N = its cores; extra single-language boxes cover the rest
+      const main = boxes.find(b => b.displayName === NAME);
+      const mainCores = main ? ((main.shapeConfig && main.shapeConfig.ocpus) || 1) : 0;
+      const covered = new Set();
+      LANGS.slice(0, Math.min(mainCores, LANGS.length)).forEach(l => covered.add(l));   // main box serves this many languages
+      boxes.filter(b => b.displayName.startsWith(NAME + '-')).forEach(b => covered.add(b.displayName.slice(NAME.length + 1)));
+      const totalOcpu = boxes.reduce((s, b) => s + ((b.shapeConfig && b.shapeConfig.ocpus) || 1), 0);
+
       const need = LANGS.find(l => !covered.has(l));
-      if (!need) { st.lastError = ''; return; }                  // every language has its box
-      if (totalOcpu + 1 > 4) { st.lastError = `free limit reached (${totalOcpu} OCPU used)`; return; }
+      if (!need) { st.lastError = ''; return; }                  // every language is covered
+      const secret = env.YT_STREAMER_SECRET || '';
+      if (!secret) throw new Error('YT_STREAMER_SECRET missing');
+      // first box = the main box: try a bigger shape now and then (a 2-4 core box serves several languages and 720p); mostly 1-core, which Mumbai frees most often
+      const firstBox = !main;
+      const ROT = [1, 1, 2, 1, 4, 1, 2];
+      const ocpus = firstBox ? ROT[st.attempts % ROT.length] : 1;
+      const mem = ocpus * 6;
+      if (totalOcpu + ocpus > 4) { st.lastError = `free limit reached (${totalOcpu} OCPU used)`; return; }
       const ads = await call('GET', idn, `/20160918/availabilityDomains?${q({ compartmentId: env.OCI_TENANCY })}`);
       if (ads.code !== 200) throw new Error(`ADs ${ads.code} ${(ads.j && ads.j.message) || ''}`);
       const img = await call('GET', iaas, `/20160918/images?${q({ compartmentId: env.OCI_TENANCY, operatingSystem: 'Canonical Ubuntu', operatingSystemVersion: '22.04', shape: 'VM.Standard.A1.Flex', sortBy: 'TIMECREATED', sortOrder: 'DESC', limit: 1 })}`);
       const imageId = img.j && img.j[0] && img.j[0].id;
       if (!imageId) throw new Error(`image ${img.code} ${(img.j && img.j.message) || ''}`);
-      const secret = env.YT_STREAMER_SECRET || '';
-      if (!secret) throw new Error('YT_STREAMER_SECRET missing');
-      const userData = Buffer.from(`#!/bin/bash\ncurl -fsSL https://raw.githubusercontent.com/shsportsaclub-dot/mename-shs-backend/main/tools/yt-autolive/install.sh | bash -s -- ${secret} 1 ${need} > /var/log/sh-autolive-install.log 2>&1\n`).toString('base64');
+      // main box: no PRIMARY_LANG (covers hi, en, te by priority up to its cores). extra box: dedicated to one language.
+      const name = firstBox ? NAME : nameFor(need);
+      const primary = firstBox ? '' : need;
+      const maxStreams = firstBox ? ocpus : 1;
+      const userData = Buffer.from(`#!/bin/bash\ncurl -fsSL https://raw.githubusercontent.com/shsportsaclub-dot/mename-shs-backend/main/tools/yt-autolive/install.sh | bash -s -- ${secret} ${maxStreams} ${primary} > /var/log/sh-autolive-install.log 2>&1\n`).toString('base64');
       let lastMsg = '';
       outer: for (const ad of ads.j.map(a => a.name)) {
         const r = await call('POST', iaas, '/20160918/instances', {
-          availabilityDomain: ad, compartmentId: env.OCI_TENANCY, displayName: nameFor(need),
-          shape: 'VM.Standard.A1.Flex', shapeConfig: { ocpus: 1, memoryInGBs: 6 },
+          availabilityDomain: ad, compartmentId: env.OCI_TENANCY, displayName: name,
+          shape: 'VM.Standard.A1.Flex', shapeConfig: { ocpus, memoryInGBs: mem },
           sourceDetails: { sourceType: 'image', imageId, bootVolumeSizeInGBs: 50 },
           createVnicDetails: { subnetId: subnet, assignPublicIp: false },
           metadata: { user_data: userData },
         });
-        if (r.code === 200) { console.log(`OCI streamer box for ${need} created`, r.j.id); st.lastError = ''; box().instances.push({ id: r.j.id, name: nameFor(need), lang: need, state: r.j.lifecycleState }); save(); return; }
-        lastMsg = `${need}: ${r.code} ${(r.j && (r.j.code + ': ' + r.j.message)) || r.t.slice(0, 160)}`;
+        if (r.code === 200) { console.log(`OCI streamer box ${name} (${ocpus} OCPU${primary ? ', ' + primary : ''}) created`, r.j.id); st.lastError = ''; box().instances.push({ id: r.j.id, name, ocpus, state: r.j.lifecycleState }); save(); return; }
+        lastMsg = `${name} ${ocpus}c: ${r.code} ${(r.j && (r.j.code + ': ' + r.j.message)) || r.t.slice(0, 160)}`;
         if (!/capacity|LimitExceeded|TooManyRequests/i.test(lastMsg)) throw new Error(lastMsg);
         if (/TooManyRequests/i.test(lastMsg)) break outer;   // Oracle asks to slow down: next round
         await new Promise(r => setTimeout(r, 6000));
