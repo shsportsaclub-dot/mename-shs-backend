@@ -191,6 +191,9 @@ body.pro.r2on #rib .md .fm,body.pro.r2on #rib .md .lv{display:none}
 body.pro.mini #rib .r2 .nmx{font-size:36px}body.pro.mini #rib .r2 .fig{font-size:40px}body.pro.mini #rib .r2 .fig small{font-size:26px}
 body.pro.mini #rib .r2 .ovc .ch6{width:40px;height:40px;font-size:22px}body.pro.mini #rib .md .mds b{font-size:56px}body.pro.mini #rib .md .mds small,body.pro.mini #rib .md .mds em{font-size:22px}
 body.pro #lr,body.pro #rr{top:14px}body.pro.v #lr{top:12px}
+/* channel logo top-left on the broadcast (the same logo as the YouTube thumbnail); the left panel sits under it. In the app the app header has the logo. */
+.plogo{display:none}body.pro:not(.inapp) .plogo{display:block;position:absolute;left:16px;top:10px;height:50px;width:auto;z-index:8;filter:drop-shadow(0 2px 6px #000c);pointer-events:none}
+body.pro:not(.inapp) #lr{top:68px}body.pro.v:not(.inapp) .plogo{height:44px;left:12px;top:8px}body.pro.v:not(.inapp) #lr{top:60px}
 body.pro #pcs{bottom:102px}body.pro.v #pcs{bottom:140px}body.pro.mini #pcs{bottom:160px}
 body.pro.mini.photo #fans{bottom:398px}
 body.pro #take{top:110px}
@@ -483,6 +486,7 @@ body.pro #rib .md .mds:has(img.mlogo) small{grid-area:sn}body.pro #rib .md .mds:
     <div id="pcs"><div id="psc"><span class="bi" id="biS"></span><div><small id="psn">—</small><b id="pss">0/0</b><em id="pso"></em></div></div><div class="pc gl" id="pc1"></div><div class="pc gl" id="pc2"></div><div class="pc gl bw" id="pc3"></div></div>
   </div>
   <img class="logo" src="/sh-icon.png" alt="">
+  <img class="plogo" src="/logo-wide.png" alt="Scoring Heroes">
   <div class="tr"><span class="ser" id="ser">Scoring Heroes</span><span class="live" id="lv"><i></i>LIVE</span></div>
   <div id="board"></div>
   <div id="meters"><div class="mt"><span id="mtl">MOMENTUM</span><div class="mbar"><i id="mom"></i></div></div><div class="mt"><span id="mpl">PRESSURE</span><div class="mbar p"><i id="prs"></i></div></div><div id="streak"></div></div>
