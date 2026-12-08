@@ -110,7 +110,7 @@ const VLBG = (() => {
   return { prompts, get };
 })();
 const YTL = (await import('./yt-live.mjs')).createYtLive({ db: () => db, save: () => saveDb() });
-let ytSeenSaved = 0;   // the streamer checks in through /api/yt/token: lives are listed on YouTube only while it runs
+let ytSeenSaved = 0; const vlHealth = new Map();   // streamed broadcast pages: 3D on air or not (see /api/vl-health)   // the streamer checks in through /api/yt/token: lives are listed on YouTube only while it runs
 const YTP = createYtPlanner({ db: () => db, save: () => saveDb(), env: E, accessToken: () => YTL.accessToken(), liveMatches: () => liveMatches(), background: k => VLBG.get(k), art: (() => {   // match-poster artwork (free Pollinations picture), kept on disk and in memory
     const dir = path.join(path.dirname(DATA_FILE), 'yt-art'), mem = new Map();
     return async (prompt, seed) => { const k = crypto.createHash('md5').update(prompt + '|' + seed).digest('hex').slice(0, 16), f = path.join(dir, k + '.img');
@@ -3053,7 +3053,14 @@ http.createServer(async (req, res) => {
     if (Date.now() - ytSeenSaved > 30 * 60e3) { ytSeenSaved = Date.now(); saveDb(); }
     return out(200, { ok: true, cloud: Date.now() - (db.ytBeat.cloud || 0) < 5 * 60e3, pc: Date.now() - (db.ytBeat.pc || 0) < 5 * 60e3 });
   }
-  if (req.method === 'GET' && path === '/api/yt/plan') return out(200, { ...YTP.status(), streamer: (db.ytBeat && db.ytBeat.st) || null });   // streamer report: picture health of each stream (black / frozen / drawing mode)
+  if (req.method === 'GET' && path === '/api/vl-health') {   // the streamed broadcast page reports once a minute: is the 3D on air, which drawing engine
+    const q = new URL(req.url, 'http://x').searchParams, id = String(q.get('id') || '').slice(0, 40), lang = String(q.get('lang') || 'en').slice(0, 4);
+    if (!/^(sm)?[0-9a-z-]{1,40}$/i.test(id) || limited('vlh:' + (req.socket.remoteAddress || ''), 600, 36e5)) return out(400, { ok: false });
+    vlHealth.set(id + '|' + lang, { id, lang, sh3d: String(q.get('sh3d') || '').slice(0, 10), tries: +q.get('tries') || 0, gl: String(q.get('gl') || '').slice(0, 80), at: Date.now() });
+    for (const [k, v] of vlHealth) if (Date.now() - v.at > 3 * 36e5) vlHealth.delete(k);
+    return out(200, { ok: true });
+  }
+  if (req.method === 'GET' && path === '/api/yt/plan') return out(200, { ...YTP.status(), streamer: (db.ytBeat && db.ytBeat.st) || null, pages: [...vlHealth.values()].filter(v => Date.now() - v.at < 5 * 60e3) });   // streamer report: picture health of each stream (black / frozen / drawing mode)
   if (req.method === 'GET' && path === '/api/yt/thumb') {   // preview of a match thumbnail (PNG)
     const q = new URL(req.url, 'http://x').searchParams, d = await liveMatches(), m = ((d && d.matches) || []).find(x => String(x.id) === String(q.get('id'))) || ((d && d.matches) || [])[0];
     const img = m && await YTP.thumbnail(m, ['te', 'hi'].includes(q.get('lang')) ? q.get('lang') : 'en').catch(() => null);

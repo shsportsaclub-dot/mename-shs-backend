@@ -1405,8 +1405,15 @@ const VENUE_YD=[[/zayed|abu dhabi/i,75],[/dubai international|dubai cricket/i,76
   [/kensington oval/i,68],[/providence/i,72],[/sabina park/i,68],[/premadasa/i,72],[/galle/i,68],[/shere bangla|mirpur/i,70],[/tribhuvan|kirtipur/i,65],[/mulpani/i,62]];
 const groundFor=v=>{v=String(v||'');for(const [re,y] of VENUE_YD)if(re.test(v))return y;return 70};
 function sh3dMake(){if(SH3D.f||CLEAR||Q.get('sh3d')==='0')return;const yd=/^\d{2}$/.test(Q.get('ground')||'')?+Q.get('ground'):groundFor(S.m&&S.m.venue);
-  const f=document.createElement('iframe');f.id='sh3d';f.setAttribute('aria-hidden','true');f.tabIndex=-1;f.src='/shb/game.html?mode=embed&ground='+yd;$('ph').after(f);SH3D.f=f;SH3D.yd=yd;
-  setTimeout(()=>{if(!SH3D.ok){f.remove();SH3D.f=null}},45000)}
+  const f=document.createElement('iframe');f.id='sh3d';f.setAttribute('aria-hidden','true');f.tabIndex=-1;f.src='/shb/game.html?mode=embed&ground='+yd;$('ph').after(f);SH3D.f=f;SH3D.yd=yd;SH3D.tries=(SH3D.tries||0)+1;
+  /* a phone gets 45 s; the YouTube streamer (auto=1, a small server drawing 3D without a graphics card) gets 3 minutes, and if the 3D still
+     has not started it is tried again a minute later, again and again: the stadium photo is only a stand-in, never the final picture */
+  setTimeout(()=>{if(!SH3D.ok){f.remove();SH3D.f=null;if(STREAMER)setTimeout(()=>{if(!SH3D.f&&!SH3D.ok)sh3dMake()},Math.min(180000,60000*SH3D.tries))}},STREAMER?180000:45000)}
+const STREAMER=Q.get('auto')==='1';
+/* streamer health: in a YouTube stream the page tells the app every minute whether the 3D is on air (and which drawing engine the server has),
+   so a stream showing only the stadium photo is seen from the app (/api/yt/plan) */
+function glName(){try{const c=document.createElement('canvas'),g=c.getContext('webgl2')||c.getContext('webgl');if(!g)return 'no WebGL';const x=g.getExtension('WEBGL_debug_renderer_info');return String(x?g.getParameter(x.UNMASKED_RENDERER_WEBGL):g.getParameter(g.RENDERER)).slice(0,80)}catch(e){return 'error'}}
+if(STREAMER){const GLN=glName();const ping=()=>{try{fetch('/api/vl-health?'+new URLSearchParams({id:S.id||Q.get('id')||'',lang:Q.get('lang')||'en',sh3d:SH3D.ok?'on':SH3D.f?'loading':'off',tries:String(SH3D.tries||0),gl:GLN}),{cache:'no-store'}).catch(()=>{})}catch(e){}};setTimeout(ping,20000);setInterval(ping,60000)}
 
 // wait (max 8 s) for the match so the ground matches its venue
 setTimeout(()=>{if(!SH3D.f&&!SH3D.tried){SH3D.tried=1;sh3dMake()}},9000);   // no match data yet: build it anyway
