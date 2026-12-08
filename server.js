@@ -663,14 +663,14 @@ async function infoOf(id) {
 const ppDisk = n => path.join(NEWS_IMG_DIR, 'pf-' + crypto.createHash('sha1').update(faceKey(n)).digest('hex').slice(0, 16) + '.bin');
 async function ppGet(name) {
   const k = String(name || '').toLowerCase(), fk = faceKey(name); let rec = ykPhotos.get(k);
-  if (rec && Date.now() - rec.t < (rec.ok ? 30 * 864e5 : 3 * 864e5)) return rec;
+  if (rec && Date.now() - rec.t < (rec.ok ? 30 * 864e5 : rec.transient ? 36e5 : 3 * 864e5)) return rec;   // a network failure is retried after an hour, a real "no photo" after 3 days
   const meta = (db.ppAgent || {})[fk];
   if (meta && meta.ok) { try { rec = { t: Date.now(), ok: true, mime: meta.mime, bytes: fs.readFileSync(ppDisk(name)) }; ykPhotos.set(k, rec); return rec; } catch {} }
-  if (meta && !meta.ok && Date.now() - meta.at < 3 * 864e5) { rec = { t: Date.now(), ok: false }; ykPhotos.set(k, rec); return rec; }
+  if (meta && !meta.ok && Date.now() - meta.at < (meta.transient || !('reason' in meta) ? 36e5 : 3 * 864e5)) { rec = { t: Date.now(), ok: false, transient: meta.transient }; ykPhotos.set(k, rec); return rec; }
   while (ykPhotoBusy >= 2) await new Promise(z => setTimeout(z, 250));
   ykPhotoBusy++; try { const r = await findPlayerPhoto(name); rec = { t: Date.now(), ...r }; } catch { rec = { t: Date.now(), ok: false }; } finally { ykPhotoBusy--; }
   ykPhotos.set(k, rec); if (ykPhotos.size > 3000) ykPhotos.clear();
-  db.ppAgent ||= {}; db.ppAgent[fk] = rec.ok ? { ok: true, mime: rec.mime, credit: rec.credit, license: rec.license, page: rec.page, at: Date.now() } : { ok: false, at: Date.now() };
+  db.ppAgent ||= {}; db.ppAgent[fk] = rec.ok ? { ok: true, mime: rec.mime, credit: rec.credit, license: rec.license, page: rec.page, at: Date.now() } : { ok: false, at: Date.now(), reason: String(rec.reason || '').slice(0, 80), ...(rec.transient ? { transient: true } : {}) };
   if (rec.ok) { try { fs.mkdirSync(NEWS_IMG_DIR, { recursive: true }); fs.writeFileSync(ppDisk(name), rec.bytes); } catch {} }
   saveDb(); return rec;
 }
@@ -1386,7 +1386,7 @@ routes['POST /api/my-avatar'] = async (req, body) => {
   p.guessed = false; p.own = true;
   db.player3d ||= {}; db.player3d[fk] = { params: p, name, at: Date.now(), locked: false, own: { woman: p.gender === 0, hairStyle: p.hair, number: String(body.number || '').replace(/\D/g, '').slice(0, 2), shirt: String(body.shirt || name).slice(0, 14), role } };
   const fc = String(body.face || '');   // aligned face crop (eyes found on the phone) -> painted onto the 3D head
-  if (/^data:image\/jpeg;base64,/.test(fc) && fc.length <= 160000) { db.faceTex ||= {}; db.faceTex[fk] = { img: fc, t: Date.now() }; }
+  if (/^data:image\/jpeg;base64,/.test(fc) && fc.length <= 160000) { db.faceTex ||= {}; db.faceTex[fk] = { img: fc, t: Date.now(), ...(faceFitOf(body.faceFit) ? { fit: faceFitOf(body.faceFit) } : {}) }; }
   else if (body.removeFace && db.faceTex) delete db.faceTex[fk];
   let queued = false; const ph = String(body.photo || '');
   if (!fc && /^data:image\/jpeg;base64,/.test(ph) && ph.length <= 90000) { db.avatarQueue ||= {}; db.avatarQueue[fk] = { name: name.slice(0, 60), photo: ph, team: 'Scoring Heroes', colour: '#c8102e' }; if (db.avatars) delete db.avatars[fk]; queued = true; }
@@ -1394,12 +1394,13 @@ routes['POST /api/my-avatar'] = async (req, body) => {
 };
 // Face agent: an admin's browser finds the face in a player's licensed photo (same crop as the selfie flow) and saves it once,
 // so every viewer sees that player with his own face. A player's own selfie face is never replaced.
+const faceFitOf = x => { const n = k => +(x && x[k]); return x && [n('cw'), n('jw'), n('ch')].every(Number.isFinite) && n('cw') > 0.2 && n('cw') < 0.7 && n('jw') > 0.15 && n('jw') < 0.6 && n('ch') > 0.75 && n('ch') < 1.2 ? { cw: n('cw'), jw: n('jw'), ch: n('ch') } : null; };   // face outline read on the phone (shface.js)
 routes['POST /api/avatar-face'] = async (req, body) => {
   const s = grUser(req); if (!s || s.u.role !== 'admin') return [403, { ok: false, error: 'Admins only' }];
   const name = String(body.name || '').trim().slice(0, 80), fk = faceKey(name), img = String(body.img || '');
   if (!name || !/^data:image\/jpeg;base64,/.test(img) || img.length > 160000) return [400, { ok: false, error: 'Bad face' }];
   const own = (db.player3d || {})[fk]; if (own && own.params && own.params.own && db.faceTex && db.faceTex[fk]) return [200, { ok: true, kept: 'own' }];
-  db.faceTex ||= {}; db.faceTex[fk] = { img, t: Date.now(), by: 'agent' }; saveDb(); return [200, { ok: true }];
+  db.faceTex ||= {}; db.faceTex[fk] = { img, t: Date.now(), by: body.by === 'admin' ? 'admin' : 'agent', ...(faceFitOf(body.fit) ? { fit: faceFitOf(body.fit) } : {}) }; saveDb(); return [200, { ok: true }];
 };
 routes['GET /api/avatar-face/todo'] = async (req, body, ip) => {   // whole squad of a match: players with no saved face yet (own selfies and 3D portraits are left alone)
   const id = String(body.id || ''); if (!/^(sm)?[0-9a-z-]{1,40}$/i.test(id)) return [400, { ok: false }];
@@ -2894,7 +2895,7 @@ http.createServer(async (req, res) => {
   if (req.method === 'GET' && path === '/api/avatar-face') {   // the user's own face for his 3D avatar (only users who uploaded one)
     const fk = faceKey(String(new URL(req.url, 'http://x').searchParams.get('name') || '').trim().slice(0, 80)), f = db.faceTex && db.faceTex[fk];
     const m = f && /^data:image\/jpeg;base64,(.+)$/.exec(f.img); if (!m) return out(404, { ok: false });
-    res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*' }); return res.end(Buffer.from(m[1], 'base64'));
+    res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*', 'access-control-expose-headers': 'x-face-fit', ...(f.fit ? { 'x-face-fit': JSON.stringify(f.fit) } : {}) }); return res.end(Buffer.from(m[1], 'base64'));
   }
   if (req.method === 'GET' && path === '/api/player-pic') {   // player picture agent for the broadcast: admin photo -> AI avatar -> licensed Wikimedia photo; 404 = the page draws its own figure
     const name = String(new URL(req.url, 'http://x').searchParams.get('name') || '').trim().slice(0, 80), fk = faceKey(name);
@@ -2906,7 +2907,7 @@ http.createServer(async (req, res) => {
       const rec = await ppGet(name);   // photo agent cache: memory -> disk -> licensed Wikimedia photo
       if (rec.ok) pic = { mime: rec.mime, bytes: rec.bytes };
     }
-    if (!pic) { res.writeHead(404, { 'content-type': 'application/json', 'cache-control': 'public, max-age=21600' }); return res.end('{"ok":false}'); }
+    if (!pic) { res.writeHead(404, { 'content-type': 'application/json', 'cache-control': 'public, max-age=1800' }); return res.end('{"ok":false}'); }
     res.writeHead(200, { 'content-type': pic.mime, 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*' }); return res.end(pic.bytes);
   }
   if (req.method === 'GET' && path === '/api/news-poster') {   // news poster as an image URL: AI picture behind the caption, or the original graphic when no picture exists

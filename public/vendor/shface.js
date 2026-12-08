@@ -7,15 +7,17 @@
   const HAIR_MODEL = 'https://storage.googleapis.com/mediapipe-models/image_segmenter/hair_segmenter/float32/latest/hair_segmenter.tflite';
   let vP = null, fP = null, segP = null;
   const vision = () => vP || (vP = (async () => { const V = await import(TV + 'vision_bundle.mjs'); return { V, fs: await V.FilesetResolver.forVisionTasks(TV + 'wasm') }; })().catch(e => { vP = null; throw e; }));
-  const load = () => fP || (fP = vision().then(({ V, fs }) => V.FaceLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: window.SHFACE_FACE || FACE_MODEL }, runningMode: 'IMAGE', numFaces: 1 })).catch(e => { fP = null; throw e; }));
+  const load = () => fP || (fP = vision().then(({ V, fs }) => V.FaceLandmarker.createFromOptions(fs, { baseOptions: { modelAssetPath: window.SHFACE_FACE || FACE_MODEL }, runningMode: 'IMAGE', numFaces: 4 })).catch(e => { fP = null; throw e; }));
   const segmenter = () => segP || (segP = vision().then(({ V, fs }) => V.ImageSegmenter.createFromOptions(fs, { baseOptions: { modelAssetPath: window.SHFACE_HAIR || HAIR_MODEL }, outputCategoryMask: true, outputConfidenceMasks: false, runningMode: 'IMAGE' })).catch(e => { segP = null; throw e; }));
   const avg = (L, ids, W, H) => { let x = 0, y = 0; for (const i of ids) { x += L[i].x; y += L[i].y; } return [x / ids.length * W, y / ids.length * H]; };
   // subject's left eye = image right (non-mirrored photo)
   const EYE_L = [362, 263, 386, 374], EYE_R = [33, 133, 159, 145];
   async function crop(img, size = 384) {
     const f = await load(), r = f.detect(img);
-    const L = r && r.faceLandmarks && r.faceLandmarks[0]; if (!L) return null;
     const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
+    // a photo with several people (award presentations, team shots): the player is the biggest face in it
+    const span = F => Math.hypot((F[263].x - F[33].x) * W, (F[263].y - F[33].y) * H);
+    const L = r && r.faceLandmarks && r.faceLandmarks.slice().sort((a, b) => span(b) - span(a))[0]; if (!L) return null;
     const el = avg(L, EYE_L, W, H), er = avg(L, EYE_R, W, H), ed = Math.hypot(el[0] - er[0], el[1] - er[1]); if (ed < 12) return null;
     const ang = Math.atan2(el[1] - er[1], el[0] - er[0]), mid = [(el[0] + er[0]) / 2, (el[1] + er[1]) / 2];
     // square around the face: eyes on a level line 38% from the top, eye distance = 36% of the width
@@ -26,7 +28,12 @@
     g.translate(size / 2, size * 0.38); g.scale(1, sy); g.rotate(-ang); g.scale(size / side, size / side); g.translate(-mid[0], -mid[1]); g.drawImage(img, 0, 0);
     let hair = null; try { hair = await hairOf(img, L, W, H, el, er, ed, ang, mid); } catch (e) {}
     let out = c.toDataURL('image/jpeg', 0.85); if (out.length > 120000) out = c.toDataURL('image/jpeg', 0.7);
-    return { img: out, le: [0.68, 0.38], re: [0.32, 0.38], mo: [0.5, 0.72], hair };
+    // the face's own outline on the cut image (0..1): cheek width at the eyes, jaw width at the mouth, chin height. The 3D head uses it to fit the face shape.
+    const cs = Math.cos(-ang), sn = Math.sin(-ang), P = i => { const x = (L[i].x * W - mid[0]) * size / side, y = (L[i].y * H - mid[1]) * size / side; return [(size / 2 + x * cs - y * sn) / size, (size * 0.38 + (x * sn + y * cs) * sy) / size]; };
+    const hw = (a, b) => Math.abs(P(a)[0] - P(b)[0]) / 2, r3 = x => Math.round(x * 1000) / 1000;
+    const fit = { cw: r3(hw(234, 454)), jw: r3(hw(172, 397)), ch: r3(P(152)[1]) };
+    if (!(fit.cw > 0.2 && fit.cw < 0.7 && fit.jw > 0.15 && fit.jw < 0.6 && fit.ch > 0.75 && fit.ch < 1.2)) fit.bad = 1;   // a strange reading (profile shot, hand over the face): not used
+    return { img: out, le: [0.68, 0.38], re: [0.32, 0.38], mo: [0.5, 0.72], hair, fit: fit.bad ? null : fit };
   }
   // Hair from the same photo: its colour, and how much of it there is on top, over the forehead, beside the jaw and below the chin.
   // Measured on a wider levelled copy of the photo (eye distance = 1/7 of it), all in eye-distance units so photo size does not matter.

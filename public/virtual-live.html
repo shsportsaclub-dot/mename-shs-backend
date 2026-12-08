@@ -1053,7 +1053,7 @@ async function faceRun(){if(FAR)return;FAR=1;try{const tok=adminTok();
     try{if(!window.SHFace)await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='/vendor/shface.js';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)});
      const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src='/api/player-pic?name='+encodeURIComponent(n)});
      if((img.naturalWidth||0)<80)continue;const fc=await window.SHFace.crop(img);if(!fc)continue;
-     const r=await fetch('/api/avatar-face',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({name:n,img:fc.img})}).then(r=>r.json()).catch(()=>null);
+     const r=await fetch('/api/avatar-face',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({name:n,img:fc.img,fit:fc.fit||null})}).then(r=>r.json()).catch(()=>null);
      if(r&&r.ok)sh3dPost({shb3d:'face',name:n})}catch(e){}}}}finally{FAR=0}}
 async function lookFor(who,p){const k=p.name;if(!k)return;faceAgent(k);if(LOOKQ[k]===undefined){LOOKQ[k]=null;let L=(await photoTone(pimg(p,'bat')))||{};
     const d=await profileOf(p.id),own=d&&(d.country||d.nationality||d.countryName)||'',team=who==='bowl'?CU.bowlT:CU.batT;

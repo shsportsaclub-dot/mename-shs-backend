@@ -66,7 +66,7 @@ async function load() {
   const bb = new THREE.Box3().setFromObject(root), h = bb.max.y - bb.min.y || 1.8; g.scale.setScalar(1.8 / h); root.position.y = -bb.min.y;
   try { if (D) D.dress(THREE, gl, root, g, { shirt: kitCol, kit: 'field', head: 'none' }); } catch (e) { console.warn('kit', e); }
   shKit(root);
-  if (q.get('plain') !== '1') try { const r = await fetch('/api/avatar-face?name=' + encodeURIComponent(name) + '&v=' + (q.get('v') || ''), { cache: 'no-store' }); if (r.ok) { const { paintFace } = await import('/vendor/shface3d.js'); await paintFace(THREE, root, await r.blob()); } } catch (e) { console.warn('face', e); }
+  if (q.get('plain') !== '1') try { const r = await fetch('/api/avatar-face?name=' + encodeURIComponent(name) + '&v=' + (q.get('v') || ''), { cache: 'no-store' }); if (r.ok) { const { paintFace } = await import('/vendor/shface3d.js'); const fb = await r.blob(); try { fb.fit = JSON.parse(r.headers.get('x-face-fit') || 'null'); } catch (e) {} await paintFace(THREE, root, fb); } } catch (e) { console.warn('face', e); }
   holder.add(g); g.updateMatrixWorld(true);
   const by = {}; root.traverse(o => { if (o.isBone) by[o.name.toLowerCase().replace(/^mixamorig:?/, '')] = o; });
   bones = { la: by.leftarm, lf: by.leftforearm, lh: by.lefthand, ra: by.rightarm, rf: by.rightforearm, rh: by.righthand };

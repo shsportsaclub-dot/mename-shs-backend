@@ -17125,7 +17125,7 @@ if(window.shTk){
    const hairStyle=hsel!=='auto'?hsel:(window.SHFace.style?window.SHFace.style(fc.hair,woman):'');
    const t=tone(fi||img);if(fc.hair&&fc.hair.color)t.hair=fc.hair.color;const role=(document.getElementById('myavrole')||{}).value||'',no=(document.getElementById('myavno')||{}).value||'';
    say('Building your 3D avatar… (about 10 seconds)');
-   const r=await api('/api/my-avatar',{photo,face:fc.img,woman,hairStyle,remake:ST.remake,skin:t.skin,hair:t.hair,role:/keeper/i.test(role)?'WK':role,style:/pace/i.test(role)?'Right-arm fast':/spin/i.test(role)?'Right-arm offbreak':'',number:no});
+   const r=await api('/api/my-avatar',{photo,face:fc.img,faceFit:fc.fit||null,woman,hairStyle,remake:ST.remake,skin:t.skin,hair:t.hair,role:/keeper/i.test(role)?'WK':role,style:/pace/i.test(role)?'Right-arm fast':/spin/i.test(role)?'Right-arm offbreak':'',number:no});
    if(!r.ok){say(r.error||'Could not save your avatar');if(r.locked)showLock(true);return}
    ST.remake=false;ST.snap=true;const hn=HAIRN[hairStyle]||'';
    say((hn?'Hair: '+hn+(hsel==='auto'?' (from your photo)':'')+'. ':'')+'Finishing your avatar and locking it…');

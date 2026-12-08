@@ -1308,7 +1308,7 @@ let bowlSpin=false;function headGear(r){if(r&&r.dress&&r.dress.setHead)r.dress.s
 const CUST={},CUSTOK={},LOOKM={};let custBase='/api/player-3d';
 /* each player's own face (his profile selfie, or the face taken from his licensed photo): fetched once per name, painted on his 3D head */
 const FACE={};function faceFor(name){if(!name)return Promise.resolve(null);if(FACE[name])return FACE[name];
-  return FACE[name]=fetch(custBase.replace(/player-3d$/,'avatar-face')+'?name='+encodeURIComponent(name)).then(r=>r.ok?r.blob():null).then(b=>{if(!b)setTimeout(()=>{delete FACE[name]},6e5);return b}).catch(()=>null)}
+  return FACE[name]=fetch(custBase.replace(/player-3d$/,'avatar-face')+'?name='+encodeURIComponent(name)).then(r=>r.ok?r.blob().then(b=>{try{b.fit=JSON.parse(r.headers.get('x-face-fit')||'null')}catch(e){}return b}):null).then(b=>{if(!b)setTimeout(()=>{delete FACE[name]},6e5);return b}).catch(()=>null)}
 function custFor(name,meta){if(!name)return Promise.resolve(null);if(CUST[name])return CUST[name];const q=new URLSearchParams({name,...Object.fromEntries(Object.entries(meta||{}).filter(([k,v])=>v))});
   return CUST[name]=fetch(custBase+'?'+q).then(r=>r.ok?r.arrayBuffer():null).then(b=>b&&loader.parseAsync(b,'')).then(g=>{if(!g)return null;const bb=new THREE.Box3().setFromObject(g.scene),h=bb.max.y-bb.min.y;g.shH=h>1.4&&h<2.3?h:1.8;CUSTOK[name]=g;return g}).catch(e=>{console.warn("player 3d body not loaded",name,e&&e.message||e);return null})}
 const LOOK={};function setLook(who,skin,hair,name,meta){LOOK[who]=[skin,hair,name];if(meta)LOOKM[who]=meta;if(name){rebody(who,name);if(!CUSTOK[name]&&RP)custFor(name,LOOKM[who]).then(g=>{if(g&&LOOK[who]&&LOOK[who][2]===name)rebody(who,name)})}
