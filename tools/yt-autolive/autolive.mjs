@@ -202,6 +202,10 @@ log(`Scoring Heroes auto-streamer: ${MODE} mode, up to ${MAX} streams, ${W}x${H}
 for (;;) {
   let beat = null;
   if (MODE === 'api') try { beat = await (await fetch(`${APP}/api/yt/beat?k=${encodeURIComponent(SECRET)}&who=${WHO}${SELF_URL ? '&url=' + encodeURIComponent(SELF_URL) : ''}&st=${encodeURIComponent(JSON.stringify({ cores: CORES, fps: FPS, slots: [...slots.values()].map(x => ({ name: x.name, lang: x.lang, since: x.since, ...(x.health || {}) })) }).slice(0, 1800))}`, { signal: AbortSignal.timeout(20000) })).json(); } catch {}
+  if (beat && beat.paused) {   // the admin paused the streams in the app: everything goes off air until resumed
+    if (slots.size) { log('streams paused by the admin'); for (const s of [...slots.values()]) await stopSlot(s, 'paused by the admin'); }
+    await sleep(CHECK); continue;
+  }
   if (WHO === 'pc' && beat && beat.cloud) {   // the cloud server streams now: this computer hands over
     if (slots.size) { log('the cloud server is streaming now: this computer stops'); for (const s of [...slots.values()]) await stopSlot(s, 'handed over to the cloud server'); }
     await sleep(CHECK); continue;
