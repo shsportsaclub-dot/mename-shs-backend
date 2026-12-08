@@ -72,7 +72,10 @@ export function createOciLauncher({ db, save, env }) {
     if (!configured() || st.running) return;
     st.running = true; st.attempts++; st.last = new Date().toISOString();
     try {
-      const boxes = await listBoxes();
+      let boxes = await listBoxes();
+      // one-shot rebuild: terminate the exact instance ids in OCI_TERMINATE (they never come back, so new boxes with fresh ids are safe)
+      const kill = (env.OCI_TERMINATE || '').split(',').map(s => s.trim()).filter(Boolean);
+      if (kill.length) { const gone = []; for (const b of boxes) if (kill.includes(b.id)) { try { await call('DELETE', iaas, `/20160918/instances/${b.id}?preserveBootVolume=false`); console.log('terminated for rebuild', b.displayName); gone.push(b.id); } catch (e) { st.lastError = 'terminate: ' + e.message; } } if (gone.length) boxes = boxes.filter(b => !gone.includes(b.id)); }
       const covered = new Set(boxes.map(b => langOfName(b.displayName)).filter(Boolean));
       const totalOcpu = boxes.reduce((s, b) => s + ((b.shapeConfig && b.shapeConfig.ocpus) || 1), 0);
       box().instances = boxes.map(b => ({ id: b.id, name: b.displayName, lang: langOfName(b.displayName), state: b.lifecycleState, shape: b.shape }));
