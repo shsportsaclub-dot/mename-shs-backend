@@ -3049,11 +3049,11 @@ http.createServer(async (req, res) => {
   if (req.method === 'GET' && path === '/api/yt/beat') {   // streamer heartbeat: cloud server or home computer; tells the computer when the cloud runs
     const q = new URL(req.url, 'http://x').searchParams, k = String(q.get('k') || ''), sec = String(E.YT_STREAMER_SECRET || '');
     if (!sec || k.length !== sec.length || !crypto.timingSafeEqual(Buffer.from(k), Buffer.from(sec))) return out(403, { ok: false });
-    const who = q.get('who') === 'pc' ? 'pc' : 'cloud'; db.ytBeat = db.ytBeat || {}; db.ytBeat[who] = Date.now(); db.ytSeen = Date.now(); const su = String(q.get('url') || ''); if (/^https:\/\/[a-z0-9-]+\.hf\.space$/.test(su)) db.ytWakeUrl = su;
+    const who = q.get('who') === 'pc' ? 'pc' : 'cloud'; db.ytBeat = db.ytBeat || {}; db.ytBeat[who] = Date.now(); try { const st = JSON.parse(String(q.get('st') || 'null')); if (st && typeof st === 'object') db.ytBeat.st = { ...st, who, at: Date.now() }; } catch {} db.ytSeen = Date.now(); const su = String(q.get('url') || ''); if (/^https:\/\/[a-z0-9-]+\.hf\.space$/.test(su)) db.ytWakeUrl = su;
     if (Date.now() - ytSeenSaved > 30 * 60e3) { ytSeenSaved = Date.now(); saveDb(); }
     return out(200, { ok: true, cloud: Date.now() - (db.ytBeat.cloud || 0) < 5 * 60e3, pc: Date.now() - (db.ytBeat.pc || 0) < 5 * 60e3 });
   }
-  if (req.method === 'GET' && path === '/api/yt/plan') return out(200, YTP.status());
+  if (req.method === 'GET' && path === '/api/yt/plan') return out(200, { ...YTP.status(), streamer: (db.ytBeat && db.ytBeat.st) || null });   // streamer report: picture health of each stream (black / frozen / drawing mode)
   if (req.method === 'GET' && path === '/api/yt/thumb') {   // preview of a match thumbnail (PNG)
     const q = new URL(req.url, 'http://x').searchParams, d = await liveMatches(), m = ((d && d.matches) || []).find(x => String(x.id) === String(q.get('id'))) || ((d && d.matches) || [])[0];
     const img = m && await YTP.thumbnail(m, ['te', 'hi'].includes(q.get('lang')) ? q.get('lang') : 'en').catch(() => null);
