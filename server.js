@@ -121,7 +121,7 @@ const YTP = createYtPlanner({ db: () => db, save: () => saveDb(), env: E, access
       try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(f, r.bytes); } catch {}
       const v = { mime: r.bytes[0] === 0x89 ? 'image/png' : 'image/jpeg', bytes: r.bytes }; mem.set(k, v); if (mem.size > 40) mem.delete(mem.keys().next().value); return v; };
   })(), base: 'https://scoring-heroes-api.onrender.com',
-  streamerAlive: () => Date.now() - (db.ytSeen || 0) < 24 * 36e5 || !!OCI.status().created });
+  streamerAlive: () => !db.ytPaused && (Date.now() - (db.ytSeen || 0) < 24 * 36e5 || !!OCI.status().created) });   // paused by the admin: no new lives listed
 setTimeout(() => YTP.start(), 60000);
 // a streamer on a free host that sleeps when nobody visits (Hugging Face Space): visit it every 3 hours
 setInterval(() => { if (db.ytWakeUrl) fetch(db.ytWakeUrl, { signal: AbortSignal.timeout(60000) }).catch(() => {}); }, 3 * 36e5);   // YouTube channel connection for the automatic match streams   // permanent Player / Match IDs
@@ -3041,6 +3041,13 @@ http.createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
     return res.end(`<!doctype html><meta name=viewport content="width=device-width,initial-scale=1"><title>Oracle key</title><body style="font:15px system-ui;background:#0b1630;color:#fff;padding:14px;max-width:640px;margin:auto"><h2>Scoring Heroes → Oracle</h2><p>Public key (safe to share). Tap Copy, then paste it in Oracle → API keys → Add API key → <b>Paste a public key</b>.</p><textarea id=k readonly style="width:100%;height:190px;font:12px monospace">${e(s.publicKey)}</textarea><button onclick="k.select();navigator.clipboard.writeText(k.value).then(()=>this.textContent='Copied ✓')" style="font:700 17px system-ui;padding:12px 22px;margin:8px 0;border:0;border-radius:10px;background:#ffd23f">Copy</button><p>Fingerprint: <b>${e(s.fingerprint)}</b></p><p>Ids set: <b>${s.configured ? 'yes' : 'not yet'}</b> · Tries: <b>${s.attempts}</b> · Servers: <b>${(s.instances || []).map(i => (i.lang || '?') + ' (' + (i.state || '') + ')').join(', ') || 'not yet'}</b></p><p>Languages wanted: <b>${(s.want || []).join(', ')}</b></p><p style="color:#9ab">${e(s.lastError)}</p></body>`);
   }
+  // admin switch: pause / resume the automatic YouTube streams (no new lives listed or started while paused; resume brings everything back)
+  if (req.method === 'POST' && path === '/api/yt/pause') {
+    const sx = grUser(req); if (!sx || sx.u.role !== 'admin') return out(403, { ok: false, error: 'Admins only' });
+    let body = ''; for await (const c of req) { body += c; if (body.length > 2000) break; } let j = {}; try { j = JSON.parse(body || '{}'); } catch {}
+    db.ytPaused = j.paused === true ? { at: Date.now(), by: sx.u.name || 'admin' } : null; saveDb(); return out(200, { ok: true, paused: !!db.ytPaused });
+  }
+  if (db.ytPaused && (path === '/api/yt/token' || path === '/api/yt/slot') && req.method === 'GET') return out(503, { ok: false, error: 'Streams are paused by the admin' });
   if (req.method === 'GET' && path === '/api/yt/token') { const [c, b] = await YTL.api(new URL(req.url, 'http://x').searchParams); if (c === 200) { db.ytSeen = Date.now(); if (Date.now() - ytSeenSaved > 30 * 60e3) { ytSeenSaved = Date.now(); saveDb(); } } return out(c, b); }
   if (req.method === 'GET' && path === '/api/yt/slot') {   // streamer: the YouTube live for one match + language (planned earlier, or made now)
     const q = new URL(req.url, 'http://x').searchParams, [c, b] = await YTL.api(q); if (c !== 200) return out(c, b);
@@ -3051,7 +3058,7 @@ http.createServer(async (req, res) => {
     if (!sec || k.length !== sec.length || !crypto.timingSafeEqual(Buffer.from(k), Buffer.from(sec))) return out(403, { ok: false });
     const who = q.get('who') === 'pc' ? 'pc' : 'cloud'; db.ytBeat = db.ytBeat || {}; db.ytBeat[who] = Date.now(); try { const st = JSON.parse(String(q.get('st') || 'null')); if (st && typeof st === 'object') db.ytBeat.st = { ...st, who, at: Date.now() }; } catch {} db.ytSeen = Date.now(); const su = String(q.get('url') || ''); if (/^https:\/\/[a-z0-9-]+\.hf\.space$/.test(su)) db.ytWakeUrl = su;
     if (Date.now() - ytSeenSaved > 30 * 60e3) { ytSeenSaved = Date.now(); saveDb(); }
-    return out(200, { ok: true, cloud: Date.now() - (db.ytBeat.cloud || 0) < 5 * 60e3, pc: Date.now() - (db.ytBeat.pc || 0) < 5 * 60e3 });
+    return out(200, { ok: true, paused: !!db.ytPaused, cloud: Date.now() - (db.ytBeat.cloud || 0) < 5 * 60e3, pc: Date.now() - (db.ytBeat.pc || 0) < 5 * 60e3 });
   }
   if (req.method === 'GET' && path === '/api/vl-health') {   // the streamed broadcast page reports once a minute: is the 3D on air, which drawing engine
     const q = new URL(req.url, 'http://x').searchParams, id = String(q.get('id') || '').slice(0, 40), lang = String(q.get('lang') || 'en').slice(0, 4);
@@ -3060,7 +3067,7 @@ http.createServer(async (req, res) => {
     for (const [k, v] of vlHealth) if (Date.now() - v.at > 3 * 36e5) vlHealth.delete(k);
     return out(200, { ok: true });
   }
-  if (req.method === 'GET' && path === '/api/yt/plan') return out(200, { ...YTP.status(), streamer: (db.ytBeat && db.ytBeat.st) || null, pages: [...vlHealth.values()].filter(v => Date.now() - v.at < 5 * 60e3) });   // streamer report: picture health of each stream (black / frozen / drawing mode)
+  if (req.method === 'GET' && path === '/api/yt/plan') return out(200, { ...YTP.status(), paused: !!db.ytPaused, streamer: (db.ytBeat && db.ytBeat.st) || null, pages: [...vlHealth.values()].filter(v => Date.now() - v.at < 5 * 60e3) });   // streamer report: picture health of each stream (black / frozen / drawing mode)
   if (req.method === 'GET' && path === '/api/yt/thumb') {   // preview of a match thumbnail (PNG)
     const q = new URL(req.url, 'http://x').searchParams, d = await liveMatches(), m = ((d && d.matches) || []).find(x => String(x.id) === String(q.get('id'))) || ((d && d.matches) || [])[0];
     const img = m && await YTP.thumbnail(m, ['te', 'hi'].includes(q.get('lang')) ? q.get('lang') : 'en').catch(() => null);
