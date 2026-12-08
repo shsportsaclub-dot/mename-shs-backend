@@ -28,6 +28,12 @@ wait().then(CRK => {
   if (BC || EMBED) speedGun();
   let latest = null, lastEv = null, lastTeams = '';
   const queue = [];
+  const FC = q.get('facecam');
+  if (FC && EMBED) {   // face check: real athletes, then this player's face on the bowler (bowlers never wear a helmet)
+    const nm = String(FC).slice(0, 60);
+    CRK.teams.B.name = 'FACE CHECK'; CRK.teams.B.col = '#0a1f5c'; CRK.applyTeams(); embed.real = 1; if (CRK.realPlayers) CRK.realPlayers({ base: '/vendor/' }).catch(e => console.warn('SH athletes not available', e));
+    let n = 0; const t = setInterval(() => { const r = CRK.bowler && CRK.bowler.rig; if ((r && r.kitted) || ++n > 90) { clearInterval(t); CRK.setLook && CRK.setLook('bowl', null, null, nm); } }, 500);   // once the real athletes are in
+  }
   if (EMBED) return embed(CRK);
   const ov = BC ? createOverlay(document.getElementById('bcov'), { extra: 4.5 }) : null;   // score bar changes after the 3D ball lands
   if (BC) document.body.classList.add('bc');

@@ -1400,7 +1400,8 @@ routes['POST /api/avatar-face'] = async (req, body) => {
   const name = String(body.name || '').trim().slice(0, 80), fk = faceKey(name), img = String(body.img || '');
   if (!name || !/^data:image\/jpeg;base64,/.test(img) || img.length > 160000) return [400, { ok: false, error: 'Bad face' }];
   const own = (db.player3d || {})[fk]; if (own && own.params && own.params.own && db.faceTex && db.faceTex[fk]) return [200, { ok: true, kept: 'own' }];
-  db.faceTex ||= {}; db.faceTex[fk] = { img, t: Date.now(), by: body.by === 'admin' ? 'admin' : 'agent', ...(faceFitOf(body.fit) ? { fit: faceFitOf(body.fit) } : {}) }; saveDb(); return [200, { ok: true }];
+  if (db.faceTex && db.faceTex[fk] && db.faceTex[fk].locked) return [200, { ok: true, kept: 'locked' }];   // a face the admin checked in 3D and locked is never replaced (unlock first)
+  db.faceTex ||= {}; db.faceTex[fk] = { img, ...(body.scan ? { scan: 1 } : {}), t: Date.now(), by: body.by === 'admin' ? 'admin' : 'agent', ...(faceFitOf(body.fit) ? { fit: faceFitOf(body.fit) } : {}) }; saveDb(); return [200, { ok: true }];
 };
 routes['GET /api/avatar-face/todo'] = async (req, body, ip) => {   // whole squad of a match: players with no saved face yet (own selfies and 3D portraits are left alone)
   const id = String(body.id || ''); if (!/^(sm)?[0-9a-z-]{1,40}$/i.test(id)) return [400, { ok: false }];
@@ -1411,7 +1412,13 @@ routes['GET /api/avatar-face/todo'] = async (req, body, ip) => {   // whole squa
 };
 routes['GET /api/avatar-face/has'] = async (req, body) => {
   const names = String(body.names || '').split('|').map(x => x.trim()).filter(Boolean).slice(0, 40);
-  return [200, { ok: true, has: names.filter(n => db.faceTex && db.faceTex[faceKey(n)]) }];
+  return [200, { ok: true, has: names.filter(n => db.faceTex && db.faceTex[faceKey(n)]), locked: names.filter(n => db.faceTex && db.faceTex[faceKey(n)] && db.faceTex[faceKey(n)].locked) }];
+};
+// face check: the admin looks at the face on the 3D player; if it is right he locks it (kept for ever), if not he scans again
+routes['POST /api/avatar-face/lock'] = async (req, body) => {
+  const s = grUser(req); if (!s || s.u.role !== 'admin') return [403, { ok: false, error: 'Admins only' }];
+  const f = db.faceTex && db.faceTex[faceKey(String(body.name || '').trim().slice(0, 80))]; if (!f) return [404, { ok: false, error: 'No face saved for this player yet' }];
+  if (body.lock === false) delete f.locked; else { f.locked = 1; f.lockedAt = Date.now(); f.lockedBy = s.phone; } saveDb(); return [200, { ok: true, locked: !!f.locked }];
 };
 // the finished avatar's portrait (arms crossed, in the kit) becomes his picture everywhere and locks the avatar
 routes['POST /api/my-avatar/dp'] = async (req, body) => {
@@ -2895,7 +2902,7 @@ http.createServer(async (req, res) => {
   if (req.method === 'GET' && path === '/api/avatar-face') {   // the user's own face for his 3D avatar (only users who uploaded one)
     const fk = faceKey(String(new URL(req.url, 'http://x').searchParams.get('name') || '').trim().slice(0, 80)), f = db.faceTex && db.faceTex[fk];
     const m = f && /^data:image\/jpeg;base64,(.+)$/.exec(f.img); if (!m) return out(404, { ok: false });
-    res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*', 'access-control-expose-headers': 'x-face-fit', ...(f.fit ? { 'x-face-fit': JSON.stringify(f.fit) } : {}) }); return res.end(Buffer.from(m[1], 'base64'));
+    res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*', 'access-control-expose-headers': 'x-face-fit', ...(f.fit ? { 'x-face-fit': JSON.stringify(f.fit) } : {}) }); return res.end(Buffer.from(m[1], 'base64'));
   }
   if (req.method === 'GET' && path === '/api/player-pic') {   // player picture agent for the broadcast: admin photo -> AI avatar -> licensed Wikimedia photo; 404 = the page draws its own figure
     const name = String(new URL(req.url, 'http://x').searchParams.get('name') || '').trim().slice(0, 80), fk = faceKey(name);
