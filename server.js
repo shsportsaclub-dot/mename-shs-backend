@@ -1410,6 +1410,11 @@ routes['GET /api/avatar-face/todo'] = async (req, body, ip) => {   // whole squa
   const todo = [...names.keys()].filter(n => { const fk = faceKey(n); return !(db.faceTex && db.faceTex[fk]) && !(db.avatars && db.avatars[fk]) && !((db.player3d || {})[fk] && db.player3d[fk].params && db.player3d[fk].params.own); });
   return [200, { ok: true, players: names.size, todo }];
 };
+routes['GET /api/player-credit'] = async (req, body) => {   // credit lines for the licensed Wikimedia photos already found (never starts a lookup)
+  const names = String(body.names || '').split('|').map(x => x.trim()).filter(Boolean).slice(0, 40), out = [];
+  for (const n of names) { const m = (db.ppAgent || {})[faceKey(n)]; if (m && m.ok && m.credit) out.push({ n, credit: String(m.credit).slice(0, 120), license: String(m.license || '').slice(0, 40), page: /^https:\/\/en\.wikipedia\.org\//.test(m.page || '') ? m.page : '' }); }
+  return [200, { ok: true, rows: out }];
+};
 routes['GET /api/avatar-face/has'] = async (req, body) => {
   const names = String(body.names || '').split('|').map(x => x.trim()).filter(Boolean).slice(0, 40);
   return [200, { ok: true, has: names.filter(n => db.faceTex && db.faceTex[faceKey(n)]), locked: names.filter(n => db.faceTex && db.faceTex[faceKey(n)] && db.faceTex[faceKey(n)].locked) }];
