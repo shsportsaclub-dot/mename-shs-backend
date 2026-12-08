@@ -26,10 +26,13 @@ const APP = String(E.APP_URL || 'https://scoring-heroes-api.onrender.com').repla
 const RTMP = String(E.RTMP_URL || 'rtmp://a.rtmp.youtube.com/live2').replace(/\/+$/, '');
 const OUT_DIR = E.OUT_DIR || '';
 const VERT = E.FORMAT === 'v';
-const [W, H] = VERT ? [720, 1280] : [1280, 720];
 import os from 'node:os';
 const CORES = os.cpus().length || 1;
-// a 1-core box (smallest free Oracle size) cannot draw the 3D ground and encode 30 frames a second at once: use 20 there
+// a 1-core box (smallest free Oracle size) cannot draw the 3D ground and encode 720p smoothly: drop to 480p there so the
+// video stays smooth (audio is unaffected). A 2+ core box uses full 720p. Override with WIDTH/HEIGHT if needed.
+const LAND = (+E.WIDTH && +E.HEIGHT) ? [+E.WIDTH, +E.HEIGHT] : (CORES <= 1 ? [854, 480] : [1280, 720]);
+const [W, H] = VERT ? [LAND[1], LAND[0]] : LAND;
+const VBIT = Math.min(W, H) <= 480 ? '1400k' : '2500k';   // bitrate to match the resolution
 const FPS = Math.max(15, Math.min(60, +E.FPS || (CORES <= 1 ? 20 : 30)));
 const CHECK = Math.max(15, +E.CHECK_SECONDS || 30) * 1000;
 const DELAY = Math.max(0, Math.min(30, +E.DELAY || 0));
@@ -138,7 +141,7 @@ async function startSlot(m, lang) {
     '--disable-translate', '--disable-features=Translate,MediaRouter,PrivateNetworkAccessSendPreflights,PrivateNetworkAccessRespectPreflightResults,BlockInsecurePrivateNetworkRequests,LocalNetworkAccessChecks', '--disable-session-crashed-bubble', '--noerrdialogs', '--no-sandbox', '--disable-dev-shm-usage', `--user-data-dir=/tmp/sh-autolive-${i}`], { env, stdio: 'ignore' });
     s.bp = b; b.on('exit', () => { if (slots.get(s.key) === s && !s.stopping) { log(s.key, 'browser closed, reopening'); setTimeout(() => s.browser(), 3000); } }); s.kids.push(b); };
   s.encoder = () => { const f = run('ffmpeg', ['-y', '-hide_banner', '-loglevel', 'warning', '-f', 'x11grab', '-video_size', `${W}x${H}`, '-framerate', String(FPS), '-draw_mouse', '0', '-i', s.disp + '.0', '-f', 'pulse', '-i', s.sink + '.monitor',
-    '-c:v', 'libx264', '-preset', CORES <= 1 ? 'ultrafast' : 'veryfast', '-tune', 'zerolatency', '-pix_fmt', 'yuv420p', '-b:v', '2500k', '-maxrate', '2500k', '-bufsize', '5000k', '-g', String(FPS * 2), '-keyint_min', String(FPS * 2),
+    '-c:v', 'libx264', '-preset', CORES <= 1 ? 'ultrafast' : 'veryfast', '-tune', 'zerolatency', '-pix_fmt', 'yuv420p', '-b:v', VBIT, '-maxrate', VBIT, '-bufsize', String(parseInt(VBIT) * 2) + 'k', '-g', String(FPS * 2), '-keyint_min', String(FPS * 2),
     '-af', 'acompressor=threshold=0.25:ratio=4:attack=5:release=200,alimiter=limit=0.89', '-c:a', 'aac', '-b:a', '128k', '-ar', '44100', '-ac', '2', '-f', 'flv', rtmpOut(s.target)], { env });
     f.on('exit', code => { if (slots.get(s.key) === s && !s.stopping) { log(s.key, 'encoder stopped', code, '- restarting'); setTimeout(() => s.encoder(), 3000); } }); s.kids.push(f); };
   s.browser(); await sleep(7000); s.encoder();
