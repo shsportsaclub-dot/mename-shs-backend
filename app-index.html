@@ -317,6 +317,11 @@ details.card summary{cursor:pointer;color:var(--ac2)}</style>
 <style id="qs-steps-css">.qs-steps{display:flex;gap:6px;margin:6px 0 10px}.qs-steps span{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;padding:6px 2px;border-radius:18px;border:1px solid var(--bd);font-size:11px;color:var(--mu)}.qs-steps span b{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:var(--bd);color:var(--fg);font-size:10px}.qs-steps span.on{border-color:var(--ac);color:var(--fg)}.qs-steps span.on b{background:var(--ac);color:#000}.qs-steps span.done b{background:#22a559;color:#fff}</style></head>
 <body>
 <div id="app"></div><div id="modal"></div><div id="toast"></div>
+<script>/* LIGHT MODE for phones: the Android app reloads with ?lite=1 when a heavy 3D page made its drawing process stop; for the rest of that session
+   the 3D players / 3D ground are skipped (flat graphics and the stadium picture are shown instead), so the app never closes again. ?lite=0 switches it off. */
+(function(){try{const q=location.search;if(/[?&]lite=1/.test(q))sessionStorage.setItem('shLite','1');if(/[?&]lite=0/.test(q))sessionStorage.removeItem('shLite')}catch(e){}
+ window.SH_WV=/; wv\)|ScoringHeroesApp/.test(navigator.userAgent);   /* inside the Android app (WebView): its GPU runs inside the app, so 3D is drawn lighter */
+ try{window.SH_LITE=sessionStorage.getItem('shLite')==='1'}catch(e){window.SH_LITE=false}})();</script>
 <script>/* module root classes (bt, pt, bc, rg, ...) are global names: the scene CSS for them must only apply on overlay pages, never inside the app (it broke scorecards and the Live tab) */window.SHRT=['bt','bc','rg','pt','mh','es','zn','pc','ts','wc','mn'];</script>
 <script>
 /* ==================================================   CricArena  |  single-file cricket scoring platform
@@ -15014,11 +15019,11 @@ window.shAvatar={svg,opts,fromImg,styles:STY,beards:BRD,skins:SKIN,hairs:HAIR};
 const X=window.shx={ready:0,fail:0,loading:0,list:[],cv:null,get gm(){return gm},on(){return this.ready&&!this.fail}};
 let T,SU,ren,scene,cam,gl,gm=new Map(),mats=new Map(),cur=0,hemi,sun;
 const base=()=>apiBase()+'/vendor/';
-X.load=async function(){if(X.loading||X.ready||X.fail)return;X.loading=1;try{
+X.load=async function(){if(X.loading||X.ready||X.fail)return;if(window.SH_LITE){X.fail=1;return}X.loading=1;try{
  T=await import(base()+'three.module.js');const GL=await import(base()+'GLTFLoader.js');SU=await import(base()+'SkeletonUtils.js');
  gl=await new GL.GLTFLoader().loadAsync(base()+'Xbot.glb');X.D=await import(base()+'shdress.js?v=20261104');try{X.bat=await import(base()+'shbat.js?v=20261104')}catch(e){console.warn('bat model',e)}try{X.BTM=await import(base()+'shbatplay.js?v=20261104');X.SBP=X.BTM.create(T)}catch(e){console.warn('shx batting',e&&e.message)}try{const SB=await import(base()+'shbody.js'),bs=gl.scene.getObjectByName('Beta_Surface'),bj=gl.scene.getObjectByName('Beta_Joints');if(bs&&bj&&!window.SH_OLDBODY){const ng=SB.build(T,bs);bs.geometry=ng;bj.geometry=SB.tiny(T);X.body=ng.attributes.position.count}}catch(e){console.warn('shx body',e&&e.message)}try{X.S=await import(base()+'shstadium.js')}catch(e){console.warn('shx stadium',e&&e.message)}
  const cv=document.createElement('canvas');cv.id='shx3';cv.width=1280;cv.height=720;cv.style.cssText='position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none';X.cv=cv;
- ren=new T.WebGLRenderer({canvas:cv,alpha:true,antialias:true});ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;ren.setPixelRatio(1);ren.setSize(1280,720,false);ren.setClearColor(0x000000,0);
+ ren=new T.WebGLRenderer({canvas:cv,alpha:true,antialias:!window.SH_WV});ren.shadowMap.enabled=true;ren.shadowMap.type=window.SH_WV?T.PCFShadowMap:T.PCFSoftShadowMap;ren.setPixelRatio(1);ren.setSize(1280,720,false);ren.setClearColor(0x000000,0);
  scene=new T.Scene();hemi=new T.HemisphereLight(0xffffff,0x4a5a40,1.9);scene.add(hemi);sun=new T.DirectionalLight(0xffffff,2.4);sun.position.set(-20,40,-10);scene.add(sun);
  cam=new T.PerspectiveCamera(50,16/9,.1,500);X.T=T;X.ready=1}catch(e){X.fail=1;console.warn('shx',e&&e.message)}};
 const tint=(hex)=>{let m=mats.get(hex);if(!m){m=gl.scene.getObjectByName('Beta_Surface').material.clone();m.color=new T.Color(hex).multiplyScalar(1.15);m.roughness=.55;m.metalness=.05;const j=gl.scene.getObjectByName('Beta_Joints').material.clone();j.color=new T.Color(hex).multiplyScalar(.45);m=[m,j];mats.set(hex,m)}return m};
