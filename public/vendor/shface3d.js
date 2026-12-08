@@ -30,8 +30,10 @@ export async function paintFace(THREE, root, blob, fit) {
     for (let i = 0; i < SP.count; i++) { d.fromBufferAttribute(SP, i).sub(mid); if (d.dot(F) < -0.55 * ed) continue; const y = -d.dot(Y), x = Math.abs(d.dot(X));
       if (Math.abs(y) < 0.18 * ed) w[0] = Math.max(w[0], x); else if (Math.abs(y - mDrop) < 0.18 * ed) w[1] = Math.max(w[1], x); }
     const ratio = (photoHalf, meshHalf) => meshHalf > 0.6 * ed ? Math.min(1.6, Math.max(0.6, (photoHalf / 0.36 - 0.5) / (meshHalf / ed - 0.5))) : 1;
-    rc = ratio(fit.cw, w[0]); rj = ratio(fit.jw, w[1]); }
-  const ov = fit ? new THREE.Vector3(Math.min(0.48, Math.max(fit.cw, fit.jw) + 0.02), (0.06 + Math.min(1.0, fit.ch + 0.03)) / 2, (Math.min(1.0, fit.ch + 0.03) - 0.06) / 2) : new THREE.Vector3(0.37, 0.53, 0.47);
+    rc = ratio(fit.cw, w[0]); rj = ratio(fit.jw, w[1]); try { window.__faceW = [w[0] / ed, w[1] / ed]; } catch (e) {} }
+  // the photo is used only inside its own face outline (a little inside the cheeks and chin, so no background comes in)
+  const ovB = fit ? Math.min(1.0, fit.ch - 0.01) : 1.0, ov = fit ? new THREE.Vector3(Math.min(0.42, Math.max(0.3, fit.cw - 0.035)), (0.06 + ovB) / 2, (ovB - 0.06) / 2) : new THREE.Vector3(0.37, 0.53, 0.47);
+  try { window.__faceFit = { rc: +rc.toFixed(3), rj: +rj.toFixed(3), ov: ov.toArray().map(x => +x.toFixed(3)) }; } catch (e) {}
   let skinCol = new THREE.Color(1, 1, 1); const sm = skins[0].material; if (sm.map && sm.map.image) { try { const im = sm.map.image; const c = document.createElement('canvas'); c.width = c.height = 32; const x = c.getContext('2d'); x.drawImage(im, 0, 0, 32, 32); const d = x.getImageData(0, 0, 32, 32).data; let a = [0, 0, 0], n = 0;
       for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200 && d[i] + d[i + 1] + d[i + 2] > 60) { a[0] += d[i]; a[1] += d[i + 1]; a[2] += d[i + 2]; n++; }   // whole skin texture, no empty corners
       if (n > 20) skinCol = new THREE.Color().setRGB(a[0] / n / 255, a[1] / n / 255, a[2] / n / 255, THREE.SRGBColorSpace); } catch (e) {} }
