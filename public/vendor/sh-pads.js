@@ -118,19 +118,30 @@
         const backMat = new T.MeshStandardMaterial({ map: photoTex('sh-pad-back.webp', true, opts), alphaMap: photoTex('sh-pad-front.webp'), alphaTest: 0.5, roughness: 0.75, side: T.BackSide });
         padRoot.add(new T.Mesh(geo, frontMat), new T.Mesh(geo, backMat));
 
+        // where the pad's two side edges are (local frame), and a strap band that runs from one edge round the back of the calf to the other
+        const EX = Math.sin(A) * baseR(0.5) * XS, EZ = CZ + Math.cos(A) * baseR(0.5), LEGC = -0.045;
+        const strapGeo = (y, legR = 0.08) => {   // legR: how far the back of his calf (trousers included) is from the leg's centre
+          const N = 40, P = [], U = [], I = [], a = EX, b = Math.max(0.02, EZ - (LEGC - legR - 0.006));
+          for (let k = 0; k <= N; k++) { const f = k / N * Math.PI, x = a * Math.cos(f), z = EZ - b * Math.sin(f);
+            P.push(x, y - 0.018, z, x, y + 0.018, z); U.push(k / N, 0, k / N, 1);
+            if (k < N) { const q = k * 2; I.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); } }
+          const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); return g;
+        };
         // three white SH SPORTS straps (cut from the photo) round the back of the calf: buckle on the inner side, SH tab on the outer side
         const strapTex = photoTex('sh-pad-strap.webp', false, opts);
         const strapMat = new T.MeshStandardMaterial({ map: strapTex, roughness: 0.6, side: T.DoubleSide });
         const buckleMat = new T.MeshStandardMaterial({ color: '#d7dee8', roughness: 0.25, metalness: 0.85 });
+        const bands = [];
+        // once the pad knows his leg (shdress measures it), the straps are pulled in to sit just on the back of the calf
+        padRoot.userData.fitStraps = (legR) => { if (!(legR > 0.03 && legR < 0.2)) return; for (const bd of bands) { bd.geometry.dispose(); bd.geometry = strapGeo(bd.userData.y, legR); } };
         [0.27, 0.5, 0.79].forEach((v) => {
           const y = Y0 + (1 - v) * HH;
-          const band = new T.Mesh(new T.CylinderGeometry(0.1, 0.1, 0.036, 32, 1, true, Math.PI - 1.5, 3.0), strapMat);
-          band.scale.set(1.3, 1, 1.3);
-          band.position.set(0, y, CZ);
+          // the strap is pulled tight: it leaves the pad's side edges and runs close round the back of the calf (a loose strap would let the pad slip)
+          const band = new T.Mesh(strapGeo(y), strapMat); band.userData.y = y; bands.push(band);
           padRoot.add(band);
           const loop = new T.Mesh(new T.TorusGeometry(0.008, 0.002, 6, 14), buckleMat);
           loop.rotation.y = Math.PI / 2;
-          loop.position.set(-outer * 0.128, y, CZ - 0.03);
+          loop.position.set(-outer * EX * 0.96, y, EZ - 0.012);
           padRoot.add(loop);
         });
 
