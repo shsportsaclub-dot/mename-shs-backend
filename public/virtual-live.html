@@ -193,7 +193,8 @@ body.pro.mini #rib .r2 .ovc .ch6{width:40px;height:40px;font-size:22px}body.pro.
 body.pro #lr,body.pro #rr{top:14px}body.pro.v #lr{top:12px}
 /* channel logo top-left on the broadcast (the same logo as the YouTube thumbnail); the left panel sits under it. In the app the app header has the logo. */
 .plogo{display:none}body.pro:not(.inapp) .plogo{display:block;position:absolute;left:16px;top:10px;height:50px;width:auto;z-index:8;filter:drop-shadow(0 2px 6px #000c);pointer-events:none}
-body.pro:not(.inapp) #lr{top:68px}body.pro.v:not(.inapp) .plogo{height:44px;left:12px;top:8px}body.pro.v:not(.inapp) #lr{top:60px}
+body.pro:not(.inapp) #lr{top:68px}body.streamer #tap,body.streamer #mus,body.streamer #ctl{display:none!important}   /* the sound buttons are for app viewers; a YouTube picture never shows them */
+body.pro.v:not(.inapp) .plogo{height:44px;left:12px;top:8px}body.pro.v:not(.inapp) #lr{top:60px}
 body.pro #pcs{bottom:102px}body.pro.v #pcs{bottom:140px}body.pro.mini #pcs{bottom:160px}
 body.pro.mini.photo #fans{bottom:398px}
 body.pro #take{top:110px}
@@ -1417,7 +1418,7 @@ const STREAMER=Q.get('auto')==='1';
 /* streamer health: in a YouTube stream the page tells the app every minute whether the 3D is on air (and which drawing engine the server has),
    so a stream showing only the stadium photo is seen from the app (/api/yt/plan) */
 function glName(){try{const c=document.createElement('canvas'),g=c.getContext('webgl2')||c.getContext('webgl');if(!g)return 'no WebGL';const x=g.getExtension('WEBGL_debug_renderer_info');return String(x?g.getParameter(x.UNMASKED_RENDERER_WEBGL):g.getParameter(g.RENDERER)).slice(0,80)}catch(e){return 'error'}}
-if(STREAMER){const GLN=glName();const ping=()=>{try{fetch('/api/vl-health?'+new URLSearchParams({id:S.id||Q.get('id')||'',lang:Q.get('lang')||'en',sh3d:SH3D.ok?'on':SH3D.f?'loading':'off',tries:String(SH3D.tries||0),gl:GLN}),{cache:'no-store'}).catch(()=>{})}catch(e){}};setTimeout(ping,20000);setInterval(ping,60000)}
+if(STREAMER){document.body.classList.add('streamer');const GLN=glName();const ping=()=>{try{fetch('/api/vl-health?'+new URLSearchParams({id:S.id||Q.get('id')||'',lang:Q.get('lang')||'en',sh3d:SH3D.ok?'on':SH3D.f?'loading':'off',tries:String(SH3D.tries||0),gl:GLN}),{cache:'no-store'}).catch(()=>{})}catch(e){}};setTimeout(ping,20000);setInterval(ping,60000)}
 
 // wait (max 8 s) for the match so the ground matches its venue
 setTimeout(()=>{if(!SH3D.f&&!SH3D.tried){SH3D.tried=1;sh3dMake()}},9000);   // no match data yet: build it anyway

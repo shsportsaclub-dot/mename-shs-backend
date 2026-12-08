@@ -70,7 +70,7 @@
         if (flip) { t.wrapS = T.RepeatWrapping; t.repeat.x = -1; }
         const img = new Image();
         img.crossOrigin = 'anonymous';
-        img.onload = () => { t.image = recolor(img, navy, red, body); t.needsUpdate = true; };
+        img.onload = () => { t.image = recolor(img, navy, red, body); t.dispose(); t.needsUpdate = true; };   // dispose: a pad drawn before its photo arrived has a GPU texture of the old size, which cannot take the new picture (it stays black)
         img.src = BASE + file;
         return (texCache[k] = t);
       };
@@ -92,7 +92,7 @@
       // One pad. Local frame: +y up the leg (-0.29 .. +0.31), +z the front of the shin, the leg sits inside round z = -0.05.
       function buildCricketPads(opts = {}) {
         const outer = opts.side === 'RIGHT' ? -1 : 1;
-        const CZ = -0.05, Y0 = -0.29, HH = 0.6, A = 1.18, NX = 61, NY = 141, DEPTH = 0.017, XS = 1.42;   // a real pad is wider than the leg and flatter across the front
+        const CZ = -0.05, Y0 = -0.29, HH = 0.6, A = 1.7, NX = 61, NY = 141, DEPTH = 0.017, XS = 1.42;   // a real pad is wider than the leg and flatter across the front
         const padRoot = new T.Group();
         padRoot.name = 'cricket_pad_mesh';
         const baseR = (v) => 0.088 + (1 - v) * 0.007 + (v < 0.2 ? (0.2 - v) * 0.06 : 0) + (v > 0.2 && v < 0.37 ? 0.006 * Math.sin((v - 0.2) / 0.17 * Math.PI) : 0) + (v > 0.92 ? (v - 0.92) * 0.12 : 0);
