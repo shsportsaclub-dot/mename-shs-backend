@@ -40,7 +40,7 @@ wait().then(CRK => {
 
   // ---- team names / colours / logos into the 3D scene ----
   function teamsTo3D(s) {
-    const key = JSON.stringify([s.teams.A.name, s.teams.A.col, s.teams.B.name, s.teams.B.col, s.games.cricket.bat, s.format, s.players]);
+    const key = JSON.stringify([s.teams.A.name, s.teams.A.col, s.teams.B.name, s.teams.B.col, s.games.cricket.bat, s.format, s.players, s.title]);
     if (key === lastTeams) return; lastTeams = key;
     const bat = s.games.cricket.bat === 'B' ? s.teams.B : s.teams.A, bowl = s.games.cricket.bat === 'B' ? s.teams.A : s.teams.B;
     CRK.teams.A.name = bat.name.slice(0, 18); CRK.teams.A.col = bat.col;   // 3D "A" = batting side (batters, their dugout)
