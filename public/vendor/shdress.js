@@ -135,7 +135,7 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
  const src=gl.scene;const srcMesh={};src.traverse(m=>{if(m.isSkinnedMesh)srcMesh[m.name]=m});
  let real=false;root.traverse(m=>{if(m.isMesh&&m.material&&m.material.name==='Skin')real=true});
  if(real){   /* realistic CC0 body (Ara 3D Gen / MakeHuman): keep its skin, face, eyes and hair; colour its shirt and trousers as the team kit */
-  const sc=new T.Color(o.shirt||'#2563eb'),dark=o.pants?new T.Color(o.pants):sc.clone().lerp(new T.Color('#141a26'),.86),ump=kit==='ump',helm=kit==='bat'&&!o.nohelm;const mc=new Map();
+  const testWhite=o.matchFormat==='test',sc=new T.Color(testWhite?'#f8fafc':(o.shirt||'#2563eb')),dark=testWhite?new T.Color('#f8fafc'):(o.pants?new T.Color(o.pants):sc.clone().lerp(new T.Color('#141a26'),.86)),ump=kit==='ump',helm=kit==='bat'&&!o.nohelm;const mc=new Map();
   root.updateMatrixWorld(true);
   /* real cricket kit hangs off the body: push the cloth out along its (skinned) normals so the shirt and trousers stand off the skin instead of looking painted on;
      the shirt stands further out than the trousers so its hem visibly overlaps the waistband. A fine knit weave breaks the flat plastic look. */
@@ -149,7 +149,8 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
   root.traverse(m=>{if(!m.isMesh||!m.material)return;m.frustumCulled=false;m.castShadow=true;const n=m.material.name||'';
    if(n==='Football shirt')m.material=tint(m.material,ump?new T.Color('#f4f4f2'):sc,m,.018);
    else if(n==='Football shirt collar and cuffs')m.material=tint(m.material,ump?new T.Color('#1f2937'):dark,m,.019);
-   else if(n==='Trousers')m.material=tint(m.material,ump?new T.Color('#2a2f3a'):dark,m,.019);
+   else if(n==='Trousers')m.material=tint(m.material,ump&&!testWhite?new T.Color('#2a2f3a'):dark,m,.019);
+   else if(testWhite&&/(shoe|boot)/i.test(n))m.material=tint(m.material,new T.Color('#f8fafc'),m,.012);
    else if(/^Jersey number/.test(n))m.visible=false;   /* our own name and number go on the back */
    else if(n==='Hair'&&(helm||kit==='ump'))m.visible=false;   /* under the helmet / umpire hat */
   })}
@@ -157,7 +158,7 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
  const B=n=>root.getObjectByName('mixamorig'+n)||root.getObjectByName(n),bn={hd:B('Head'),lk:B('LeftLeg'),lu:B('LeftUpLeg'),ru:B('RightUpLeg'),rk:B('RightLeg'),la:B('LeftFoot'),ra:B('RightFoot'),lh:B('LeftHand'),rh:B('RightHand'),sp:B('Spine2'),la2:B('LeftArm'),ra2:B('RightArm'),lf:B('LeftForeArm'),rf:B('RightForeArm')};
  const K=new T.Group();g.add(K);const parts={};
  const add=(k,obj)=>{K.add(obj);parts[k]=obj;return obj};
- const hcol=new T.Color(o.shirt||'#2563eb').multiplyScalar(.75);
+ const hcol=new T.Color(o.matchFormat==='test'?'#f8fafc':(o.shirt||'#2563eb')).multiplyScalar(o.matchFormat==='test'?1:.75);
  const HG={};   /* batter head gear: helmet against pace; cap or bare head against spin (switched live by setHead) */
  if(kit==='bat'){if(!o.nohelm){const hg=new T.Group();HG.helm=helmet(T,hcol,o.shirt);HG.cap=cap(T,hcol);HG.cap.scale.setScalar(.98);HG.cap.position.y=-.012;HG.cap.visible=false;hg.add(HG.helm,HG.cap);add('head',hg)}}
  else if((kit==='bowl'||kit==='field'||kit==='wk')&&o.head!=='none')add('head',cap(T,hcol));   /* bowlers and fielders never wear a helmet; some play bare-headed */
