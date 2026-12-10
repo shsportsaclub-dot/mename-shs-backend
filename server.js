@@ -3111,6 +3111,9 @@ http.createServer(async (req, res) => {
   if (req.method === 'GET' && (path === '/avatar-view' || path === '/avatar-view.html')) {   // the profile's 360° 3D avatar viewer (embedded in My profile)
     try { const html = fs.readFileSync(new URL('./public/avatar-view.html', import.meta.url)); res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' }); return res.end(html); } catch { return out(404, { ok: false }); }
   }
+  if (req.method === 'GET' && (path === '/player-creator' || path === '/player-creator.html')) {
+    try { const html = fs.readFileSync(new URL('./public/player-creator.html', import.meta.url)); res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' }); return res.end(html); } catch { return out(404, { ok: false }); }
+  }
   if (req.method === 'GET' && (path === '/virtual-live' || path === '/virtual-live.html')) {   // virtual broadcast: provider live data drawn as TV graphics with own commentary, AI voice and crowd sound (in-app Watch live and the YouTube auto-streamer)
     try { const html = fs.readFileSync(new URL('./public/virtual-live.html', import.meta.url)); res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' }); return res.end(html); }
     catch { return out(404, { ok: false, error: 'Virtual broadcast not installed' }); }
