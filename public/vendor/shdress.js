@@ -23,6 +23,7 @@ function logoTex(T,col){const k='logo|'+col;let t=texCache.get(k);if(t)return t;
 function nameTex(T,name,col){const k=name+'|'+col;let t=texCache.get(k);if(t)return t;const c=document.createElement('canvas');c.width=256;c.height=96;const x=c.getContext('2d');x.clearRect(0,0,256,96);x.fillStyle=col;x.font='900 44px Arial Black,Arial,sans-serif';x.textAlign='center';x.textBaseline='middle';let s=String(name).toUpperCase();while(x.measureText(s).width>240&&s.length>3)s=s.slice(0,-1);x.fillText(s,128,48);t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;texCache.set(k,t);return t}
 const M=(T,c,r)=>new T.MeshStandardMaterial({color:c,roughness:r==null?.6:r,metalness:.05});
 function cap(T,col){const g=new T.Group(),m=M(T,col,.72),btn=M(T,new T.Color(col).multiplyScalar(.75),.75);const d=new T.Mesh(new T.SphereGeometry(.126,20,12,0,Math.PI*2,0,Math.PI*.55),m);g.add(d);const topBtn=new T.Mesh(new T.SphereGeometry(.014,10,8),btn);topBtn.position.set(0,.128,0);g.add(topBtn);const pk=new T.Mesh(new T.CylinderGeometry(.105,.105,.009,24,1,false,-Math.PI*.42,Math.PI*.84),m);pk.scale.z=1.05;pk.position.set(0,.03,.07);pk.rotation.x=.2;g.add(pk);return g}
+function braidedPlaits(T,col){const g=new T.Group(),m=M(T,col,.92),tie=M(T,'#b91c1c',.65);for(const side of[-1,1]){const x=side*.105,z=-.025;for(let strand=0;strand<3;strand++){const pts=[];for(let i=0;i<=18;i++){const t=i/18,y=.025-t*.34,phase=t*Math.PI*8+strand*Math.PI*2/3;pts.push(new T.Vector3(x+Math.sin(phase)*.009,y,z+Math.cos(phase)*.009))}g.add(new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts),48,.0065,7,false),m))}const end=new T.Mesh(new T.SphereGeometry(.012,10,8),tie);end.position.set(x,-.315,z);g.add(end);const band=new T.Mesh(new T.TorusGeometry(.009,.003,6,12),tie);band.position.set(x,-.29,z);g.add(band)}return g}
 function hairShell(T,col){const g=new T.Group(),m=M(T,col,.9),A=new T.Mesh(new T.SphereGeometry(.134,20,10,0,Math.PI*2,0,Math.PI*.3),m),B=new T.Mesh(new T.SphereGeometry(.134,20,10,Math.PI/2+.95,Math.PI*2-1.9,Math.PI*.3,Math.PI*.3),m);A.scale.set(1,1,1.08);B.scale.set(1,1,1.08);g.add(A,B);return g}
 /* Pro batting helmet, all generated here: cloth-weave shell in the team colour with stitched panel seams, crown button and vents, a cambered peak,
    the SH / SCORING HEROES crest on the front, temple plates carrying the grille, and an open-jaw titanium grille so the player's own face shows. */
@@ -134,7 +135,7 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
  const src=gl.scene;const srcMesh={};src.traverse(m=>{if(m.isSkinnedMesh)srcMesh[m.name]=m});
  let real=false;root.traverse(m=>{if(m.isMesh&&m.material&&m.material.name==='Skin')real=true});
  if(real){   /* realistic CC0 body (Ara 3D Gen / MakeHuman): keep its skin, face, eyes and hair; colour its shirt and trousers as the team kit */
-  const sc=new T.Color(o.shirt||'#2563eb'),dark=sc.clone().lerp(new T.Color('#141a26'),.86),ump=kit==='ump',helm=kit==='bat'&&!o.nohelm;const mc=new Map();
+  const sc=new T.Color(o.shirt||'#2563eb'),dark=o.pants?new T.Color(o.pants):sc.clone().lerp(new T.Color('#141a26'),.86),ump=kit==='ump',helm=kit==='bat'&&!o.nohelm;const mc=new Map();
   root.updateMatrixWorld(true);
   /* real cricket kit hangs off the body: push the cloth out along its (skinned) normals so the shirt and trousers stand off the skin instead of looking painted on;
      the shirt stands further out than the trousers so its hem visibly overlaps the waistband. A fine knit weave breaks the flat plastic look. */
@@ -172,7 +173,7 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
  let plane=null;if(o.name&&kit!=='ump'){const t=nameTex(T,o.name,'#ffffff');plane=new T.Mesh(new T.PlaneGeometry(.4,.15),new T.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}));plane.rotation.y=Math.PI;K.add(plane)}
  const v=new T.Vector3(),w=new T.Vector3(),q=new T.Quaternion(),gq=new T.Quaternion(),up=new T.Vector3(0,1,0),fw=new T.Vector3(0,0,1);
  const loc=(b,out)=>{b.getWorldPosition(out);return g.worldToLocal(out)};
- const HO=real?new T.Vector3(0,.075,.005):new T.Vector3(0,.115,.015);   /* helmet/cap seat on the head bone */
+ const HO=real?new T.Vector3(0,.075,.005):new T.Vector3(0,.115,.015);if(o.gender==='female'&&bn.hd){const braids=braidedPlaits(T,o.hairColor||'#241a16');braids.name='SH female braided plaits';bn.hd.add(braids);braids.position.set(0,-.005,-.005)}   /* helmet/cap seat on the head bone */
  if(real)root.traverse(m=>{if(!m.isMesh||!m.material)return;const n=m.material.name;   /* skin: soft sheen like real skin under lights (not plastic, not clay); eyes: wet, glossy */
    if(n==='Skin'||n==='Skin details'){const o=m.material,p=new T.MeshPhysicalMaterial({name:n,map:o.map,color:o.color.clone(),transparent:o.transparent,alphaTest:o.alphaTest,side:o.side,roughness:.6,metalness:0,sheen:.45,sheenRoughness:.55,sheenColor:new T.Color('#c87a5e'),envMapIntensity:.35});m.material=p}
    else if(n==='Eyes'){m.material=m.material.clone();m.material.roughness=.06;m.material.metalness=0}});
