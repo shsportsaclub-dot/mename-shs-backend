@@ -92,5 +92,8 @@ $('copy').addEventListener('click',async()=>{const data={name:$('pname').value.t
 $('head').addEventListener('change',()=>{if(dressed)dressed.setHead($('head').value)});
 $('hand').addEventListener('change',()=>build());
 new GLTFLoader().load('/vendor/Xbot.glb',g=>{baseGLTF=g;build();status.textContent='3D player ready · '+$('pname').value},undefined,e=>{status.textContent='Could not load player model. '+(e?.message||'');console.error(e)});
-$('body').addEventListener('change',()=>build());\n$('format').addEventListener('change',()=>build());\n$('team').addEventListener('change',()=>build());\n$('jersey').addEventListener('change',()=>build());
+$('body').addEventListener('change',()=>build());
+$('format').addEventListener('change',()=>build());
+$('team').addEventListener('change',()=>build());
+$('jersey').addEventListener('change',()=>build());
 </script></body></html>
