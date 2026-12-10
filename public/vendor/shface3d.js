@@ -10,8 +10,16 @@ export async function paintFace(THREE, root, blob, fit, options = {}) {
   const requestId = options.requestId ?? ((owner.userData.faceRequestId || 0) + 1);
   owner.userData.faceRequestId = requestId;
   const bmp = await createImageBitmap(blob, { imageOrientation: 'flipY' });
+  const isAvatarInScene = () => {
+    if (!root || root.userData?.isDisposed || owner.userData.isDisposed) return false;
+    let current = root;
+    while (current.parent) current = current.parent;
+    return current.isScene === true;
+  };
   const stillCurrent = () => owner.userData.faceRequestId === requestId &&
-    !owner.userData.isDisposed && root && (() => { let n=root; while(n){if(n===owner)return true;n=n.parent} return root===owner; })();
+    !owner.userData.isDisposed && root &&
+    (() => { let n=root; while(n){if(n===owner)return true;n=n.parent} return root===owner; })() &&
+    isAvatarInScene();
   if (!stillCurrent()) { bmp.close?.(); return false; }
   cleanupPaintState(root);
   const tex = new THREE.Texture(bmp); tex.flipY = false; tex.colorSpace = THREE.SRGBColorSpace; tex.needsUpdate = true;
