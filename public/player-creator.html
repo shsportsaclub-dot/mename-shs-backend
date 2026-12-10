@@ -44,7 +44,7 @@ import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import * as Dress from '/vendor/shdress.js?v=20261206';
 const $=id=>document.getElementById(id), status=$('status');
 const scene=new THREE.Scene();scene.background=new THREE.Color('#0b1728');
-const camera=new THREE.PerspectiveCamera(32,1,.1,100);camera.position.set(0,1.45,5.4);
+const camera=new THREE.PerspectiveCamera(32,1,.1,100);camera.position.set(0,1.45,5.4);camera.lookAt(0,.92,0);
 const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;$('stage').appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xdceaff,0x293247,2.0));
 const key=new THREE.DirectionalLight(0xffffff,3.0);key.position.set(3,5,4);scene.add(key);
@@ -61,7 +61,7 @@ function addBat(root,hand){
  const shape=new THREE.Shape();shape.moveTo(-.065,0);shape.quadraticCurveTo(-.078,.08,-.055,.16);shape.lineTo(-.035,.43);shape.quadraticCurveTo(0,.46,.035,.43);shape.lineTo(.055,.16);shape.quadraticCurveTo(.078,.08,.065,0);shape.closePath();
  const blade=new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth:.035,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.006,bevelThickness:.006}),wood);blade.position.y=-.03;g.add(blade);bone.add(g);return g;
 }
-function clearPlayer(){if(group){scene.remove(group);group.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){for(const m of(Array.isArray(o.material)?o.material:[o.material])){if(m.map)m.map.dispose();m.dispose()}}})}group=null;model=null;mixer=null;actions={};batProp=null}
+function clearPlayer(){if(group)scene.remove(group);group=null;model=null;mixer=null;actions={};batProp=null}
 function build(){
  if(!gltf)return;clearPlayer();
  const name=$('pname').value.trim()||'SH Player',kit=$('jersey').value,skin=$('skin').value;
@@ -85,7 +85,7 @@ canvas.addEventListener('wheel',e=>{zoom=Math.max(3.2,Math.min(8,zoom+Math.sign(
 function frame(t){requestAnimationFrame(frame);if(mixer)mixer.update(.016);if(dressed)dressed.update({t:t/1000,expr:'focus'});renderer.render(scene,camera)}requestAnimationFrame(frame);
 document.querySelectorAll('[data-motion]').forEach(b=>b.addEventListener('click',()=>{const next=b.dataset.motion;if(!actions[next]){status.textContent='This animation is not present in the current model.';return}if(actions[current])actions[current].fadeOut(.2);actions[next].reset().fadeIn(.2).play();current=next;status.textContent='Animation: '+next.toUpperCase()}));
 $('refresh').addEventListener('click',()=>{build()});
-$('reset').addEventListener('click',()=>{yaw=0;zoom=5.4;camera.position.set(0,1.45,zoom);if(group)group.rotation.y=0});
+$('reset').addEventListener('click',()=>{yaw=0;zoom=5.4;camera.position.set(0,1.45,zoom);camera.lookAt(0,.92,0);if(group)group.rotation.y=0});
 $('copy').addEventListener('click',async()=>{const data={name:$('pname').value.trim(),team:$('team').value.trim(),number:Number($('number').value),role:$('role').value,battingHand:$('hand').value==='L'?'LEFT':'RIGHT',jerseyColor:$('jersey').value,skinTone:$('skin').value,headgear:$('head').value,heightScale:Number($('height').value),model:'xbot-game-rig-v1'};try{await navigator.clipboard.writeText(JSON.stringify(data,null,2));status.textContent='Player setup copied.'}catch{status.textContent=JSON.stringify(data)}});
 $('head').addEventListener('change',()=>{if(dressed)dressed.setHead($('head').value)});
 $('hand').addEventListener('change',()=>build());
