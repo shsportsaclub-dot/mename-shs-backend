@@ -1029,6 +1029,10 @@ function paintPro(){if(!PRO)return;const m=S.m;if(!m)return;logoAgent();photoAge
 }
 const CU={};   // data for the close-up name straps
 let ACTIVE3D='';   // avoid reposting the same active player names on every score refresh
+function sendActive3D(at=CU.at||[],bw=CU.bw,force=false){
+  const ns=at[1],activePlayers={batter:at[0]&&at[0].batsman&&at[0].batsman.name||'',nonStriker:ns&&ns.batsman&&ns.batsman.name||'',bowler:bw&&bw.bowler&&bw.bowler.name||''};
+  const key=JSON.stringify(activePlayers);if(force||key!==ACTIVE3D){ACTIVE3D=key;sh3dPost({shb3d:'players',activePlayers})}
+}
 // photo agent: skin and hair tone from the player's own photo, sent to the 3D players (no face swap; the body keeps its licensed CC0 face)
 const LOOKS={},LOOKQ={};
 function photoTone(url){return new Promise(res=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>{try{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.drawImage(im,0,0,64,64);const d=g.getImageData(0,0,64,64).data;
@@ -1085,9 +1089,7 @@ function ribTicker(I,at,bw,lb,batSide,T2){
   {let sb=$('rsub');if(!sb){sb=document.createElement('div');sb.id='rsub';$('rib').appendChild(sb)}   // info strip (need X off Y / projected), like broadcast tickers
    const eq=(($('eqn')||{}).textContent||'').trim(),crr='CRR '+(+I.totals.rr||0).toFixed(2);setH(sb,`<span>${esc(crr)}</span>${eq?`<b>${esc(eq.toUpperCase())}</b>`:''}`)}
   bowlStyle(bw);
-  {const ns=at[1],ws=[['bat',at[0]&&at[0].batsman],['ns',ns&&ns.batsman],['bowl',bw&&bw.bowler]];for(const [who,p] of ws)if(p)lookFor(who,p);
-    const activePlayers={batter:at[0]&&at[0].batsman&&at[0].batsman.name||'',nonStriker:ns&&ns.batsman&&ns.batsman.name||'',bowler:bw&&bw.bowler&&bw.bowler.name||''};
-    const key=JSON.stringify(activePlayers);if(key!==ACTIVE3D){ACTIVE3D=key;sh3dPost({shb3d:'players',activePlayers})}}
+  {const ns=at[1],ws=[['bat',at[0]&&at[0].batsman],['ns',ns&&ns.batsman],['bowl',bw&&bw.bowler]];for(const [who,p] of ws)if(p)lookFor(who,p);sendActive3D(at,bw)}
   CU.at=at;CU.bw=bw;CU.ovc=ovc;CU.I=I;CU.batT=(T2[batSide]||{}).name||'';CU.bowlT=(T2[1-batSide]||{}).name||'';
   if(CU.who&&!($('cu')||{}).className)cuShow(CU.who);
   const md=document.querySelector('#rib .md');let ms=md.querySelector('.mds');if(!ms){ms=document.createElement('div');ms.className='mds';md.prepend(ms)}
@@ -1402,7 +1404,7 @@ function cuShow(who){if(who&&(S.holdUntil||0)>Date.now())who=null;   /* a held b
 addEventListener('message',e=>{if(SH3D.f&&e.source===SH3D.f.contentWindow&&e.data&&e.data.shb3d==='shot')cuShow(e.data.who)});window.__cu=cuShow;
 // the score graphic waits for the 3D bat-ball moment (max 8 s, so a slow phone never holds the score back)
 function sh3dWait(fn){const w={fn,done:false};const go=()=>{if(w.done)return;w.done=true;SH3D.wait=null;fn()};w.go=go;if(SH3D.wait)SH3D.wait.go();SH3D.wait=w;setTimeout(go,8000)}
-addEventListener('message',e=>{if(!SH3D.f||e.source!==SH3D.f.contentWindow||!e.data)return;if(e.data.shb3d==='ready'&&!SH3D.ok){SH3D.ok=true;for(const k in LOOKS)delete LOOKS[k];   /* looks posted before the 3D page was listening were lost: send them again */document.body.classList.add('sh3d');sh3dTeams(true);if(S.m&&S.m.venue)sh3dPost({shb3d:'venue',name:String(S.m.venue).split(',')[0].slice(0,40)})}
+addEventListener('message',e=>{if(!SH3D.f||e.source!==SH3D.f.contentWindow||!e.data)return;if(e.data.shb3d==='ready'&&!SH3D.ok){SH3D.ok=true;for(const k in LOOKS)delete LOOKS[k];   /* looks posted before the 3D page was listening were lost: send them again */document.body.classList.add('sh3d');sh3dTeams(true);sendActive3D(CU.at||[],CU.bw,true);if(S.m&&S.m.venue)sh3dPost({shb3d:'venue',name:String(S.m.venue).split(',')[0].slice(0,40)})}
   if(e.data.shb3d==='contact'&&SH3D.wait){const w=SH3D.wait;setTimeout(()=>w.go(),700)}});
 // the 3D ground takes the size of the real venue (approximate boundary from the pitch centre, yards); unknown venues use 70
 const VENUE_YD=[[/zayed|abu dhabi/i,75],[/dubai international|dubai cricket/i,76],[/sharjah cricket|sharjah stadium/i,64],[/tolerance oval/i,68],[/narendra modi|motera|sardar patel/i,78],[/eden gardens/i,70],[/wankhede/i,66],[/chinnaswamy/i,65],[/chepauk|chidambaram/i,70],[/arun jaitley|kotla/i,66],[/rajiv gandhi|uppal/i,72],[/ekana/i,74],[/holkar/i,62],[/barsapara/i,70],[/dharamsala|hpca/i,70],[/mohali|bindra|mullanpur|yadavindra/i,72],[/sawai mansingh/i,70],[/greenfield|thiruvananthapuram/i,72],[/aca-vdca|visakhapatnam|y\.?s\.? rajasekhara/i,70],
