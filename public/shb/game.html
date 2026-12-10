@@ -1339,6 +1339,7 @@ const LOOK={};function setLook(who,skin,hair,name,meta){LOOK[who]=[skin,hair,nam
 function reLook(){for(const w in LOOK)setLook(w,...LOOK[w])}
 function setBowlType(spin){bowlSpin=!!spin;headGear(batter);for(const e of extras)if(e.ns)headGear(e.rig)}
 async function realPlayers(o={}){
+  kitUpdates.length=0;
   const base=o.base||'/vendor/';ACTIVE_FORMAT=['test','odi','t20'].includes(o.format)?o.format:ACTIVE_FORMAT;const isTest=ACTIVE_FORMAT==='test';
   const [SU,D]=await Promise.all([import('three/addons/utils/SkeletonUtils.js'),import(base+'shdress.js')]);
   // realistic CC0 athletes (Ara 3D Gen / MakeHuman: real skin, face, hair, eyes); the Xbot body stays the fallback
