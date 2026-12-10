@@ -229,10 +229,11 @@ const GROUND_YD=Math.min(90,Math.max(55,+new URLSearchParams(location.search).ge
 const CENTER=V(0,0,-10.06), BOUNDARY=Math.round(GROUND_YD*0.9144*10)/10, CIRCLE=Math.min(27.43,BOUNDARY*0.55);
 
 // ---- renderer / scene ----
-const WV=/; wv\)|ScoringHeroesApp/.test(navigator.userAgent);   /* inside the Android app the GPU runs in the app itself: draw lighter so a phone never runs out of graphics memory */
-const renderer=new THREE.WebGLRenderer({antialias:!WV,powerPreference:WV?'default':'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio,WV?1.25:2));
-renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const WV=/; wv\)|ScoringHeroesApp/.test(navigator.userAgent);
+const MOBILE=WV||/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||matchMedia('(max-width: 700px)').matches;
+const renderer=new THREE.WebGLRenderer({antialias:!MOBILE,powerPreference:MOBILE?'default':'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,MOBILE?1.15:2));
+renderer.shadowMap.enabled=!MOBILE;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
 $('stage').appendChild(renderer.domElement);
 const scene=new THREE.Scene();
@@ -242,7 +243,7 @@ const controls=new OrbitControls(camera,renderer.domElement);controls.enabled=fa
 
 const hemi=new THREE.HemisphereLight(0xdbe8ff,0x1d3a1a,1.0);scene.add(hemi);const lamps=[];
 const sun=new THREE.DirectionalLight(0xfff6e5,2.1);sun.position.set(9,28,8);sun.target.position.set(0,0,-8);
-sun.castShadow=true;sun.shadow.mapSize.set(WV?1024:2048,WV?1024:2048);Object.assign(sun.shadow.camera,{left:-16,right:16,top:20,bottom:-20,near:1,far:70});sun.shadow.bias=-0.0004;
+sun.castShadow=!MOBILE;sun.shadow.mapSize.set(MOBILE?512:2048,MOBILE?512:2048);Object.assign(sun.shadow.camera,{left:-16,right:16,top:20,bottom:-20,near:1,far:70});sun.shadow.bias=-0.0004;
 scene.add(sun,sun.target);
 /* floodlight rim from the far side: a cool edge light on shoulders, helmets and pads so players separate from the grass (no shadows, cheap) */
 const rim=new THREE.DirectionalLight(0xdbeafe,0.75);rim.position.set(-14,18,-26);scene.add(rim);
@@ -1384,9 +1385,13 @@ function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);c
 addEventListener('resize',resize);resize();
 setBatter(procBatter());
 setMood(new URLSearchParams(location.search).get('sky')||'auto');
-let last=performance.now();
+let last=performance.now(),lastFrame=0;
+const FRAME_STEP=MOBILE?1000/30:1000/60;
+renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();info('Graphics paused · restoring the 3D match…')});
+renderer.domElement.addEventListener('webglcontextrestored',()=>{resize();info('3D match restored')});
+document.addEventListener('visibilitychange',()=>{last=performance.now();if(!document.hidden){resize();renderer.render(scene,camera)}});
 window.CRK={setMatchFormat:(format,women)=>{ACTIVE_FORMAT=['test','odi','t20'].includes(format)?format:'t20';if(RP)return realPlayers({base:'/vendor/',women:!!women,format:ACTIVE_FORMAT,kitA:teams.A.col,kitB:teams.B.col});return Promise.resolve(false)},batPos:()=>batter&&wp(batter.b.hips).toArray().map(v=>+v.toFixed(2)),stumpPos:()=>stumpsBat.st.map(m=>wp(m).toArray().map(v=>+v.toFixed(2))),faceNew:name=>{delete FACE[name];for(const [who,L] of Object.entries(LOOK)){if(L&&L[2]===name){const r=who==='bat'?batter:who==='bowl'?bowler.rig:(extras.find(e=>e.ns)||{}).rig;if(r)r.faceName='';rebody(who,name)}}},setCustBase:u=>{custBase=u},custState:()=>({ok:Object.keys(CUSTOK),req:Object.keys(CUST),rp:!!RP}),custFor,zingTest:()=>breakStumps(stumpsBat,V(0,0,6)),mocLoad,mocClips:()=>MOC.clips,mocS:(n,t)=>mocSample(n,t,true),mocA0:()=>MOC.A0,matchEnd:()=>{matchOver=true},entry:entStart,busy:()=>!!(ent||wkc),setLook,setBowlType,pushLive,teams,replay,audio,startReplay,score,bowler,fielders,bw,manual:false,tick,render:()=>{for(const u of kitUpdates)u();renderer.render(scene,camera)},realPlayers,setMood,setVenue,bowl,commit,setShot:k=>{selShot=k},set auto(v){autoTiming=v},state:()=>({phase:sim.phase,bs:bs.state,key:bs.committed,score:{...score},info:ui.info.textContent,toast:ui.toast.textContent,ball:ball.p.toArray().map(n=>+n.toFixed(2)),dead:deadInfo}),ball,sim,bs,setDelivery:v=>{$('delivery').value=v},loadSample,camModeSet:m=>{camMode=m;camShot=null},setLofted:v=>{lofted=!!v},setVoice:v=>{voiceOn=!!v},applyTeams,drawBoard,batterRig:()=>batter,extras,wicketShow:v=>{wkcOn=!!v},wkc:()=>wkc,target:v=>{want=v==null?null:String(v)},batYaw:v=>{BAT_YAW_OFF=v;if(batter)batter.yawOff=v},bat};
-function loop(now){requestAnimationFrame(loop);const dt=(now-last)/1000;last=now;if(!window.CRK.manual){tick(dt);for(const u of kitUpdates)u();renderer.render(scene,camera)}}
+function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;if(document.hidden||now-lastFrame<FRAME_STEP)return;lastFrame=now;if(!window.CRK.manual){tick(dt);for(const u of kitUpdates)u();renderer.render(scene,camera)}}
 drawBoard();applyTeams();requestAnimationFrame(loop);
 // photo of the current 3D frame (rendered and read in the same task, so no preserveDrawingBuffer cost)
 window.__shbShot=(type='image/jpeg',q=0.92)=>{for(const u of kitUpdates)u();renderer.render(scene,camera);return renderer.domElement.toDataURL(type,q)};
