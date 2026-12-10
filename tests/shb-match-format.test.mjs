@@ -34,3 +34,21 @@ test('live 3D scene is wired to real women bodies and all-white Test kits', asyn
   assert.match(scene, /pool=RP\.womenMatch\?RP\.women:RP\.men/);
   assert.match(bridge, /CRK\.realPlayers\s*&&\s*CRK\.realPlayers/);
 });
+
+
+test('cricket live feed maps 1, 2, 3 and common wicket/extra aliases to 3D actions', () => {
+  for (const [key, expected] of [['1', '1 RUN'], ['2', '2 RUNS'], ['3', '3 RUNS'], ['single', '1 RUN'], ['double', '2 RUNS'], ['triple', '3 RUNS'], ['wd', 'WIDE'], ['nb', 'NO-BALL'], ['lbw', 'WICKET!']]) {
+    const state = defaultState('ROOM1');
+    applyFeed(state, { sport: 'cricket', eventKey: key, eventRuns: 0 }, 'event-' + key);
+    assert.equal(state.ev && state.ev.t, expected, key);
+    assert.ok(['run', 'extra', 'wicket'].includes(state.ev && state.ev.k), key);
+  }
+});
+
+test('live 3D broadcast exposes relay state and does not silently discard queued balls above three', async () => {
+  const fs = await import('node:fs');
+  const bridge = fs.readFileSync(new URL('../public/shb/js/game-link.js', import.meta.url), 'utf8');
+  assert.match(bridge, /shbRelayStatus/);
+  assert.match(bridge, /RELAY LIVE/);
+  assert.match(bridge, /queue\.length > 12/);
+});
