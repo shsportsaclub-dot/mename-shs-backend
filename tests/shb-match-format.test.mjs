@@ -23,12 +23,14 @@ test('live 3D scene is wired to real women bodies and all-white Test kits', asyn
   assert.match(scene, /isTest\s*\?\s*'#f8fafc'/);
   assert.match(scene, /realPlayerGeneration/);
   assert.match(scene, /refusing to substitute male\/Xbot players/);
+  assert.match(scene, /refusing to show the Xbot fallback/);
   assert.match(scene, /womenMatch:\s*!!women\.length/);
   assert.match(scene, /gender:women\.length\?'female':'male'/);
   const dress = fs.readFileSync(new URL('../public/vendor/shdress.js', import.meta.url), 'utf8');
   assert.match(dress, /testWhite=o\.matchFormat==='test'/);
   assert.match(dress, /o\.matchFormat==='test'\?'#f8fafc'/);
   assert.match(dress, /testWhite&&\/\(shoe\|boot\)\/i\.test\(n\)/);
+  assert.match(dress, /o\.matchFormat==='test'\?'#f8fafc':'#d4af37'/);
   assert.match(scene, /pool=RP\.womenMatch\?RP\.women:RP\.men/);
   assert.match(bridge, /CRK\.realPlayers\s*&&\s*CRK\.realPlayers/);
 });
