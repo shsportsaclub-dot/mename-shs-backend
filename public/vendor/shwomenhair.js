@@ -23,6 +23,10 @@ export function createWomenHair(T, headBone, options={}) {
   root.add(tail);
   const details = new T.Group();
   root.add(details);
+  const crown = new T.Mesh(new T.SphereGeometry(.105,24,14,0,Math.PI*2,0,Math.PI*.52),mat);
+  crown.name = 'SH_Women_Hair_Crown';
+  crown.position.set(0,.018,-.012);
+  root.add(crown);
 
   function pony() {
     const pts = [[0,.015,0],[0,-.035,-.018],[.006,-.095,-.035],[.012,-.17,-.045],[.018,-.235,-.05]];
@@ -64,6 +68,7 @@ export function createWomenHair(T, headBone, options={}) {
 
   // Under a batting helmet, keep only the rear hair/tail visible; the front band stays hidden.
   function setHelmet(on) {
+    crown.visible = !on;
     details.visible = !on || style!=='hair_band';
     tail.visible = true;
   }
