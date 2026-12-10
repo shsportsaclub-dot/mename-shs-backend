@@ -210,7 +210,7 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
   root.traverse(m=>{if(!m.isMesh||!m.material||!names.includes(m.material.name))return;if(!m.userData.ownMat){m.material=m.material.clone();m.userData.ownMat=1}
    m.material.color.setRGB(cl(want.r/base.r),cl(want.g/base.g),cl(want.b/base.b))})};
  return{setFace:faceFrom,setLook(skin,hair){toneTo(['Skin','Skin details'],skin,'#b07a5c');toneTo(['Hair','Eyebrows'],hair,'#2a211b')},
-  setHead(mode){if(womenHair)womenHair.setHelmet(mode==='helmet');if(!HG.helm)return;const on=mode!=='none';parts.head.visible=on;HG.helm.visible=mode==='helmet';HG.cap.visible=mode==='cap';hairM.forEach(m=>m.visible=!on)},
+  setHead(mode){if(womenHair)womenHair.setHelmet(mode==='helmet');if(!HG.helm)return;const on=mode!=='none';parts.head.visible=on;HG.helm.visible=mode==='helmet';HG.cap.visible=mode==='cap';hairM.forEach(m=>m.visible=womenHair?false:!on)},
   update(st={}){g.updateMatrixWorld(true);g.getWorldQuaternion(gq);gq.invert();face(st);if(womenHair)womenHair.update(st.t||0);
   if(parts.face&&parts.face.userData.mo){const{brows,irises,mo}=parts.face.userData,ex=st.expr||'focus',t=st.t||0;   /* face reacts to the ball: focus, smile (four), aggressive (six), shock (out) */
    if(brows[0]&&brows[1]){const tilt=ex==='agg'?.26:ex==='shock'?.16:.07;brows[0].rotation.z=tilt;brows[1].rotation.z=-tilt;const by=ex==='shock'?.039:ex==='agg'?.029:.033;brows[0].position.y=brows[1].position.y=by}
