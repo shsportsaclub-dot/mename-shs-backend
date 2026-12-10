@@ -1186,7 +1186,7 @@ function feedMsg(t,bad){const m=$('feedMsg');m.textContent=t;m.classList.toggle(
 let liveFeedSeenAt=performance.now(),liveFeedSignature='',autoBroadcastMode='LIVE',autoBroadcastNextAt=0,autoHighlightIndex=0,autoReplayRate=0.35;
 const liveHighlightEvents=[];
 function noteLiveFeed(d){
-  const sig=JSON.stringify([d.eventId??d.deliveryId??'',d.eventKey??'',d.wicketEvent??'',d.runs??'',d.wickets??'',d.balls??'',d.eventRuns??'',d.commentary??'',d.lastBall??'',d.updatedAt??d.timestamp??'']);
+  const sig=JSON.stringify([d.eventId??d.deliveryId??'',d.eventKey??'',d.wicketEvent??'',d.runs??'',d.wickets??'',d.balls??'',d.eventRuns??'',d.batter??'',d.bowler??'',d.commentary??'',d.lastBall??'']);
   if(sig===liveFeedSignature)return;
   liveFeedSignature=sig;liveFeedSeenAt=performance.now();autoBroadcastNextAt=0;
   if(autoBroadcastMode!=='LIVE'){
