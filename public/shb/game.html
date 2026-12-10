@@ -678,9 +678,9 @@ function applyFrame(t){const F=replay.frames;let i=0;while(i<F.length-2&&F[i+1].
   const o=replay.objs;for(let j=0;j<o.length;j++){const k=j*7,m=o[j];m.position.set(lerp(A.a[k],B.a[k],u),lerp(A.a[k+1],B.a[k+1],u),lerp(A.a[k+2],B.a[k+2],u));_qa.set(A.a[k+3],A.a[k+4],A.a[k+5],A.a[k+6]);_qb.set(B.a[k+3],B.a[k+4],B.a[k+5],B.a[k+6]);m.quaternion.copy(_qa.slerp(_qb,u))}
   trailGeo.setDrawRange(0,trailOn?A.trail:0)}
 function canReplay(){return replay.frames.length>30&&!replay.on&&(sim.phase==='dead'||sim.phase==='idle')}
-function startReplay(){if(!canReplay())return;replay.rec=false;const F=replay.frames;const rel=bw.relT??F[0].t;replay.t0=Math.max(F[0].t,rel-0.55);replay.t1=F[F.length-1].t;replay.t=replay.t0;replay.on=true;replay.pending=null;$('replayTag').classList.add('on');$('toast').classList.remove('show');camShot=null;if('speechSynthesis' in window)try{speechSynthesis.cancel()}catch(e){}}
-function stopReplay(){replay.on=false;$('replayTag').classList.remove('on');applyFrame(replay.t1);trailGeo.setDrawRange(0,trailOn?trailN:0);resultT=Math.min(resultT,sim.t-0.6);camShot=null}
-function replayTick(rdt){replay.t+=Math.min(rdt,0.05)*0.35;if(replay.t>=replay.t1){stopReplay();return}applyFrame(replay.t);
+function startReplay(rate=0.35){if(!canReplay())return;autoReplayRate=rate;replay.rec=false;const F=replay.frames;const rel=bw.relT??F[0].t;replay.t0=Math.max(F[0].t,rel-0.55);replay.t1=F[F.length-1].t;replay.t=replay.t0;replay.on=true;replay.pending=null;$('replayTag').classList.add('on');$('toast').classList.remove('show');camShot=null;if('speechSynthesis' in window)try{speechSynthesis.cancel()}catch(e){}}
+function stopReplay(){replay.on=false;autoReplayRate=0.35;$('replayTag').classList.remove('on');applyFrame(replay.t1);trailGeo.setDrawRange(0,trailOn?trailN:0);resultT=Math.min(resultT,sim.t-0.6);camShot=null}
+function replayTick(rdt){replay.t+=Math.min(rdt,0.05)*autoReplayRate;if(replay.t>=replay.t1){stopReplay();return}applyFrame(replay.t);
   const b=ballMesh.position,near=b.distanceTo(BATTER_POS)<6||replay.t<(replay.hitT??1e9)+0.25;
   let pos,tgt,fov;if(near){pos=V(4.1,1.3,-4.3);tgt=V(-0.15,0.65,-0.95);fov=Math.max(36,2*Math.atan(Math.tan(19*D2R)/camera.aspect)/D2R)}
   else{const dir=V(b.x-BATTER_POS.x,0,b.z-BATTER_POS.z).normalize();pos=b.clone().addScaledVector(dir,-9).add(V(0,4,0));tgt=b.clone();fov=40}
@@ -1030,6 +1030,7 @@ function runShot(){const u=sim.t-runs.t0,end=runs.n*LEG+0.5;if(u>end)return null
 
 // ---- main tick ----
 function tick(rdt){
+  handleAutoBroadcast();
   trail.visible=trailOn&&replay.on;   /* TV never draws a tracer line in live play; it is shown only in the replay */
   if(replay.on){replayTick(rdt);return}
   const dt=Math.min(rdt,0.05)*sim.scale;sim.t+=dt;
@@ -1181,8 +1182,56 @@ function nextLang(){if(!cycleLang)return;const i=LANGS.findIndex(l=>l.code===com
 const SHOTMAP={cover_drive:'cover',square_cut:'cut',defense:'defend',defence:'defend',pull:'pull',straight_drive:'straight',flick:'flick',cover:'cover',cut:'cut',defend:'defend',straight:'straight',leave:'leave'};
 const num=v=>typeof v==='number'&&isFinite(v)&&v>=0?Math.floor(v):null;
 function feedMsg(t,bad){const m=$('feedMsg');m.textContent=t;m.classList.toggle('bad',!!bad)}
+// APK feed freshness + automatic broadcast fallback. Repeated identical polling snapshots do not reset the idle timer.
+let liveFeedSeenAt=performance.now(),liveFeedSignature='',autoBroadcastMode='LIVE',autoBroadcastNextAt=0,autoHighlightIndex=0,autoReplayRate=0.35;
+const liveHighlightEvents=[];
+function noteLiveFeed(d){
+  const sig=JSON.stringify([d.eventId??d.deliveryId??'',d.eventKey??'',d.wicketEvent??'',d.runs??'',d.wickets??'',d.balls??'',d.eventRuns??'',d.commentary??'',d.lastBall??'',d.updatedAt??d.timestamp??'']);
+  if(sig===liveFeedSignature)return;
+  liveFeedSignature=sig;liveFeedSeenAt=performance.now();autoBroadcastNextAt=0;
+  if(autoBroadcastMode!=='LIVE'){
+    if(replay.on)stopReplay();
+    autoBroadcastMode='LIVE';camMode='auto';camShot=null;updateCam.shot=null;
+    $('replayTag').classList.remove('on');
+  }
+  const ev=String(d.eventKey|| (d.wicketEvent===true?'wicket':'')).toLowerCase();
+  if(['four','six','wicket','out'].includes(ev)){
+    liveHighlightEvents.push({event:ev,batter:String(d.batter||''),bowler:String(d.bowler||''),runs:num(d.eventRuns)??(ev==='six'?6:ev==='four'?4:0),commentary:String(d.commentary||d.lastBall||'')});
+    if(liveHighlightEvents.length>20)liveHighlightEvents.shift();
+  }
+}
+function handleAutoBroadcast(){
+  const idleSec=(performance.now()-liveFeedSeenAt)/1000;
+  if(idleSec<6||replay.on||wkc||ent||!['idle','dead'].includes(sim.phase))return;
+  const now=performance.now();if(now<autoBroadcastNextAt)return;
+  if(idleSec<16){
+    autoBroadcastMode='REPLAY';autoBroadcastNextAt=now+5200;
+    if(canReplay()){
+      sayText('Action replay from the last locally recorded delivery.');
+      startReplay(0.4);
+      $('replayTag').textContent='AUTO REPLAY · 0.4×';
+    }else{
+      camMode='side';camShot=null;info('<b>ACTION REPLAY</b> · Waiting for a recorded 3D delivery clip.');
+    }
+    return;
+  }
+  if(liveHighlightEvents.length){
+    autoBroadcastMode='HIGHLIGHTS';autoBroadcastNextAt=now+5000;
+    const clip=liveHighlightEvents[autoHighlightIndex++%liveHighlightEvents.length];
+    const label=clip.event==='wicket'||clip.event==='out'?'WICKET':clip.event.toUpperCase();
+    const detail=clip.commentary || [clip.batter,clip.event==='wicket'?'dismissed':('scored '+clip.runs),clip.bowler?('off '+clip.bowler):''].filter(Boolean).join(' ');
+    camMode=['side','top','tv','auto'][autoHighlightIndex%4];camShot=null;
+    info('<b>MATCH HIGHLIGHT · '+label+'</b>'+(detail?' · '+detail.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])):''));
+    sayText(detail||('Match highlight: '+label));
+    return;
+  }
+  autoBroadcastMode='FILLER';autoBroadcastNextAt=now+4200;
+  camMode=['top','side','tv','auto'][autoHighlightIndex++%4];camShot=null;
+  info('<b>LIVE PREVIEW</b> · Waiting for the next official match update.');
+}
 function pushLive(d){
   if(!d||typeof d!=='object'||Array.isArray(d))return false;
+  noteLiveFeed(d);
   if(typeof d.matchTitle==='string'&&d.matchTitle.trim())$('mtitle').textContent=d.matchTitle.trim().slice(0,60);
   if(typeof d.teamA==='string'&&d.teamA.trim())teams.A.name=d.teamA.trim().slice(0,14);
   if(typeof d.teamB==='string'&&d.teamB.trim()){teams.B.name=d.teamB.trim().slice(0,14)}
