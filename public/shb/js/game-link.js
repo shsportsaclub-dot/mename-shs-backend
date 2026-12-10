@@ -154,8 +154,20 @@ function embed(CRK) {
     if (d.shb3d === 'teams') {
       for (const k of ['A', 'B']) { const t = d[k]; if (!t) continue; if (typeof t.name === 'string' && t.name.trim()) CRK.teams[k].name = t.name.trim().slice(0, 18); if (col(t.col)) CRK.teams[k].col = t.col; }
       CRK.applyTeams();
-      // first team colours known: swap the stick players for the app's SH athletes (skinned body + SH kit), when the app serves them
-      if (!embed.real && CRK.realPlayers) { embed.real = 1; const women = ['A', 'B'].some(k => /\bwomen\b|\bwomens\b|\(w\)|\bw$/i.test((d[k] && d[k].name) || '')); CRK.realPlayers({ base: '/vendor/', women }).catch(e => console.warn('SH athletes not available', e)); }
+      // Carry the real match format into the player kit pipeline. Test kits must not silently fall back to T20.
+      const format = ['test', 'odi', 't20'].includes(String(d.format || '').toLowerCase()) ? String(d.format).toLowerCase() : 't20';
+      const women = ['A', 'B'].some(k => /\bwomen\b|\bwomens\b|\(w\)|\bw$/i.test((d[k] && d[k].name) || ''));
+      if (!embed.real && CRK.realPlayers) {
+        embed.real = 1; embed.format = format; embed.women = women;
+        embed.pendingPlayers = CRK.realPlayers({ base: '/vendor/', women, format }).catch(e => console.warn('SH athletes not available', e)).then(() => {
+          embed.pendingPlayers = null;
+          if (embed.format !== format || embed.women !== women) return CRK.setMatchFormat(embed.format, embed.women).catch(e => console.warn('SH player format update failed', e));
+        });
+      } else if (embed.real && (embed.format !== format || embed.women !== women)) {
+        embed.format = format; embed.women = women;
+        const applyFormat = () => CRK.setMatchFormat(format, women).catch(e => console.warn('SH player format update failed', e));
+        embed.pendingPlayers = embed.pendingPlayers ? embed.pendingPlayers.then(applyFormat) : applyFormat();
+      }
     } else if (d.shb3d === 'ball' && K[String(d.k)]) { queue.push(String(d.k)); if (queue.length > 2) queue.splice(0, queue.length - 2); }
     else if (d.shb3d === 'players' && CRK.setActivePlayers) {
       const p = d.activePlayers && typeof d.activePlayers === 'object' ? d.activePlayers : {};
