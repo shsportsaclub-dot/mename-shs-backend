@@ -147,8 +147,8 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
     if(inf){n.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <skinning_vertex>','#include <skinning_vertex>\n transformed += normalize(objectNormal) * '+inf.toFixed(5)+';')};n.customProgramCacheKey=()=>'loose'+inf.toFixed(5)}
     mc.set(k,n)}return mc.get(k)};
   root.traverse(m=>{if(!m.isMesh||!m.material)return;m.frustumCulled=false;m.castShadow=true;const n=m.material.name||'';
-   if(n==='Football shirt')m.material=tint(m.material,ump?new T.Color('#f4f4f2'):sc,m,.018);
-   else if(n==='Football shirt collar and cuffs')m.material=tint(m.material,ump?new T.Color('#1f2937'):dark,m,.019);
+   if(n==='Football shirt')m.material=tint(m.material,ump&&!testWhite?new T.Color('#f4f4f2'):sc,m,.018);
+   else if(n==='Football shirt collar and cuffs')m.material=tint(m.material,ump&&!testWhite?new T.Color('#1f2937'):dark,m,.019);
    else if(n==='Trousers')m.material=tint(m.material,ump&&!testWhite?new T.Color('#2a2f3a'):dark,m,.019);
    else if(testWhite&&/(shoe|boot)/i.test(n))m.material=tint(m.material,new T.Color('#f8fafc'),m,.012);
    else if(/^Jersey number/.test(n))m.visible=false;   /* our own name and number go on the back */
@@ -168,7 +168,7 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
  if(kit==='bat'||kit==='wk'){for(const s of['l','r'])add('pad'+s,padMesh(T,kit==='wk','#'+hcol.getHexString(),s,o.shirt))}
  if(kit==='bat'||kit==='wk')for(const s of['l','r'])add('gl'+s,gloveMesh(T,kit==='wk',s,'#'+hcol.getHexString()))
  if(kit==='bat'||kit==='wk')for(const hb of[bn.lh,bn.rh])if(hb)for(const c of hb.children)if(c.isBone)c.scale.setScalar(.22);   /* bare fingers tucked inside the batting gloves */
- const GOLD=M(T,'#d4af37',.35),showKit=kit==='bat'||kit==='bowl'||kit==='field'||kit==='wk'||kit==='soccer';
+ const GOLD=M(T,o.matchFormat==='test'?'#f8fafc':'#d4af37',.35),showKit=kit==='bat'||kit==='bowl'||kit==='field'||kit==='wk'||kit==='soccer';
  if(showKit&&!real){const col=new T.Mesh(new T.TorusGeometry(.082,.012,8,24),GOLD);col.rotation.x=Math.PI/2;col.scale.z=.35;add('collar',col);for(const s of['l','r']){const b=new T.Mesh(new T.TorusGeometry(.046,.007,6,16),GOLD);add('band'+s,b)}if(kit==='bat'||kit==='wk')for(const s of['l','r']){const w=new T.Mesh(new T.CylinderGeometry(.036,.034,.05,14,1,true),new T.MeshStandardMaterial({color:o.accent||'#d7263d',roughness:.9,side:T.DoubleSide}));w.rotation.x=Math.PI/2;const wg=new T.Group();wg.add(w);add('wr'+s,wg)}   /* red wristbands like the reference */
   const lg=new T.Mesh(new T.PlaneGeometry(.1,.05),new T.MeshBasicMaterial({map:logoTex(T,'#e8cf7a'),transparent:true,depthWrite:false}));add('logo',lg)}
  let plane=null;if(o.name&&kit!=='ump'){const t=nameTex(T,o.name,'#ffffff');plane=new T.Mesh(new T.PlaneGeometry(.4,.15),new T.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}));plane.rotation.y=Math.PI;K.add(plane)}
