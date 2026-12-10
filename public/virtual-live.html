@@ -1201,7 +1201,7 @@ function milestone(b){const I=inn();if(!I)return;
 
 /* ---------- records agent: career numbers of the batters at the crease and the bowler, fetched as they appear ---------- */
 const REC={},RECQ=new Set();
-const fmtKey=()=>{const t=String(S.m&&(S.m.type||S.m.matchType)||'').trim().toLowerCase();return /^(?:t20|t10)\\b/.test(t)?'t20':/^odi\\b/.test(t)?'odi':/^test\\b/.test(t)?'test':''};
+const fmtKey=()=>{const t=String(S.m&&(S.m.type||S.m.matchType)||'').trim().toLowerCase();return /^(?:t20|t10)\b/.test(t)?'t20':/^odi\b/.test(t)?'odi':/^test\b/.test(t)?'test':''};
 function normRec(d){const f=fmtKey();if(!d||!f)return null;const rows=Array.isArray(d.stats)?d.stats:[],G={};
   for(const x of rows){const fn=String(x.fn||'').trim().toLowerCase(),mt=String(x.matchtype||'').trim().toLowerCase(),key=fn+'|'+mt;G[key]=G[key]||{fn,mt};
     if(x.stat!=null)G[key][String(x.stat).trim().toLowerCase()]=String(x.value||'').trim();else Object.assign(G[key],x)}
