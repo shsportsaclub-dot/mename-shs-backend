@@ -26,7 +26,7 @@ const PROFILES = [
   [/new zealand|\\bnz\\b|black caps/i, '#17191d', '#17191d', '#f5f5f5'],
   [/sri lanka|\\bsl\\b/i, '#174b9b', '#174b9b', '#f2c94c'],
   [/bangladesh|\\bban\\b/i, '#087443', '#087443', '#d7193f'],
-  [/afghanistan|\\b afg\\b/i, '#1768a8', '#1768a8', '#d7193f'],
+  [/afghanistan|\\bafg\\b/i, '#1768a8', '#1768a8', '#d7193f'],
   [/west indies|windies|\\bwi\\b/i, '#702044', '#702044', '#f2c94c'],
   [/ireland|\\bire\\b/i, '#168b55', '#168b55', '#f5f5f5'],
   [/zimbabwe|\\bzim\\b/i, '#c8102e', '#c8102e', '#f2c94c'],
