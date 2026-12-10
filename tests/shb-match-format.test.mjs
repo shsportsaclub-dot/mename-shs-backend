@@ -1,0 +1,28 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { cleanState, defaultState, applyFeed } from '../public/shb/js/store.js';
+
+test('cricket match format defaults to T20 and can be selected', () => {
+  assert.equal(defaultState('ABC').format, 't20');
+  assert.equal(cleanState({ title: 'India Women vs South Africa Women • TEST' }, 'ABC').format, 'test');
+  assert.equal(cleanState({ title: 'India vs South Africa • TEST', format: 'odi' }, 'ABC').format, 'odi');
+});
+
+test('match category survives room state and live feed updates', () => {
+  assert.equal(cleanState({ players: 'women' }, 'ABC').players, 'women');
+  const state = defaultState('ABC');
+  applyFeed(state, { matchTitle: 'India Women vs South Africa Women • TEST', format: 'test', women: true }, 'ball-1');
+  assert.equal(state.format, 'test');
+  assert.equal(state.players, 'women');
+});
+
+test('live 3D scene is wired to real women bodies and all-white Test kits', async () => {
+  const fs = await import('node:fs');
+  const scene = fs.readFileSync(new URL('../public/shb/game.html', import.meta.url), 'utf8');
+  const bridge = fs.readFileSync(new URL('../public/shb/js/game-link.js', import.meta.url), 'utf8');
+  assert.match(scene, /isTest\s*\?\s*'#f8fafc'/);
+  assert.match(scene, /womenMatch:\s*!!women\.length/);
+  assert.match(scene, /gender:women\.length\?'female':'male'/);
+  assert.match(scene, /pool=RP\.womenMatch\?RP\.women:RP\.men/);
+  assert.match(bridge, /CRK\.realPlayers\s*&&\s*CRK\.realPlayers/);
+});
