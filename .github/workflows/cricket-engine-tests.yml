@@ -8,6 +8,10 @@ on:
       - 'match-journal.mjs'
       - 'tests/icc-engine-evidence.test.mjs'
       - 'package.json'
+      - 'public/shb/**'
+      - 'public/external-watch.js'
+      - 'tests/shb-*.test.mjs'
+      - 'tests/external-watch.test.mjs'
       - '.github/workflows/cricket-engine-tests.yml'
   pull_request:
     paths:
@@ -26,4 +30,4 @@ jobs:
         with:
           node-version: '22'
       - name: Verify evidence-based scoring behavior
-        run: npm run test:engine
+        run: npm run test:engine && node --test tests/shb-match-format.test.mjs tests/shb-universal-kits-stream-recovery.test.mjs tests/external-watch.test.mjs
