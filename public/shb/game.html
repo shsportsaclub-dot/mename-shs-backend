@@ -1348,6 +1348,7 @@ async function realPlayers(o={}){
   const [men,women]=o.real===false?[[],[]]:await Promise.all([load('sh_p'),o.women?load('sh_f'):Promise.resolve([])]);   // women's matches: women athletes; umpires from the men's set
   if(generation!==realPlayerGeneration)return false;
   if(o.women&&!women.length)throw new Error('Women 3D athlete assets could not be loaded; refusing to substitute male/Xbot players.');
+  if(!men.length&&!women.length&&o.real!==false)throw new Error('Real 3D athlete assets could not be loaded; refusing to show the Xbot fallback.');
   kitUpdates.length=0;
   const gx=men.length||women.length?null:await loader.loadAsync(base+'Xbot.glb');
   let bi=0;const pickBody=(kit,ix)=>{const set=kit!=='ump'&&women.length?women:men.length?men:women;if(!set.length)return {gl:gx,h:1.78,ix:-1};const i=ix!=null?ix%set.length:(bi++)%set.length;return {gl:set[i],h:set===women?1.70:1.78,ix:i}};
