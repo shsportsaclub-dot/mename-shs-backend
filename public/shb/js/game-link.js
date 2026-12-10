@@ -73,12 +73,24 @@ wait().then(CRK => {
       const first = false; lastEv = ev.id;
       if (!first && !ev.quiet && PLAY[ev.k] && s.sport === 'cricket') {
         const d = (s.delay || 0) * 1000;   // same stream delay as the overlay
-        setTimeout(() => { queue.push(ev); if (queue.length > 3) queue.splice(0, queue.length - 3); }, d);
+        setTimeout(() => { queue.push(ev); if (queue.length > 12) queue.splice(0, queue.length - 12); }, d);
       }
     }
   }
 
+  const sync = document.createElement('div');
+  sync.id = 'shbRelayStatus';
+  sync.style.cssText = 'position:fixed;left:10px;top:10px;z-index:30;padding:6px 10px;border-radius:6px;background:rgba(5,10,20,.82);border:1px solid rgba(255,255,255,.22);color:#fff;font:700 11px/1.2 system-ui,sans-serif;letter-spacing:.04em;pointer-events:none';
+  sync.textContent = 'RELAY: CONNECTING';
+  document.body.appendChild(sync);
   const bridge = new Bridge({ room, role: BC ? 'game-live' : 'game',
+    onStatus(st) {
+      const connected = st.relay === 'on';
+      sync.textContent = connected ? `RELAY LIVE • ${st.peers} DEVICE${st.peers === 1 ? '' : 'S'}` : st.relay === 'retry' ? 'RELAY RECONNECTING' : st.relay === 'connecting' ? 'RELAY CONNECTING' : 'LOCAL ONLY • NO RELAY';
+      sync.style.borderColor = connected ? '#22c55e' : '#f59e0b';
+      sync.style.color = connected ? '#bbf7d0' : '#fde68a';
+      sync.title = st.relayMsg || 'Same-browser sync only';
+    },
     onState(s) { const x = cleanState(s, room); if (!latest || x.seq >= latest.seq) show(x); },
     onFeed(p, id) { const x = applyFeed(JSON.parse(JSON.stringify(latest || cleanState(null, room))), p, id); x.seq = (latest ? latest.seq : 0); show(x); } });
 
