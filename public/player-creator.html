@@ -31,6 +31,7 @@ button.primary{background:var(--gold);border-color:var(--gold);color:#172033}but
 <div class="two"><div><label for="jersey">Jersey colour</label><input id="jersey" type="color" value="#1d4ed8"></div><div><label for="skin">Skin tone</label><input id="skin" type="color" value="#a96f4d"></div></div>
 <label for="body">Player appearance</label><select id="body"><option value="/vendor/Xbot.glb">Game rig · Standard</option><option value="/vendor/sh_p1.glb">Male · Player 01</option><option value="/vendor/sh_p2.glb">Male · Player 02</option><option value="/vendor/sh_p3.glb">Male · Player 03</option><option value="/vendor/sh_p4.glb">Male · Player 04</option><option value="/vendor/sh_p5.glb">Male · Player 05</option><option value="/vendor/sh_p6.glb">Male · Player 06</option><option value="/vendor/sh_p7.glb">Male · Player 07</option><option value="/vendor/sh_p8.glb">Male · Player 08</option><option value="/vendor/sh_p9.glb">Male · Player 09</option><option value="/vendor/sh_f1.glb">Female · Player 01</option><option value="/vendor/sh_f2.glb">Female · Player 02</option><option value="/vendor/sh_f3.glb">Female · Player 03</option></select>
 <label for="body">Player appearance</label><select id="body"><option value="/vendor/Xbot.glb">Game rig · Standard</option><option value="/vendor/sh_p1.glb">Male · Player 01</option><option value="/vendor/sh_p2.glb">Male · Player 02</option><option value="/vendor/sh_p3.glb">Male · Player 03</option><option value="/vendor/sh_p4.glb">Male · Player 04</option><option value="/vendor/sh_p5.glb">Male · Player 05</option><option value="/vendor/sh_p6.glb">Male · Player 06</option><option value="/vendor/sh_p7.glb">Male · Player 07</option><option value="/vendor/sh_p8.glb">Male · Player 08</option><option value="/vendor/sh_p9.glb">Male · Player 09</option><option value="/vendor/sh_f1.glb">Female · Player 01</option><option value="/vendor/sh_f2.glb">Female · Player 02</option><option value="/vendor/sh_f3.glb">Female · Player 03</option></select>
+<label for="format">Match format</label><select id="format"><option value="test">Test · White kit</option><option value="odi" selected>ODI · Team colours</option><option value="t20">T20 · Team colours</option></select>
 <label for="head">Headgear</label><select id="head"><option value="helmet">Batting helmet</option><option value="cap">Cricket cap</option><option value="none">No headgear</option></select>
 <label for="height">Player height / build</label><input id="height" type="range" min="0.92" max="1.08" step="0.01" value="1">
 <div class="two"><button data-motion="idle" class="primary">Idle</button><button data-motion="walk">Walk</button></div>
@@ -43,7 +44,7 @@ button.primary{background:var(--gold);border-color:var(--gold);color:#172033}but
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/GLTFLoader.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
-import * as Dress from '/vendor/shdress.js?v=20261206';
+import * as Dress from '/vendor/shdress.js?v=20261210-womens-kit';
 const $=id=>document.getElementById(id), status=$('status');
 const scene=new THREE.Scene();scene.background=new THREE.Color('#0b1728');
 const camera=new THREE.PerspectiveCamera(32,1,.1,100);camera.position.set(0,1.45,5.4);camera.lookAt(0,.92,0);
@@ -66,9 +67,9 @@ function addBat(root,hand){
 function clearPlayer(){if(group)scene.remove(group);group=null;model=null;mixer=null;actions={};batProp=null}
 async function build(){
  if(!baseGLTF)return;const seq=++buildSeq;const src=$('body').value;status.textContent='Loading player appearance…';try{characterGLTF=src==='/vendor/Xbot.glb'?baseGLTF:await new GLTFLoader().loadAsync(src)}catch(e){status.textContent='Could not load selected player model.';return}if(seq!==buildSeq)return;clearPlayer();
- const name=$('pname').value.trim()||'SH Player',kit=$('jersey').value,skin=$('skin').value;
+ const name=$('pname').value.trim()||'SH Player',skin=$('skin').value,format=$('format').value,team=$('team').value.trim().toLowerCase(),female=/sh_f[123]\.glb$/.test(src);let kit=$('jersey').value,pants='#172438';if(format==='test'){kit='#f5f5f0';pants='#f5f5f0'}else if(team.includes('south africa')||team==='sa'){kit='#087443';pants='#f5f5f0'}else if(team.includes('india')||team==='ind'){kit='#1769d2';pants='#f5f5f0'}
  group=new THREE.Group();model=clone(characterGLTF.scene);model.scale.set(.98,.98*Number($('height').value),.98);group.add(model);group.position.y=0;
- dressed=Dress.dress(THREE,characterGLTF,model,group,{shirt:kit,pants:'#172438',skin,kit:'bat',nohelm:false,name,seed:name});
+ dressed=Dress.dress(THREE,characterGLTF,model,group,{shirt:kit,pants,skin,kit:'bat',gender:female?'female':'male',hairColor:'#241a16',matchFormat:format,nohelm:false,name,seed:name});
  dressed.setHead($('head').value);if(dressed.setLook)dressed.setLook($('skin').value,'#241a16');
  batProp=addBat(model,$('hand').value);
  mixer=new THREE.AnimationMixer(model);
@@ -88,7 +89,7 @@ function frame(t){requestAnimationFrame(frame);if(mixer)mixer.update(.016);if(dr
 document.querySelectorAll('[data-motion]').forEach(b=>b.addEventListener('click',()=>{const next=b.dataset.motion;if(!actions[next]){status.textContent='This animation is not present in the current model.';return}if(actions[current])actions[current].fadeOut(.2);actions[next].reset().fadeIn(.2).play();current=next;status.textContent='Animation: '+next.toUpperCase()}));
 $('refresh').addEventListener('click',()=>{build()});
 $('reset').addEventListener('click',()=>{yaw=0;zoom=5.4;camera.position.set(0,1.45,zoom);camera.lookAt(0,.92,0);if(group)group.rotation.y=0});
-$('copy').addEventListener('click',async()=>{const data={name:$('pname').value.trim(),team:$('team').value.trim(),number:Number($('number').value),role:$('role').value,battingHand:$('hand').value==='L'?'LEFT':'RIGHT',jerseyColor:$('jersey').value,skinTone:$('skin').value,headgear:$('head').value,heightScale:Number($('height').value),model:$('body').value};try{await navigator.clipboard.writeText(JSON.stringify(data,null,2));status.textContent='Player setup copied.'}catch{status.textContent=JSON.stringify(data)}});
+$('copy').addEventListener('click',async()=>{const data={name:$('pname').value.trim(),team:$('team').value.trim(),number:Number($('number').value),role:$('role').value,battingHand:$('hand').value==='L'?'LEFT':'RIGHT',jerseyColor:$('jersey').value,skinTone:$('skin').value,headgear:$('head').value,heightScale:Number($('height').value),model:$('body').value,gender:/sh_f[123]\.glb$/.test($('body').value)?'female':'male',matchFormat:$('format').value};try{await navigator.clipboard.writeText(JSON.stringify(data,null,2));status.textContent='Player setup copied.'}catch{status.textContent=JSON.stringify(data)}});
 $('head').addEventListener('change',()=>{if(dressed)dressed.setHead($('head').value)});
 $('hand').addEventListener('change',()=>build());
 new GLTFLoader().load('/vendor/Xbot.glb',g=>{baseGLTF=g;build();status.textContent='3D player ready · '+$('pname').value},undefined,e=>{status.textContent='Could not load player model. '+(e?.message||'');console.error(e)});
