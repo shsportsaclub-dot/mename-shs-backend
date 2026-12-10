@@ -160,11 +160,11 @@ function embed(CRK) {
     else if (d.shb3d === 'players' && CRK.setActivePlayers) {
       const p = d.activePlayers && typeof d.activePlayers === 'object' ? d.activePlayers : {};
       const clean = v => typeof v === 'string' ? v.trim().slice(0, 80) : '';
-      CRK.setActivePlayers({
-        batter: clean(p.batter), nonStriker: clean(p.nonStriker), bowler: clean(p.bowler), keeper: clean(p.keeper),
-        fielders: Array.isArray(p.fielders) ? p.fielders.slice(0, 10).map(clean) : [],
-        umpires: Array.isArray(p.umpires) ? p.umpires.slice(0, 2).map(clean) : []
-      });
+      const roster = {};
+      for (const k of ['batter', 'nonStriker', 'bowler', 'keeper', 'umpire', 'umpire2']) if (typeof p[k] === 'string') roster[k] = clean(p[k]);
+      if (Array.isArray(p.fielders)) roster.fielders = p.fielders.slice(0, 10).map(clean);
+      if (Array.isArray(p.umpires)) roster.umpires = p.umpires.slice(0, 2).map(clean);
+      CRK.setActivePlayers(roster);
     }
     else if (d.shb3d === 'face' && CRK.faceNew) CRK.faceNew(String(d.name || '').slice(0, 80));   // a player's face was just saved: show it now
     else if (d.shb3d === 'sky' && CRK.setMood) CRK.setMood(String(d.sky));
