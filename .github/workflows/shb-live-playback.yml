@@ -1,0 +1,30 @@
+name: SHB live match and playback regressions
+on:
+  pull_request:
+    paths:
+      - 'public/shb/**'
+      - 'public/external-watch.js'
+      - 'tests/shb-*.test.mjs'
+      - 'tests/external-watch.test.mjs'
+      - '.github/workflows/shb-live-playback.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'public/shb/**'
+      - 'public/external-watch.js'
+      - 'tests/shb-*.test.mjs'
+      - 'tests/external-watch.test.mjs'
+      - '.github/workflows/shb-live-playback.yml'
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test live match formats, team kits and mobile stream recovery
+        run: node --test tests/shb-match-format.test.mjs tests/shb-universal-kits-stream-recovery.test.mjs tests/external-watch.test.mjs
