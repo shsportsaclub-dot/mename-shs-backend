@@ -1432,23 +1432,33 @@ async function realPlayers(o={}){
   const base=o.base||'/vendor/';ACTIVE_FORMAT=['test','odi','t20'].includes(o.format)?o.format:ACTIVE_FORMAT;const isTest=ACTIVE_FORMAT==='test';
   const [SU,D]=await Promise.all([import('three/addons/utils/SkeletonUtils.js'),import(base+'shdress.js')]);
   // realistic CC0 athletes (Ara 3D Gen / MakeHuman: real skin, face, hair, eyes); the Xbot body stays the fallback
-  const load=pre=>Promise.allSettled([1,2,3].map(i=>loader.loadAsync(base+pre+i+'.glb'))).then(rs=>rs.filter(r=>r.status==='fulfilled').map(r=>r.value));
+  const load=pre=>Promise.allSettled([1,2,3].map(i=>loader.loadAsync(base+pre+i+'.glb'))).then(rs=>rs.filter(r=>r.status==='fulfilled').map(r=>r.value).filter(g=>{
+     let skinned=false,skin=false;const bones=new Set();
+     g.scene.traverse(o=>{if(o.isSkinnedMesh&&o.skeleton&&o.skeleton.bones.length)skinned=true;
+       const mats=Array.isArray(o.material)?o.material:[o.material];if(mats.some(m=>m&&m.name==='Skin'))skin=true;
+       if(o.isBone||o.type==='Bone')bones.add(nrm(o.name));});
+     const has=k=>NAMES[k].some(n=>bones.has(nrm(n)));
+     const valid=skinned&&skin&&has('hips')&&has('head')&&['armL','armR','legL','legR'].every(k=>NAMES[k].every(part=>part.some(n=>bones.has(nrm(n)))));
+     if(!valid)console.warn('Rejected non-human/incompatible athlete GLB',pre,g.scene.name);
+     return valid;
+   }));
   const [men,women]=o.real===false?[[],[]]:await Promise.all([load('sh_p'),o.women?load('sh_f'):Promise.resolve([])]);   // women's matches: women athletes; umpires from the men's set
   if(generation!==realPlayerGeneration)return false;
   if(o.women&&!women.length)throw new Error('Women 3D athlete assets could not be loaded; refusing to substitute male/Xbot players.');
   if(!men.length&&!women.length&&o.real!==false)throw new Error('Real 3D athlete assets could not be loaded; refusing to show the Xbot fallback.');
   kitUpdates.length=0;
   const gx=men.length||women.length?null:await loader.loadAsync(base+'Xbot.glb');
-  let bi=0;const pickBody=(kit,ix)=>{const set=kit!=='ump'&&women.length?women:men.length?men:women;if(!set.length)return {gl:gx,h:1.78,ix:-1};const i=ix!=null?ix%set.length:(bi++)%set.length;return {gl:set[i],h:set===women?1.70:1.78,ix:i}};
+  let bi=0,femaleStyleCursor=0;const womenHairStyles=['ponytail','single_braid','hair_band','tied_back'];const pickBody=(kit,ix)=>{const set=kit!=='ump'&&women.length?women:men.length?men:women;if(!set.length)return {gl:gx,h:1.78,ix:-1,gender:'male'};const i=ix!=null?ix%set.length:(bi++)%set.length;return {gl:set[i],h:set===women?1.70:1.78,ix:i,gender:set===women?'female':'male'}};
   if(o.moc!==false)mocLoad(base+'sh_anim.glb');   /* motion-capture clips load alongside; everything falls back to the code poses until they arrive */
   const T=o.teams||teams,hex=c=>'#'+new THREE.Color(c).getHexString(),kitA=isTest?'#f8fafc':(o.kitA||hex(T.A.col)),kitB=isTest?'#f8fafc':(o.kitB||hex(T.B.col)),pantsA=isTest?'#f8fafc':(o.pantsA||kitA),pantsB=isTest?'#f8fafc':(o.pantsB||kitB),accentA=isTest?'#f8fafc':(o.accentA||'#f2c94c'),accentB=isTest?'#f8fafc':(o.accentB||'#f2c94c');
-  const make=(col,kit,extra)=>{const pb=extra&&extra.gl?{gl:extra.gl,h:extra.h||1.8,ix:extra.key}:pickBody(kit,extra&&extra.bodyIx),gl=pb.gl,clone=SU.clone(gl.scene);clone.updateMatrixWorld(true);const rig=rigFromGLTF(clone,pb.h);let d=null;const battingSide=new THREE.Color(col).getHex()===new THREE.Color(T.A.col).getHex(),side=isTest||kit==='ump'?'#f8fafc':(battingSide?kitA:kitB),trouser=isTest||kit==='ump'?'#f8fafc':(battingSide?pantsA:pantsB),trim=isTest||kit==='ump'?'#f8fafc':(battingSide?accentA:accentB);
-    try{d=D.dress(THREE,gl,clone,rig.root,Object.assign({shirt:side,pants:trouser,accent:trim,kit,gender:women.length?'female':'male',hairColor:'#241a16',matchFormat:ACTIVE_FORMAT},extra||{}))}catch(e){console.warn('kit',e)}
+  const make=(col,kit,extra)=>{const pb=extra&&extra.gl?{gl:extra.gl,h:extra.h||1.8,ix:extra.key,gender:extra.gender||(kit==='ump'?'male':(women.length?'female':'male'))}:pickBody(kit,extra&&extra.bodyIx),gl=pb.gl,clone=SU.clone(gl.scene);clone.updateMatrixWorld(true);const rig=rigFromGLTF(clone,pb.h);let d=null;const battingSide=new THREE.Color(col).getHex()===new THREE.Color(T.A.col).getHex(),side=isTest||kit==='ump'?'#f8fafc':(battingSide?kitA:kitB),trouser=isTest||kit==='ump'?'#f8fafc':(battingSide?pantsA:pantsB),trim=isTest||kit==='ump'?'#f8fafc':(battingSide?accentA:accentB),hairStyle=extra&&extra.hairStyle||(pb.gender==='female'?womenHairStyles[femaleStyleCursor++%womenHairStyles.length]:'ponytail');
+    try{d=D.dress(THREE,gl,clone,rig.root,Object.assign({shirt:side,pants:trouser,accent:trim,kit,gender:pb.gender,hairStyle,hairColor:'#241a16',matchFormat:ACTIVE_FORMAT},extra||{}))}catch(e){console.warn('kit',e)}
     if(d&&d.update)kitUpdates.push(()=>d.update({expr:rig.face&&rig.face.expr,t:sim.t}));rig.kitted=!!d;rig.dress=d;rig.bodyIx=pb.ix;rig.faceTarget=clone;rig.faceName=extra&&extra.face||'';if(extra&&extra.face)paintNamedFace(rig,extra.face,base);if(kit==='bat'){rig.spinHead=Math.random()<0.55?'cap':'none';headGear(rig)}return rig};
   const swap=(holder,rig)=>{
     const oldRig=holder.rig;
     oldRig.root.userData.isDisposed=true;
     oldRig.root.userData.faceRequestId=(oldRig.root.userData.faceRequestId||0)+1;
+    if(oldRig.dress&&oldRig.dress.dispose)oldRig.dress.dispose();
     import(base+'shface3d.js').then(F=>F.cleanupFace(oldRig.root)).catch(()=>{});
     scene.remove(oldRig.root);
     for(let i=backs.length-1;i>=0;i--)if(backs[i].rig===oldRig)backs.splice(i,1);
