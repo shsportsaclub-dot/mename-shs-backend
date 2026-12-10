@@ -230,7 +230,7 @@ const CENTER=V(0,0,-10.06), BOUNDARY=Math.round(GROUND_YD*0.9144*10)/10, CIRCLE=
 
 // ---- renderer / scene ----
 const WV=/; wv\)|ScoringHeroesApp/.test(navigator.userAgent);
-const MOBILE=WV||/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||matchMedia('(max-width: 700px)').matches;
+const MOBILE=WV||/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||!!(window.matchMedia&&matchMedia('(max-width: 700px)').matches);
 const renderer=new THREE.WebGLRenderer({antialias:!MOBILE,powerPreference:MOBILE?'default':'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,MOBILE?1.15:2));
 renderer.shadowMap.enabled=!MOBILE;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
