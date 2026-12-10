@@ -1028,6 +1028,7 @@ function paintPro(){if(!PRO)return;const m=S.m;if(!m)return;logoAgent();photoAge
   ribTicker(I,at,bw,lb,batSide,T2);
 }
 const CU={};   // data for the close-up name straps
+let ACTIVE3D='';   // avoid reposting the same active player names on every score refresh
 // photo agent: skin and hair tone from the player's own photo, sent to the 3D players (no face swap; the body keeps its licensed CC0 face)
 const LOOKS={},LOOKQ={};
 function photoTone(url){return new Promise(res=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>{try{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.drawImage(im,0,0,64,64);const d=g.getImageData(0,0,64,64).data;
@@ -1084,7 +1085,9 @@ function ribTicker(I,at,bw,lb,batSide,T2){
   {let sb=$('rsub');if(!sb){sb=document.createElement('div');sb.id='rsub';$('rib').appendChild(sb)}   // info strip (need X off Y / projected), like broadcast tickers
    const eq=(($('eqn')||{}).textContent||'').trim(),crr='CRR '+(+I.totals.rr||0).toFixed(2);setH(sb,`<span>${esc(crr)}</span>${eq?`<b>${esc(eq.toUpperCase())}</b>`:''}`)}
   bowlStyle(bw);
-  {const ns=at[1],ws=[['bat',at[0]&&at[0].batsman],['ns',ns&&ns.batsman],['bowl',bw&&bw.bowler]];for(const [who,p] of ws)if(p)lookFor(who,p)}
+  {const ns=at[1],ws=[['bat',at[0]&&at[0].batsman],['ns',ns&&ns.batsman],['bowl',bw&&bw.bowler]];for(const [who,p] of ws)if(p)lookFor(who,p);
+    const activePlayers={batter:at[0]&&at[0].batsman&&at[0].batsman.name||'',nonStriker:ns&&ns.batsman&&ns.batsman.name||'',bowler:bw&&bw.bowler&&bw.bowler.name||''};
+    const key=JSON.stringify(activePlayers);if(key!==ACTIVE3D){ACTIVE3D=key;sh3dPost({shb3d:'players',activePlayers})}}
   CU.at=at;CU.bw=bw;CU.ovc=ovc;CU.I=I;CU.batT=(T2[batSide]||{}).name||'';CU.bowlT=(T2[1-batSide]||{}).name||'';
   if(CU.who&&!($('cu')||{}).className)cuShow(CU.who);
   const md=document.querySelector('#rib .md');let ms=md.querySelector('.mds');if(!ms){ms=document.createElement('div');ms.className='mds';md.prepend(ms)}
