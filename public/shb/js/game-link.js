@@ -26,7 +26,7 @@ function speedGun() {
 
 wait().then(CRK => {
   if (BC || EMBED) speedGun();
-  let latest = null, lastEv = null, lastTeams = '';
+  let latest = null, lastEv = null, lastTeams = '', lastAppearance = '';
   const queue = [];
   const FC = q.get('facecam');
   if (FC && EMBED) {   // face check: real athletes, then this player's face on the bowler (bowlers never wear a helmet)
@@ -40,12 +40,17 @@ wait().then(CRK => {
 
   // ---- team names / colours / logos into the 3D scene ----
   function teamsTo3D(s) {
-    const key = JSON.stringify([s.teams.A.name, s.teams.A.col, s.teams.B.name, s.teams.B.col, s.games.cricket.bat]);
+    const key = JSON.stringify([s.teams.A.name, s.teams.A.col, s.teams.B.name, s.teams.B.col, s.games.cricket.bat, s.format, s.players]);
     if (key === lastTeams) return; lastTeams = key;
     const bat = s.games.cricket.bat === 'B' ? s.teams.B : s.teams.A, bowl = s.games.cricket.bat === 'B' ? s.teams.A : s.teams.B;
     CRK.teams.A.name = bat.name.slice(0, 18); CRK.teams.A.col = bat.col;   // 3D "A" = batting side (batters, their dugout)
     CRK.teams.B.name = bowl.name.slice(0, 18); CRK.teams.B.col = bowl.col; // 3D "B" = fielding side
     CRK.applyTeams();
+    const women = s.players === 'women' || /\bwomen\b|\bwomens\b|\(w\)|\bw$/i.test([s.title,s.teams.A.name,s.teams.B.name].join(' '));
+    const format = ['test','odi','t20'].includes(s.format) ? s.format : 't20';
+    const kitColour = name => /\bindia\b|\bind\b/i.test(name) ? '#1769d2' : /\bsouth africa\b|\brsa\b|\bsa\b/i.test(name) ? '#087443' : null;
+    const appearance = JSON.stringify([women,format,kitColour(bat.name)||bat.col,kitColour(bowl.name)||bowl.col]);
+    if (appearance !== lastAppearance) { lastAppearance = appearance; CRK.realPlayers && CRK.realPlayers({base:'/vendor/',women,format,kitA:kitColour(bat.name)||bat.col,kitB:kitColour(bowl.name)||bowl.col}).catch(e=>console.warn('SH athletes not available',e)); }
   }
 
   // ---- act a real ball event out in 3D ----
