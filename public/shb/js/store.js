@@ -6,7 +6,7 @@ export const PALETTE = ['#1d4ed8', '#dc2626', '#059669', '#eab308', '#7c3aed', '
 export function defaultState(room) {
   const games = {}; for (const id of SPORT_IDS) games[id] = SPORTS[id].init();
   return {
-    v: 2, room, seq: 0, sport: 'cricket', title: 'SH SPORTS CLUB • LIVE', delay: 0, note: '',
+    v: 2, room, seq: 0, sport: 'cricket', title: 'SH SPORTS CLUB • LIVE', format: 't20', players: 'men', delay: 0, note: '',
     teams: { A: { name: 'TEAM A', short: 'TMA', col: '#1d4ed8', logo: '' }, B: { name: 'TEAM B', short: 'TMB', col: '#dc2626', logo: '' } },
     show: { title: true, stats: true, poll: true, ticker: true },
     poll: { q: 'Who wins this match?', o: [{ t: '', v: 0 }, { t: '', v: 0 }, { t: 'Tie / Draw', v: 0 }] },
@@ -18,12 +18,13 @@ const str = (v, n) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) 
 // team logo: an https:// image (provider logo) or a small data: image; anything else is dropped
 export const okLogo = u => (typeof u === 'string' && (/^https:\/\/[^\s"'<>]{4,400}$/.test(u) || /^data:image\/(png|jpeg|webp|svg\+xml);base64,[A-Za-z0-9+/=]{10,400000}$/.test(u)) ? u : '');
 const num = v => (typeof v === 'number' && isFinite(v) && v >= 0 ? Math.floor(v) : null);
+const matchFormat = (v, title='') => { const x=String(v||'').toLowerCase(); if(['test','odi','t20'].includes(x)) return x; const t=String(title).toLowerCase(); return /\btest\b/.test(t)?'test':/\b(odi|one[- ]day)\b/.test(t)?'odi':'t20'; };
 
 // Sanitize a state received from elsewhere (relay / BroadcastChannel / storage): keep only known shapes.
 export function cleanState(s, room) {
   const d = defaultState(room);
   if (!s || typeof s !== 'object') return d;
-  const out = { ...d, seq: num(s.seq) ?? 0, sport: SPORTS[s.sport] ? s.sport : 'cricket', title: str(s.title, 70) ?? '', note: str(s.note, 200) ?? '', delay: Math.min(30, num(s.delay) ?? 0) };
+  const out = { ...d, seq: num(s.seq) ?? 0, sport: SPORTS[s.sport] ? s.sport : 'cricket', title: str(s.title, 70) ?? '', note: str(s.note, 200) ?? '', format: matchFormat(s.format || s.matchFormat, s.title), players: s.players === 'women' || s.gender === 'women' || s.women === true ? 'women' : 'men', delay: Math.min(30, num(s.delay) ?? 0) };
   for (const k of ['A', 'B']) { const t = s.teams && s.teams[k]; if (t) out.teams[k] = { name: str(t.name, 24) ?? d.teams[k].name, short: str(t.short, 4) ?? (str(t.name, 3) || '').toUpperCase(), col: /^#[0-9a-f]{6}$/i.test(t.col) ? t.col : d.teams[k].col, logo: okLogo(t.logo) }; }
   if (s.show) for (const k in d.show) out.show[k] = s.show[k] !== false;
   if (s.poll && Array.isArray(s.poll.o)) out.poll = { q: str(s.poll.q, 80) ?? '', o: s.poll.o.slice(0, 4).map(o => ({ t: str(o && o.t, 24) ?? '', v: num(o && o.v) ?? 0 })) };
@@ -38,6 +39,8 @@ export function applyFeed(st, p, fid) {
   if (!p || typeof p !== 'object' || Array.isArray(p)) return st;
   if (typeof p.sport === 'string' && SPORTS[p.sport]) st.sport = p.sport;
   const t = str(p.matchTitle, 70); if (t) st.title = t;
+  if (p.format !== undefined || p.matchFormat !== undefined || t) st.format = matchFormat(p.format || p.matchFormat, t || st.title);
+  if (p.players !== undefined || p.gender !== undefined || p.women !== undefined) st.players = p.players === 'women' || p.gender === 'women' || p.women === true ? 'women' : 'men';
   for (const k of ['A', 'B']) { const n = str(p['team' + k], 24); if (n) { st.teams[k].name = n; st.teams[k].short = n.slice(0, 3).toUpperCase(); }
     if (/^#[0-9a-f]{6}$/i.test(p['team' + k + 'Color'] || '')) st.teams[k].col = p['team' + k + 'Color'];
     const lg = p['team' + k + 'Logo']; if (lg !== undefined) st.teams[k].logo = okLogo(lg); }
