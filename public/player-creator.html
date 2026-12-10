@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scoring Heroes · 3D Player Creator</title>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.169.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.169.0/examples/jsm/"}}</script>
+<style>
+:root{color-scheme:dark;--bg:#07111f;--panel:#101d30;--line:#263951;--gold:#e9b95b;--muted:#9eb0c7}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#f4f7fb;font:14px system-ui,Arial,sans-serif}
+main{min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;padding:16px;max-width:1440px;margin:auto}
+.viewer{position:relative;min-height:680px;border:1px solid var(--line);border-radius:18px;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,#243b59 0,#111f33 42%,#07111f 78%)}
+canvas{display:block;width:100%;height:100%;touch-action:none}.brand{position:absolute;left:20px;top:18px;letter-spacing:2px;font-weight:900;color:var(--gold)}.brand small{display:block;color:var(--muted);font-size:10px;letter-spacing:3px}
+.hint{position:absolute;bottom:14px;left:0;right:0;text-align:center;color:#b9c8da;font-size:12px;pointer-events:none}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;overflow:auto}.panel h1{font-size:21px;margin:0 0 4px}.sub{color:var(--muted);margin:0 0 18px;font-size:12px}
+label{display:block;color:#c7d4e4;font-size:12px;font-weight:700;margin:13px 0 6px}
+input,select{width:100%;background:#091525;color:white;border:1px solid #344a65;border-radius:9px;padding:10px;font:inherit;min-height:40px}
+input[type=color]{padding:4px;height:42px}input[type=range]{padding:0;accent-color:var(--gold)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:18px}
+button{border:1px solid #435a76;border-radius:10px;background:#182b43;color:white;padding:11px;font-weight:800;cursor:pointer}
+button.primary{background:var(--gold);border-color:var(--gold);color:#172033}button:active{transform:translateY(1px)}
+.status{min-height:34px;margin-top:12px;color:var(--muted);font-size:12px}.chip{display:inline-block;border:1px solid #455b77;border-radius:99px;padding:4px 8px;color:#d9e4f0;font-size:11px;margin:4px 4px 0 0}
+@media(max-width:850px){main{grid-template-columns:1fr;padding:8px}.viewer{min-height:58vh}.panel{order:2}}
+</style></head>
+<body><main>
+<section class="viewer" id="stage"><div class="brand">SCORING HEROES<small>WORLD CRICKET · 3D PLAYER LAB</small></div><div class="hint">Drag to rotate · Scroll to zoom · Select animation below</div></section>
+<aside class="panel">
+<h1>3D Player Creator</h1><p class="sub">Game-style player · prototype 01</p>
+<label for="pname">Player name</label><input id="pname" maxlength="40" value="SH Player 001">
+<div class="two"><div><label for="team">Team / Country</label><input id="team" maxlength="40" value="India"></div><div><label for="number">Jersey number</label><input id="number" type="number" min="0" max="99" value="18"></div></div>
+<div class="two"><div><label for="role">Playing role</label><select id="role"><option>Batter</option><option>Bowler</option><option>All-rounder</option><option>Wicketkeeper</option></select></div><div><label for="hand">Batting hand</label><select id="hand"><option value="R">Right-hand</option><option value="L">Left-hand</option></select></div></div>
+<div class="two"><div><label for="jersey">Jersey colour</label><input id="jersey" type="color" value="#1d4ed8"></div><div><label for="skin">Skin tone</label><input id="skin" type="color" value="#a96f4d"></div></div>
+<label for="head">Headgear</label><select id="head"><option value="helmet">Batting helmet</option><option value="cap">Cricket cap</option><option value="none">No headgear</option></select>
+<label for="height">Player height / build</label><input id="height" type="range" min="0.92" max="1.08" step="0.01" value="1">
+<div class="two"><button data-motion="idle" class="primary">Idle</button><button data-motion="walk">Walk</button></div>
+<div class="two" style="margin-top:8px"><button data-motion="run">Run</button><button id="refresh">Update player</button></div>
+<div class="actions"><button id="copy">Copy player setup</button><button id="reset">Reset view</button></div>
+<div id="status" class="status">Loading 3D player model…</div>
+<div><span class="chip">3D rig</span><span class="chip">Team kit</span><span class="chip">Helmet / pads / gloves</span><span class="chip">360° viewer</span></div>
+</aside></main>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/GLTFLoader.js';
+import {clone} from 'three/addons/utils/SkeletonUtils.js';
+import * as Dress from '/vendor/shdress.js?v=20261206';
+const $=id=>document.getElementById(id), status=$('status');
+const scene=new THREE.Scene();scene.background=new THREE.Color('#0b1728');
+const camera=new THREE.PerspectiveCamera(32,1,.1,100);camera.position.set(0,1.45,5.4);camera.lookAt(0,.92,0);
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;$('stage').appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xdceaff,0x293247,2.0));
+const key=new THREE.DirectionalLight(0xffffff,3.0);key.position.set(3,5,4);scene.add(key);
+const rim=new THREE.DirectionalLight(0x6da8ff,2);rim.position.set(-4,3,-3);scene.add(rim);
+const floor=new THREE.Mesh(new THREE.CircleGeometry(2.2,64),new THREE.MeshStandardMaterial({color:'#14243a',roughness:.85}));floor.rotation.x=-Math.PI/2;floor.position.y=-.015;scene.add(floor);
+const ring=new THREE.Mesh(new THREE.TorusGeometry(1.05,.012,8,80),new THREE.MeshBasicMaterial({color:'#e9b95b'}));ring.rotation.x=Math.PI/2;ring.position.y=.01;scene.add(ring);
+let gltf=null,group=null,model=null,mixer=null,actions={},current='idle',yaw=0,drag=null,zoom=5.4,dressed=null,batProp=null;
+function addBat(root,hand){
+ const bone=root.getObjectByName('mixamorig'+(hand==='L'?'LeftHand':'RightHand'))||root.getObjectByName('mixamorig:'+(hand==='L'?'LeftHand':'RightHand'));
+ if(!bone)return null;
+ const g=new THREE.Group();g.position.set(0,-.035,.055);g.rotation.set(.25,0,hand==='L'?.15:-.15);
+ const wood=new THREE.MeshStandardMaterial({color:'#c99a55',roughness:.72}),grip=new THREE.MeshStandardMaterial({color:'#262d38',roughness:.9});
+ const handle=new THREE.Mesh(new THREE.CylinderGeometry(.018,.018,.34,12),grip);handle.position.y=.22;g.add(handle);
+ const shape=new THREE.Shape();shape.moveTo(-.065,0);shape.quadraticCurveTo(-.078,.08,-.055,.16);shape.lineTo(-.035,.43);shape.quadraticCurveTo(0,.46,.035,.43);shape.lineTo(.055,.16);shape.quadraticCurveTo(.078,.08,.065,0);shape.closePath();
+ const blade=new THREE.Mesh(new THREE.ExtrudeGeometry(shape,{depth:.035,bevelEnabled:true,bevelSegments:2,steps:1,bevelSize:.006,bevelThickness:.006}),wood);blade.position.y=-.03;g.add(blade);bone.add(g);return g;
+}
+function clearPlayer(){if(group)scene.remove(group);group=null;model=null;mixer=null;actions={};batProp=null}
+function build(){
+ if(!gltf)return;clearPlayer();
+ const name=$('pname').value.trim()||'SH Player',kit=$('jersey').value,skin=$('skin').value;
+ group=new THREE.Group();model=clone(gltf.scene);model.scale.set(.98,.98*Number($('height').value),.98);group.add(model);group.position.y=0;
+ dressed=Dress.dress(THREE,gltf,model,group,{shirt:kit,pants:'#172438',skin,kit:'bat',nohelm:false,name,seed:name});
+ dressed.setHead($('head').value);
+ batProp=addBat(model,$('hand').value);
+ mixer=new THREE.AnimationMixer(model);
+ for(const n of ['idle','walk','run']){const clip=gltf.animations.find(a=>a.name.toLowerCase()===n);if(clip){const act=mixer.clipAction(clip);actions[n]=act}}
+ if(actions.idle){actions.idle.play();current='idle'}
+ scene.add(group);group.rotation.y=yaw;
+ $('status').textContent='3D player ready · '+name+' · '+$('team').value;
+}
+function resize(){const w=$('stage').clientWidth,h=$('stage').clientHeight;renderer.setSize(w,h,false);camera.aspect=w/Math.max(1,h);camera.updateProjectionMatrix()}
+new ResizeObserver(resize).observe($('stage'));resize();
+const canvas=renderer.domElement;
+canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,yaw};canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener('pointermove',e=>{if(!drag)return;yaw=drag.yaw+(e.clientX-drag.x)*.008;if(group)group.rotation.y=yaw});
+canvas.addEventListener('pointerup',()=>drag=null);canvas.addEventListener('pointercancel',()=>drag=null);
+canvas.addEventListener('wheel',e=>{zoom=Math.max(3.2,Math.min(8,zoom+Math.sign(e.deltaY)*.35));camera.position.z=zoom},{passive:true});
+function frame(t){requestAnimationFrame(frame);if(mixer)mixer.update(.016);if(dressed)dressed.update({t:t/1000,expr:'focus'});renderer.render(scene,camera)}requestAnimationFrame(frame);
+document.querySelectorAll('[data-motion]').forEach(b=>b.addEventListener('click',()=>{const next=b.dataset.motion;if(!actions[next]){status.textContent='This animation is not present in the current model.';return}if(actions[current])actions[current].fadeOut(.2);actions[next].reset().fadeIn(.2).play();current=next;status.textContent='Animation: '+next.toUpperCase()}));
+$('refresh').addEventListener('click',()=>{build()});
+$('reset').addEventListener('click',()=>{yaw=0;zoom=5.4;camera.position.set(0,1.45,zoom);camera.lookAt(0,.92,0);if(group)group.rotation.y=0});
+$('copy').addEventListener('click',async()=>{const data={name:$('pname').value.trim(),team:$('team').value.trim(),number:Number($('number').value),role:$('role').value,battingHand:$('hand').value==='L'?'LEFT':'RIGHT',jerseyColor:$('jersey').value,skinTone:$('skin').value,headgear:$('head').value,heightScale:Number($('height').value),model:'xbot-game-rig-v1'};try{await navigator.clipboard.writeText(JSON.stringify(data,null,2));status.textContent='Player setup copied.'}catch{status.textContent=JSON.stringify(data)}});
+$('head').addEventListener('change',()=>{if(dressed)dressed.setHead($('head').value)});
+$('hand').addEventListener('change',()=>build());
+new GLTFLoader().load('/vendor/Xbot.glb',g=>{gltf=g;build();status.textContent='3D player ready · '+$('pname').value},undefined,e=>{status.textContent='Could not load player model. '+(e?.message||'');console.error(e)});
+</script></body></html>
