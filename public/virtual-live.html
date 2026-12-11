@@ -163,6 +163,7 @@ body.pro{--ff:"Barlow Condensed","Segoe UI",Roboto,"Noto Sans Telugu","Noto Sans
 #sh3d{position:absolute;left:0;top:0;width:100%;height:100%;border:0;z-index:1;opacity:0;transition:opacity .8s;pointer-events:none;background:#06120a}
 body.sh3d #sh3d{opacity:1}
 #fieldStatus,#fieldTag{display:none}
+body.no-legacy-field #pcs .av2,body.no-legacy-field #cu img{display:none!important}
 body.human-field #stage{background:#061220}
 body.human-field #ph,body.human-field #pw,body.human-field #fans,body.human-field #pcs,
 body.human-field #bgc,body.human-field #s3d,body.human-field #tiger,body.human-field #board,
@@ -521,6 +522,10 @@ body.pro #rib .md .mds:has(img.mlogo) small{grid-area:sn}body.pro #rib .md .mds:
 'use strict';
 const Q=new URLSearchParams(location.search);
 const FIELD_VIEW=Q.get('view')==='field';
+// The old live avatars are retired. Do not publish the replacement
+// until its real on-device rendering has been verified.
+const REPLACEMENT_3D_RELEASED=false;
+if(!REPLACEMENT_3D_RELEASED)document.body.classList.add('no-legacy-field');
 if(FIELD_VIEW){document.body.classList.add('human-field');import('/shb/js/cricket-live-motion.js').catch(()=>{});}
 let LANG=(()=>{let l=Q.get('lang');if(!Q.get('lang')){try{l=localStorage.getItem('vlLang')||l}catch(e){}}return ['en','te','hi'].includes(l)?l:'en'})();document.documentElement.lang=LANG;
 const VERT=Q.get('fmt')==='v',CLEAR=Q.get('bg')==='0',AUTO=Q.get('id')==='auto'||!Q.get('id');
@@ -1138,9 +1143,6 @@ function fansUp(k){const f=$('fans');f.className=k>1?'up':'mid';clearTimeout(f._
 
 
 /* ---------- 3D ball-by-ball play in the stadium window (the app's 3D players: real strokes, fours along the grass, sixes into the stands) ---------- */
-let P3=null,P3ok=false;
-async function p3dInit(){if(FIELD_VIEW||P3||!PRO||Q.get('p3d')==='0'||CLEAR)return;P3=1;try{const M=await import('/vendor/shplay3d.js?v=20261206d');P3=await M.create($('p3d'),{c1:C1,c2:C2,w:VERT?696:700,h:VERT?440:452});P3.start();P3ok=true}catch(e){console.warn('3d play',e);P3=null}}
-const outKind=b=>{const t=String(b.kind||b.dismissal||'').toLowerCase();return /run ?out/.test(t)?'RUN_OUT':/stump/.test(t)?'STUMPED':/lbw/.test(t)?'LBW':/caught|^c /.test(t)?'CAUGHT':'BOWLED'};
 function liveEventId(b){return b&&b.id!=null&&String(b.id).trim()?String(S.id)+':'+String(b.id)+(Number.isInteger(b.revision)?':r'+b.revision:''):null}
 function p3dPlay(b,replay){
   if(FIELD_VIEW){
@@ -1151,9 +1153,8 @@ function p3dPlay(b,replay){
     sh3dPost({shb3d:'ball',k:plan.engineKey,eventId});
     return true;
   }
-  if(SH3D.ok){sh3dPost({shb3d:'ball',k:b.wicket?'W':b.wide?'wd':b.noball?'nb':b.six?'6':b.four?'4':String(Math.min(3,+b.runs||0))});return true}if(!P3ok||!document.body.classList.contains('photo'))return false;$('pwt').dataset.r=replay?'1':'';const lt=document.querySelector('#pw .tagl span');if(lt)lt.textContent=replay?'↺ REPLAY':'● LIVE';const k=b.wicket?'W':b.wide?'wd':b.noball?'nb':b.six?'6':b.four?'4':String(Math.min(3,+b.runs||0));
-  const c=$('p3d');c.classList.add('on');document.body.classList.add('p3on');P3.play({k,ot:b.wicket?outKind(b):'',seed:String(b.inning)+'.'+b.over+'.'+b.ball}).then(()=>{if(!P3.busy())setTimeout(()=>{if(!P3.busy()){c.classList.remove('on');document.body.classList.remove('p3on')}},600)});return true}
-setTimeout(()=>{if(!SH3D.ok)p3dInit()},47000);
+  return false;
+}
 // between balls the players never disappear: the last ball is shown again as a replay
 // ball-to-ball gap: after 25 s with no new ball, a "highlights so far" card recaps this innings' boundaries and wickets from the real ball-by-ball, with one spoken line
 setInterval(()=>{try{const m=S.m,now=Date.now();if(!PRO||!m||!m.started||m.ended||!S.lastBallAt||now-S.lastBallAt<25000||now-(S.hlAt||0)<120000||(S.holdUntil||0)>now)return;
@@ -1162,7 +1163,6 @@ setInterval(()=>{try{const m=S.m,now=Date.now();if(!PRO||!m||!m.started||m.ended
   holdBoard(`<div class="card"><div class="ch">Highlights so far<small>this innings</small></div><div class="cb">${rows}</div></div>`,14000);
   const n4=S.balls.filter(b=>b.inning===lb.inning&&b.four).length,n6=S.balls.filter(b=>b.inning===lb.inning&&b.six).length,nw=S.balls.filter(b=>b.inning===lb.inning&&b.wicket).length;
   say(T('recap',{f:n4,s:n6,w:nw}),0,1)}catch(e){}},5000);
-setInterval(()=>{if(!P3ok||P3.busy()||speaking&&Math.random()<.5)return;const lb=curBall();if(!lb||S.m&&S.m.ended)return;if(Date.now()-(S.lastBallAt||0)<15000||Date.now()-(S.lastReplay||0)<24000)return;S.lastReplay=Date.now();p3dPlay(lb,1)},3000);window.__p3s=()=>({ok:P3ok,t:typeof P3});window.__p3=()=>P3;
 
 /* ---------- rotating boards ---------- */
 const BOARDS=['bat','bowl','pship','overs','equation','proj','info'];
@@ -1195,7 +1195,7 @@ setInterval(rotate,11000);
 const TIG={four:['shfour',5],six:['shsix',4],wkt:['shwkt',4],wide:['shwide',8],noball:['shnoball',8]};
 function tiger(k){if(FIELD_VIEW)return;const t=TIG[k];if(!t)return;const el=$('tiger');el.className='';el.style.backgroundImage=`url(/mascots/${t[0]}.webp)`;
   const img=new Image();img.onload=()=>{const fh=el.offsetHeight||300,fw=img.width/t[1]*fh/img.height;el.style.width=fw+'px';el.style.backgroundSize=`${fw*t[1]}px ${fh}px`;let f=0;clearInterval(el._i);el._i=setInterval(()=>{el.style.backgroundPosition=`${-fw*(f%t[1])}px 0`;f++;if(f>t[1]*3)clearInterval(el._i)},180);void el.offsetWidth;el.className='on'};img.src=`/mascots/${t[0]}.webp`}
-function flash(cls,text){const b=$('box');b.className='';void b.offsetWidth;$('fx').textContent=text;b.className='ev '+cls;clearTimeout(b._t);b._t=setTimeout(()=>{b.className='';paint();paintAll()},2600);setTimeout(()=>take(cls,text),P3ok&&(cls==='four'||cls==='six')?1500:0);fansUp(2)}
+function flash(cls,text){const b=$('box');b.className='';void b.offsetWidth;$('fx').textContent=text;b.className='ev '+cls;clearTimeout(b._t);b._t=setTimeout(()=>{b.className='';paint();paintAll()},2600);take(cls,text);fansUp(2)}
 let capT=0;function caption(t){const c=$('cap');c.textContent=t;c.classList.add('on');clearTimeout(capT);capT=setTimeout(()=>c.classList.remove('on'),6500)}
 /* the provider's ball-by-ball often runs ahead of its scorecard: once a ball has been shown, the totals in every ticker follow that ball's own score
    (only ever forward — never lower than the scorecard), so a four on screen is never followed by an unchanged score */
@@ -1478,7 +1478,7 @@ const VENUE_YD=[[/zayed|abu dhabi/i,75],[/dubai international|dubai cricket/i,76
   [/kensington oval/i,68],[/providence/i,72],[/sabina park/i,68],[/premadasa/i,72],[/galle/i,68],[/shere bangla|mirpur/i,70],[/tribhuvan|kirtipur/i,65],[/mulpani/i,62]];
 const groundFor=v=>{v=String(v||'');for(const [re,y] of VENUE_YD)if(re.test(v))return y;return 70};
 const SH_LITE=(()=>{try{return Q.get('lite')==='1'||sessionStorage.getItem('shLite')==='1'}catch(e){return Q.get('lite')==='1'}})();   /* light mode (Android app after a 3D overload): stadium picture + graphics, no 3D players */
-function sh3dMake(){if(SH3D.f)return;if(CLEAR||SH_LITE||Q.get('sh3d')==='0'){if(FIELD_VIEW)humanFieldState('unavailable');return}const yd=/^\d{2}$/.test(Q.get('ground')||'')?+Q.get('ground'):groundFor(S.m&&S.m.venue);
+function sh3dMake(){if(!REPLACEMENT_3D_RELEASED){if(FIELD_VIEW)humanFieldState('unavailable');return}if(SH3D.f)return;if(CLEAR||SH_LITE||Q.get('sh3d')==='0'){if(FIELD_VIEW)humanFieldState('unavailable');return}const yd=/^\d{2}$/.test(Q.get('ground')||'')?+Q.get('ground'):groundFor(S.m&&S.m.venue);
   const f=document.createElement('iframe');f.id='sh3d';f.setAttribute('aria-hidden','true');f.tabIndex=-1;f.src='/shb/game.html?mode=embed&ground='+yd+(FIELD_VIEW?'&requireHuman=1':'');$('ph').after(f);SH3D.f=f;SH3D.connected=false;SH3D.key='';SH3D.yd=yd;SH3D.tries=(SH3D.tries||0)+1;
   /* a phone gets 45 s; the YouTube streamer (auto=1, a small server drawing 3D without a graphics card) gets 3 minutes, and if the 3D still
      has not started it is tried again a minute later, again and again: the stadium photo is only a stand-in, never the final picture */
