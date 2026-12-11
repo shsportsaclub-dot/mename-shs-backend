@@ -213,7 +213,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { cricketClothing } from './js/kit-format.js';
-import { cricketBlade } from './js/bat-profile.js';
+import { cricketBlade, BAT_GRIP_COLOR } from './js/bat-profile.js';
+import { holdDeliveryCamera, deliveryCamera } from './js/delivery-camera.js';
 {
 const $=id=>document.getElementById(id);
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
@@ -467,11 +468,12 @@ const bat=new THREE.Group();scene.add(bat);
  bg.setAttribute('uv',new THREE.Float32BufferAttribute(blade.uv,2));
  bg.setIndex(blade.indices);bg.computeVertexNormals();
  const bl=new THREE.Mesh(bg,willow);bl.position.y=0;bat.add(bl);
- const gripCol=new THREE.MeshStandardMaterial({color:0x1e293b,roughness:.9,metalness:0});window.__batGrip=gripCol;
+ const gripCol=new THREE.MeshStandardMaterial({color:BAT_GRIP_COLOR,roughness:.9,metalness:0});
  const h=new THREE.Mesh(new THREE.CylinderGeometry(0.0165,0.0175,0.27,14),gripCol);h.position.y=0.15;bat.add(h);
  for(let k=0;k<11;k++){const r=new THREE.Mesh(new THREE.TorusGeometry(0.0172,0.0022,5,14),gripCol);r.rotation.x=Math.PI/2;r.position.y=0.03+k*0.024;bat.add(r)}   /* rubber grip ribs */
  const cap=new THREE.Mesh(new THREE.SphereGeometry(0.018,12,8,0,Math.PI*2,0,Math.PI/2),gripCol);cap.position.y=0.285;bat.add(cap);
- const spl=new THREE.Mesh(new THREE.CylinderGeometry(0.015,0.011,0.07,10),willow);spl.position.set(0,-0.015,-0.012);bat.add(spl);   /* handle splice into the blade */
+ const ferrule=new THREE.Mesh(new THREE.CylinderGeometry(.0177,.022,.019,20),new THREE.MeshStandardMaterial({color:'#342a20',roughness:.55}));
+ ferrule.position.y=.007;bat.add(ferrule);   /* dark collar between the white grip and willow shoulder */
 
  /* A long, narrow owner-branded decal leaves the willow visible on both edges.
     Keep grip anchors and playing dimensions untouched so the hands/ball still line up. */
@@ -983,6 +985,18 @@ function updateCam(dt){
   if(wkc&&camMode!=='free'&&wkcCam(dt))return;
   if(ent&&camMode!=='free'&&entCam(dt))return;
   idleT=sim.phase==='idle'&&!replay.on?idleT+dt:0;droneT+=dt;
+  // Keep one bowler-end composition through the ball arriving at the batter. The
+  // preset changes lens gradually while the bowler runs in, not the camera angle.
+  if(!matchOver&&holdDeliveryCamera({embedded:perfQ.get('mode')==='embed',mode:camMode,phase:sim.phase,idle:idleT,replay:replay.on})){
+    const z=sim.phase==='runup'?wp(bowler.rig.b.hips).z:sim.phase==='delivery'?BOWL_POP:RUN0;
+    const view=deliveryCamera(camera.aspect,z),enter=updateCam.shot!=='delivery-end';
+    updateCam.shot='delivery-end';postShot(null);
+    camPos.fromArray(view.position);camTgt.fromArray(view.target);
+    camera.fov=enter?view.fov:lerp(camera.fov,view.fov,1-Math.exp(-8*dt));
+    camera.position.copy(camPos);camera.lookAt(camTgt);camera.updateProjectionMatrix();camShot=1;return;
+  }
+  if(updateCam.shot==='delivery-end'){updateCam.shot=null;camShot=null}
+
   // between balls the director lifts to the drone shot; it cuts back to the batter close-up when the bowler starts his run
   // between balls: a bowler close-up at his mark most of the time, the drone overview only every third ball
   const ib=matchOver&&idleT>1.5?'drone':idleT>4.5?['bf','drone','bat','ump','screen','side'][(Math.floor((idleT-4.5)/6)+score.balls)%6]:null;   /* between balls the director rotates six different views, never the same one twice in a row: bowler, overview, batter, umpire's eye, stadium screen, square-leg side view; each about 6 s */
@@ -1178,7 +1192,7 @@ function applyPlayerKit(rig,team,role){
   const c=team.col,clothes=cricketClothing(c,role,kitFormat==='test',team);
   if(rig.dress?.setUniform)rig.dress.setUniform(clothes);
   if(rig.shirtMat)rig.shirtMat.color.set(clothes.shirt);
-  if(rig.pantsMat){if(clothes.pants)rig.pantsMat.color.set(clothes.pants);else if(role==='bat')rig.pantsMat.color.set('#f1f5f9');else rig.pantsMat.color.set(c).multiplyScalar(role==='wk'?.7:.85)}
+  if(rig.pantsMat)rig.pantsMat.color.set(clothes.pants||clothes.shirt).multiplyScalar(clothes.pants?1:.82);
 }
 function applyTeams(){try{redrawAds()}catch(e){}const a=new THREE.Color(teams.A.col),b=new THREE.Color(teams.B.col);
   for(const r of [batter,...extras.filter(e=>e.ns).map(e=>e.rig)])applyPlayerKit(r,teams.A,'bat');
@@ -1384,7 +1398,7 @@ async function realPlayers(o={}){
   fielders.forEach((f,i)=>{const r=make(T.B.col,f.kind==='k'?'wk':'field',f.kind==='k'||i%3!==1?null:{head:'none'});swap(f,r);addBack(r,nums[i]||i+2,'B')});
   {const r=make(T.B.col,'bowl',{head:'none'});swap(bowler,r);addBack(r,11,'B')}
   for(const e of extras){if(e.ns){const r=make(T.A.col,'bat');swap(e,r);addBack(r,7,'A')}else{const r=make('#f8fafc','ump');swap(e,r)}}
-  setBatter(make(T.A.col,'bat'));if(window.__batGrip)__batGrip.color.set(T.A.col).multiplyScalar(.85);   /* grip in the batting side's colour */
+  setBatter(make(T.A.col,'bat'));
   refreshBacks(T);headGear(batter);for(const e of extras)if(e.ns)headGear(e.rig);
   RP={make,swap,men,women,T};reLook();
   // more faces: six more CC0 bodies load in the background; then the fielders are re-dressed so the side shows nine different faces
@@ -1412,7 +1426,7 @@ addEventListener('resize',resize);resize();
 setBatter(procBatter());
 setMood(new URLSearchParams(location.search).get('sky')||'auto');
 let last=performance.now(),lastPaint=-Infinity;
-window.CRK={setKitFormat:format=>{kitFormat=format},batPos:()=>batter&&wp(batter.b.hips).toArray().map(v=>+v.toFixed(2)),stumpPos:()=>stumpsBat.st.map(m=>wp(m).toArray().map(v=>+v.toFixed(2))),faceNew:name=>{for(const k of Object.keys(FACE))if(k.startsWith(name+'|'))delete FACE[k];for(const [who,L] of Object.entries(LOOK)){if(L&&L[2]===name){const r=who==='bat'?batter:who==='bowl'?bowler.rig:(extras.find(e=>e.ns)||{}).rig;if(r)r.faceName='';rebody(who,name)}}},setCustBase:u=>{custBase=u},custState:()=>({ok:Object.keys(CUSTOK),req:Object.keys(CUST),rp:!!RP}),custFor,zingTest:()=>breakStumps(stumpsBat,V(0,0,6)),mocLoad,mocClips:()=>MOC.clips,mocS:(n,t)=>mocSample(n,t,true),mocA0:()=>MOC.A0,matchEnd:()=>{matchOver=true},entry:entStart,busy:()=>!!(ent||wkc),setLook,setBowlType,pushLive,teams,replay,audio,startReplay,score,bowler,fielders,bw,manual:false,tick,render:()=>{for(const u of kitUpdates.values())u();renderer.render(scene,camera)},realPlayers,setMood,setVenue,bowl,commit,setShot:k=>{selShot=k},set auto(v){autoTiming=v},state:()=>({phase:sim.phase,bs:bs.state,key:bs.committed,score:{...score},info:ui.info.textContent,toast:ui.toast.textContent,ball:ball.p.toArray().map(n=>+n.toFixed(2)),dead:deadInfo}),ball,sim,bs,setDelivery:v=>{$('delivery').value=v},loadSample,camModeSet:m=>{camMode=m;camShot=null},setLofted:v=>{lofted=!!v},setVoice:v=>{voiceOn=!!v},applyTeams,drawBoard,batterRig:()=>batter,extras,wicketShow:v=>{wkcOn=!!v},wkc:()=>wkc,target:v=>{want=v==null?null:String(v)},batYaw:v=>{BAT_YAW_OFF=v;if(batter)batter.yawOff=v},bat};
+window.CRK={cameraPose:()=>({shot:updateCam.shot,position:camera.position.toArray(),target:camTgt.toArray(),fov:camera.fov}),setKitFormat:format=>{kitFormat=format},batPos:()=>batter&&wp(batter.b.hips).toArray().map(v=>+v.toFixed(2)),stumpPos:()=>stumpsBat.st.map(m=>wp(m).toArray().map(v=>+v.toFixed(2))),faceNew:name=>{for(const k of Object.keys(FACE))if(k.startsWith(name+'|'))delete FACE[k];for(const [who,L] of Object.entries(LOOK)){if(L&&L[2]===name){const r=who==='bat'?batter:who==='bowl'?bowler.rig:(extras.find(e=>e.ns)||{}).rig;if(r)r.faceName='';rebody(who,name)}}},setCustBase:u=>{custBase=u},custState:()=>({ok:Object.keys(CUSTOK),req:Object.keys(CUST),rp:!!RP}),custFor,zingTest:()=>breakStumps(stumpsBat,V(0,0,6)),mocLoad,mocClips:()=>MOC.clips,mocS:(n,t)=>mocSample(n,t,true),mocA0:()=>MOC.A0,matchEnd:()=>{matchOver=true},entry:entStart,busy:()=>!!(ent||wkc),setLook,setBowlType,pushLive,teams,replay,audio,startReplay,score,bowler,fielders,bw,manual:false,tick,render:()=>{for(const u of kitUpdates.values())u();renderer.render(scene,camera)},realPlayers,setMood,setVenue,bowl,commit,setShot:k=>{selShot=k},set auto(v){autoTiming=v},state:()=>({phase:sim.phase,bs:bs.state,key:bs.committed,score:{...score},info:ui.info.textContent,toast:ui.toast.textContent,ball:ball.p.toArray().map(n=>+n.toFixed(2)),dead:deadInfo}),ball,sim,bs,setDelivery:v=>{$('delivery').value=v},loadSample,camModeSet:m=>{camMode=m;camShot=null},setLofted:v=>{lofted=!!v},setVoice:v=>{voiceOn=!!v},applyTeams,drawBoard,batterRig:()=>batter,extras,wicketShow:v=>{wkcOn=!!v},wkc:()=>wkc,target:v=>{want=v==null?null:String(v)},batYaw:v=>{BAT_YAW_OFF=v;if(batter)batter.yawOff=v},bat};
 function loop(now){requestAnimationFrame(loop);const dt=Math.max(0,(now-last)/1000);last=now;if(window.CRK.manual||(VIEWER_PERF&&document.hidden))return;tick(dt);if(VIEWER_PERF&&now-lastPaint<32)return;lastPaint=now;for(const u of kitUpdates.values())u();renderer.render(scene,camera)}
 drawBoard();applyTeams();requestAnimationFrame(loop);
 // photo of the current 3D frame (rendered and read in the same task, so no preserveDrawingBuffer cost)

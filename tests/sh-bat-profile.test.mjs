@@ -6,7 +6,7 @@ test('blade has rounded shoulders and toe inside the existing contact envelope',
  const widths=bladeProfile.map(r=>r[1]);
  assert.ok(widths[0]<.022);
  assert.equal(Math.max(...widths),.054);
- assert.ok(widths.at(-1)<.036);
+ assert.ok(widths.at(-1)>.043 && widths.at(-1)<widths.at(-2));
  assert.equal(bladeProfile.at(-1)[0],-.56);
  assert.ok(bladeProfile.every((r,i)=>i===0||r[0]<bladeProfile[i-1][0]));
 });

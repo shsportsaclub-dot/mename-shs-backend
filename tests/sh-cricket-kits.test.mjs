@@ -29,7 +29,7 @@ test('a new limited-overs match and a missing or misleading format are not Tests
     assert.equal(isTestFormat(value),true);
   }
   const teams = {A:{}, B:{}};
-  assert.equal(applyFieldKits(teams,{A,B,format:'T20'}),'');
+  assert.equal(applyFieldKits(teams,{A,B,format:'T20'}),'t20');
   assert.deepEqual(cricketClothing(teams.A.col,'bat',false),{shirt:A.col,pants:null,logo});
   assert.deepEqual(cricketClothing(teams.B.col,'field',false),{shirt:B.col,pants:null,logo});
 });

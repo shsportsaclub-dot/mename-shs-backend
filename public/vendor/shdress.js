@@ -1,10 +1,15 @@
 /* Scoring Heroes: original kit for the animated human model. Everything here is generated in code (colours painted per body part from the skin weights, helmet, pads, gloves, caps, hats, name on the back). No bought or copied assets. */
 import * as THREE_NS from 'three';
-import {groomGeometry,clothEase} from '../shb/js/player-appearance.js';
+import {groomGeometry,clothFit,garmentFitBounds} from '../shb/js/player-appearance.js';
 /* the owner's own pro helmet module (sh-helmet.js, used exactly as he made it): it reads THREE from window and registers window.ScoringHeroesHelmet */
 try{if(!window.THREE)window.THREE=THREE_NS;if(!window.ScoringHeroesHelmet)await import(new URL('./sh-helmet.js',import.meta.url).href)}catch(e){console.warn('SH helmet module',e)}
 try{window.SH_VENDOR_BASE=window.SH_VENDOR_BASE||new URL('./',import.meta.url).href;if(!window.ScoringHeroesPads)await import(new URL('./sh-pads.js',import.meta.url).href)}catch(e){console.warn('SH pads module',e)}   /* the owner's pads module (same API as his helmet) */
-const geoCache=new Map(),matCache=new Map(),texCache=new Map();
+const geoCache=new Map(),matCache=new Map(),texCache=new Map(),fitCache=new WeakMap();
+function fitBounds(geometry){
+ let b=fitCache.get(geometry);
+ if(!b){b=garmentFitBounds(geometry.attributes.position,geometry.index);fitCache.set(geometry,b)}
+ return b;
+}
 function groupOf(b){b=b.replace('mixamorig','').replace(/^(Left|Right)/,'');
  if(/Head|Neck|Eye/.test(b))return'skin';
  if(/Hand|ForeArm/.test(b))return'skin';
@@ -38,19 +43,32 @@ function printJerseyLogo(T,material,geometry,uniform){
   const crop=boardBadgeCrop[url];teamCrop.value.set(...(crop||[0,0,1,1]));teamRound.value=crop?1:0;
  };
  setCrest(uniform.crest);
- const fit=new T.Vector2(box.min.y,h);
+ const fit=new T.Vector2(box.min.y,h),neckY=(fitBounds(geometry).frontNeck-box.min.y)/h;
  material.onBeforeCompile=function(shader,renderer){
   prior.call(this,shader,renderer);
   shader.uniforms.shJerseyArt={value:art};shader.uniforms.shTeamArt=teamArt;
-  shader.uniforms.shHasTeam=hasTeam;shader.uniforms.shTeamCrop=teamCrop;shader.uniforms.shTeamRound=teamRound;shader.uniforms.shJerseyFit={value:fit};
+  shader.uniforms.shHasTeam=hasTeam;shader.uniforms.shTeamCrop=teamCrop;shader.uniforms.shTeamRound=teamRound;shader.uniforms.shJerseyFit={value:fit};shader.uniforms.shNeckY={value:neckY};
   shader.vertexShader='uniform vec2 shJerseyFit; varying vec3 shJerseyLocal;\n'+shader.vertexShader.replace('#include <begin_vertex>',
    '#include <begin_vertex>\nshJerseyLocal=vec3(position.x/shJerseyFit.y,(position.y-shJerseyFit.x)/shJerseyFit.y,normal.z);');
   shader.fragmentShader=`uniform sampler2D shJerseyArt,shTeamArt;
-uniform float shHasTeam,shTeamRound; uniform vec4 shTeamCrop; varying vec3 shJerseyLocal;
+uniform float shHasTeam,shTeamRound,shNeckY; uniform vec4 shTeamCrop; varying vec3 shJerseyLocal;
+float shCollarEdge(vec2 p,vec2 a,vec2 b){
+ vec2 v=b-a,w=p-a;return (v.y*w.x-v.x*w.y)/length(v);
+}
 bool shInPrint(vec2 q){return all(greaterThanEqual(q,vec2(0.0))) && all(lessThanEqual(q,vec2(1.0)));}
 `+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
 vec2 shP=shJerseyLocal.xy; vec4 shBadge=vec4(0.0);
 if(shJerseyLocal.z > 0.15){
+ // Collar and placket are folded jersey cloth, projected onto the skinned front.
+ float dy=shNeckY-shP.y; vec2 uvP=vec2(abs(shP.x),dy);
+ vec2 ca=vec2(.061,-.010),cb=vec2(.005,.014),cc=vec2(.029,.050);
+ float wing=min(shCollarEdge(uvP,ca,cb),min(shCollarEdge(uvP,cb,cc),shCollarEdge(uvP,cc,ca)));
+ float fold=smoothstep(-.0016,.001,wing);
+ float hem=smoothstep(-.0028,-.0014,wing)*(1.0-smoothstep(.0005,.0042,wing));
+ float placket=(1.0-smoothstep(.006,.008,abs(shP.x)))*smoothstep(0.0,.012,dy)*(1.0-smoothstep(.060,.066,dy));
+ float b1=1.0-smoothstep(.0010,.0017,length(vec2(shP.x+.001,dy-.026)));
+ float b2=1.0-smoothstep(.0010,.0017,length(vec2(shP.x+.001,dy-.047)));
+ diffuseColor.rgb*=1.0+.055*fold-.21*hem-.13*placket-.22*max(b1,b2);
  vec2 shHelmet=(shP-vec2(-0.049,0.745))/vec2(0.057,0.047)+0.5;
  vec2 shCrest=(shP-vec2(0.049,0.745))/vec2(0.047,0.047)+0.5;
  if(shInPrint(shHelmet)){
@@ -70,12 +88,12 @@ if(shJerseyLocal.z > 0.15){
 diffuseColor.rgb=mix(diffuseColor.rgb,shBadge.rgb,shBadge.a*smoothstep(0.15,0.56,abs(shJerseyLocal.z)));
 `);
  };
- material.customProgramCacheKey=()=>priorKey.call(material)+'|sh-jersey-print-three-slots';
+ material.customProgramCacheKey=()=>priorKey.call(material)+'|sh-jersey-print-three-slots-polo';
  return setCrest;
 }
 function nameTex(T,name,col){const k=name+'|'+col;let t=texCache.get(k);if(t)return t;const c=document.createElement('canvas');c.width=256;c.height=96;const x=c.getContext('2d');x.clearRect(0,0,256,96);x.fillStyle=col;x.font='900 44px Arial Black,Arial,sans-serif';x.textAlign='center';x.textBaseline='middle';let s=String(name).toUpperCase();while(x.measureText(s).width>240&&s.length>3)s=s.slice(0,-1);x.fillText(s,128,48);t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;texCache.set(k,t);return t}
 const M=(T,c,r)=>new T.MeshStandardMaterial({color:c,roughness:r==null?.6:r,metalness:.05});
-function cap(T,col){const g=new T.Group(),m=M(T,col,.72),btn=M(T,new T.Color(col).multiplyScalar(.75),.75);const d=new T.Mesh(new T.SphereGeometry(.126,20,12,0,Math.PI*2,0,Math.PI*.55),m);g.add(d);const topBtn=new T.Mesh(new T.SphereGeometry(.014,10,8),btn);topBtn.position.set(0,.128,0);g.add(topBtn);const pk=new T.Mesh(new T.CylinderGeometry(.105,.105,.009,24,1,false,-Math.PI*.42,Math.PI*.84),m);pk.scale.z=1.05;pk.position.set(0,.03,.07);pk.rotation.x=.2;g.add(pk);return g}
+function cap(T,col){const g=new T.Group(),m=M(T,col,.72),btn=M(T,new T.Color(col).multiplyScalar(.75),.75);const d=new T.Mesh(new T.SphereGeometry(.126,20,12,0,Math.PI*2,0,Math.PI*.55),m);g.add(d);const topBtn=new T.Mesh(new T.SphereGeometry(.014,10,8),btn);topBtn.position.set(0,.128,0);g.add(topBtn);const pk=new T.Mesh(new T.CylinderGeometry(.105,.105,.009,24,1,false,-Math.PI*.42,Math.PI*.84),m);pk.scale.z=1.05;pk.position.set(0,.03,.07);pk.rotation.x=.2;g.add(pk);g.userData.setKitColor=color=>{m.color.set(color);btn.color.set(color).multiplyScalar(.75)};return g}
 function hairShell(T,col){const g=new T.Group(),m=M(T,col,.9),A=new T.Mesh(new T.SphereGeometry(.134,20,10,0,Math.PI*2,0,Math.PI*.3),m),B=new T.Mesh(new T.SphereGeometry(.134,20,10,Math.PI/2+.95,Math.PI*2-1.9,Math.PI*.3,Math.PI*.3),m);A.scale.set(1,1,1.08);B.scale.set(1,1,1.08);g.add(A,B);return g}
 /* Pro batting helmet, all generated here: cloth-weave shell in the team colour with stitched panel seams, crown button and vents, a cambered peak,
    the SH / SCORING HEROES crest on the front, temple plates carrying the grille, and an open-jaw titanium grille so the player's own face shows. */
@@ -93,7 +111,7 @@ function plateTex(T){let t=texCache.get('hplate');if(t)return t;const c=document
  t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;texCache.set('hplate',t);return t}
 /* his helmet, sized onto our head seat: his dome centre sits 0.118 above its origin and is ~0.106 wide, ours is centred at the seat and 0.137 wide */
 function ownerHelmet(T,col,shirt){const H=window.ScoringHeroesHelmet;if(!H||!H.create)return null;const hx=c=>'#'+new T.Color(c).getHexString();
- const inner=H.create({jerseyPrimary:hx(shirt||col),jerseySecondary:'#c8102e',jerseyDark:hx(col)}),g=new T.Group();inner.position.y=-.118;g.add(inner);g.scale.setScalar(1.27);return g}
+ const inner=H.create({jerseyPrimary:hx(shirt||col),jerseySecondary:'#c8102e',jerseyDark:hx(col)}),g=new T.Group();inner.position.y=-.118;g.add(inner);g.scale.setScalar(1.27);g.userData.setKit=cfg=>H.syncToJersey(inner,cfg);return g}
 function helmet(T,col,shirt){const own=ownerHelmet(T,col,shirt);if(own)return own;const g=new T.Group(),hex='#'+new T.Color(col).getHexString(),R=.134,SX=1.02,SZ=1.12;
  const m=new T.MeshStandardMaterial({color:'#ffffff',map:helmetCloth(T,hex),roughness:.78,metalness:.03}),mt=new T.MeshStandardMaterial({color:'#d7dee8',roughness:.2,metalness:.9}),dk=M(T,'#111827',.75),pad=M(T,'#334155',.5);
  const shell=new T.SphereGeometry(R,48,24,0,Math.PI*2,0,Math.PI*.66),P=shell.attributes.position;   /* edge: high at the front (just above the brows, the face stays open), over the ears at the sides, low at the back */
@@ -184,6 +202,7 @@ function gloveMesh(T,wk,side,sc){if(wk)return keeperMitt(T,side);const g=new T.G
 export function dress(T,gl,root,g,o){const kit=o.kit||'field',uniform=o.uniform;
  const paletteFor=uniform=>palette(T,uniform?{...o,shirt:uniform.shirt,pants:uniform.pants||o.pants}:o);
  const clothM=new Map(),printed=[],painted=[];
+ let gearKey='';
  const jerseyColors=uniform=>{
   const shirt=new T.Color(uniform?.shirt||o.shirt||'#2563eb'),pants=uniform?.pants?new T.Color(uniform.pants):shirt.clone().lerp(new T.Color('#141a26'),.86);
   return {shirt,pants,trim:uniform?.accent?new T.Color(uniform.accent):pants};
@@ -192,6 +211,7 @@ export function dress(T,gl,root,g,o){const kit=o.kit||'field',uniform=o.uniform;
   if(!next)return;
   const colors=jerseyColors(next);for(const [m,part] of clothM)m.color.copy(colors[part]);
   for(const setCrest of printed)setCrest(next.crest);
+  if(next.gear)syncGear(next);
   if(painted.length){const pal=paletteFor(next);for(const [m,source,bones] of painted)m.geometry=paint(T,source,bones,pal)}
  }
 
@@ -202,22 +222,30 @@ export function dress(T,gl,root,g,o){const kit=o.kit||'field',uniform=o.uniform;
  if(real){   /* realistic CC0 body (Ara 3D Gen / MakeHuman): keep its skin, face, eyes and hair; colour its shirt and trousers as the team kit */
   const {shirt:sc,pants,trim}=jerseyColors(uniform),ump=kit==='ump',helm=kit==='bat'&&!o.nohelm;const mc=new Map();
   root.updateMatrixWorld(true);
-  /* real cricket kit hangs off the body: push the cloth out along its (skinned) normals so the shirt and trousers stand off the skin instead of looking painted on;
-     the shirt stands further out than the trousers so its hem visibly overlaps the waistband. A fine knit weave breaks the flat plastic look. */
+  /* Keep the existing skinned fabric silhouette. Give it only a few millimetres of ease,
+     tapered near its openings, in bind space so the cloth follows the actual moving limb. */
   const weave=matCache.get('weave')||(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,64,64);
     for(let y=0;y<64;y+=4)for(let i=(y%8?2:0);i<64;i+=4){x.fillStyle='rgba(0,0,0,.10)';x.fillRect(i,y,2,2);x.fillStyle='rgba(0,0,0,.04)';x.fillRect(i+1,y+2,2,1)}
     const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(24,24);t.colorSpace=T.SRGBColorSpace;matCache.set('weave',t);return t})();
-  const tint=(m,c,mesh,loose)=>{const sw=mesh?new T.Vector3().setFromMatrixScale(mesh.matrixWorld).x||1:1,inf=(loose||0)/sw,k=m.uuid+'|'+m.name+'|'+c.getHex()+'|'+inf.toFixed(4);
-   if(!mc.has(k)){const n=m.clone();n.map=loose?weave:null;n.color=c.clone();n.roughness=.86;n.metalness=0;
-    if(inf){n.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <skinning_vertex>','#include <skinning_vertex>\n transformed += normalize(objectNormal) * '+inf.toFixed(5)+';')};n.customProgramCacheKey=()=>'loose'+inf.toFixed(5)}
+  const tint=(m,c,mesh,piece)=>{
+   const scale=new T.Vector3().setFromMatrixScale(mesh.matrixWorld).x||1;
+   const {edge,body}=clothFit(piece),g=mesh.geometry;
+   const {bottom,top}=fitBounds(g),span=top-bottom||1;
+   const k=[m.uuid,piece,c.getHex(),bottom,span,scale.toFixed(6)].join('|');
+   if(!mc.has(k)){const n=m.clone();n.map=weave;n.color=c.clone();n.roughness=.90;n.metalness=0;
+    const fit='\nfloat shFitY = (position.y - ('+bottom.toFixed(6)+')) / '+span.toFixed(6)+';'
+      +'\nfloat shFitEnvelope = smoothstep(0.0,0.17,shFitY) * (1.0-smoothstep(0.79,1.0,shFitY));'
+      +'\ntransformed += normalize(normal) * mix('+(edge/scale).toFixed(6)+','+(body/scale).toFixed(6)+',shFitEnvelope);';
+    n.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>'+fit)};
+    n.customProgramCacheKey=()=>'sh-close-fit|'+fit;
     mc.set(k,n)}return mc.get(k)};
   root.traverse(m=>{if(!m.isMesh||!m.material)return;m.frustumCulled=false;m.castShadow=true;const n=m.material.name||'';
    if(n==='Football shirt'){
-    m.material=tint(m.material,ump?new T.Color('#f4f4f2'):sc,m,clothEase('shirt'));
+    m.material=tint(m.material,ump?new T.Color('#f4f4f2'):sc,m,'shirt');
     if(!ump){clothM.set(m.material,'shirt');if(uniform?.logo&&!m.material.userData.shJerseyLogo){const setCrest=printJerseyLogo(T,m.material,m.geometry,uniform);if(setCrest){printed.push(setCrest);m.material.userData.shJerseyLogo=true}}}
    }
    else if(n==='Football shirt collar and cuffs'||n==='Trousers'){
-    m.material=tint(m.material,ump?new T.Color(n==='Trousers'?'#2a2f3a':'#1f2937'):(n==='Trousers'?pants:trim),m,clothEase(n==='Trousers'?'trousers':'collar'));
+    m.material=tint(m.material,ump?new T.Color(n==='Trousers'?'#2a2f3a':'#1f2937'):(n==='Trousers'?pants:trim),m,n==='Trousers'?'trousers':'collar');
     if(!ump)clothM.set(m.material,n==='Trousers'?'pants':'trim');
    }
    else if(/^Jersey number/.test(n))m.visible=false;   /* our own name and number go on the back */
@@ -228,6 +256,18 @@ export function dress(T,gl,root,g,o){const kit=o.kit||'field',uniform=o.uniform;
  const K=new T.Group();g.add(K);const parts={};
  const add=(k,obj)=>{K.add(obj);parts[k]=obj;return obj};
  const hcol=new T.Color(o.shirt||'#2563eb').multiplyScalar(.75);
+ function syncGear(next){
+  const kitGear=new T.Color(next.gear),dark='#'+kitGear.clone().multiplyScalar(.75).getHexString();
+  const secondary=next.accent||dark,k=[next.shirt,dark,secondary].join('|');
+  if(gearKey===k)return;
+  gearKey=k;
+  const cfg={jerseyPrimary:next.shirt,jerseyDark:dark,jerseySecondary:secondary,jerseyAccent:secondary};
+  HG.helm?.userData.setKit?.(cfg);
+  (HG.cap||parts.head)?.userData.setKitColor?.(dark);
+  for(const [s,side] of [['l','LEFT'],['r','RIGHT']]){
+   if(parts['pad'+s])window.ScoringHeroesPads?.syncToJersey(parts['pad'+s],{...cfg,keeping:kit==='wk',side});
+  }
+ }
  const HG={};   /* batter head gear: helmet against pace; cap or bare head against spin (switched live by setHead) */
  if(kit==='bat'){if(!o.nohelm){const hg=new T.Group();HG.helm=helmet(T,hcol,o.shirt);HG.cap=cap(T,hcol);HG.cap.scale.setScalar(.98);HG.cap.position.y=-.031;HG.cap.visible=false;hg.add(HG.helm,HG.cap);add('head',hg)}}
  else if((kit==='bowl'||kit==='field'||kit==='wk')&&o.head!=='none'){const c=cap(T,hcol);c.position.y=-.016;add('head',c)}   /* bowlers and fielders never wear a helmet; some play bare-headed */
@@ -236,6 +276,7 @@ export function dress(T,gl,root,g,o){const kit=o.kit||'field',uniform=o.uniform;
  if(kit==='bat'&&o.nohelm&&!real)add('head',hairShell(T,'#1d1612'));
  if(kit==='bat'||kit==='wk'){for(const s of['l','r'])add('pad'+s,padMesh(T,kit==='wk','#'+hcol.getHexString(),s,o.shirt))}
  if(kit==='bat'||kit==='wk')for(const s of['l','r'])add('gl'+s,gloveMesh(T,kit==='wk',s,'#'+hcol.getHexString()))
+ if(uniform?.gear)syncGear(uniform);
  if(kit==='bat'||kit==='wk')for(const hb of[bn.lh,bn.rh])if(hb)for(const c of hb.children)if(c.isBone)c.scale.setScalar(.22);   /* bare fingers tucked inside the batting gloves */
  const GOLD=M(T,'#d4af37',.35),showKit=kit==='bat'||kit==='bowl'||kit==='field'||kit==='wk'||kit==='soccer';
  if(showKit&&!real){const col=new T.Mesh(new T.TorusGeometry(.082,.012,8,24),GOLD);col.rotation.x=Math.PI/2;col.scale.z=.35;add('collar',col);for(const s of['l','r']){const b=new T.Mesh(new T.TorusGeometry(.046,.007,6,16),GOLD);add('band'+s,b)}if(kit==='bat'||kit==='wk')for(const s of['l','r']){const w=new T.Mesh(new T.CylinderGeometry(.036,.034,.05,14,1,true),new T.MeshStandardMaterial({color:o.accent||'#d7263d',roughness:.9,side:T.DoubleSide}));w.rotation.x=Math.PI/2;const wg=new T.Group();wg.add(w);add('wr'+s,wg)}   /* red wristbands like the reference */

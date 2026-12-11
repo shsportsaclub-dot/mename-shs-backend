@@ -505,7 +505,7 @@ body.pro #rib .md .mds:has(img.mlogo) small{grid-area:sn}body.pro #rib .md .mds:
 <div id="tap" class="off"><div><span id="tapi">🔇</span><span id="tapt">Sound</span></div></div>
 <div id="ctl"><div id="lng"><b data-l="en">EN</b><b data-l="te">తె</b><b data-l="hi">हि</b></div><b id="mus" class="on" title="Music">🎵</b></div>
 <script type="module">
-import {isTestFormat,resolveFixtureKit} from "./shb/js/kit-format.js";
+import {matchKitFormat,resolveFixtureKit,keepKitContrast} from "./shb/js/kit-format.js";
 import {providerPhase,createMatchPhaseTracker,phaseLine} from "./shb/js/commentary-phase.js";
 import {verifiedGroom,providerPortrait} from "./shb/js/player-appearance.js";
 (()=>{
@@ -831,7 +831,7 @@ async function loadList(){const d=await J('/api/live');const m=(d&&d.matches||[]
   const sc=Array.isArray(i.score)?i.score:[],names=[...new Set(sc.map(x=>String(x.inning||'').replace(/ Inning.*/,'')).filter(Boolean))],tn=Array.isArray(i.teams)?i.teams:String(i.name||'').split(/\s+vs?\.?\s+|,/i).slice(0,2);
   const teams=(tn.length>=2?tn:names).slice(0,2).map(t=>typeof t==='object'?t:{name:String(t).trim(),short:String(t).trim().slice(0,4).toUpperCase(),img:''});
   const ended=providerPhase({status:i.status||i.note,ended:i.matchEnded===true||i.ended===true||!!i.matchWinner})?.kind==='result';
-  return {id:S.id,name:i.name||teams.map(t=>t.name).join(' vs '),type:i.matchType||'',series:i.series||'',venue:i.venue||'',status:i.status||i.note||'',time:i.dateTimeGMT||'',teams,score:sc,started:sc.length>0,ended,_info:1,_at:Date.now()}}
+  return {id:S.id,name:i.name||teams.map(t=>t.name).join(' vs '),type:matchKitFormat(i)||i.matchType||'',date:i.date||i.dateTimeGMT||'',series:i.series||'',venue:i.venue||'',status:i.status||i.note||'',time:i.dateTimeGMT||'',teams,score:sc,started:sc.length>0,ended,_info:1,_at:Date.now()}}
 async function tick(){
   try{
     if(AUTO&&(!S.id||(S.ended&&Date.now()>(S.switchAt||0)))){const m=await pickMatch();if(m&&m.id!==S.id){Object.assign(S,{id:m.id,m,sc:null,balls:[],last:null,boot:true,ended:false,tossDone:0,closeSaid:0});Object.assign(C,{dots:0,bnd:0,inn:0,bats:null,innN:0});tension(false)}else if(!m){showIdle();return}}
@@ -1375,14 +1375,27 @@ function logoColour(url){return new Promise(res=>{if(!url)return res(null);const
   im.onerror=()=>{clearTimeout(t);res(null)};im.src=/^\//.test(url)?url:'/api/logo-px?u='+encodeURIComponent(url)})}
 function kitAgent(T2){if(!TLOGOP&&S.id)return logoAgent().then(()=>kitAgent(T2));const todo=(T2||[]).filter(t=>t&&t.name&&!KIT.some(([re])=>re.test(t.name))&&!LOGOTRY.has(t.name));if(!todo.length)return null;
   return Promise.all(todo.map(t=>{LOGOTRY.add(t.name);return logoColour(teamLogo(t)).then(c=>{if(c)LOGOCOL.set(t.name,c)})}))}
-function kitClash(a,b){const h=x=>[1,3,5].map(i=>parseInt(x.slice(i,i+2),16));const p=h(a),q=h(b);return Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])<90}
-function sh3dTeams(force){if(!SH3D.ok||!S.m)return;const format=S.m.type||S.m.matchType||S.m.format||'',isTest=isTestFormat(format);if(!isTest){const p=kitAgent(S.m.teams);if(p){p.then(()=>sh3dTeams(true));return}}const T2=S.m.teams||[],I=inn(),bs=I?sideOf(String(I.inning).replace(/ Inning.*/,'')):0,b=bs===1?1:0;
-  const nA=String((T2[b]||{}).name||''),nB=String((T2[1-b]||{}).name||'');
-  const specA=resolveFixtureKit(T2[b],S.m,teamLogo(T2[b]||{})),specB=resolveFixtureKit(T2[1-b],S.m,teamLogo(T2[1-b]||{}));
-  const queryColour=Q.get('c1')||Q.get('c2');
-  const kA=(!queryColour&&specA.primary)||kitFor(nA,b?C2:C1),kB0=(!queryColour&&specB.primary)||kitFor(nB,b?C1:C2);
-  const kB=!isTest&&!(specA.primary&&specB.primary)&&kitClash(kA,kB0)?[C2,C1,'#c8102e','#f2c200','#f8fafc','#0e6b47','#7c3aed'].find(c=>!kitClash(kA,c))||kB0:kB0;
-  const A={name:nA,col:kA,crest:specA.crest,accent:specA.accent,pants:specA.pants},B={name:nB,col:kB,crest:specB.crest,accent:specB.accent,pants:specB.pants},k=JSON.stringify([A,B,format]);if(!force&&k===SH3D.key)return;SH3D.key=k;sh3dPost({shb3d:'teams',A,B,format});if(CU.spin!=null)sh3dPost({shb3d:'bowlType',spin:CU.spin});if(S.m&&S.m.ended)sh3dPost({shb3d:'end'})}
+function sh3dTeams(force){
+  if(!SH3D.ok||!S.m)return;
+  const format=matchKitFormat(S.m),teams=S.m.teams||[];
+  if(teams.length<2)return;
+  const roster=teams.slice(0,2).map(t=>resolveFixtureKit(t,S.m,teamLogo(t)));
+  if(format!=='test'){
+    const pending=kitAgent(teams.filter((_,i)=>!roster[i]?.primary));
+    if(pending){pending.then(()=>sh3dTeams(true));return}
+  }
+  const I=inn(),b=I&&sideOf(String(I.inning).replace(/ Inning.*/,''))===1?1:0;
+  let uniforms=roster.map((spec,i)=>{
+    const name=String(teams[i]?.name||'');
+    return {name,col:spec.primary||kitFor(name,i?C2:C1),crest:spec.crest,accent:spec.accent,pants:spec.pants,kitSource:spec.kitSource};
+  });
+  if(format!=='test')uniforms=keepKitContrast(uniforms);
+  const A=uniforms[b],B=uniforms[1-b],k=JSON.stringify([A,B,format]);
+  if(!force&&k===SH3D.key)return;
+  SH3D.key=k;sh3dPost({shb3d:'teams',A,B,format});
+  if(CU.spin!=null)sh3dPost({shb3d:'bowlType',spin:CU.spin});
+  if(S.m&&S.m.ended)sh3dPost({shb3d:'end'});
+}
 
 // ---- close-up name straps (data from the scorecard; the 3D says who is on screen) ----
 // player card picture: the real photo; with no photo, a clean initials badge in the team colour (no grey silhouette)

@@ -1,11 +1,12 @@
 // Original SH willow blade in the existing grip/collision coordinate system.
 // [height, half width, back edge depth, spine depth]; XY outline follows a rounded toe and curved shoulders.
+export const BAT_GRIP_COLOR = '#f6f5ef';
 export const bladeProfile=[
  [.012,.0155,-.007,.004],[-.018,.018,-.010,.010],[-.035,.028,-.011,.017],
  [-.050,.043,-.013,.019],[-.064,.0506,-.014,.020],[-.084,.0536,-.015,.023],
  [-.135,.054,-.016,.025],[-.215,.054,-.016,.029],[-.315,.0538,-.016,.029],
  [-.405,.0534,-.014,.023],[-.485,.0527,-.011,.016],[-.530,.0514,-.009,.010],
- [-.548,.048,-.006,.007],[-.556,.039,-.003,.004],[-.560,.025,.000,.001]
+ [-.548,.0508,-.006,.007],[-.556,.0491,-.003,.004],[-.560,.044,.000,.001]
 ];
 export function cricketBlade(){
  const positions=[],uv=[],indices=[],cols=9,rows=bladeProfile.length,count=rows*cols;

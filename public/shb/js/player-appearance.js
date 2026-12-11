@@ -17,6 +17,19 @@ export function groomGeometry(style,{min,max}){
  const compact=style!=='braid'&&style!=='tied';
  return {cut:compact&&max-min>.28?max-(style==='short'||style==='band'?.157:.183):null,accessory};
 }
+// MakeHuman GLB primitives share their positions, but index only their own triangles.
+export function garmentFitBounds(position,index){
+  let bottom=Infinity,top=-Infinity,frontNeck=-Infinity;
+  for(let j=0;j<(index?.count??position.count);j++){
+    const i=index?index.getX(j):j,y=position.getY(i);
+    bottom=Math.min(bottom,y);top=Math.max(top,y);
+    if(Math.abs(position.getX(i))<.030&&position.getZ(i)>.055)frontNeck=Math.max(frontNeck,y);
+  }
+  return {bottom,top,frontNeck:Number.isFinite(frontNeck)?frontNeck:top};
+}
+export function clothFit(piece){
+  return {shirt:{edge:.0018,body:.0045},collar:{edge:.0012,body:.0027},trousers:{edge:.0017,body:.004}}[piece]??{edge:0,body:0};
+}
 export function clothEase(piece){return {shirt:.006,collar:.007,trousers:.008}[piece]??0}
 export function providerPortrait(player){
  const id=String(player?.id??'').trim(),raw=String(player?.img||player?.playerImg||'').trim();
