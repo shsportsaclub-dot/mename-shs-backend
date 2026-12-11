@@ -1,3 +1,4 @@
+import { withReviewedFaceIdentity } from '../live-face-review.mjs';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createServer} from 'node:http';
@@ -9,7 +10,7 @@ test('deployment verification checks both source and rendered build, rejecting w
  const sourceHash=crypto.createHash('sha256').update(source).digest('hex');
  const server=createServer((req,res)=>{
   if(req.url==='/health'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({ok:true,commit:sha,version:sha.slice(0,7),appSha256:sourceHash}))}
-  else res.end(source.replace('__SH_BUILD__',sha.slice(0,7)).replace('</body>', '<script src="/external-watch-link.js" defer></script></body>').replace('</head>', '<style id="sh-main-live-reference">'+style+'</style><script>'+mm+'</script></head>')+(corrupt?'changed':''));
+  else res.end(withReviewedFaceIdentity(source).replace('__SH_BUILD__',sha.slice(0,7)).replace('</body>', '<script src="/external-watch-link.js" defer></script></body>').replace('</head>', '<style id="sh-main-live-reference">'+style+'</style><script>'+mm+'</script></head>')+(corrupt?'changed':''));
  });
  await new Promise(r=>server.listen(0,'127.0.0.1',r));
  const run=expected=>new Promise((resolve,reject)=>{const child=spawn(process.execPath,['scripts/verify-production.mjs'],{env:{...process.env,SH_VERIFY_BASE:`http://127.0.0.1:${server.address().port}`,SH_EXPECTED_COMMIT:expected}});let out='';child.stdout.on('data',d=>out+=d);child.on('error',reject);child.on('close',code=>resolve({code,evidence:JSON.parse(out)}))});
