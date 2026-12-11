@@ -3098,7 +3098,7 @@ http.createServer(async (req, res) => {
       res.writeHead(200, { 'content-type': r.mime, 'cache-control': 'public, max-age=2592000, immutable', 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*' }); return res.end(r.bytes); }
     catch { return out(502, { ok: false, error: 'image failed' }); }
   }
-  if (req.method === 'GET' && /^\/shb\/(?:(?:index|overlay|game)\.html|css\/overlay\.css|js\/(?:sports|store|bridge|overlay-view|game-link|kit-format|player-appearance|commentary-phase)\.js)?$/.test(path)) {   // SH broadcast module: 3D ground (game.html), phone scorer, OBS overlay
+  if (req.method === 'GET' && /^\/shb\/(?:(?:index|overlay|game)\.html|css\/overlay\.css|js\/(?:sports|store|bridge|overlay-view|game-link|kit-format|player-appearance|commentary-phase|bat-profile)\.js)?$/.test(path)) {   // SH broadcast module: 3D ground (game.html), phone scorer, OBS overlay
     try {
       const f = path.slice('/shb/'.length) || 'index.html', body = fs.readFileSync(new URL('./public/shb/' + f, import.meta.url));
       res.writeHead(200, { 'content-type': f.endsWith('.css') ? 'text/css; charset=utf-8' : f.endsWith('.js') ? 'text/javascript; charset=utf-8' : 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' });

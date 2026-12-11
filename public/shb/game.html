@@ -213,6 +213,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { cricketClothing } from './js/kit-format.js';
+import { cricketBlade } from './js/bat-profile.js';
 {
 const $=id=>document.getElementById(id);
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
@@ -461,18 +462,17 @@ const bat=new THREE.Group();scene.add(bat);
  const grain=canvasTex(128,512,(g,w,h)=>{g.fillStyle='#e8cd96';g.fillRect(0,0,w,h);for(let x=0;x<w;x+=3){g.fillStyle=`rgba(${150+Math.random()*30|0},${105+Math.random()*25|0},55,${0.06+Math.random()*0.1})`;g.fillRect(x,0,1+Math.random()*1.5,h)}
    const gr=g.createLinearGradient(0,0,w,0);gr.addColorStop(0,'rgba(120,80,40,.18)');gr.addColorStop(.5,'rgba(255,255,255,0)');gr.addColorStop(1,'rgba(120,80,40,.18)');g.fillStyle=gr;g.fillRect(0,0,w,h)});
  const willow=new THREE.MeshStandardMaterial({map:grain,roughness:.5,metalness:0});
- const sec=new THREE.Shape();sec.moveTo(-0.054,0.02);sec.lineTo(0.054,0.02);sec.lineTo(0.054,-0.012);sec.quadraticCurveTo(0.04,-0.03,0.0,-0.042);sec.quadraticCurveTo(-0.04,-0.03,-0.054,-0.012);sec.closePath();
- const bg=new THREE.ExtrudeGeometry(sec,{depth:0.56,bevelEnabled:true,bevelThickness:0.004,bevelSize:0.003,bevelSegments:2,curveSegments:8});bg.rotateX(Math.PI/2);
- {const pa=bg.attributes.position,uv=bg.attributes.uv;for(let k=0;k<pa.count;k++){const y=pa.getY(k),z=pa.getZ(k);   /* spine is fullest at the sweet spot, thinner at the toe and shoulders */
-   const u=clamp(-y/0.56,0,1),f=z<-0.012?0.55+0.45*Math.sin(Math.PI*Math.min(1,u*1.35)):1;if(z<-0.012)pa.setZ(k,-0.012+(z+0.012)*f);if(u<0.06&&Math.abs(pa.getX(k))>0.02)pa.setY(k,y-0.04*(Math.abs(pa.getX(k))-0.02)/0.034*(1-u/0.06));
-   uv.setXY(k,(pa.getX(k)+0.06)/0.12,1-u)}pa.needsUpdate=true;bg.computeVertexNormals()}
+ const blade=cricketBlade(),bg=new THREE.BufferGeometry();
+ bg.setAttribute('position',new THREE.Float32BufferAttribute(blade.positions,3));
+ bg.setAttribute('uv',new THREE.Float32BufferAttribute(blade.uv,2));
+ bg.setIndex(blade.indices);bg.computeVertexNormals();
  const bl=new THREE.Mesh(bg,willow);bl.position.y=0;bat.add(bl);
  const gripCol=new THREE.MeshStandardMaterial({color:0x1e293b,roughness:.9,metalness:0});window.__batGrip=gripCol;
  const h=new THREE.Mesh(new THREE.CylinderGeometry(0.0165,0.0175,0.27,14),gripCol);h.position.y=0.15;bat.add(h);
  for(let k=0;k<11;k++){const r=new THREE.Mesh(new THREE.TorusGeometry(0.0172,0.0022,5,14),gripCol);r.rotation.x=Math.PI/2;r.position.y=0.03+k*0.024;bat.add(r)}   /* rubber grip ribs */
  const cap=new THREE.Mesh(new THREE.SphereGeometry(0.018,12,8,0,Math.PI*2,0,Math.PI/2),gripCol);cap.position.y=0.285;bat.add(cap);
  const spl=new THREE.Mesh(new THREE.CylinderGeometry(0.015,0.011,0.07,10),willow);spl.position.set(0,-0.015,-0.012);bat.add(spl);   /* handle splice into the blade */
- const toe=new THREE.Mesh(new THREE.BoxGeometry(0.108,0.006,0.055),mat(0x323139,.84));toe.position.set(0,-0.562,-0.01);bat.add(toe);
+
  /* A long, narrow owner-branded decal leaves the willow visible on both edges.
     Keep grip anchors and playing dimensions untouched so the hands/ball still line up. */
  const sticker=canvasTex(192,384,(g,W,H)=>{
@@ -484,7 +484,7 @@ const bat=new THREE.Group();scene.add(bat);
    g.fillStyle='#e4edf9';g.font='800 20px Arial,sans-serif';g.fillText('SCORING',W*.50,H*.66);g.fillText('HEROES',W*.50,H*.735);
  });
  const mark=(w,h,y,z,ry)=>{const st=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:sticker,transparent:true,alphaTest:.25,roughness:.55}));st.position.set(0,y,z);st.rotation.y=ry;bat.add(st)};
- mark(.076,.183,-.161,.0243,0);mark(.052,.128,-.22,-.0428,Math.PI);
+ mark(.076,.183,-.161,.0228,0);
 bat.traverse(c=>{if(c.isMesh)c.castShadow=true})}
 const BAT={top:V(0,0.21,0),bot:V(0,0.07,0),grip:0.13,ss:-0.40,toe:-0.56,half:0.054,thick:0.034};
 function batQuat(dir,face){const y=dir.clone().normalize().negate(),z=face.clone().addScaledVector(y,-face.dot(y)).normalize(),x=V().crossVectors(y,z);return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z))}
