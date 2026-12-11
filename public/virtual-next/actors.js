@@ -2,7 +2,7 @@ import * as THREE from '../vendor/three.module.js';
 import {GLTFLoader} from '../vendor/GLTFLoader.js';
 import {clone as cloneSkeleton} from '../vendor/SkeletonUtils.js';
 import {presentationDetail} from './framing.js';
-import {tailoredGeometry} from './tailoring.js';
+import {poloConstructionGLSL,tailoredGeometry} from './tailoring.js';
 import {brandLegPad} from './branded-pads.js';
 import {groomFor,addHeadband} from './groom.js';
 
@@ -72,7 +72,7 @@ function fittedFabric(body, kit, longSleeve) {
   material.transparent=false;
   material.alphaTest=0;
   material.side=THREE.FrontSide;
-  material.customProgramCacheKey=()=>'sh-theatre-broadcast-fabric-v2';
+  material.customProgramCacheKey=()=>'sh-theatre-broadcast-fabric-v3';
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms, {
       theatreShirt:kit.shirt, theatrePants:kit.pants, theatreTrim:kit.trim,
@@ -95,21 +95,13 @@ ${shader.fragmentShader}`.replace('#include <map_fragment>', `#include <map_frag
       float shirt=(1.0-smoothstep(neck,neck+.010,rest.y))*(1.0-smoothstep(seamLimit,seamLimit+.006,span));
       float fabric=mix(1.0,shirt,smoothstep(.984,1.034,rest.y));
       vec3 cloth=mix(theatrePants,theatreShirt,hem);
-      float cuff=1.0-smoothstep(.005,.010,abs(span-(seamLimit-.010)));
-      float collar=(1.0-smoothstep(.003,.012,abs(rest.y-(neck-.012))))*(1.0-smoothstep(.10,.14,span));
-      cloth=mix(cloth,theatreTrim,max(cuff,collar)*hem);
+      ${poloConstructionGLSL}
       // Fine seams only in the skinned test/body cloth, never on the face.
       vec2 fibre=rest.xy*660.0;
       cloth*=.993+.023*sin(fibre.x)*sin(fibre.y)*(1.0-smoothstep(.55,2.2,length(fwidth(fibre))));
       float front=step(.052,rest.z);
-      float dx=abs(rest.x), dy=neck-rest.y;
-      float placket=(1.0-smoothstep(.007,.012,dx))*smoothstep(.006,.015,dy)*(1.0-smoothstep(.063,.074,dy));
-      float lapel=(1.0-smoothstep(.004,.011,abs(dy-(.058-.42*dx))))*smoothstep(.014,.024,dx)*(1.0-smoothstep(.082,.098,dx));
-      float buttons=1.0-smoothstep(.0021,.0038,min(length(vec2(rest.x,dy-.028)),length(vec2(rest.x,dy-.052))));
-      float cuffSeam=1.0-smoothstep(.0009,.0028,abs(span-seamLimit+.011));
-      float overHem=(1.0-smoothstep(.0009,.0036,abs(rest.y-hemBase-.006)))*(1.0-smoothstep(.173,.220,span));
       float trouserSeam=(1.0-smoothstep(.002,.0042,abs(span-.158)))*smoothstep(.16,.24,rest.y)*(1.0-smoothstep(.91,.99,rest.y));
-      cloth*=1.0-(.11*placket+.10*lapel+.19*buttons)*front-.10*cuffSeam*hem-.12*overHem-.049*trouserSeam;
+      cloth*=1.0-.049*trouserSeam;
       vec2 crestUV=(rest.xy-vec2(.108,1.393))/vec2(.057,.056)+.5;
       vec4 crest=texture2D(theatreCrest,clamp(crestUV,0.0,1.0));
       float onCrest=front*step(0.0,crestUV.x)*step(crestUV.x,1.0)*step(0.0,crestUV.y)*step(crestUV.y,1.0);
@@ -284,7 +276,7 @@ export async function createActors(scene,{
         compile(shader);
         shader.fragmentShader=shader.fragmentShader.replace('if (rest.y < .092) discard;', '');
       };
-      fabric.customProgramCacheKey=()=>'sh-theatre-broadcast-fabric-v2-no-boot';
+      fabric.customProgramCacheKey=()=>'sh-theatre-broadcast-fabric-v3-no-boot';
     }
     resource.add(fabric);
     for(const mesh of bodies){

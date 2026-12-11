@@ -37,3 +37,22 @@ test('the collar has millimetres of fabric relief and does not alter the face or
  assert.equal(mod.collarRelief(.065,1.63,.125),0);
  assert.equal(mod.collarRelief(.28,1.516,.125),0);
 });
+test('folded collar raises mirrored leaves and recesses its neckline on the real front depth',()=>{
+ const {collarRelief}=mod;
+ const l=collarRelief(.068,1.510,.065),r=collarRelief(-.068,1.510,.065);
+ assert.ok(l>.007 && l<.020);
+ assert.equal(l,r);
+ assert.ok(collarRelief(0,1.529,.066)<-.002);
+ assert.equal(collarRelief(.068,1.510,-.05),0);
+ assert.equal(collarRelief(.068,1.386,.067),0);
+});
+test('waist gather stays within the tucked hem and never deforms the thigh or chest',()=>{
+ const d=mod.waistGather;
+ assert.equal(typeof d,'function');
+ const samples=[.036,.059,.082,.105,.128].map(x=>d(x,1.029,.10));
+ assert.ok(samples.some(x=>x>.001)&&Math.max(...samples)<=.007);
+ assert.equal(d(.063,.95,.10),0);
+ assert.equal(d(.063,1.30,.10),0);
+ assert.equal(d(.28,1.029,.10),0);
+ assert.ok(d(.082,1.029,.10)*d(.082,1.029,-.10)<=0);
+});

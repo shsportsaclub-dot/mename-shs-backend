@@ -1,3 +1,5 @@
+import {normalizeVenueContext} from './venue-context.js';
+
 // First delivery snapshot is a baseline, never a replay. Only same-origin
 // SH fixture endpoints supply this viewer; provider prose is not parsed.
 const idPattern = /^[0-9a-z-]{1,40}$/i;
@@ -54,11 +56,11 @@ export function normalizeMatch(row, id = token(row?.id)) {
   const innings = Array.isArray(row.score) ? row.score.filter(x => scoreLabel(x)).at(-1) : null;
   const score = scoreLabel(innings ?? row.score), over = overLabel(innings?.o ?? row.over), venue = name(row.venue);
   const batting = name(row.batting ?? row.battingTeam) || clean(innings?.inning).replace(/\s+innings?\s+\d+.*$/i, '');
-  const phase = normalizePhase(row), status = clean(row.status ?? row.note);
+  const phase = normalizePhase(row), status = clean(row.status ?? row.note), venueContext = normalizeVenueContext(row);
   return { id, format: matchFormat(row.format ?? row.matchType ?? row.type), teams,
     women: row.women === true || /^(women|female)$/i.test(clean(row.gender)) || teams.some(t => /\bwomen\b/i.test(t.name)),
     ...(batting ? { batting } : {}), ...(score ? { score } : {}), ...(over ? { over } : {}), ...(venue ? { venue } : {}),
-    ...(phase ? { phase: phase.phase } : {}), ...(status ? { status } : {}) };
+    ...(phase ? { phase: phase.phase } : {}), ...(status ? { status } : {}), ...(venueContext ? { venueContext } : {}) };
 }
 
 const TELEMETRY = ['direction','fieldPosition','shotType','line','length','speed','speedKph','pitchX','pitchY','landingX','landingY'];

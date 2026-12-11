@@ -40,6 +40,14 @@ function meta(m){
 }
 function status(msg){$('status').textContent=msg;}
 function badge(t){$('badge').textContent=t;}
+function venueLine(env){
+ const row=$('venue-light'),phase=env?.phase;
+ if(review||(!env?.weather&&(!phase||phase==='unknown'))){row.hidden=true;row.textContent='';return;}
+ const names={day:'Daylight',dusk:'Dusk',night:'Night'};
+ const label=names[phase];
+ row.textContent=[label ? 'Venue light: '+label+(env?.source==='venue-clock-estimate'?' (estimated)':'') : '',env?.weather?'Reported weather: '+env.weather:''].filter(Boolean).join(' · ');
+ row.hidden=!row.textContent;
+}
 function setSound(next){
  sound=next;
  $('sound').setAttribute('aria-pressed',String(sound));
@@ -83,7 +91,7 @@ function reset(isReview){
  feed?.stop();feed=null;stage?.dispose();stage=null;
  director=createDirector();jobs=[];painted=new Set();audio.dispose();audio=createMatchAudio();setSound(false);
  $('sound').disabled=true;$('inspect').disabled=true;$('inspect').setAttribute('aria-pressed','false');$('pause').hidden=true;$('pause').textContent='Pause';$('line').textContent='';
- $('scorebug').hidden=true;$('welcome').hidden=false;$('camera-label').textContent='Bowler’s end';
+ venueLine(null);$('scorebug').hidden=true;$('welcome').hidden=false;$('camera-label').textContent='Bowler’s end';
  return generation;
 }
 async function load(m,gen) {
@@ -92,6 +100,7 @@ async function load(m,gen) {
  const next=await createStage($('scene'),match,{
   onCamera:label=>{if(gen===generation){$('camera-label').textContent=label;$('inspect').setAttribute('aria-pressed',String(label==='Player close-up'));}},
   onMoment:e=>{if(gen===generation)moment(e);},
+  onVenue:env=>{if(gen===generation)venueLine(env);},
   onLost:()=>{status('This device lost its 3D context. Reconnect to restart the view.');feed?.stop();},
  });
  if(gen!==generation){next.dispose();return false;}

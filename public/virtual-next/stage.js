@@ -3,6 +3,8 @@ import {createActors} from './actors.js';
 import {deliveryBeats} from './sequence.js';
 import {fitLens,deliveryFov,PLAYER_VIEW,BOWLER_VIEW} from './framing.js';
 import {addStadiumMarks} from './stadium-marks.js';
+import {addPerimeter,lightPreset} from './ground.js';
+import {resolveVenueLight} from './venue-context.js';
 
 const v=(...n)=>new T.Vector3(...n), clamp=T.MathUtils.clamp, mix=T.MathUtils.lerp;
 const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
@@ -14,8 +16,8 @@ function surface(w,h,kind){
  let seed=62130;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
  const d=ctx.createImageData(w,h);
  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
-  const i=(y*w+x)*4,n=(rnd()-.5)*14,m=kind==='grass'?9*Math.sin(2*Math.PI*y/h*3)+5*Math.cos(2*Math.PI*x/w):6*Math.sin(x/w*Math.PI*8)+7*Math.cos(y/h*Math.PI*2);
-  const base=kind==='grass'?[63,101,55]:[160,133,98];
+  const i=(y*w+x)*4,n=(rnd()-.5)*18,m=kind==='grass'?(Math.floor(y/h*14)%2?5:-5)+2*Math.cos(2*Math.PI*x/w):3*Math.sin(x/w*Math.PI*8)+6*Math.cos(y/h*Math.PI*2);
+  const base=kind==='grass'?[98,122,68]:[157,132,93];
   for(let j=0;j<3;j++)d.data[i+j]=base[j]+m+n;
   d.data[i+3]=255;
  }
@@ -24,10 +26,15 @@ function surface(w,h,kind){
  const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;return t;
 }
 function stadium(scene,small){
- const grass=surface(256,256,'grass');grass.repeat.set(7,7);grass.anisotropy=4;
+ const grass=surface(small?384:640,small?384:640,'grass');grass.anisotropy=4;
  const lawn=new T.Mesh(new T.CircleGeometry(98,90),new T.MeshStandardMaterial({map:grass,roughness:.94}));lawn.rotation.x=-Math.PI/2;lawn.position.z=-10;lawn.receiveShadow=true;scene.add(lawn);
  const soil=surface(144,512,'pitch'), ground=new T.Mesh(new T.PlaneGeometry(3.12,23.6),new T.MeshStandardMaterial({map:soil,roughness:.88}));
  ground.rotation.x=-Math.PI/2;ground.position.set(0,.012,-10.06);ground.receiveShadow=true;scene.add(ground);
+ const squareMat=new T.MeshStandardMaterial({map:soil,color:'#b3b998',roughness:.94});
+ for(const x of [-3.09,3.09]){
+  const strip=new T.Mesh(new T.PlaneGeometry(2.86,x<0?24.6:23.9),squareMat);
+  strip.rotation.x=-Math.PI/2;strip.position.set(x,.008,-10.05);strip.receiveShadow=true;scene.add(strip);
+ }
  const lines=new T.MeshStandardMaterial({color:'#eee9d8',roughness:.91});
  const line=(x,z,w,l)=>{const o=new T.Mesh(new T.PlaneGeometry(w,l),lines);o.rotation.x=-Math.PI/2;o.position.set(x,.018,z);scene.add(o)};
  for(const [z,d] of [[0,-1],[-20.12,1]]){line(0,z,2.64,.050);line(0,z+d*1.22,3.0,.043);for(const x of [-1.32,1.32])line(x,z+d*.60,.038,2.4);}
@@ -37,25 +44,7 @@ function stadium(scene,small){
   for(const x of [-.056,.056]){const bail=new T.Mesh(new T.CylinderGeometry(.012,.012,.106,10),wicket);bail.position.set(x,.72,z);bail.rotation.z=Math.PI/2;bail.castShadow=true;scene.add(bail);}
  }
  const rope=new T.Mesh(new T.RingGeometry(71.5,71.64,96),new T.MeshStandardMaterial({color:'#c3cec6',side:T.DoubleSide,roughness:.9}));rope.rotation.x=-Math.PI/2;rope.position.set(0,.021,-10);scene.add(rope);
- const bands=['#3e515d','#465762','#3d4f5c','#394a57','#425361','#384955'];
- for(let tier=0;tier<bands.length;tier++){
-  const r=77+tier*1.92,h=.74+tier*.05;
-  const step=new T.Mesh(new T.CylinderGeometry(r+.35,r,h,84,1,true),new T.MeshStandardMaterial({color:bands[tier],side:T.DoubleSide,roughness:.88}));
-  step.position.set(0,.36+tier*1.04,-10);scene.add(step);
- }
- const fence=new T.Mesh(new T.CylinderGeometry(74,74,.85,84,1,true),new T.MeshStandardMaterial({color:'#243b4b',side:T.DoubleSide,roughness:.84}));fence.position.set(0,.44,-10);scene.add(fence);
- // Small static, irregular spectator forms at stand scale, not coloured billboards.
- const rows=small?1270:2500,m=new T.InstancedMesh(new T.SphereGeometry(.23,5,4),new T.MeshStandardMaterial({roughness:.94}),rows);
- const dummy=new T.Object3D();let seed=4762;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
- const clothing=['#84949b','#607587','#98988e','#635e58','#777f84','#aca392','#b3b2a0','#806b62'];
- for(let i=0;i<rows;i++){
-  const tier=i%6,r=77.1+tier*1.92+rnd()*.35,a=(i/rows)*Math.PI*2+rnd()*.012;
-  dummy.position.set(r*Math.cos(a),.88+tier*1.04+rnd()*.11,-10+r*Math.sin(a));dummy.scale.set(.89,.95+rnd()*.7,.8);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);m.setColorAt(i,new T.Color(clothing[i%clothing.length]));
- }scene.add(m);
- for(const [x,z] of [[49,51],[-49,51],[49,-70],[-49,-70]]){
-  const tower=new T.Mesh(new T.CylinderGeometry(.15,.31,20,8),new T.MeshStandardMaterial({color:'#536474'}));tower.position.set(x,10,z);scene.add(tower);
-  const rig=new T.Mesh(new T.BoxGeometry(4.1,1.45,.29),new T.MeshStandardMaterial({color:'#cbd4d3',emissive:'#b8babb',emissiveIntensity:.25}));rig.position.set(x,20,z);rig.rotation.y=Math.atan2(-x,-10-z);scene.add(rig);
- }
+ return addPerimeter(scene,small);
 }
 function daylight(scene){
  const material=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{
@@ -81,25 +70,58 @@ function daylight(scene){
  }
  `});
  const dome=new T.Mesh(new T.SphereGeometry(164,34,18),material);
- dome.name='Daylight horizon';dome.renderOrder=-100;scene.add(dome);
+ dome.name='Venue horizon';dome.renderOrder=-100;scene.add(dome);return material.uniforms;
 }
-export async function createStage(host,match,{onCamera,onMoment,onLost}={}){
+export async function createStage(host,match,{onCamera,onMoment,onLost,onVenue}={}){
  const small=matchMedia('(max-width:650px)').matches;
  const opera=/\b(?:OPR|OPiOS|OPT)\//i.test(navigator.userAgent);
  const light=small||opera||matchMedia('(prefers-reduced-motion:reduce)').matches;
- const scene=new T.Scene();scene.background=new T.Color('#b6c8cd');scene.fog=new T.Fog('#a6bec7',76,174);
- daylight(scene);
- scene.add(new T.HemisphereLight('#eaf2fe','#9c9a83',1.28));
- const sun=new T.DirectionalLight('#fff0d9',2.47);
+ const scene=new T.Scene();scene.background=new T.Color('#b6c8cd');scene.fog=new T.Fog('#a6bec7',78,176);
+ const sky=daylight(scene);
+ const ambient=new T.HemisphereLight('#edf5ff','#a8a492',1.32);scene.add(ambient);
+ const sun=new T.DirectionalLight('#fff2db',2.42);
  sun.position.set(-24,31,-10);sun.target.position.set(0,0,-9);sun.castShadow=true;
  sun.shadow.mapSize.set(light?512:1024,light?512:1024);
  Object.assign(sun.shadow.camera,{left:-22,right:22,top:22,bottom:-22,near:1,far:85});sun.shadow.normalBias=.021;sun.shadow.bias=-.00012;sun.shadow.radius=2;scene.add(sun,sun.target);
- const rim=new T.DirectionalLight('#d9e9ff',.54);rim.position.set(13,10,16);scene.add(rim);
- const skyFill=new T.DirectionalLight('#fff5e6',.29);skyFill.position.set(9,6,-19);scene.add(skyFill);
- stadium(scene,light);addStadiumMarks(scene,{small:light});
+ const flood=new T.DirectionalLight('#e9f3ff',.12);flood.position.set(16,17,13);flood.target.position.set(0,0,-10);scene.add(flood,flood.target);
+ const skyFill=new T.DirectionalLight('#ffe8ca',.38);skyFill.position.set(9,6,-19);scene.add(skyFill);
+ const lampMaterial=stadium(scene,light);addStadiumMarks(scene,{small:light});
  const camera=new T.PerspectiveCamera(25,1,.09,215);
  const renderer=new T.WebGLRenderer({antialias:!light,powerPreference:light?'default':'high-performance',alpha:false});
  renderer.setPixelRatio(Math.min(devicePixelRatio,light?1:1.4));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.98;
+ let venueContext=match.venueContext, lastVenueUpdate=-Infinity, venueKey='', lightBlend=1, targetLook=null, currentLook=null, transitionStart=null;
+ const fields=['solar','flood','ambient','fill','bulbs','exposure'], hues=['sky','horizon','glow','fog'];
+ function applyLook(u){
+  const a=transitionStart,b=targetLook;
+  for(const k of fields)currentLook[k]=mix(a[k],b[k],u);
+  for(const k of hues)currentLook[k].copy(a[k]).lerp(b[k],u);
+  sun.intensity=currentLook.solar;flood.intensity=currentLook.flood;ambient.intensity=currentLook.ambient;skyFill.intensity=currentLook.fill;
+  lampMaterial.emissiveIntensity=currentLook.bulbs;renderer.toneMappingExposure=currentLook.exposure;
+  sky.high.value.copy(currentLook.sky);sky.horizon.value.copy(currentLook.horizon);sky.glow.value.copy(currentLook.glow);
+  scene.fog.color.copy(currentLook.fog);scene.background.copy(currentLook.horizon);
+ }
+ const copyLook=x=>({...x,...Object.fromEntries(hues.map(k=>[k,x[k].clone()]))});
+ function updateVenue(now,instant=false){
+  lastVenueUpdate=now;
+  const env=resolveVenueLight(venueContext,Date.now()), phase=env?.phase||'unknown';
+  const weather=typeof env?.weather==='string'?env.weather:'';
+  const key=JSON.stringify([phase,weather,env?.source]);
+  if(key===venueKey)return;
+  venueKey=key;
+  const preset=lightPreset(phase), dim=/\b(overcast|cloudy|rain|drizzle|thunderstorms?)\b/i.test(weather);
+  targetLook={...preset,...Object.fromEntries(hues.map(k=>[k,new T.Color(preset[k])]))};
+  if(dim){
+   targetLook.solar*=.68;targetLook.ambient*=.94;
+   targetLook.sky.lerp(new T.Color(phase==='night'?'#151e2c':'#a5afb4'),.34);
+   targetLook.horizon.lerp(targetLook.sky,.21);targetLook.glow.lerp(targetLook.horizon,.37);
+  }
+  if(!currentLook||instant){
+   currentLook=copyLook(targetLook);transitionStart=copyLook(targetLook);lightBlend=1;applyLook(1);
+  }else {transitionStart=copyLook(currentLook);lightBlend=0;}
+  renderer.domElement.dataset.venueLight=phase;
+  onVenue?.(env);
+ }
+ updateVenue(0,true);
  host.replaceChildren(renderer.domElement);
  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();onLost?.();});
  const ball=new T.Mesh(new T.SphereGeometry(.036,16,10),new T.MeshStandardMaterial({color:match.format==='test'?'#8a1526':'#f1eee0',roughness:.39}));
@@ -199,6 +221,8 @@ export async function createStage(host,match,{onCamera,onMoment,onLost}={}){
   if(document.hidden){prior=now;return;}
   if(light&&now-paint<32)return;
   const dt=prior?Math.min(.055,(now-prior)/1000):0;prior=now;paint=now;
+  if(now-lastVenueUpdate>15000)updateVenue(now);
+  if(lightBlend<1){lightBlend=Math.min(1,lightBlend+dt/2.4);applyLook(ease(lightBlend));}
   actors.update(dt);tick(dt);actors.updateView(camera.position);renderer.render(scene,camera);
  }
  raf=requestAnimationFrame(frame);
@@ -211,7 +235,7 @@ export async function createStage(host,match,{onCamera,onMoment,onLost}={}){
    else{setCamera();label('Bowler’s end');}
    return true;
   },
-  async setMatch(m){ballMaterial.color.set(m.format==='test'?'#8a1526':'#f1eee0');await actors.setTeams(m);},
+  async setMatch(m){venueContext=m.venueContext;updateVenue(performance.now());ballMaterial.color.set(m.format==='test'?'#8a1526':'#f1eee0');await actors.setTeams(m);},
   play(event){
    if(disposed||active)return Promise.resolve({shown:false});
    const beats=deliveryBeats(event);

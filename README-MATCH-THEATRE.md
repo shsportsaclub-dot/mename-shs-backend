@@ -10,6 +10,8 @@ Open [http://127.0.0.1:8787/virtual-next/](http://127.0.0.1:8787/virtual-next/) 
 
 - A delivery's ID and revision control reactions, commentary and the score. Unknown shot directions and dismissal participants are not reconstructed. Motion is illustrative when data contains only the result. Corrections update score/text, not a second delivery.
 - Test players use whites. Other formats use separate selected team palettes or explicitly representational fallback. The face and jersey are not advertised as exact official replicas. The fitted shirt reduces shoulder and waist volume without changing skeleton weights; batting and keeping shin shells have surface-fitted raised SH Sports marks and navy/maroon binding. Stadium boards use SH Sports branding, and uncovered generic avatars use short, tied and headband variations without claiming a real player’s profile.
+- Venue light uses reported sun or light metadata when available. Otherwise a recognized ground and UTC match time give a clearly labeled local-clock estimate. Confirmed active matches follow the venue clock; other fixtures are anchored to their supplied match time. Unknown context uses neutral scene lighting without claiming weather. Reported weather is only shown when supplied by the SH feed. This does not add a weather service.
+- The ground uses a mown outfield, separate match strip, crowd behind the rope, perimeter planting and SH signage; dusk/night raise the floodlights without changing the delivery cameras. The kit retains Test whites and adds a folded polo collar, button placket, stitched cuffs and tucked hem.
 - Pace, off-spin and leg-spin have independent authored actions, and the keeper, runner, fielding and officiating roles have their own motion clips. Mobiles and Opera use a lower render budget. Ambient noise is synthesized; English is spoken only if a local browser voice is available, while captions always remain.
 - Reference code checked: [fitted shoulder/collar geometry](https://github.com/mohitkale/cricket97-and-2027/blob/3b97581a870fc89db7b94c9796d98d0ff2102714/tools/assets/fit-2027-accessories.ts#L119-L165), [broadcast light and shadow](https://github.com/mohitkale/cricket97-and-2027/blob/3b97581a870fc89db7b94c9796d98d0ff2102714/src/render/broadcast-light.ts), and [bowler-end camera](https://github.com/mohitkale/cricket97-and-2027/blob/3b97581a870fc89db7b94c9796d98d0ff2102714/src/render/practice-camera.ts). The Theatre keeps the licensed fitted geometry and its own colour, camera, atmosphere and SH markings. No commercial game code is used.
 - Cricket 2027 source notices and the CC0 model/motion origin are in `public/virtual-next/motion/CREDITS.md`. Only SH visual identity code and assets are used in the branding.
@@ -17,7 +19,7 @@ Open [http://127.0.0.1:8787/virtual-next/](http://127.0.0.1:8787/virtual-next/) 
 Run focused verification:
 
 ```sh
-node --test tests/sh-theatre-*.test.mjs tests/actors.test.mjs
+node --test tests/sh-theatre-*.test.mjs tests/actors.test.mjs tests/branded-pads.test.mjs
 ```
 
 These checks do not certify live provider coverage, platform audio timing or visual parity with a commercial title. Do not delete or swap the current production player from this review branch.
