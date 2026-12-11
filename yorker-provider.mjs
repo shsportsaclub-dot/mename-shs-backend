@@ -83,12 +83,10 @@ export async function liveMatches(fetchImpl) {
   const as = x => (Array.isArray(x) ? x : x?.matches || []);
   // matches that are live right now come from their own short-cache call, so a match that just started always appears
   const [liveRaw, listRaw] = await Promise.all([call('/matches?state=live&limit=100', 'liveList', fetchImpl).catch(() => null), call(`/matches?limit=${lim}`, 'list', fetchImpl)]);
-  const live = as(liveRaw).filter(m => m?.id), liveIds = new Set(live.map(m => m.id)), byId = new Map();
+  const live = as(liveRaw).filter(m => m?.id), byId = new Map();
   for (const m of as(listRaw)) if (m?.id) byId.set(m.id, m);
   for (const m of live) byId.set(m.id, { ...(byId.get(m.id) || {}), ...m, state: 'live' });
-  let flipped = false;
-  for (const m of byId.values()) if (liveRaw && m.state === 'live' && !liveIds.has(m.id)) { m.state = 'finished'; flipped = true; } // old cached "live" that has ended
-  if (flipped) cache.delete(`/matches?limit=${lim}`);   // fetch the real final scores on the next refresh
+  // A live projection can omit a match during breaks; never fabricate a terminal state.
   for (const m of byId.values()) if (m.state === 'finished') finished.add(m.id);
   const ord = { live: 0, upcoming: 1, finished: 2 };
   return [...byId.values()].filter(m => (m.teams || []).length >= 2)

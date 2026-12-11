@@ -504,10 +504,14 @@ body.pro #rib .md .mds:has(img.mlogo) small{grid-area:sn}body.pro #rib .md .mds:
 </div>
 <div id="tap" class="off"><div><span id="tapi">🔇</span><span id="tapt">Sound</span></div></div>
 <div id="ctl"><div id="lng"><b data-l="en">EN</b><b data-l="te">తె</b><b data-l="hi">हि</b></div><b id="mus" class="on" title="Music">🎵</b></div>
-<script>
+<script type="module">
+import {isTestFormat,resolveFixtureKit} from "./shb/js/kit-format.js";
+import {providerPhase,createMatchPhaseTracker,phaseLine} from "./shb/js/commentary-phase.js";
+import {verifiedGroom,providerPortrait} from "./shb/js/player-appearance.js";
 (()=>{
 'use strict';
 const Q=new URLSearchParams(location.search);
+const VIEWER_PERF=Q.get('auto')!=='1'&&(Q.get('perf')==='viewer'||/(?:\bOPR\/|\bOpera(?:\/|\s)|\bOPiOS\/|\bOPT\/)/i.test(navigator.userAgent));
 let LANG=(()=>{let l=Q.get('lang');if(!Q.get('lang')){try{l=localStorage.getItem('vlLang')||l}catch(e){}}return ['en','te','hi'].includes(l)?l:'en'})();document.documentElement.lang=LANG;
 const VERT=Q.get('fmt')==='v',CLEAR=Q.get('bg')==='0',AUTO=Q.get('id')==='auto'||!Q.get('id');
 const DELAY=Math.max(0,Math.min(30,+Q.get('delay')||0))*1000;
@@ -535,12 +539,12 @@ function bgDraw(t){if(CLEAR)return;const W=cv.width,H=cv.height;
   for(let i=0;i<9;i++){cx.fillStyle=i%2?'rgba(255,255,255,.035)':'rgba(0,0,0,.05)';cx.beginPath();cx.ellipse(W/2,fy,rx*(1-i/9),ry*(1-i/9),0,0,6.29);cx.fill()}
   cx.fillStyle='#c9b07a';cx.fillRect(W/2-14,fy-ry*.34,28,ry*.68);
   cx.fillStyle='rgba(0,0,0,.55)';cx.fillRect(0,0,W,H*.02)}
-bgInit();(function loop(t){bgDraw(t);requestAnimationFrame(loop)})(0);
+bgInit();if(VIEWER_PERF)bgDraw(0);else (function loop(t){bgDraw(t);requestAnimationFrame(loop)})(0);
 
 
 /* ================= 3D stadium backdrop ================= */
 const ST={on:false};
-async function stadium3d(){if(CLEAR||Q.get('flat')==='1')return;try{
+async function stadium3d(){if(VIEWER_PERF||CLEAR||Q.get('flat')==='1')return;try{
   const T=await import('/vendor/three.module.js'),SM=await import('/vendor/shstadium.js');const c=$('s3d'),W=VERT?720:1280,H=VERT?1280:720;c.width=W;c.height=H;
   const WV=/; wv\)|ScoringHeroesApp/.test(navigator.userAgent);const ren=new T.WebGLRenderer({canvas:c,antialias:!WV,preserveDrawingBuffer:true});ren.setPixelRatio(1);ren.setSize(W,H,false);ren.outputColorSpace=T.SRGBColorSpace;ren.toneMapping=T.ACESFilmicToneMapping;ren.toneMappingExposure=1.05;ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;
   const scene=new T.Scene();scene.fog=new T.Fog(0xb9d0ee,160,420);const A=SM.build(T,{});scene.add(A.group);
@@ -586,7 +590,7 @@ function fxDraw(now){const G=geo(),dt=1/60;fxx.clearRect(0,0,G.W,G.H);
     else if(f.k==='spot'){const a=Math.sin(Math.PI*q)*.35,g2=fxx.createLinearGradient(G.cx,0,G.cx,G.fy);g2.addColorStop(0,`rgba(255,240,180,${a})`);g2.addColorStop(1,'rgba(255,240,180,0)');fxx.fillStyle=g2;fxx.beginPath();fxx.moveTo(G.cx-40,0);fxx.lineTo(G.cx+40,0);fxx.lineTo(G.cx+G.rx*.45,G.fy);fxx.lineTo(G.cx-G.rx*.45,G.fy);fxx.fill()}
     else if(f.k==='sweep'){const x=-G.W*.3+q*G.W*1.6,g3=fxx.createLinearGradient(x-160,0,x+160,0);g3.addColorStop(0,'rgba(255,255,255,0)');g3.addColorStop(.5,'rgba(255,255,255,.16)');g3.addColorStop(1,'rgba(255,255,255,0)');fxx.fillStyle=g3;fxx.fillRect(0,G.fy-G.ry,G.W,G.ry*2)}
   }}
-(function fxLoop(t){fxDraw(t);requestAnimationFrame(fxLoop)})(0);
+(function fxLoop(t){if(!VIEWER_PERF||(!document.hidden&&FX.length))fxDraw(t);requestAnimationFrame(fxLoop)})(0);
 
 /* ================= sound: crowd bed, roars, voice ================= */
 let AC=null,crowd=null,duck=null,started=false,OUT=null,MASTER=null;
@@ -815,6 +819,7 @@ function lineFor(b){const v={a:first(b.batsman),w:first(b.bowler),o:first(b.out|
   const r=+b.runs||0;return T(r===0?'dot':r===1?'one':r===2?'two':'more',v,k)}
 
 /* ================= data ================= */
+const phaseTracker=createMatchPhaseTracker();
 const S={id:AUTO?'':Q.get('id'),m:null,sc:null,balls:[],last:null,boot:true,queue:[],board:0,ended:false};
 const J=async u=>{const r=await fetch(u,{cache:'no-store'});return r.json()};
 const prioOf=m=>{if(m.prio!=null)return m.prio;const nm=(m.teams||[]).map(t=>String(t.name||'')),india=nm.some(n=>/^india( women)?$/i.test(n.trim()))?0:nm.some(n=>/^india\b/i.test(n.trim()))?1:2,t=String(m.type||m.matchType||'').toLowerCase();return india*100+(/t20|t10/.test(t)?0:t==='odi'?1:2)*10};
@@ -825,7 +830,7 @@ async function loadList(){const d=await J('/api/live');const m=(d&&d.matches||[]
   const j=await J('/api/cric?ep=match_info&id='+encodeURIComponent(S.id)).catch(()=>null),i=j&&j.ok&&j.data;if(!i)return S.m||null;
   const sc=Array.isArray(i.score)?i.score:[],names=[...new Set(sc.map(x=>String(x.inning||'').replace(/ Inning.*/,'')).filter(Boolean))],tn=Array.isArray(i.teams)?i.teams:String(i.name||'').split(/\s+vs?\.?\s+|,/i).slice(0,2);
   const teams=(tn.length>=2?tn:names).slice(0,2).map(t=>typeof t==='object'?t:{name:String(t).trim(),short:String(t).trim().slice(0,4).toUpperCase(),img:''});
-  const ended=!!i.matchWinner||/won|draw|tied|abandon|no result/i.test(String(i.status||i.note||''));
+  const ended=providerPhase({status:i.status||i.note,ended:i.matchEnded===true||i.ended===true||!!i.matchWinner})?.kind==='result';
   return {id:S.id,name:i.name||teams.map(t=>t.name).join(' vs '),type:i.matchType||'',series:i.series||'',venue:i.venue||'',status:i.status||i.note||'',time:i.dateTimeGMT||'',teams,score:sc,started:sc.length>0,ended,_info:1,_at:Date.now()}}
 async function tick(){
   try{
@@ -835,8 +840,25 @@ async function tick(){
     if(m)S.m=m;if(sc&&sc.ok&&sc.data){S.sc=normSc(sc.data);reconcile()}
     const raw=bb&&bb.ok&&bb.data?(Array.isArray(bb.data.bbb)?bb.data.bbb:Array.isArray(bb.data)?bb.data:null):null,balls=raw?normBalls(raw):null;
     if(balls)ingest(balls);
+    if(S.m){
+      const played=!!(S.balls.length||S.sc?.scorecard?.some(x=>(+x.totals?.o||0)>0||(+x.totals?.r||0)>0));
+      const detail=S.sc?.status||'',list={...S.m,recordedBall:played},listPhase=providerPhase(list);
+      const detailPhase=providerPhase({status:detail,recordedBall:played});
+      if((!listPhase||listPhase.kind==='delayed')&&detailPhase)list.status=detail;
+      else if(!listPhase&&played&&/^toss delayed$/i.test(String(list.status||'').trim()))list.status='';
+      const phase=phaseTracker.update(list,S.id,S.sc?.scorecard?.length||0);
+      S.matchPhase=phase.phase;S.phaseOrdinal=phase.ordinal;
+      S.m={...list,ended:providerPhase(list)?.kind==='result'};
+      const line=phaseLine(phase.phase),key=S.id;
+      if(phase.announce&&line){
+        S.queue.push({t:Date.now()+DELAY,fn:()=>{
+          if(S.id!==key||S.phaseOrdinal!==phase.ordinal)return;
+          holdBoard(`<div class="card"><div class="ch">${esc(phase.phase.label)}</div><div class="cb"><div class="msg">${esc(line)}</div></div></div>`,7500);
+          caption(line);if(LANG==='en')say(line,1,1);tension(false);
+        }});
+      }
+    }
     scoreEvents();meters();tossCard();recordsAgent();
-    localEnd();
     {const st=String(S.m&&S.m.status||'');if(/\bDLS\b|D\/L|Duckworth/i.test(st)&&S.dlsShown!==st){S.dlsShown=st;holdBoard(`<div class="card"><div class="ch">DLS method<small>Duckworth-Lewis-Stern</small></div><div class="cb"><div class="msg">${esc(st)}</div></div></div>`,20000)}}
     if(S.m&&S.m.ended){if(!S.ended){S.ended=true;try{sh3dPost({shb3d:'end'})}catch(e){}S.switchAt=Date.now()+DELAY+90000;S.queue.push({t:Date.now()+DELAY,result:true})}}
     paint();paintAll();
@@ -916,6 +938,7 @@ function paint(){
   const m=S.m,I=inn();
   $('ser').textContent=m?(m.series||m.name):'Scoring Heroes';
   $('lv').style.display=m&&m.started&&!m.ended?'':'none';
+  const tag=document.querySelector('#pw .tagl span');if(tag)tag.textContent=S.matchPhase?.paused?S.matchPhase.label:'● LIVE';
   if(I){const tn=String(I.inning||'').replace(/ Inning.*/,''),t=teamOf(tn);
     $('tn').textContent=t.short||tn.slice(0,3).toUpperCase();$('flag').src=t.img||'/sh-icon.png';
     if(!$('box').classList.contains('ev')){const tot=`${I.totals.r}/${I.totals.w}`;let disp=tot;if(S.shown&&S.shownInn===S.sc.scorecard.length){const [a,w]=S.shown.split('/').map(Number);if(DELAY||a>I.totals.r||(a===I.totals.r&&w>I.totals.w))disp=S.shown}$('sc').textContent=disp;$('ov').textContent=`${I.totals.o} ov · RR ${(I.totals.rr||0).toFixed?(+I.totals.rr||0).toFixed(2):I.totals.rr}`}
@@ -978,14 +1001,12 @@ const TLOGO=new Map();let TLOGOP=null;
 function logoAgent(){if(TLOGOP||!S.id)return TLOGOP;return TLOGOP=J('/api/cric?ep=match_info&id='+encodeURIComponent(S.id)).then(j=>{const i=j&&j.ok&&j.data;for(const t of (i&&i.teamInfo)||[]){const u=provImg(t);if(u){TLOGO.set(nk(t.name),u);if(t.shortname)TLOGO.set(nk(t.shortname),u)}}paintAll()}).catch(()=>{})}
 const teamLogo=t=>logoOf(t)||provImg(t)||TLOGO.get(nk(t&&t.name))||TLOGO.get(nk(t&&t.short))||'';
 const crest=(t,col)=>{const l=teamLogo(t);return l?`<img src="${l}" alt="" style="width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 2px 6px #0009)">`:badge(col)};
-const pimg=(p,kind)=>{const n=p&&p.name||'',im=p&&p.img||'';return im&&!/icon512|placeholder|default|no[-_]?image|\/avatars?\/|silhouette|\.svg(\?|$)/i.test(im)?im:n?'/api/player-pic?name='+encodeURIComponent(n):SIL[kind]};
+const pimg=(p,kind)=>providerPortrait(p)||SIL[kind];
 const sideOf=nmx=>{const T2=(S.m&&S.m.teams)||[],n=String(nmx||'').toLowerCase();return T2.findIndex(t=>t&&t.name&&n.startsWith(String(t.name).toLowerCase()))};
 const setH=(el,h)=>{if(el&&el._h!==h){el._h=h;el.innerHTML=h;return true}return false};
 const setT=(el,t,anim)=>{if(el&&el.textContent!==String(t)){el.textContent=t;if(anim){el.classList.remove('chg');void el.offsetWidth;el.classList.add('chg')}}};
 const chip=b=>!b?'<i class="ch6 e"></i>':`<i class="ch6 ${b.wicket?'w':b.six?'s':b.four?'f':b.wide||b.noball?'x':''}">${b.wicket?'W':b.wide?'WD':b.noball?'NB':+b.runs?b.runs:'•'}</i>`;
-let PPW=0;function photoAgent(){if(PPW||!S.id)return;PPW=1;fetch('/api/player-pics/warm?id='+encodeURIComponent(S.id)).catch(()=>{})}   /* ask the photo agent to fetch every squad player's picture now */
-let FSW=0;function faceSweep(){if(FSW||!S.id||!adminTok())return;FSW=1;setTimeout(()=>J('/api/avatar-face/todo?id='+encodeURIComponent(S.id)).then(j=>{for(const n of (j&&j.todo)||[])faceAgent(n)}).catch(()=>{}),20000)}   /* admin: every squad player's face, after the photo agent has had time to fetch the photos */
-function paintPro(){if(!PRO)return;const m=S.m;if(!m)return;logoAgent();photoAgent();faceSweep();matchPoster();entryCheck();const T2=m.teams||[],S1=(S.sc&&S.sc.scorecard)||[],I=inn(),q=quota();
+function paintPro(){if(!PRO)return;const m=S.m;if(!m)return;logoAgent();matchPoster();entryCheck();const T2=m.teams||[],S1=(S.sc&&S.sc.scorecard)||[],I=inn(),q=quota();
   const batSide=I?sideOf(String(I.inning).replace(/ Inning.*/,'')):-1;
   [['A',0,C1],['B',1,C2]].forEach(([k,i,col])=>{const t=T2[i]||{},nmx=t.short||String(t.name||'').slice(0,3).toUpperCase()||'—',L=S1.filter(x=>sideOf(String(x.inning).replace(/ Inning.*/,''))===i),last=L[L.length-1];
     setH($('bi'+k),crest(t,col));setT($('n'+k),nmx);
@@ -1038,34 +1059,12 @@ function photoTone(url){return new Promise(res=>{const im=new Image();im.crossOr
     const avg=A=>A.reduce((s,p)=>[s[0]+p[0],s[1]+p[1],s[2]+p[2]],[0,0,0]).map(v=>Math.round(v/A.length)),hx=a=>'#'+a.map(v=>Math.min(255,v).toString(16).padStart(2,'0')).join('');
     res({skin:hx(avg(mid)),hair:H.length>40?hx(avg(H)):null})}catch(e){res(null)}};im.onerror=()=>res(null);
   im.src=/^https?:/.test(url)&&!url.startsWith(location.origin)?'/api/logo-px?u='+encodeURIComponent(url):url})}
-/* no usable photo: the 3D player still gets a plausible look for where he comes from — his own country from the provider profile, else his team's
-   country — with variety inside each region (picked from his name, so the same player always looks the same). Only a fallback: a real photo always wins. */
-const REGION=[[/india|pakistan|sri ?lanka|bangladesh|nepal|afghanistan|bhutan|maldives|u\.?a\.?e|emirates|oman|bahrain|qatar|kuwait|saudi/i,'sa'],
-  [/west indies|windies|jamaica|barbados|trinidad|guyana|antigua|leeward|windward|zimbabwe|uganda|kenya|namibia|nigeria|ghana|tanzania|rwanda|botswana|malawi|sierra leone|cameroon|mozambique/i,'af'],
-  [/papua|png|vanuatu|fiji|samoa/i,'pa'],[/hong kong|japan|china|korea|malaysia|singapore|thailand|indonesia|philippines|myanmar|mongolia/i,'ea'],
-  [/south africa|england|australia|new zealand|ireland|scotland|wales|netherlands|holland|usa|united states|canada|germany|italy|denmark|jersey|guernsey|france|spain|austria|belgium/i,'mx']];
-const RLOOK={sa:{skin:['#a8714f','#9a6446','#b98463','#8a573a','#c08d6a'],hair:['#18120f','#221813']},af:{skin:['#5a3a28','#4a2f20','#6b4430','#7a5038'],hair:['#120e0c']},
-  pa:{skin:['#6b4430','#5a3a28','#7a5038'],hair:['#120e0c']},ea:{skin:['#d2a985','#c49b78','#b88e6a'],hair:['#141010']},
-  mx:{skin:['#e3b597','#d9a688','#ecc2a6','#c99476','#d9a688','#a8714f','#5a3a28'],hair:['#3b2a1e','#6b4a2e','#a07850','#1a1412','#2a211b','#8a6a44']}};
-function regionLook(name,where){const r=REGION.find(([re])=>re.test(where||''));if(!r)return null;const L=RLOOK[r[1]];let h=0;for(const c of String(name))h=(h*31+c.charCodeAt(0))>>>0;return {skin:L.skin[h%L.skin.length],hair:L.hair[(h>>>8)%L.hair.length],region:r[1]}}
-/* Face agent (admins only): takes the face from each on-screen player's licensed photo once and saves it, so every viewer's 3D player has his own face */
-const FAQ=[],FAT={};let FAR=0;
-function adminTok(){try{const v=JSON.parse(localStorage.getItem('sh.sess.v1')||'null');return v&&v.tok&&v.user&&v.user.role==='admin'?v.tok:null}catch(e){return null}}
-function faceAgent(name){if(!name||FAT[name]||!adminTok())return;FAT[name]=1;FAQ.push(name);faceRun()}
-async function faceRun(){if(FAR)return;FAR=1;try{const tok=adminTok();
-  while(FAQ.length){const batch=FAQ.splice(0,FAQ.length),has=((await J('/api/avatar-face/has?names='+encodeURIComponent(batch.join('|'))))||{}).has||[];
-   for(const n of batch){if(has.includes(n))continue;
-    try{if(!window.SHFace)await new Promise((res,rej)=>{const sc=document.createElement('script');sc.src='/vendor/shface.js';sc.onload=res;sc.onerror=rej;document.head.appendChild(sc)});
-     const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src='/api/player-pic?name='+encodeURIComponent(n)});
-     if((img.naturalWidth||0)<80)continue;const fc=await window.SHFace.crop(img);if(!fc)continue;
-     const r=await fetch('/api/avatar-face',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tok},body:JSON.stringify({name:n,img:fc.img,fit:fc.fit||null})}).then(r=>r.json()).catch(()=>null);
-     if(r&&r.ok)sh3dPost({shb3d:'face',name:n})}catch(e){}}}}finally{FAR=0}}
-async function lookFor(who,p){const k=p.name;if(!k)return;faceAgent(k);if(LOOKQ[k]===undefined){LOOKQ[k]=null;let L=(await photoTone(pimg(p,'bat')))||{};
+async function lookFor(who,p){const k=p.name;if(!k)return;const key=String(p.id||'')+'|'+k; if(LOOKQ[key]===undefined){LOOKQ[key]=null;const portrait=providerPortrait(p),L=(portrait&&await photoTone(portrait))||{};
     const d=await profileOf(p.id),own=d&&(d.country||d.nationality||d.countryName)||'',team=who==='bowl'?CU.bowlT:CU.batT;
-    if(!L.skin)L=regionLook(k,own)||regionLook(k,team)||L;
-    L.meta={country:own,team,role:d&&(d.role||d.playingRole)||'',style:d&&(d.bowlingStyle||d.bowling_style)||'',born:d&&(d.dateOfBirth||d.dob||d.born)||''};   /* his record: builds his own 3D body once */
-    LOOKQ[k]=L}const L=LOOKQ[k];if(L===null)return;   /* still reading his photo and record: the call that is fetching them posts the look */   /* face from the name even with no usable photo */
-  const sig=k+(L&&L.skin||'')+(L&&L.meta?'|m':'');if(LOOKS[who]===sig)return;try{sh3dPost({shb3d:'look',who,name:k,skin:L&&L.skin||null,hair:L&&L.hair||null,meta:L&&L.meta||null});LOOKS[who]=sig}catch(e){}}
+    const groom=verifiedGroom(p,d);
+    L.meta={country:own,team,playerId:String(p.id||''),hairStyle:groom.hairStyle,bandColor:groom.bandColor||'',role:d&&(d.role||d.playingRole)||'',style:d&&(d.bowlingStyle||d.bowling_style)||'',born:d&&(d.dateOfBirth||d.dob||d.born)||''};   /* his record: builds his own 3D body once */
+    LOOKQ[key]=L}const L=LOOKQ[key];if(L===null)return;   /* still reading his photo and record: the call that is fetching them posts the look */   /* face from the name even with no usable photo */
+  const sig=key+'|'+JSON.stringify(L);if(LOOKS[who]===sig)return;try{sh3dPost({shb3d:'look',who,name:k,skin:L&&L.skin||null,hair:L&&L.hair||null,meta:L&&L.meta||null});LOOKS[who]=sig}catch(e){}}
 const BSTY={};   // bowling style per bowler id (provider player profile): spin -> batters drop the helmet for a cap or bare head
 const PINF={};function profileOf(id){if(!id)return Promise.resolve(null);return PINF[id]||(PINF[id]=J('/api/cric?ep=players_info&id='+encodeURIComponent(id)).then(j=>j&&j.ok&&j.data||null).catch(()=>null))}   /* provider player profile, fetched once */
 async function bowlStyle(bw){const p=bw&&bw.bowler;if(!p||!p.id)return;let st=BSTY[p.id];
@@ -1102,7 +1101,7 @@ function take(cls,text){if(!PRO)return;const el=$('take'),b=S.cur||{},I=inn();le
   const ps=$('psc');ps.classList.remove('ev');void ps.offsetWidth;ps.classList.add('ev');
   clearTimeout(el._t);el._t=setTimeout(()=>{el.className=''},cls==='ms'?3600:3200)}
 // photo-real stadium (free AI picture made once on the server); the drawn 3D stadium stays as the fallback
-function bgPhoto(){if(CLEAR||Q.get('photo')==='0')return Promise.resolve(false);const h=new Date().getHours(),t=Q.get('sky')||(h>=7&&h<16?'day':h>=16&&h<18?'dusk':'night'),u=`/api/vl-bg?k=${t}-${VERT?'v':'h'}`;
+function bgPhoto(){if(VIEWER_PERF||CLEAR||Q.get('photo')==='0')return Promise.resolve(false);const h=new Date().getHours(),t=Q.get('sky')||(h>=7&&h<16?'day':h>=16&&h<18?'dusk':'night'),u=`/api/vl-bg?k=${t}-${VERT?'v':'h'}`;
   return new Promise(res=>{const im=new Image(),to=setTimeout(()=>res(false),70000);im.onload=()=>{clearTimeout(to);$('ph').style.backgroundImage=`url("${u}")`;$('pwi').style.backgroundImage=`url("${u}")`;$('ph').classList.add('on');document.body.classList.add('photo');res(true)};im.onerror=()=>{clearTimeout(to);res(false)};im.src=u})}
 function proHide(){if(!PRO)return;const k=$('board').dataset.k;setTimeout(()=>{const B=$('board');if(B.dataset.k!==k||S.holdUntil>Date.now())return;const c=B.firstElementChild;if(!c)return;c.classList.add('out');setTimeout(()=>{if(B.dataset.k===k){B.innerHTML='';B.dataset.k=''}},450)},8000)}
 
@@ -1133,7 +1132,7 @@ setInterval(()=>{try{const m=S.m,now=Date.now();if(!PRO||!m||!m.started||m.ended
   holdBoard(`<div class="card"><div class="ch">Highlights so far<small>this innings</small></div><div class="cb">${rows}</div></div>`,14000);
   const n4=S.balls.filter(b=>b.inning===lb.inning&&b.four).length,n6=S.balls.filter(b=>b.inning===lb.inning&&b.six).length,nw=S.balls.filter(b=>b.inning===lb.inning&&b.wicket).length;
   say(T('recap',{f:n4,s:n6,w:nw}),0,1)}catch(e){}},5000);
-setInterval(()=>{if(!P3ok||P3.busy()||speaking&&Math.random()<.5)return;const lb=curBall();if(!lb||S.m&&S.m.ended)return;if(Date.now()-(S.lastBallAt||0)<15000||Date.now()-(S.lastReplay||0)<24000)return;S.lastReplay=Date.now();p3dPlay(lb,1)},3000);window.__p3s=()=>({ok:P3ok,t:typeof P3});window.__p3=()=>P3;
+setInterval(()=>{if(S.matchPhase?.paused||!P3ok||P3.busy()||speaking&&Math.random()<.5)return;const lb=curBall();if(!lb||S.m&&S.m.ended)return;if(Date.now()-(S.lastBallAt||0)<15000||Date.now()-(S.lastReplay||0)<24000)return;S.lastReplay=Date.now();p3dPlay(lb,1)},3000);window.__p3s=()=>({ok:P3ok,t:typeof P3});window.__p3=()=>P3;
 
 /* ---------- rotating boards ---------- */
 const BOARDS=['bat','bowl','pship','overs','equation','proj','info'];
@@ -1267,11 +1266,10 @@ function overContext(b){const I=inn(),q=quota(),o=+b.over+1,tn=I?String(I.inning
 // new batter walking in, and the innings break, found by comparing scorecards
 function scoreEvents(){const sc=S.sc&&S.sc.scorecard;if(!sc||!sc.length)return;const I=sc[sc.length-1];
   const names=I.batting.map(x=>x.batsman.name);
-  if(C.innN&&sc.length>C.innN){const P1=sc[sc.length-2],tn=String(P1.inning).replace(/ Inning.*/,''),tgt=P1.totals.r+1;
-    S.queue.push({t:Date.now()+DELAY,fn:()=>{holdBoard(innCard(P1,tgt),14000);fxGold();roar('six');say(T('inn',{t:tn,s:scoreSay(P1.totals.r,P1.totals.w),n:tgt}),1,1)}});C.bats=null}
+  if(C.innN&&sc.length>C.innN)C.bats=null;
   C.innN=sc.length;
   if(C.bats){const fresh=names.filter(n=>!C.bats.includes(n));for(const n of fresh){const x=I.batting.find(y=>y.batsman.name===n);
-    S.queue.push({t:Date.now()+DELAY+4500,fn:()=>{holdBoard(`<div class="card"><div class="ch">New batter<small>${esc(String(I.inning).replace(/ Inning.*/,''))}</small></div><div class="intro"><img src="${esc(x.batsman.img||'/sh-icon.png')}" alt="" onerror="this.src='/sh-icon.png'"><div><b>${esc(n)}</b><span>walks in at ${I.totals.r}/${I.totals.w} (${I.totals.o} ov)</span>${recShort(n)?`<span style="display:block;margin-top:6px;color:#ffd23f">${esc(recShort(n))}</span>`:''}</div></div></div>`);say(T('newbat',{a:first(n)}),0,1);const rl=recLine(n,'bat');if(rl)setTimeout(say,2500,rl,0,1)}})}}
+    S.queue.push({t:Date.now()+DELAY+4500,fn:()=>{holdBoard(`<div class="card"><div class="ch">New batter<small>${esc(String(I.inning).replace(/ Inning.*/,''))}</small></div><div class="intro"><img src="${esc(providerPortrait(x.batsman)||'/sh-icon.png')}" alt="" onerror="this.src='/sh-icon.png'"><div><b>${esc(n)}</b><span>walks in at ${I.totals.r}/${I.totals.w} (${I.totals.o} ov)</span>${recShort(n)?`<span style="display:block;margin-top:6px;color:#ffd23f">${esc(recShort(n))}</span>`:''}</div></div></div>`);say(T('newbat',{a:first(n)}),0,1);const rl=recLine(n,'bat');if(rl)setTimeout(say,2500,rl,0,1)}})}}
   C.bats=names}
 function innCard(P1,tgt){const top=P1.batting.slice().sort((a,b)=>b.r-a.r).slice(0,3),bw=P1.bowling.slice().sort((a,b)=>b.w-a.w||a.r-b.r).slice(0,3);
   return `<div class="card"><div class="ch">Innings break<small>${esc(String(P1.inning).replace(/ Inning.*/,''))} ${P1.totals.r}/${P1.totals.w} (${P1.totals.o})</small></div><div class="cb"><div class="two"><div><h5>Top batters</h5>${top.map(x=>`<div class="kv"><span>${esc(x.batsman.name)}</span><b>${x.r} (${x.b})</b></div>`).join('')}</div><div><h5>Top bowlers</h5>${bw.map(x=>`<div class="kv"><span>${esc(x.bowler.name)}</span><b>${x.w}-${x.r}</b></div>`).join('')}</div></div><div class="msg" style="padding:12px 0 0">Target ${tgt}</div></div></div>`}
@@ -1288,7 +1286,7 @@ async function winPct(){if(!S.id)return;try{const j=await J('/api/win-odds?id='+
 setInterval(winPct,90000);setTimeout(winPct,4000);
 // toss at the start, player of the match at the end (match info, read twice per match)
 async function matchInfo(){try{const j=await J('/api/cric?ep=match_info&id='+encodeURIComponent(S.id));return j&&j.ok?j.data:null}catch(e){return null}}
-async function tossCard(){const sc=S.sc&&S.sc.scorecard;if(S.tossDone||!S.id||(sc&&(sc.length>1||ovB(sc[0].totals.o)>12)))return;S.tossDone=1;const d=await matchInfo();if(!d||!d.tossWinner)return;
+async function tossCard(){const sc=S.sc&&S.sc.scorecard;if(S.tossDone||!S.id||(sc?.length&&(sc.length>1||ovB(sc[0].totals.o)>12)))return;S.tossDone=1;const d=await matchInfo();if(!d||!d.tossWinner)return;
   const c=/bowl|field/i.test(d.tossChoice)?'bowl':'bat';holdBoard(`<div class="card"><div class="ch">Toss<small>${esc(d.venue||'')}</small></div><div class="cb"><div class="msg">${esc(d.tossWinner)}<small>won the toss and chose to ${c} first</small></div></div></div>`,10000);
   say(T('toss',{t:d.tossWinner,c:T(c)}),1,1)}
 function overDone(b){const ov=S.balls.filter(x=>x.inning===b.inning&&x.over===b.over),r=ov.reduce((s,x)=>s+(+x.runs||0),0),w=ov.filter(x=>x.wicket).length,I=inn();
@@ -1339,7 +1337,7 @@ async function expertLine(){const lb=curBall(),I=inn();if(!lb||!I||Q.get('ai')==
   const key=`an-${lb.inning}-${I.totals.o}-${I.totals.r}-${I.totals.w}-${XN%2}`,ac=new AbortController(),tm=setTimeout(()=>ac.abort(),4500);
   try{const f=facts(lb);f.event='between balls';const r=await fetch('/api/vl-commentary',{method:'POST',signal:ac.signal,headers:{'content-type':'application/json'},body:JSON.stringify({id:S.id,ball:key,lang:LANG,role:'expert',facts:f})});const j=await r.json();
     if(j&&(j.reason==='off'||j.reason==='daily-cap'))S.aiOff=Date.now()+10*60e3;return j&&j.ok&&j.text||''}catch(e){return ''}finally{clearTimeout(tm)}}
-setInterval(async()=>{if(!started||MUTED||!WANT_VOICE||speaking||VQ.length||xBusy)return;if(Date.now()-lastSpoke<(S.m&&S.m.ended?40000:10000))return;
+setInterval(async()=>{if(S.matchPhase?.paused||!started||MUTED||!WANT_VOICE||speaking||VQ.length||xBusy)return;if(Date.now()-lastSpoke<(S.m&&S.m.ended?40000:10000))return;
   xBusy=true;try{XN++;let t='';if(XN%2&&S.m&&!S.m.ended)t=await expertLine();if(!t)t=filler();if(t&&!speaking&&!VQ.length){say(t,0,1);caption(t);if(!speaking)lastSpoke=Date.now()}}finally{xBusy=false}},3000);
 
 if(Q.get('auto')==='1')audioStart();
@@ -1378,9 +1376,13 @@ function logoColour(url){return new Promise(res=>{if(!url)return res(null);const
 function kitAgent(T2){if(!TLOGOP&&S.id)return logoAgent().then(()=>kitAgent(T2));const todo=(T2||[]).filter(t=>t&&t.name&&!KIT.some(([re])=>re.test(t.name))&&!LOGOTRY.has(t.name));if(!todo.length)return null;
   return Promise.all(todo.map(t=>{LOGOTRY.add(t.name);return logoColour(teamLogo(t)).then(c=>{if(c)LOGOCOL.set(t.name,c)})}))}
 function kitClash(a,b){const h=x=>[1,3,5].map(i=>parseInt(x.slice(i,i+2),16));const p=h(a),q=h(b);return Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])<90}
-function sh3dTeams(force){if(!SH3D.ok||!S.m)return;{const p=kitAgent(S.m.teams);if(p){p.then(()=>sh3dTeams(true));return}}const T2=S.m.teams||[],I=inn(),bs=I?sideOf(String(I.inning).replace(/ Inning.*/,'')):0,b=bs===1?1:0;
-  const nA=String((T2[b]||{}).name||''),nB=String((T2[1-b]||{}).name||''),kA=kitFor(nA,b?C2:C1),kB0=kitFor(nB,b?C1:C2),kB=kitClash(kA,kB0)?[C2,C1,'#c8102e','#f2c200','#f8fafc','#0e6b47','#7c3aed'].find(c=>!kitClash(kA,c))||kB0:kB0;   /* a clash never gives both sides the same kit */
-  const A={name:nA,col:kA},B={name:nB,col:kB},k=JSON.stringify([A,B]);if(!force&&k===SH3D.key)return;SH3D.key=k;sh3dPost({shb3d:'teams',A,B});if(CU.spin!=null)sh3dPost({shb3d:'bowlType',spin:CU.spin});if(S.m&&S.m.ended)sh3dPost({shb3d:'end'})}
+function sh3dTeams(force){if(!SH3D.ok||!S.m)return;const format=S.m.type||S.m.matchType||S.m.format||'',isTest=isTestFormat(format);if(!isTest){const p=kitAgent(S.m.teams);if(p){p.then(()=>sh3dTeams(true));return}}const T2=S.m.teams||[],I=inn(),bs=I?sideOf(String(I.inning).replace(/ Inning.*/,'')):0,b=bs===1?1:0;
+  const nA=String((T2[b]||{}).name||''),nB=String((T2[1-b]||{}).name||'');
+  const specA=resolveFixtureKit(T2[b],S.m,teamLogo(T2[b]||{})),specB=resolveFixtureKit(T2[1-b],S.m,teamLogo(T2[1-b]||{}));
+  const queryColour=Q.get('c1')||Q.get('c2');
+  const kA=(!queryColour&&specA.primary)||kitFor(nA,b?C2:C1),kB0=(!queryColour&&specB.primary)||kitFor(nB,b?C1:C2);
+  const kB=!isTest&&!(specA.primary&&specB.primary)&&kitClash(kA,kB0)?[C2,C1,'#c8102e','#f2c200','#f8fafc','#0e6b47','#7c3aed'].find(c=>!kitClash(kA,c))||kB0:kB0;
+  const A={name:nA,col:kA,crest:specA.crest,accent:specA.accent,pants:specA.pants},B={name:nB,col:kB,crest:specB.crest,accent:specB.accent,pants:specB.pants},k=JSON.stringify([A,B,format]);if(!force&&k===SH3D.key)return;SH3D.key=k;sh3dPost({shb3d:'teams',A,B,format});if(CU.spin!=null)sh3dPost({shb3d:'bowlType',spin:CU.spin});if(S.m&&S.m.ended)sh3dPost({shb3d:'end'})}
 
 // ---- close-up name straps (data from the scorecard; the 3D says who is on screen) ----
 // player card picture: the real photo; with no photo, a clean initials badge in the team colour (no grey silhouette)
@@ -1411,7 +1413,7 @@ const VENUE_YD=[[/zayed|abu dhabi/i,75],[/dubai international|dubai cricket/i,76
 const groundFor=v=>{v=String(v||'');for(const [re,y] of VENUE_YD)if(re.test(v))return y;return 70};
 const SH_LITE=(()=>{try{return Q.get('lite')==='1'||sessionStorage.getItem('shLite')==='1'}catch(e){return Q.get('lite')==='1'}})();   /* light mode (Android app after a 3D overload): stadium picture + graphics, no 3D players */
 function sh3dMake(){if(SH3D.f||CLEAR||SH_LITE||Q.get('sh3d')==='0')return;const yd=/^\d{2}$/.test(Q.get('ground')||'')?+Q.get('ground'):groundFor(S.m&&S.m.venue);
-  const f=document.createElement('iframe');f.id='sh3d';f.setAttribute('aria-hidden','true');f.tabIndex=-1;f.src='/shb/game.html?mode=embed&ground='+yd;$('ph').after(f);SH3D.f=f;SH3D.yd=yd;SH3D.tries=(SH3D.tries||0)+1;
+  const f=document.createElement('iframe');f.id='sh3d';f.setAttribute('aria-hidden','true');f.tabIndex=-1;f.src='/shb/game.html?mode=embed&ground='+yd+(Q.get('auto')==='1'?'&perf=producer':VIEWER_PERF?'&perf=viewer':'');$('ph').after(f);SH3D.f=f;SH3D.yd=yd;SH3D.tries=(SH3D.tries||0)+1;
   /* a phone gets 45 s; the YouTube streamer (auto=1, a small server drawing 3D without a graphics card) gets 3 minutes, and if the 3D still
      has not started it is tried again a minute later, again and again: the stadium photo is only a stand-in, never the final picture */
   setTimeout(()=>{if(!SH3D.ok){f.remove();SH3D.f=null;if(STREAMER)setTimeout(()=>{if(!SH3D.f&&!SH3D.ok)sh3dMake()},Math.min(180000,60000*SH3D.tries))}},STREAMER?180000:45000)}

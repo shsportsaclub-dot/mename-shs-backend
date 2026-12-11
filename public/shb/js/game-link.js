@@ -4,6 +4,7 @@
 //                                     colours and logos from the provider/controller, and each real ball
 //                                     event is acted out in 3D (after the same stream delay as the overlay)
 import { Bridge, getRoom } from './bridge.js';
+import { applyFieldKits } from './kit-format.js';
 import { createOverlay } from './overlay-view.js';
 import { cleanState, applyFeed } from './store.js';
 
@@ -92,7 +93,7 @@ wait().then(CRK => {
 
 // ?mode=embed — the 3D ground inside the app's live player (virtual-live). The player keeps its own
 // graphics, commentary and crowd sound; this frame only draws the match, silently, from its messages:
-//   {shb3d:'teams', A:{name,col}, B:{name,col}}   A = batting side, B = fielding side
+//   {shb3d:'teams', A:{name,col}, B:{name,col}, format}   A = batting side, B = fielding side
 //   {shb3d:'look', who:'bat'|'ns'|'bowl', skin:'#rrggbb', hair:'#rrggbb', meta:{country,team,role,style,born}}   tones read from the player's photo; meta builds his own 3D body
 //   {shb3d:'entry'}   innings start: umpires, fielding side and openers walk out
 //   {shb3d:'face', name}   that player's face was just saved: repaint his head
@@ -128,20 +129,19 @@ function embed(CRK) {
     const k = queue.shift(); if (!K[k]) return; const m = pick(k);
     CRK.setDelivery(m[0]); CRK.setShot(m[1]); CRK.setLofted(m[2]); CRK.auto = true; if (CRK.target) CRK.target(k); CRK.bowl();
   }, 200);
-  const col = c => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : null);
   addEventListener('message', e => {
     if (e.source !== window.parent) return;
     const d = e.data; if (!d || typeof d !== 'object') return;
     if (d.shb3d === 'teams') {
-      for (const k of ['A', 'B']) { const t = d[k]; if (!t) continue; if (typeof t.name === 'string' && t.name.trim()) CRK.teams[k].name = t.name.trim().slice(0, 18); if (col(t.col)) CRK.teams[k].col = t.col; }
+      CRK.setKitFormat(applyFieldKits(CRK.teams,d));
       CRK.applyTeams();
       // first team colours known: swap the stick players for the app's SH athletes (skinned body + SH kit), when the app serves them
-      if (!embed.real && CRK.realPlayers) { embed.real = 1; const women = ['A', 'B'].some(k => /\bwomen\b|\bwomens\b|\(w\)|\bw$/i.test((d[k] && d[k].name) || '')); CRK.realPlayers({ base: '/vendor/', women }).catch(e => console.warn('SH athletes not available', e)); }
+      if (!embed.real && CRK.realPlayers) { embed.real = 1; const women = ['A', 'B'].some(k => /\bwomen\b|\bwomens\b|\(w\)|\bw$/i.test((d[k] && d[k].name) || '')); CRK.realPlayers({ base: '/vendor/', women, more:q.get('perf')!=='viewer' }).catch(e => console.warn('SH athletes not available', e)); }
     } else if (d.shb3d === 'ball' && K[String(d.k)]) { queue.push(String(d.k)); if (queue.length > 2) queue.splice(0, queue.length - 2); }
     else if (d.shb3d === 'face' && CRK.faceNew) CRK.faceNew(String(d.name || '').slice(0, 80));   // a player's face was just saved: show it now
     else if (d.shb3d === 'sky' && CRK.setMood) CRK.setMood(String(d.sky));
     else if (d.shb3d === 'venue' && CRK.setVenue) CRK.setVenue(String(d.name || '').slice(0, 40));
-    else if (d.shb3d === 'look' && CRK.setLook && /^(bat|ns|bowl)$/.test(d.who)) CRK.setLook(d.who, /^#[0-9a-f]{6}$/i.test(d.skin) ? d.skin : null, /^#[0-9a-f]{6}$/i.test(d.hair) ? d.hair : null, String(d.name || '').slice(0, 60), d.meta && typeof d.meta === 'object' ? Object.fromEntries(['country', 'team', 'role', 'style', 'born'].map(k => [k, String(d.meta[k] || '').slice(0, 60)])) : null);
+    else if (d.shb3d === 'look' && CRK.setLook && /^(bat|ns|bowl)$/.test(d.who)) CRK.setLook(d.who, /^#[0-9a-f]{6}$/i.test(d.skin) ? d.skin : null, /^#[0-9a-f]{6}$/i.test(d.hair) ? d.hair : null, String(d.name || '').slice(0, 60), d.meta && typeof d.meta === 'object' ? Object.fromEntries(['country', 'team', 'role', 'style', 'born', 'playerId', 'hairStyle', 'bandColor'].map(k => [k, String(d.meta[k] || '').slice(0, 60)])) : null);
     else if (d.shb3d === 'end' && CRK.matchEnd) CRK.matchEnd();
     else if (d.shb3d === 'entry' && CRK.entry) CRK.entry();
     else if (d.shb3d === 'bowlType' && CRK.setBowlType) CRK.setBowlType(!!d.spin);

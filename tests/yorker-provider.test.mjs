@@ -63,7 +63,7 @@ test('provider-live matches always appear; India first, then T20, then big compe
   assert.ok(ids.indexOf('ykmt20') < ids.indexOf('ykmtest'));   // T20 before Test
   assert.ok(ids.indexOf('ykmt20') < ids.indexOf('ykmnew1'));   // big league before a domestic cup
   assert.equal(m.find(x => x.id === 'ykmnew1').started, true); // live at provider => live in the app
-  assert.equal(m.find(x => x.id === 'ykmgone').ended, true);   // stale "live" in the old list is closed
+  assert.equal(m.find(x => x.id === 'ykmgone').ended, false);  // missing from live projection does not prove a result
 });
 test('scorecard marks striker / non-striker from /live', async () => {
   P.resetCache();

@@ -43,7 +43,7 @@ export function prompt(lang, facts, role) {
     NUM,
     'Between deliveries, give ONE sharp insight about the match situation: 1 or 2 sentences, at most 32 words.',
     'Pick the most interesting angle from the facts: the chase equation, the run rate, the partnership, a batter close to a milestone, the bowler\'s spell, the phase of the innings, or a career record. Do not just read the score out.',
-    'Use ONLY the facts given. Never invent shots, injuries, weather, history or numbers that are not in the facts. Do not describe a ball.',
+    'Use ONLY the facts given. Never invent shots, injuries, weather, history or numbers that are not in the facts. Do not describe a ball. Mention tea, lunch, innings break, stumps, play resuming, or the match result only when the verified event explicitly says so; never infer from time, score, or silence.',
     'Plain text only: no quotes, no emoji, no hashtags, no markdown, no speaker labels. Keep player names in English letters.',
     'Facts: ' + JSON.stringify(facts)
   ].join('\n');
@@ -53,7 +53,7 @@ export function prompt(lang, facts, role) {
     SAY[lang] || SAY.en,
     NUM,
     'Write ONE short commentary call for the ball below: 1 or 2 sentences, at most 28 words, the way a top TV commentator speaks live.',
-    'Use ONLY the facts given. Never invent shots, field positions, speeds, distances, history or numbers that are not in the facts.',
+    'Use ONLY the facts given. Never invent shots, field positions, speeds, distances, history or numbers that are not in the facts. Mention tea, lunch, innings break, stumps, play resuming, or the match result only when the verified event explicitly says so; never infer from time, score, or silence.',
     'When a career record is given and fits the moment, you may weave one figure in naturally; do not list several numbers.',
     'Excited for fours, sixes, wickets and milestones; calm and sharp for dots and singles; build tension in a close chase.',
     'Plain text only: no quotes, no emoji, no hashtags, no markdown, no speaker labels. Keep player names in English letters.',
