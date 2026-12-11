@@ -30,12 +30,10 @@ import os from 'node:os';
 const CORES = os.cpus().length || 1;
 // a 1-core box (smallest free Oracle size) cannot draw the 3D ground and encode 720p smoothly: drop to 480p there so the
 // video stays smooth (audio is unaffected). A 2+ core box uses full 720p. Override with WIDTH/HEIGHT if needed.
-// no GPU on the free box: the 3D scene is drawn in software, so a 1-core box renders a small frame (360p) to stay smooth;
-// 2-core -> 480p, 4-core -> 720p. Override with WIDTH/HEIGHT. A smooth low-res picture beats a sharp frozen one.
-const LAND = (+E.WIDTH && +E.HEIGHT) ? [+E.WIDTH, +E.HEIGHT] : (CORES <= 1 ? [640, 360] : CORES <= 2 ? [854, 480] : [1280, 720]);
+const LAND = (+E.WIDTH && +E.HEIGHT) ? [+E.WIDTH, +E.HEIGHT] : (CORES <= 1 ? [854, 480] : [1280, 720]);
 const [W, H] = VERT ? [LAND[1], LAND[0]] : LAND;
-const VBIT = Math.min(W, H) <= 360 ? '900k' : Math.min(W, H) <= 480 ? '1400k' : '2500k';   // bitrate to match the resolution
-const FPS = Math.max(12, Math.min(60, +E.FPS || (CORES <= 1 ? 15 : CORES <= 2 ? 24 : 30)));
+const VBIT = Math.min(W, H) <= 480 ? '1400k' : '2500k';   // bitrate to match the resolution
+const FPS = Math.max(15, Math.min(60, +E.FPS || (CORES <= 1 ? 20 : 30)));
 const CHECK = Math.max(15, +E.CHECK_SECONDS || 30) * 1000;
 const DELAY = Math.max(0, Math.min(30, +E.DELAY || 0));
 const MAX = Math.max(1, Math.min(12, +E.MAX_STREAMS || 4));
@@ -196,7 +194,7 @@ function plan(list) {
     for (const m of live) want.push([m, PRIMARY]);
     return want.slice(0, MAX);
   }
-  const langsTop = MODE === 'keys' ? ['hi', 'en', 'te'].filter(keyOf) : ['hi', 'en', 'te'];
+  const langsTop = MODE === 'keys' ? ['en', 'te', 'hi'].filter(keyOf) : ['en', 'te', 'hi'];
   if (live[0]) for (const l of langsTop) want.push([live[0], l]);
   if (MODE !== 'keys') for (const m of live.slice(1)) want.push([m, 'en']);
   return want.slice(0, MAX);
