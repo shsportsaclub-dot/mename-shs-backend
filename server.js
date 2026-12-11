@@ -2032,13 +2032,23 @@ function appPage() {
   // The public match page uses its score and commentary while the new 3D field is being verified.
   const source = fs.readFileSync(new URL('./app-index.html', import.meta.url), 'utf8')
     .replace(/\/\* -+ 130 VIRTUAL BROADCAST[\s\S]*?(?=<\/script>\s*<script>\s*\/\* My 3D avatar)/, '')
-    .replace(/function ar7Bar\(W\)\{[\s\S]*?(?=\ncx3Panel=)/, `function ar7Bar(W){
-      if(!W?.m?.id || !W.m.started || W.m.ended)return '';
-      const id=encodeURIComponent(W.m.id);
-      return '<div class="ar7"><a class="btn" href="/virtual-live?view=score&amp;lang=en&amp;id='+id+'">Live Score Broadcast</a>'
-        +'<a class="btn ghost" href="/virtual-live?view=field&amp;lang=en&amp;id='+id+'">3D Preview</a></div>';
-    }`);
-  const html = Buffer.from(source.replace('__SH_BUILD__', String(E.RENDER_GIT_COMMIT || '').slice(0, 7) || 'local').replace('</body>', '<script src="/external-watch-link.js" defer></script></body>').replace('</head>', '<style id="sh-main-live-reference">' + fs.readFileSync(new URL('./public/main-live-reference.css', import.meta.url), 'utf8') + '</style><script>' + fs.readFileSync(new URL('./public/match-market-display.js', import.meta.url), 'utf8') + '</script></head>'));
+    .replace(/function ar7Bar\(W\)\{[\s\S]*?(?=\ncx3Panel=)/, "function ar7Bar(){return ''}");
+  const matchViewing = `<script>
+    (() => {
+      const view = XV.wmatch;
+      XV.wmatch = function () {
+        const html = view.apply(this, arguments);
+        const match = UI.wm?.m;
+        if (!match?.id) return html;
+        const id = encodeURIComponent(match.id);
+        const label = match.ended ? 'Score Broadcast Replay' : 'Live Score Broadcast';
+        return '<div class="card" style="display:flex;gap:8px;flex-wrap:wrap">'
+          + '<a class="btn" href="/virtual-live?view=score&amp;lang=en&amp;id=' + id + '">' + label + '</a>'
+          + '<a class="btn ghost" href="/virtual-live?view=field&amp;lang=en&amp;id=' + id + '">3D Preview</a></div>' + html;
+      };
+    })();
+  </script>`;
+  const html = Buffer.from(source.replace('__SH_BUILD__', String(E.RENDER_GIT_COMMIT || '').slice(0, 7) || 'local').replace('</body>', matchViewing + '<script src="/external-watch-link.js" defer></script></body>').replace('</head>', '<style id="sh-main-live-reference">' + fs.readFileSync(new URL('./public/main-live-reference.css', import.meta.url), 'utf8') + '</style><script>' + fs.readFileSync(new URL('./public/match-market-display.js', import.meta.url), 'utf8') + '</script></head>'));
   return (APP_PAGE = { html, gz: zlib.gzipSync(html, { level: 9 }), br: zlib.brotliCompressSync(html, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 6 } }), etag: '"' + crypto.createHash('sha1').update(html).digest('hex').slice(0, 24) + '"' });
 }
 const hlCache = new Map(); let hlDay = { d: '', n: 0 }, tnDay = { d: '', n: 0 };
