@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b1521">
+<title>Match Theatre | Scoring Heroes</title>
+<link rel="icon" href="/logo-wide.png">
+<link rel="stylesheet" href="./theatre.css">
+<script type="importmap">{"imports":{"three":"/vendor/three.module.js","three/addons/loaders/GLTFLoader.js":"/vendor/GLTFLoader.js","three/addons/utils/SkeletonUtils.js":"/vendor/SkeletonUtils.js"}}</script>
+</head>
+<body>
+<header class="mast"><div class="mark"><img src="/logo-wide.png" alt="Scoring Heroes"></div><div class="identity"><strong>Match Theatre</strong><small>VIRTUAL CRICKET · REVIEW BUILD</small></div><button id="sound" type="button" disabled aria-pressed="false">Sound off</button></header>
+<main>
+ <section class="stadium" aria-label="Virtual cricket stadium">
+  <div id="scene"></div>
+  <div class="viewmeta"><span id="badge">NOT LIVE</span><span id="camera-label">Bowler's end</span></div>
+  <div id="welcome"><p class="eyebrow">SCORING HEROES · VIRTUAL MATCH</p><h1>A view from the crease.</h1><p>Choose a Scoring Heroes fixture to see confirmed deliveries staged in 3D. This is a recreation, not match footage.</p></div>
+  <div id="scorebug" hidden><strong id="teamA">—</strong><div><b id="score">—</b><small id="over"></small></div><strong id="teamB">—</strong></div>
+ </section>
+ <div class="desk">
+  <p id="status" role="status">Enter a match ID to connect. No live polling is running.</p>
+  <p id="line" aria-live="polite"></p>
+  <form id="fixture"><label for="fixture-id">Scoring Heroes fixture</label><div><input id="fixture-id" spellcheck="false" autocomplete="off" placeholder="Match ID" maxlength="90" required><button type="submit">Connect</button><button type="button" id="pause" hidden>Pause</button></div></form>
+  <button type="button" id="review">Review three sample deliveries</button>
+  <small id="disclosure">An illustrative view. Exact shot direction is shown only when verified tracking is provided.</small>
+ </div>
+</main>
+<script type="module" src="./theatre.js"></script>
+</body>
+</html>

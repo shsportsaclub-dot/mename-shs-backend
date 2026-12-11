@@ -1,0 +1,22 @@
+# Scoring Heroes Match Theatre (isolated review)
+
+This is an **opt-in, standalone version**, not a replacement or an update to the production player. Start only when reviewing:
+
+```sh
+node virtual-next-server.mjs
+```
+
+Open [http://127.0.0.1:8787/virtual-next/](http://127.0.0.1:8787/virtual-next/) and select a Scoring Heroes fixture, or append `?id=<fixture>`. An explicit three-delivery review sequence is labeled synthetic, never live. Sound starts only after a click. Set `PORT` for an alternate development port. No new credentials or dependencies. The separate process serves only this view and its assets, and reads the current SH public fixture endpoints; it does not load the existing player, edit the fixture, or run YouTube broadcasting.
+
+- A delivery's ID and revision control reactions, commentary and the score. Unknown shot directions and dismissal participants are not reconstructed. Motion is illustrative when data contains only the result. Corrections update score/text, not a second delivery.
+- Test players use whites. Other formats use separate selected team palettes or explicitly representational fallback. The face and jersey are not advertised as exact official replicas.
+- Pace, off-spin and leg-spin have independent authored actions, and the keeper, runner, fielding and officiating roles have their own motion clips. Mobiles and Opera use a lower render budget. Ambient noise is synthesized; English is spoken only if a local browser voice is available, while captions always remain.
+- Cricket 2027 source notices and the CC0 model/motion origin are in `public/virtual-next/motion/CREDITS.md`. Only SH visual identity code and assets are used in the branding.
+
+Run focused verification:
+
+```sh
+node --test tests/sh-theatre-*.test.mjs tests/actors.test.mjs
+```
+
+These checks do not certify live provider coverage, platform audio timing or visual parity with a commercial title. Do not delete or swap the current production player from this review branch.
