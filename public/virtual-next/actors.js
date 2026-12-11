@@ -1,6 +1,7 @@
 import * as THREE from '../vendor/three.module.js';
 import {GLTFLoader} from '../vendor/GLTFLoader.js';
 import {clone as cloneSkeleton} from '../vendor/SkeletonUtils.js';
+import {presentationDetail} from './framing.js';
 
 export const CRICKET_CLIPS = Object.freeze({
   Bowling_Pace_Delivery:'bowling-pace-delivery.glb',
@@ -68,17 +69,17 @@ function fittedFabric(body, kit, longSleeve) {
   material.transparent=false;
   material.alphaTest=0;
   material.side=THREE.FrontSide;
-  material.customProgramCacheKey=()=>'sh-theatre-fitted-fabric-v1';
+  material.customProgramCacheKey=()=>'sh-theatre-broadcast-fabric-v2';
   material.onBeforeCompile=shader=>{
     Object.assign(shader.uniforms, {
       theatreShirt:kit.shirt, theatrePants:kit.pants, theatreTrim:kit.trim,
-      theatreCrest:kit.crest, theatreSleeve:{value:longSleeve ? .596 : .403},
+      theatreCrest:kit.crest, theatreMark:kit.mark, theatreSleeve:{value:longSleeve ? .596 : .403},
     });
     shader.vertexShader='varying vec3 theatreRest;\n'+shader.vertexShader
       .replace('#include <begin_vertex>', '#include <begin_vertex>\ntheatreRest = position;');
     shader.fragmentShader=`varying vec3 theatreRest;
 uniform vec3 theatreShirt, theatrePants, theatreTrim;
-uniform sampler2D theatreCrest;
+uniform sampler2D theatreCrest, theatreMark;
 uniform float theatreSleeve;
 ${shader.fragmentShader}`.replace('#include <map_fragment>', `#include <map_fragment>
       vec3 rest = theatreRest;
@@ -92,17 +93,34 @@ ${shader.fragmentShader}`.replace('#include <map_fragment>', `#include <map_frag
       float cuff=1.0-smoothstep(.006,.012,abs(span-(theatreSleeve-.010)));
       float collar=(1.0-smoothstep(.003,.012,abs(rest.y-(neck-.012))))*(1.0-smoothstep(.10,.14,span));
       cloth=mix(cloth,theatreTrim,max(cuff,collar)*hem);
-      vec2 fibre=rest.xy*1250.0;
-      cloth*=.99+.025*sin(fibre.x)*sin(fibre.y)*(1.0-smoothstep(1.0,3.0,length(fwidth(fibre))));
-      vec2 crestUV=(rest.xy-vec2(.107,1.397))/vec2(.072,.067)+.5;
-      vec4 mark=texture2D(theatreCrest,clamp(crestUV,0.0,1.0));
-      float onChest=step(.064,rest.z)*step(0.0,crestUV.x)*step(crestUV.x,1.0)*step(0.0,crestUV.y)*step(crestUV.y,1.0);
-      cloth=mix(cloth,mark.rgb,mark.a*onChest);
+      // Fine seams only in the skinned test/body cloth, never on the face.
+      vec2 fibre=rest.xy*660.0;
+      cloth*=.993+.023*sin(fibre.x)*sin(fibre.y)*(1.0-smoothstep(.55,2.2,length(fwidth(fibre))));
+      float front=step(.052,rest.z);
+      float dx=abs(rest.x), dy=neck-rest.y;
+      float placket=(1.0-smoothstep(.007,.012,dx))*smoothstep(.006,.015,dy)*(1.0-smoothstep(.063,.074,dy));
+      float lapel=(1.0-smoothstep(.004,.011,abs(dy-(.058-.42*dx))))*smoothstep(.014,.024,dx)*(1.0-smoothstep(.082,.098,dx));
+      float buttons=1.0-smoothstep(.0021,.0038,min(length(vec2(rest.x,dy-.028)),length(vec2(rest.x,dy-.052))));
+      float cuffSeam=1.0-smoothstep(.0009,.0025,abs(span-theatreSleeve+.012));
+      cloth*=1.0-(.11*placket+.10*lapel+.19*buttons)*front-.10*cuffSeam*hem;
+      vec2 crestUV=(rest.xy-vec2(.108,1.393))/vec2(.057,.056)+.5;
+      vec4 crest=texture2D(theatreCrest,clamp(crestUV,0.0,1.0));
+      float onCrest=front*step(0.0,crestUV.x)*step(crestUV.x,1.0)*step(0.0,crestUV.y)*step(crestUV.y,1.0);
+      vec2 shUV=(rest.xy-vec2(-.104,1.393))/vec2(.057,.052)+.5;
+      vec4 mark=texture2D(theatreMark,vec2(clamp(shUV.x,0.0,1.0)*.454,clamp(shUV.y,0.0,1.0)));
+      float crop=mix(.373,.410,smoothstep(.13,.68,shUV.y))+.035*smoothstep(.74,.87,shUV.y);
+      float onMark=front*step(0.0,shUV.x)*step(shUV.x,1.0)*step(0.0,shUV.y)*step(shUV.y,1.0);
+      vec2 backUV=(vec2(-rest.x,rest.y)-vec2(0.0,1.304))/vec2(.179,.065)+.5;
+      vec4 back=texture2D(theatreMark,clamp(backUV,0.0,1.0));
+      float onBack=step(rest.z,-.040)*step(0.0,backUV.x)*step(backUV.x,1.0)*step(0.0,backUV.y)*step(backUV.y,1.0);
+      cloth=mix(cloth,crest.rgb,crest.a*onCrest);
+      cloth=mix(cloth,mark.rgb,mark.a*onMark*(1.0-smoothstep(crop-.004,crop,shUV.x*.454)));
+      cloth=mix(cloth,back.rgb,back.a*onBack);
       diffuseColor.rgb=mix(diffuseColor.rgb,cloth,fabric);
       diffuseColor.a=1.0;`)
-      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.85,fabric);')
-      .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor*=1.0-fabric;')
-      .replace('#include <normal_fragment_maps>','vec3 restNormal=normal;\n#include <normal_fragment_maps>\nnormal=normalize(mix(normal,restNormal,fabric*.86));');
+      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(clamp(roughnessFactor,.47,.78),.84,fabric);')
+      .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor=0.0;')
+      .replace('#include <normal_fragment_maps>','vec3 restNormal=normal;\n#include <normal_fragment_maps>\nnormal=normalize(mix(normal,restNormal,fabric*.67));');
   };
   return material;
 }
@@ -237,34 +255,40 @@ export async function createActors(scene,{
         resource.add(obj.skeleton);
       }
     });
-    const high=model.getObjectByName(detail===1?'body_lod1':'body_lod0')||model.getObjectByName('body_lod0');
+    const high=model.getObjectByName('body_lod0'), mobile=model.getObjectByName('body_lod1')||high;
+    const bodies=[...new Set([high,mobile])];
     for(const name of ['body_lod0','body_lod1','body_lod2']) {
-      const lower=model.getObjectByName(name);
-      if(lower) lower.visible=lower===high;
+      const piece=model.getObjectByName(name);
+      if(piece)piece.visible=piece===(detail===1?mobile:high);
     }
     const gloves=model.getObjectByName('batting_hands');
     if(gloves) gloves.visible=batRoles.has(role);
     root.add(model);
     model.updateMatrixWorld(true);
     const {head,boots}=attachGear(model,role,props,batLogo,resource);
-    const kit={shirt:{value:new THREE.Color()},pants:{value:new THREE.Color()},trim:{value:new THREE.Color()},crest:{value:blank}};
-    high.material=fittedFabric(high,kit,role==='umpire');
+    const kit={shirt:{value:new THREE.Color()},pants:{value:new THREE.Color()},trim:{value:new THREE.Color()},crest:{value:blank},mark:{value:role==='umpire'?blank:batLogo||blank}};
+    const fabric=fittedFabric(high,kit,role==='umpire');
     if(!boots) {
-      // No corresponding authorized accessory is available, so keep the fitted
-      // subject's own feet rather than leaving a hole in the silhouette.
-      const compile=high.material.onBeforeCompile;
-      high.material.onBeforeCompile=shader=>{
+      // Keep the feet on the credited source body if the optional boot isn't available.
+      const compile=fabric.onBeforeCompile;
+      fabric.onBeforeCompile=shader=>{
         compile(shader);
         shader.fragmentShader=shader.fragmentShader.replace('if (rest.y < .092) discard;', '');
       };
-      high.material.customProgramCacheKey=()=>'sh-theatre-fitted-fabric-v1-no-boot';
+      fabric.customProgramCacheKey=()=>'sh-theatre-broadcast-fabric-v2-no-boot';
     }
-    resource.add(high.material);
-    for(const [name,val] of [['JerseyFit',.45],['GloveClearance',batRoles.has(role)||role==='keeper'],['HeadwearFit',head]]) {
-      const i=high.morphTargetDictionary?.[name];
-      if(i!==undefined) high.morphTargetInfluences[i]=Number(val);
+    resource.add(fabric);
+    for(const mesh of bodies){
+      mesh.material=fabric;
+      for(const [name,val] of [['JerseyFit',.64],['GloveClearance',batRoles.has(role)||role==='keeper'],['HeadwearFit',head],['Ponytail',women&&!head&&(role==='bowler'||role==='keeper')?.48:0]]) {
+        const i=mesh.morphTargetDictionary?.[name];
+        if(i!==undefined)mesh.morphTargetInfluences[i]=Number(val);
+      }
     }
-    const actor={root,model,kit,mixer:new THREE.AnimationMixer(model),action:null};
+    // Small posture / stature variety on generic avatars, not a claim about player identity.
+    const fit=({bowler:[.982,1.024,1],keeper:[1.014,.985,1.015],batter:[.985,1.006,.984],runner:[1.014,.975,1.01],fielder:[.99,1.015,.99]})[role];
+    if(fit)model.scale.set(...fit);
+    const actor={root,model,kit,mixer:new THREE.AnimationMixer(model),action:null,high,mobile,close:detail!==1};
     roles[role]=actor;
     cast.push([role,actor]);
     scene.add(root);
@@ -314,6 +338,15 @@ export async function createActors(scene,{
 
   return {
     roles,play,setTeams,
+    updateView(position){
+      if(disposed||detail!==1||!position?.isVector3)return;
+      for(const [,actor] of cast){
+        if(actor.high===actor.mobile)continue;
+        const {x,y,z}=actor.root.position;
+        const high=presentationDetail(true,Math.hypot(position.x-x,position.y-y-1.24,position.z-z),actor.close)===1;
+        if(high!==actor.close){actor.close=high;actor.high.visible=high;actor.mobile.visible=!high;}
+      }
+    },
     update(dt) {
       if(disposed || !Number.isFinite(dt) || dt<0) return;
       for(const [,actor] of cast) actor.mixer.update(dt);

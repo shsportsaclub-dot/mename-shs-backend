@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {createActors} from './actors.js';
 import {deliveryBeats} from './sequence.js';
+import {fitLens,deliveryFov,PLAYER_VIEW,BOWLER_VIEW} from './framing.js';
 
 const v=(...n)=>new T.Vector3(...n), clamp=T.MathUtils.clamp, mix=T.MathUtils.lerp;
 const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
@@ -35,7 +36,7 @@ function stadium(scene,small){
   for(const x of [-.056,.056]){const bail=new T.Mesh(new T.CylinderGeometry(.012,.012,.106,10),wicket);bail.position.set(x,.72,z);bail.rotation.z=Math.PI/2;bail.castShadow=true;scene.add(bail);}
  }
  const rope=new T.Mesh(new T.RingGeometry(71.5,71.64,96),new T.MeshStandardMaterial({color:'#c3cec6',side:T.DoubleSide,roughness:.9}));rope.rotation.x=-Math.PI/2;rope.position.set(0,.021,-10);scene.add(rope);
- const bands=['#475661','#596470','#3a4854','#4b5763','#2b3e4a','#334754'];
+ const bands=['#3e515d','#465762','#3d4f5c','#394a57','#425361','#384955'];
  for(let tier=0;tier<bands.length;tier++){
   const r=77+tier*1.92,h=.74+tier*.05;
   const step=new T.Mesh(new T.CylinderGeometry(r+.35,r,h,84,1,true),new T.MeshStandardMaterial({color:bands[tier],side:T.DoubleSide,roughness:.88}));
@@ -43,7 +44,7 @@ function stadium(scene,small){
  }
  const fence=new T.Mesh(new T.CylinderGeometry(74,74,.85,84,1,true),new T.MeshStandardMaterial({color:'#243b4b',side:T.DoubleSide,roughness:.84}));fence.position.set(0,.44,-10);scene.add(fence);
  // Small static, irregular spectator forms at stand scale, not coloured billboards.
- const rows=small?760:1800,m=new T.InstancedMesh(new T.SphereGeometry(.23,5,4),new T.MeshStandardMaterial({roughness:.94}),rows);
+ const rows=small?1270:2500,m=new T.InstancedMesh(new T.SphereGeometry(.23,5,4),new T.MeshStandardMaterial({roughness:.94}),rows);
  const dummy=new T.Object3D();let seed=4762;const rnd=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
  const clothing=['#84949b','#607587','#98988e','#635e58','#777f84','#aca392','#b3b2a0','#806b62'];
  for(let i=0;i<rows;i++){
@@ -55,36 +56,65 @@ function stadium(scene,small){
   const rig=new T.Mesh(new T.BoxGeometry(4.1,1.45,.29),new T.MeshStandardMaterial({color:'#cbd4d3',emissive:'#b8babb',emissiveIntensity:.25}));rig.position.set(x,20,z);rig.rotation.y=Math.atan2(-x,-10-z);scene.add(rig);
  }
 }
+function daylight(scene){
+ const material=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{
+  high:{value:new T.Color('#7193ae')},horizon:{value:new T.Color('#cddadb')},glow:{value:new T.Color('#f8e5c5')},
+ },vertexShader:`
+ varying vec3 skyDirection;
+ void main(){skyDirection=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}
+ `,fragmentShader:`
+ varying vec3 skyDirection;
+ uniform vec3 high,horizon,glow;
+ void main(){
+  vec3 dir=normalize(skyDirection);
+  float lift=smoothstep(-.015,.70,max(0.0,dir.y));
+  float sunlight=pow(max(.0,dot(dir,normalize(vec3(-.38,.19,.87)))),13.0);
+  float ribbon=smoothstep(.28,.42,dir.y)*(1.0-smoothstep(.42,.71,dir.y));
+  float variation=.46+.20*sin(dir.x*15.0+dir.z*8.0)+.09*sin(dir.x*29.0-dir.z*18.0);
+  vec3 colour=mix(horizon,high,lift);
+  colour=mix(colour,glow,sunlight*.23);
+  colour=mix(colour,horizon,ribbon*variation*.14);
+  gl_FragColor=vec4(colour,1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+ }
+ `});
+ const dome=new T.Mesh(new T.SphereGeometry(164,34,18),material);
+ dome.name='Daylight horizon';dome.renderOrder=-100;scene.add(dome);
+}
 export async function createStage(host,match,{onCamera,onMoment,onLost}={}){
  const small=matchMedia('(max-width:650px)').matches;
  const opera=/\b(?:OPR|OPiOS|OPT)\//i.test(navigator.userAgent);
  const light=small||opera||matchMedia('(prefers-reduced-motion:reduce)').matches;
- const scene=new T.Scene();scene.background=new T.Color('#95b5be');scene.fog=new T.Fog('#95afb8',85,177);
- scene.add(new T.HemisphereLight('#e6f3ff','#72836e',1.84));
- const sun=new T.DirectionalLight('#fff0d5',2.50);
- sun.position.set(-18,32,17);sun.target.position.set(0,0,-9);sun.castShadow=true;
+ const scene=new T.Scene();scene.background=new T.Color('#b6c8cd');scene.fog=new T.Fog('#a6bec7',76,174);
+ daylight(scene);
+ scene.add(new T.HemisphereLight('#eaf2fe','#9c9a83',1.28));
+ const sun=new T.DirectionalLight('#fff0d9',2.47);
+ sun.position.set(-24,31,-10);sun.target.position.set(0,0,-9);sun.castShadow=true;
  sun.shadow.mapSize.set(light?512:1024,light?512:1024);
- Object.assign(sun.shadow.camera,{left:-22,right:22,top:22,bottom:-22,near:1,far:85});sun.shadow.normalBias=.025;sun.shadow.bias=-.00014;scene.add(sun,sun.target);
- const rim=new T.DirectionalLight('#dceaff',.47);rim.position.set(12,9,-28);scene.add(rim);
+ Object.assign(sun.shadow.camera,{left:-22,right:22,top:22,bottom:-22,near:1,far:85});sun.shadow.normalBias=.021;sun.shadow.bias=-.00012;sun.shadow.radius=2;scene.add(sun,sun.target);
+ const rim=new T.DirectionalLight('#d9e9ff',.54);rim.position.set(13,10,16);scene.add(rim);
+ const skyFill=new T.DirectionalLight('#fff5e6',.29);skyFill.position.set(9,6,-19);scene.add(skyFill);
  stadium(scene,light);
  const camera=new T.PerspectiveCamera(25,1,.09,215);
  const renderer=new T.WebGLRenderer({antialias:!light,powerPreference:light?'default':'high-performance',alpha:false});
- renderer.setPixelRatio(Math.min(devicePixelRatio,light?1:1.4));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.01;
+ renderer.setPixelRatio(Math.min(devicePixelRatio,light?1:1.4));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.98;
  host.replaceChildren(renderer.domElement);
  renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();onLost?.();});
  const ball=new T.Mesh(new T.SphereGeometry(.036,16,10),new T.MeshStandardMaterial({color:match.format==='test'?'#8a1526':'#f1eee0',roughness:.39}));
  ball.visible=false;ball.castShadow=true;scene.add(ball);
  let actors;
  try{actors=await createActors(scene,{...match,detail:light?1:0});}catch(err){renderer.dispose();host.replaceChildren();throw err;}
- const ballMaterial=ball.material,overview=v(.95,4.9,-38.5),look=v(-.10,1.01,-7.8),target=look.clone();
+ const ballMaterial=ball.material,overview=v(...BOWLER_VIEW.position),look=v(...BOWLER_VIEW.target),target=look.clone();
+ const actorView=v(...PLAYER_VIEW.position),actorTarget=v(...PLAYER_VIEW.target);
  function positionActors() {for(const n of roleNames){const [x,y,z,yaw]=MODELS[n],o=actors.roles[n]?.root;if(o){o.position.set(x,y,z);o.rotation.y=yaw;}}}
  positionActors();
  const fit=()=>{const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);};
  const observer=new ResizeObserver(fit);observer.observe(host);fit();
- const lens=f=>Math.max(f,Math.atan(Math.tan(6*Math.PI/180)/camera.aspect)*360/Math.PI);
+ const lens=f=>fitLens(f,camera.aspect);
  const setCamera=(p=overview,t=look,fov=24)=>{camera.position.copy(p);camera.lookAt(t);camera.fov=lens(fov);camera.updateProjectionMatrix();};
  setCamera();
- let active=null,disposed=false,current='Bowler’s end',raf=0,prior=0,paint=0;
+ let active=null,disposed=false,current='Bowler’s end',raf=0,prior=0,paint=0,inspect=false;
  function label(n){if(n!==current){current=n;onCamera?.(n);}}
  function home(z) {const o=actors.roles.bowler?.root;if(o)o.position.z=z;}
  function joint(role,name,fallback) {const o=actors.roles[role]?.model?.getObjectByName(name);return o?o.getWorldPosition(new T.Vector3()):fallback.clone();}
@@ -92,7 +122,7 @@ export async function createStage(host,match,{onCamera,onMoment,onLost}={}){
   if(!a||!b)return;
   ball.position.copy(a).lerp(b,clamp(s,0,1));
  }
- const revert=()=>{positionActors();for(const role of roleNames)actors.play(role,'idle',{loop:true});ball.visible=false;setCamera();label('Bowler’s end');};
+ const revert=()=>{inspect=false;positionActors();for(const role of roleNames)actors.play(role,'idle',{loop:true});ball.visible=false;setCamera();label('Bowler’s end');};
  const tick=(dt)=>{
   const d=active;
   if(!d)return;
@@ -157,7 +187,7 @@ export async function createStage(host,match,{onCamera,onMoment,onLost}={}){
    label('Running between wickets');
   }else{
    const zoom=b.release===null?.45:ease((t-.25)/(b.approach+.15));
-   setCamera(overview,look,mix(30,19.2,zoom));
+   setCamera(overview,look,deliveryFov(camera.aspect,zoom));
    label('Bowler’s end');
   }
   if(t>d.end){active=null;revert();d.resolve({shown:true});}
@@ -168,11 +198,18 @@ export async function createStage(host,match,{onCamera,onMoment,onLost}={}){
   if(document.hidden){prior=now;return;}
   if(light&&now-paint<32)return;
   const dt=prior?Math.min(.055,(now-prior)/1000):0;prior=now;paint=now;
-  actors.update(dt);tick(dt);renderer.render(scene,camera);
+  actors.update(dt);tick(dt);actors.updateView(camera.position);renderer.render(scene,camera);
  }
  raf=requestAnimationFrame(frame);
  return {
   roles:actors.roles,
+  playerView(enabled){
+   if(disposed||active)return false;
+   inspect=!!enabled;
+   if(inspect){setCamera(actorView,actorTarget,PLAYER_VIEW.fov);label('Player close-up');}
+   else{setCamera();label('Bowler’s end');}
+   return true;
+  },
   async setMatch(m){ballMaterial.color.set(m.format==='test'?'#8a1526':'#f1eee0');await actors.setTeams(m);},
   play(event){
    if(disposed||active)return Promise.resolve({shown:false});

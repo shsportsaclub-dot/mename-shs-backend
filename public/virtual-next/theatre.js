@@ -55,6 +55,7 @@ async function drain(){
  if(!stage||playing||paused||document.hidden||!jobs.length)return;
  const gen=generation,e=jobs.shift(),current=stage;
  playing=true;
+ if(e.phase==='delivery')$('inspect').disabled=true;
  try {
   if(pendingMatch){match=pendingMatch;pendingMatch=null;meta({...match,score:null,over:null});await current.setMatch(match);}
   if(gen!==generation)return;
@@ -64,7 +65,7 @@ async function drain(){
   const result=await current.play(e);
   if(!result.shown&&gen===generation)moment(e);
  } catch {if(gen===generation)status('A 3D sequence could not be played. Score and commentary remain available.');}
- finally{if(gen===generation){playing=false;queueMicrotask(drain);}}
+ finally{if(gen===generation){playing=false;$('inspect').disabled=!stage;queueMicrotask(drain);}}
 }
 function queue(raw) {
  const e=director.accept(raw);
@@ -81,7 +82,7 @@ function reset(isReview){
  generation++;playing=false;paused=false;review=isReview;pendingMatch=null;match=null;
  feed?.stop();feed=null;stage?.dispose();stage=null;
  director=createDirector();jobs=[];painted=new Set();audio.dispose();audio=createMatchAudio();setSound(false);
- $('sound').disabled=true;$('pause').hidden=true;$('pause').textContent='Pause';$('line').textContent='';
+ $('sound').disabled=true;$('inspect').disabled=true;$('inspect').setAttribute('aria-pressed','false');$('pause').hidden=true;$('pause').textContent='Pause';$('line').textContent='';
  $('scorebug').hidden=true;$('welcome').hidden=false;$('camera-label').textContent='Bowler’s end';
  return generation;
 }
@@ -89,13 +90,17 @@ async function load(m,gen) {
  match=colours(m);meta(match);badge(review?'TEST REVIEW · NOT LIVE':'CONNECTING');
  status('Loading fitted 3D players and cricket actions…');
  const next=await createStage($('scene'),match,{
-  onCamera:label=>{if(gen===generation)$('camera-label').textContent=label;},
+  onCamera:label=>{if(gen===generation){$('camera-label').textContent=label;$('inspect').setAttribute('aria-pressed',String(label==='Player close-up'));}},
   onMoment:e=>{if(gen===generation)moment(e);},
   onLost:()=>{status('This device lost its 3D context. Reconnect to restart the view.');feed?.stop();},
  });
  if(gen!==generation){next.dispose();return false;}
- stage=next;$('welcome').hidden=true;$('sound').disabled=false;return true;
+ stage=next;$('welcome').hidden=true;$('sound').disabled=false;$('inspect').disabled=false;return true;
 }
+$('inspect').addEventListener('click',()=>{
+ if(!stage)return;
+ if(!stage.playerView($('inspect').getAttribute('aria-pressed')!=='true'))status('Player close-up is available between deliveries.');
+});
 $('sound').addEventListener('click',async()=>{
  if(sound){audio.stop();setSound(false);}
  else{const current=audio;try{await current.start();if(audio===current)setSound(true);}catch{status('Browser audio is unavailable. Commentary remains visible.');}}
