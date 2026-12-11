@@ -524,7 +524,7 @@ const Q=new URLSearchParams(location.search);
 const FIELD_VIEW=Q.get('view')==='field';
 // The old live avatars are retired. Do not publish the replacement
 // until its real on-device rendering has been verified.
-const REPLACEMENT_3D_RELEASED=false;
+const REPLACEMENT_3D_RELEASED=FIELD_VIEW;
 if(!REPLACEMENT_3D_RELEASED)document.body.classList.add('no-legacy-field');
 if(FIELD_VIEW){document.body.classList.add('human-field');import('/shb/js/cricket-live-motion.js').catch(()=>{});}
 let LANG=(()=>{let l=Q.get('lang');if(!Q.get('lang')){try{l=localStorage.getItem('vlLang')||l}catch(e){}}return ['en','te','hi'].includes(l)?l:'en'})();document.documentElement.lang=LANG;
