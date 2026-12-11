@@ -2,6 +2,8 @@
 // Recognised teams get a stable home-kit palette; unknown teams retain the colour
 // selected in Match Control. Test whites are applied by the 3D match engine.
 const PROFILES = [
+  [/melbourne renegades|\bmlr\b/i, '#cb1732', '#221f26', '#f5f5f5'],
+  [/perth scorchers|\bprs\b/i, '#f46b23', '#26242a', '#f5f5f5'],
   [/mumbai indians|mi emirates|mi new york|mi cape town|\bmi\b/i, '#0756a5', '#f5f7fb', '#d6ad3a'],
   [/chennai super kings|\bcsk\b|joburg super kings|texas super kings/i, '#f2c400', '#f2c400', '#172554'],
   [/royal challengers|\brcb\b/i, '#b51f32', '#171717', '#d7b56d'],
@@ -53,4 +55,11 @@ export function resolveTeamKit(name, fallback) {
     accent: match ? match[3] : DEFAULT_ACCENT,
     profile: match ? 'team-profile' : 'custom-colour',
   };
+}
+
+export function resolveMatchTeamKit(name, {format, fallback} = {}) {
+  if (String(format || '').trim().toLowerCase() === 'test')
+    return { primary: '#f8fafc', pants: '#f8fafc', accent: '#f8fafc', profile: 'test-white' };
+  const kit = resolveTeamKit(name, fallback);
+  return { ...kit, profile: kit.profile === 'team-profile' ? 'team-palette' : 'fallback-palette' };
 }

@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'public/shb/**'
+      - 'public/virtual-live.html'
+      - 'public/vendor/sh-cricket-motion/**'
       - 'public/external-watch.js'
       - 'tests/shb-*.test.mjs'
       - 'tests/external-watch.test.mjs'
@@ -11,6 +13,8 @@ on:
     branches: [main]
     paths:
       - 'public/shb/**'
+      - 'public/virtual-live.html'
+      - 'public/vendor/sh-cricket-motion/**'
       - 'public/external-watch.js'
       - 'tests/shb-*.test.mjs'
       - 'tests/external-watch.test.mjs'
@@ -27,4 +31,4 @@ jobs:
         with:
           node-version: '22'
       - name: Test live match formats, team kits and mobile stream recovery
-        run: node --test tests/shb-match-format.test.mjs tests/shb-universal-kits-stream-recovery.test.mjs tests/external-watch.test.mjs
+        run: node --test tests/shb-match-format.test.mjs tests/shb-universal-kits-stream-recovery.test.mjs tests/shb-live-human-view.test.mjs tests/shb-cricket-motion.test.mjs tests/shb-jersey-policy.test.mjs tests/external-watch.test.mjs

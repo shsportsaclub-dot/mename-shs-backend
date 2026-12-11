@@ -231,7 +231,14 @@ const CENTER=V(0,0,-10.06), BOUNDARY=Math.round(GROUND_YD*0.9144*10)/10, CIRCLE=
 // ---- renderer / scene ----
 const WV=/; wv\)|ScoringHeroesApp/.test(navigator.userAgent);
 const MOBILE=WV||/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||!!(window.matchMedia&&matchMedia('(max-width: 700px)').matches);
-const renderer=new THREE.WebGLRenderer({antialias:!MOBILE,powerPreference:MOBILE?'default':'high-performance'});
+const requireHuman = new URLSearchParams(location.search).get('requireHuman') === '1';
+let renderer;
+try {
+  renderer=new THREE.WebGLRenderer({antialias:!MOBILE,powerPreference:MOBILE?'default':'high-performance'});
+} catch (error) {
+  if (requireHuman && window.parent !== window) window.parent.postMessage({shb3d:'renderer-unavailable',reason:'webgl'},location.origin);
+  throw error;
+}
 renderer.setPixelRatio(Math.min(devicePixelRatio,MOBILE?1.15:2));
 renderer.shadowMap.enabled=!MOBILE;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
@@ -471,7 +478,17 @@ const bat=new THREE.Group();scene.add(bat);
  const cap=new THREE.Mesh(new THREE.SphereGeometry(0.018,12,8,0,Math.PI*2,0,Math.PI/2),gripCol);cap.position.y=0.285;bat.add(cap);
  const spl=new THREE.Mesh(new THREE.CylinderGeometry(0.015,0.011,0.07,10),willow);spl.position.set(0,-0.015,-0.012);bat.add(spl);   /* handle splice into the blade */
  const toe=new THREE.Mesh(new THREE.BoxGeometry(0.112,0.012,0.064),mat(0x111827,.8));toe.position.set(0,-0.562,-0.01);bat.add(toe);
- const stk=(w,h,y,z,ry)=>{const st=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:canvasTex(64,96,(g,W,H)=>{g.fillStyle='#0f172a';g.fillRect(0,0,W,H);g.fillStyle='#fde047';g.fillRect(0,0,W,6);g.fillRect(0,H-6,W,6);g.font='800 40px "Barlow Condensed",sans-serif';g.textAlign='center';g.fillText('SH',W/2,60)}),roughness:.45}));st.position.set(0,y,z);st.rotation.y=ry;bat.add(st)};
+ const batBadge=canvasTex(256,320,()=>{});
+ const updateBatBadge=()=>{
+   const g=batBadge.image.getContext('2d');g.clearRect(0,0,256,320);
+   g.fillStyle='#0f172a';g.fillRect(0,0,256,320);
+   g.fillStyle='#c59c4a';g.fillRect(0,0,256,10);g.fillRect(0,310,256,10);
+   if(shLogoOk){const h=Math.min(230,220*SHLOGO.height/SHLOGO.width),w=h*SHLOGO.width/SHLOGO.height;g.drawImage(SHLOGO,(256-w)/2,(320-h)/2,w,h)}
+   else{g.fillStyle='#f8fafc';g.font='900 94px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText('SH',128,160)}
+   batBadge.needsUpdate=true;
+ };
+ updateBatBadge();SHLOGO.addEventListener('load',updateBatBadge);
+ const stk=(w,h,y,z,ry)=>{const st=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:batBadge,roughness:.45}));st.position.set(0,y,z);st.rotation.y=ry;bat.add(st)};
  stk(0.09,0.12,-0.12,0.0245,0);stk(0.04,0.11,-0.3,-0.0405,Math.PI);
 bat.traverse(c=>{if(c.isMesh)c.castShadow=true})}
 const BAT={top:V(0,0.21,0),bot:V(0,0.07,0),grip:0.13,ss:-0.40,toe:-0.56,half:0.054,thick:0.034};
@@ -1440,7 +1457,10 @@ async function realPlayers(o={}){
   kitUpdates.length=0;
   const gx=men.length||women.length?null:await loader.loadAsync(base+'Xbot.glb');
   let bi=0;const pickBody=(kit,ix)=>{const set=kit!=='ump'&&women.length?women:men.length?men:women;if(!set.length)return {gl:gx,h:1.78,ix:-1};const i=ix!=null?ix%set.length:(bi++)%set.length;return {gl:set[i],h:set===women?1.70:1.78,ix:i}};
-  if(o.moc!==false)mocLoad(base+'sh_anim.glb');   /* motion-capture clips load alongside; everything falls back to the code poses until they arrive */
+  if(o.requireHuman){
+    if(!MOC.ok&&!await mocLoad(base+'sh_anim.glb'))throw new Error('Human locomotion clips not available.');
+    if(generation!==realPlayerGeneration)return false;
+  } else if(o.moc!==false)mocLoad(base+'sh_anim.glb');   /* free play may show the fallback poses while clips load */
   const T=o.teams||teams,hex=c=>'#'+new THREE.Color(c).getHexString(),kitA=isTest?'#f8fafc':(o.kitA||hex(T.A.col)),kitB=isTest?'#f8fafc':(o.kitB||hex(T.B.col)),pantsA=isTest?'#f8fafc':(o.pantsA||kitA),pantsB=isTest?'#f8fafc':(o.pantsB||kitB),accentA=isTest?'#f8fafc':(o.accentA||'#f2c94c'),accentB=isTest?'#f8fafc':(o.accentB||'#f2c94c');
   const make=(col,kit,extra)=>{const pb=extra&&extra.gl?{gl:extra.gl,h:extra.h||1.8,ix:extra.key}:pickBody(kit,extra&&extra.bodyIx),gl=pb.gl,clone=SU.clone(gl.scene);clone.updateMatrixWorld(true);const rig=rigFromGLTF(clone,pb.h);let d=null;const battingSide=new THREE.Color(col).getHex()===new THREE.Color(T.A.col).getHex(),side=isTest||kit==='ump'?'#f8fafc':(battingSide?kitA:kitB),trouser=isTest||kit==='ump'?'#f8fafc':(battingSide?pantsA:pantsB),trim=isTest||kit==='ump'?'#f8fafc':(battingSide?accentA:accentB);
     try{d=D.dress(THREE,gl,clone,rig.root,Object.assign({shirt:side,pants:trouser,accent:trim,kit,gender:women.length?'female':'male',hairColor:'#241a16',matchFormat:ACTIVE_FORMAT},extra||{}))}catch(e){console.warn('kit',e)}
@@ -1465,6 +1485,9 @@ async function realPlayers(o={}){
   if(!women.length&&men.length&&o.more!==false)Promise.allSettled([4,5,6,7,8,9].map(i=>loader.loadAsync(base+'sh_p'+i+'.glb'))).then(rs=>{if(generation!==realPlayerGeneration)return;const add=rs.filter(r=>r.status==='fulfilled').map(r=>r.value);if(!add.length)return;men.push(...add);
     const go=()=>{if(sim.phase!=='idle'||wkc||ent){setTimeout(go,1500);return}fielders.forEach((f,i)=>{const r=make(teams.B.col,f.kind==='k'?'wk':'field',Object.assign({bodyIx:(i*4+1)%men.length},f.kind==='k'||i%3!==1?{}:{head:'none'}));swap(f,r);addBack(r,nums[i]||i+2,'B')});refreshBacks(teams);reLook()};go()});
   return true}
+function humanRosterReady(){
+  return !!RP && MOC.ok && [batter,bowler.rig,...extras.map(e=>e.rig),...fielders.map(f=>f.rig)].every(r=>r?.kitted && r.bodyIx!==-1);
+}
 let RP=null,ACTIVE_FORMAT='t20',realPlayerGeneration=0;   // reject stale async athlete loads when the match format/category changes
 // one body per player name (same player, same face every time); swapped only between balls
 function bodyFor(name,who){if(!RP||!name)return -1;const pool=RP.womenMatch?RP.women:RP.men;if(!pool.length)return -1;let h=7;for(const c of String(name))h=(h*31+c.charCodeAt(0))>>>0;const n=pool.length;let ix=h%n;
@@ -1490,8 +1513,8 @@ const FRAME_STEP=MOBILE?1000/30:1000/60;
 renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();info('Graphics paused · restoring the 3D match…')});
 renderer.domElement.addEventListener('webglcontextrestored',()=>{resize();info('3D match restored')});
 document.addEventListener('visibilitychange',()=>{last=performance.now();if(!document.hidden){resize();renderer.render(scene,camera)}});
-window.CRK={setMatchFormat:(format,women)=>{ACTIVE_FORMAT=['test','odi','t20'].includes(format)?format:'t20';if(RP)return realPlayers({base:'/vendor/',women:!!women,format:ACTIVE_FORMAT,kitA:teams.A.col,kitB:teams.B.col,activePlayers:ACTIVE_PLAYER_NAMES});return Promise.resolve(false)},setActivePlayers,batPos:()=>batter&&wp(batter.b.hips).toArray().map(v=>+v.toFixed(2)),stumpPos:()=>stumpsBat.st.map(m=>wp(m).toArray().map(v=>+v.toFixed(2))),faceNew:name=>{delete FACE[name];for(const [who,L] of Object.entries(LOOK)){if(L&&L[2]===name){const r=who==='bat'?batter:who==='bowl'?bowler.rig:(extras.find(e=>e.ns)||{}).rig;if(r)r.faceName='';rebody(who,name)}}const active=[batter,bowler.rig,...extras.map(e=>e.rig),...fielders.map(f=>f.rig)];for(const r of active)if(r&&r.faceName===name)paintNamedFace(r,name)},setCustBase:u=>{custBase=u},custState:()=>({ok:Object.keys(CUSTOK),req:Object.keys(CUST),rp:!!RP}),custFor,zingTest:()=>breakStumps(stumpsBat,V(0,0,6)),mocLoad,mocClips:()=>MOC.clips,mocS:(n,t)=>mocSample(n,t,true),mocA0:()=>MOC.A0,matchEnd:()=>{matchOver=true},entry:entStart,busy:()=>!!(ent||wkc),setLook,setBowlType,pushLive,teams,replay,audio,startReplay,score,bowler,fielders,bw,manual:false,tick,render:()=>{for(const u of kitUpdates)u();renderer.render(scene,camera)},realPlayers,setMood,setVenue,bowl,commit,setShot:k=>{selShot=k},set auto(v){autoTiming=v},state:()=>({phase:sim.phase,bs:bs.state,key:bs.committed,score:{...score},info:ui.info.textContent,toast:ui.toast.textContent,ball:ball.p.toArray().map(n=>+n.toFixed(2)),dead:deadInfo}),ball,sim,bs,setDelivery:v=>{$('delivery').value=v},loadSample,camModeSet:m=>{camMode=m;camShot=null},setLofted:v=>{lofted=!!v},setVoice:v=>{voiceOn=!!v},applyTeams,drawBoard,batterRig:()=>batter,extras,wicketShow:v=>{wkcOn=!!v},wkc:()=>wkc,target:v=>{want=v==null?null:String(v)},batYaw:v=>{BAT_YAW_OFF=v;if(batter)batter.yawOff=v},bat};
-function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;if(document.hidden||now-lastFrame<FRAME_STEP)return;lastFrame=now;if(!window.CRK.manual){tick(dt);for(const u of kitUpdates)u();renderer.render(scene,camera)}}
+window.CRK={humanRosterReady,setMatchFormat:(format,women)=>{ACTIVE_FORMAT=['test','odi','t20'].includes(format)?format:'t20';if(RP)return realPlayers({base:'/vendor/',women:!!women,format:ACTIVE_FORMAT,kitA:teams.A.col,kitB:teams.B.col,activePlayers:ACTIVE_PLAYER_NAMES});return Promise.resolve(false)},setActivePlayers,batPos:()=>batter&&wp(batter.b.hips).toArray().map(v=>+v.toFixed(2)),stumpPos:()=>stumpsBat.st.map(m=>wp(m).toArray().map(v=>+v.toFixed(2))),faceNew:name=>{delete FACE[name];for(const [who,L] of Object.entries(LOOK)){if(L&&L[2]===name){const r=who==='bat'?batter:who==='bowl'?bowler.rig:(extras.find(e=>e.ns)||{}).rig;if(r)r.faceName='';rebody(who,name)}}const active=[batter,bowler.rig,...extras.map(e=>e.rig),...fielders.map(f=>f.rig)];for(const r of active)if(r&&r.faceName===name)paintNamedFace(r,name)},setCustBase:u=>{custBase=u},custState:()=>({ok:Object.keys(CUSTOK),req:Object.keys(CUST),rp:!!RP}),custFor,zingTest:()=>breakStumps(stumpsBat,V(0,0,6)),mocLoad,mocClips:()=>MOC.clips,mocS:(n,t)=>mocSample(n,t,true),mocA0:()=>MOC.A0,matchEnd:()=>{matchOver=true},entry:entStart,busy:()=>!!(ent||wkc),setLook,setBowlType,pushLive,teams,replay,audio,startReplay,score,bowler,fielders,bw,manual:false,tick,render:()=>{for(const u of kitUpdates)u();renderer.render(scene,camera)},realPlayers,setMood,setVenue,bowl,commit,setShot:k=>{selShot=k},set auto(v){autoTiming=v},state:()=>({phase:sim.phase,bs:bs.state,key:bs.committed,score:{...score},info:ui.info.textContent,toast:ui.toast.textContent,ball:ball.p.toArray().map(n=>+n.toFixed(2)),dead:deadInfo}),ball,sim,bs,setDelivery:v=>{$('delivery').value=v},loadSample,camModeSet:m=>{camMode=m;camShot=null},setLofted:v=>{lofted=!!v},setVoice:v=>{voiceOn=!!v},applyTeams,drawBoard,batterRig:()=>batter,extras,wicketShow:v=>{wkcOn=!!v},wkc:()=>wkc,target:v=>{want=v==null?null:String(v)},batYaw:v=>{BAT_YAW_OFF=v;if(batter)batter.yawOff=v},bat};
+function loop(now){requestAnimationFrame(loop);if(document.hidden||window.CRK.manual){last=lastFrame=now;return}if(now-lastFrame+.5<FRAME_STEP)return;const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=lastFrame=now;tick(dt);for(const u of kitUpdates)u();renderer.render(scene,camera)}
 drawBoard();applyTeams();requestAnimationFrame(loop);
 // Notify the broadcast parent only after the first real Three.js frame has rendered.
 // virtual-live.html waits for this handshake before hiding its static stadium fallback and player-card layer.

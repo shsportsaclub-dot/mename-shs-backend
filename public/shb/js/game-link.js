@@ -6,7 +6,7 @@
 import { Bridge, getRoom } from './bridge.js';
 import { createOverlay } from './overlay-view.js';
 import { cleanState, applyFeed } from './store.js';
-import { resolveTeamKit } from './team-kits.js';
+import { resolveTeamKit, resolveMatchTeamKit } from './team-kits.js';
 
 const q = new URLSearchParams(location.search);
 const BC = q.get('mode') === 'broadcast';
@@ -122,6 +122,22 @@ function embed(CRK) {
   try { CRK.audio.set(false); } catch (e) {}
   try { CRK.setVoice(false); } catch (e) {}
   CRK.replay.auto = false;
+  const requireHuman = q.get('requireHuman') === '1';
+  let requestedView = '', readyView = '', loadedView = '', viewGeneration = 0;
+  const notifyView = (shb3d, viewKey, reason) => window.parent.postMessage({shb3d, viewKey, reason}, location.origin);
+  if (requireHuman) {
+    const canvas = document.querySelector?.('canvas');
+    canvas?.addEventListener('webglcontextlost', () => {
+      readyView = '';
+      notifyView('athletes-unavailable', requestedView, 'webgl');
+    });
+    canvas?.addEventListener('webglcontextrestored', () => {
+      if (requestedView && loadedView === requestedView && CRK.humanRosterReady?.()) {
+        readyView = requestedView;
+        notifyView('athletes-ready', readyView);
+      }
+    });
+  }
   // every outcome has several real strokes, each tested to give exactly that result (cover/straight drive, pull, cut, flick, lofted pull/flick/drive);
   // the stroke changes ball to ball, so fours and sixes do not all look the same
   const K = { '4': [['full', 'cover', false], ['full', 'straight', false], ['bouncer', 'pull', false], ['shortwide', 'cut', false], ['pads', 'flick', false]],
@@ -135,21 +151,21 @@ function embed(CRK) {
   const pick = k => { const L = K[k]; if (L.length < 2) return L[0]; let i; do { i = Math.floor(Math.random() * L.length); } while (i === lastPick[k]); lastPick[k] = i; return L[i]; };
   const queue = [];
   // tell the player the moment bat meets ball (or the ball is dead), so its FOUR / SIX / OUT graphic lands on time on any phone speed
-  let lastPh = 'idle', told = true;
+  let lastPh = 'idle', told = true, activeEventId = null;
   setInterval(() => {
     const ph = CRK.state().phase;
     if (ph === 'runup') told = false;
-    if (!told && (ph === 'hit' || ph === 'dead' || (ph === 'idle' && lastPh !== 'idle'))) { told = true; try { window.parent.postMessage({ shb3d: 'contact' }, '*'); } catch (e) {} }
+    if (!told && (ph === 'hit' || ph === 'dead' || (ph === 'idle' && lastPh !== 'idle'))) { told = true; try { window.parent.postMessage({ shb3d: 'contact', eventId:activeEventId }, requireHuman?location.origin:'*'); } catch (e) {} }
     lastPh = ph;
   }, 50);
   setInterval(() => {
-    if (!queue.length || CRK.state().phase !== 'idle') return;
-    const k = queue.shift(); if (!K[k]) return; const m = pick(k);
+    if ((requireHuman && !readyView) || !queue.length || CRK.state().phase !== 'idle') return;
+    const event = queue.shift(), k=event.k; if (!K[k]) return; activeEventId=event.id; const m = pick(k);
     CRK.setDelivery(m[0]); CRK.setShot(m[1]); CRK.setLofted(m[2]); CRK.auto = true; if (CRK.target) CRK.target(k); CRK.bowl();
   }, 200);
   const col = c => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : null);
   addEventListener('message', e => {
-    if (e.source !== window.parent) return;
+    if (e.source !== window.parent || (requireHuman && e.origin !== location.origin)) return;
     const d = e.data; if (!d || typeof d !== 'object') return;
     if (d.shb3d === 'teams') {
       for (const k of ['A', 'B']) { const t = d[k]; if (!t) continue; if (typeof t.name === 'string' && t.name.trim()) CRK.teams[k].name = t.name.trim().slice(0, 18); if (col(t.col)) CRK.teams[k].col = t.col; }
@@ -157,6 +173,27 @@ function embed(CRK) {
       // Carry the real match format into the player kit pipeline. Test kits must not silently fall back to T20.
       const format = ['test', 'odi', 't20'].includes(String(d.format || '').toLowerCase()) ? String(d.format).toLowerCase() : 't20';
       const women = ['A', 'B'].some(k => /\bwomen\b|\bwomens\b|\(w\)|\bw$/i.test((d[k] && d[k].name) || ''));
+      if (requireHuman) {
+        const viewKey = typeof d.viewKey === 'string' ? d.viewKey : '';
+        if (!viewKey || viewKey === requestedView) return;
+        requestedView = viewKey;
+        readyView = '';
+        queue.length = 0;
+        const generation = ++viewGeneration;
+        const complete = ok => {
+          if (generation !== viewGeneration) return;
+          readyView = ok ? viewKey : '';
+          loadedView = readyView;
+          notifyView(ok ? 'athletes-ready' : 'athletes-unavailable', viewKey, ok ? undefined : 'assets');
+        };
+        const kitForField = typeof resolveMatchTeamKit === 'function' ? resolveMatchTeamKit : (n,{fallback})=>resolveTeamKit(n,fallback);
+        const A = kitForField(CRK.teams.A.name, {format,fallback:CRK.teams.A.col});
+        const B = kitForField(CRK.teams.B.name, {format,fallback:CRK.teams.B.col});
+        Promise.resolve().then(() => CRK.realPlayers({base:'/vendor/', women, format, requireHuman: true, more: false,
+          kitA: A.primary, kitB: B.primary, pantsA: A.pants, pantsB: B.pants, accentA: A.accent, accentB: B.accent
+        })).then(ok => complete(ok === true && CRK.humanRosterReady?.())).catch(() => complete(false));
+        return;
+      }
       if (!embed.real && CRK.realPlayers) {
         embed.real = 1; embed.format = format; embed.women = women;
         embed.pendingPlayers = CRK.realPlayers({ base: '/vendor/', women, format }).catch(e => console.warn('SH athletes not available', e)).then(() => {
@@ -168,7 +205,11 @@ function embed(CRK) {
         const applyFormat = () => CRK.setMatchFormat(format, women).catch(e => console.warn('SH player format update failed', e));
         embed.pendingPlayers = embed.pendingPlayers ? embed.pendingPlayers.then(applyFormat) : applyFormat();
       }
-    } else if (d.shb3d === 'ball' && K[String(d.k)]) { queue.push(String(d.k)); if (queue.length > 2) queue.splice(0, queue.length - 2); }
+    } else if (d.shb3d === 'ball' && (!requireHuman || readyView) && K[String(d.k)]) {
+      const id=typeof d.eventId==='string'?d.eventId.slice(0,200):null;
+      if(requireHuman&&!id)return;
+      queue.push({k:String(d.k),id}); if (queue.length > 2) queue.splice(0, queue.length - 2);
+    }
     else if (d.shb3d === 'players' && CRK.setActivePlayers) {
       const p = d.activePlayers && typeof d.activePlayers === 'object' ? d.activePlayers : {};
       const clean = v => typeof v === 'string' ? v.trim().slice(0, 80) : '';
@@ -188,5 +229,5 @@ function embed(CRK) {
     else if (d.shb3d === 'mute') { try { CRK.audio.set(false); CRK.setVoice(false); } catch (_) {} }
   });
   window.SHB = { queue, embed: true };
-  try { window.parent.postMessage({ shb3d: 'ready' }, '*'); } catch (e) {}
+  try { window.parent.postMessage({ shb3d: 'ready' }, requireHuman ? location.origin : '*'); } catch (e) {}
 }
