@@ -2,6 +2,9 @@ import * as THREE from '../vendor/three.module.js';
 import {GLTFLoader} from '../vendor/GLTFLoader.js';
 import {clone as cloneSkeleton} from '../vendor/SkeletonUtils.js';
 import {presentationDetail} from './framing.js';
+import {tailoredGeometry} from './tailoring.js';
+import {brandLegPad} from './branded-pads.js';
+import {groomFor,addHeadband} from './groom.js';
 
 export const CRICKET_CLIPS = Object.freeze({
   Bowling_Pace_Delivery:'bowling-pace-delivery.glb',
@@ -85,12 +88,14 @@ ${shader.fragmentShader}`.replace('#include <map_fragment>', `#include <map_frag
       vec3 rest = theatreRest;
       if (rest.y < .092) discard;
       float span=abs(rest.x);
-      float hem=smoothstep(.990,1.012,rest.y);
+      float hemBase=1.020+(.010*smoothstep(.097,.18,span));
+      float hem=smoothstep(hemBase-.008,hemBase+.010,rest.y);
       float neck=1.541+.010*smoothstep(.035,.115,span);
-      float shirt=(1.0-smoothstep(neck,neck+.010,rest.y))*(1.0-smoothstep(theatreSleeve,theatreSleeve+.006,span));
+      float seamLimit=theatreSleeve-.010*smoothstep(.042,.100,abs(rest.y-1.44));
+      float shirt=(1.0-smoothstep(neck,neck+.010,rest.y))*(1.0-smoothstep(seamLimit,seamLimit+.006,span));
       float fabric=mix(1.0,shirt,smoothstep(.984,1.034,rest.y));
       vec3 cloth=mix(theatrePants,theatreShirt,hem);
-      float cuff=1.0-smoothstep(.006,.012,abs(span-(theatreSleeve-.010)));
+      float cuff=1.0-smoothstep(.005,.010,abs(span-(seamLimit-.010)));
       float collar=(1.0-smoothstep(.003,.012,abs(rest.y-(neck-.012))))*(1.0-smoothstep(.10,.14,span));
       cloth=mix(cloth,theatreTrim,max(cuff,collar)*hem);
       // Fine seams only in the skinned test/body cloth, never on the face.
@@ -101,8 +106,10 @@ ${shader.fragmentShader}`.replace('#include <map_fragment>', `#include <map_frag
       float placket=(1.0-smoothstep(.007,.012,dx))*smoothstep(.006,.015,dy)*(1.0-smoothstep(.063,.074,dy));
       float lapel=(1.0-smoothstep(.004,.011,abs(dy-(.058-.42*dx))))*smoothstep(.014,.024,dx)*(1.0-smoothstep(.082,.098,dx));
       float buttons=1.0-smoothstep(.0021,.0038,min(length(vec2(rest.x,dy-.028)),length(vec2(rest.x,dy-.052))));
-      float cuffSeam=1.0-smoothstep(.0009,.0025,abs(span-theatreSleeve+.012));
-      cloth*=1.0-(.11*placket+.10*lapel+.19*buttons)*front-.10*cuffSeam*hem;
+      float cuffSeam=1.0-smoothstep(.0009,.0028,abs(span-seamLimit+.011));
+      float overHem=(1.0-smoothstep(.0009,.0036,abs(rest.y-hemBase-.006)))*(1.0-smoothstep(.173,.220,span));
+      float trouserSeam=(1.0-smoothstep(.002,.0042,abs(span-.158)))*smoothstep(.16,.24,rest.y)*(1.0-smoothstep(.91,.99,rest.y));
+      cloth*=1.0-(.11*placket+.10*lapel+.19*buttons)*front-.10*cuffSeam*hem-.12*overHem-.049*trouserSeam;
       vec2 crestUV=(rest.xy-vec2(.108,1.393))/vec2(.057,.056)+.5;
       vec4 crest=texture2D(theatreCrest,clamp(crestUV,0.0,1.0));
       float onCrest=front*step(0.0,crestUV.x)*step(crestUV.x,1.0)*step(0.0,crestUV.y)*step(crestUV.y,1.0);
@@ -154,10 +161,10 @@ function attachGear(model,role,props,batMark,owned) {
         bat.add(mark);
       }
     }
-    for(const side of sides) mount('socket_pad_'+side,'kit-pads','pad_'+side);
+    for(const side of sides) brandLegPad(mount('socket_pad_'+side,'kit-pads','pad_'+side),owned);
   } else if(role==='keeper') {
     for(const side of sides) {
-      mount('socket_pad_'+side,'kit-pads','keeper_pad_'+side);
+      brandLegPad(mount('socket_pad_'+side,'kit-pads','keeper_pad_'+side),owned);
       mount('socket_glove_'+side,'kit-keeping-gloves','glove_'+side);
     }
   } else if(role==='umpire') head=mount('socket_helmet','kit-umpire-hat');
@@ -266,6 +273,8 @@ export async function createActors(scene,{
     root.add(model);
     model.updateMatrixWorld(true);
     const {head,boots}=attachGear(model,role,props,batLogo,resource);
+    const groom=groomFor(role,women,head);
+    if(groom.band)addHeadband(model.getObjectByName('socket_helmet'),resource);
     const kit={shirt:{value:new THREE.Color()},pants:{value:new THREE.Color()},trim:{value:new THREE.Color()},crest:{value:blank},mark:{value:role==='umpire'?blank:batLogo||blank}};
     const fabric=fittedFabric(high,kit,role==='umpire');
     if(!boots) {
@@ -279,8 +288,10 @@ export async function createActors(scene,{
     }
     resource.add(fabric);
     for(const mesh of bodies){
+      const shape=tailoredGeometry(mesh.geometry,mesh.morphTargetDictionary?.JerseyFit);
+      if(shape!==mesh.geometry){mesh.geometry=shape;resource.add(shape);}
       mesh.material=fabric;
-      for(const [name,val] of [['JerseyFit',.64],['GloveClearance',batRoles.has(role)||role==='keeper'],['HeadwearFit',head],['Ponytail',women&&!head&&(role==='bowler'||role==='keeper')?.48:0]]) {
+      for(const [name,val] of [['JerseyFit',.52],['GloveClearance',batRoles.has(role)||role==='keeper'],['HeadwearFit',head],['Ponytail',groom.pony]]) {
         const i=mesh.morphTargetDictionary?.[name];
         if(i!==undefined)mesh.morphTargetInfluences[i]=Number(val);
       }
@@ -288,7 +299,7 @@ export async function createActors(scene,{
     // Small posture / stature variety on generic avatars, not a claim about player identity.
     const fit=({bowler:[.982,1.024,1],keeper:[1.014,.985,1.015],batter:[.985,1.006,.984],runner:[1.014,.975,1.01],fielder:[.99,1.015,.99]})[role];
     if(fit)model.scale.set(...fit);
-    const actor={root,model,kit,mixer:new THREE.AnimationMixer(model),action:null,high,mobile,close:detail!==1};
+    const actor={root,model,kit,groom:groom.style,mixer:new THREE.AnimationMixer(model),action:null,high,mobile,close:detail!==1};
     roles[role]=actor;
     cast.push([role,actor]);
     scene.add(root);

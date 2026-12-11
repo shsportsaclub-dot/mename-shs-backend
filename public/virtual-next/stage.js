@@ -2,6 +2,7 @@ import * as T from 'three';
 import {createActors} from './actors.js';
 import {deliveryBeats} from './sequence.js';
 import {fitLens,deliveryFov,PLAYER_VIEW,BOWLER_VIEW} from './framing.js';
+import {addStadiumMarks} from './stadium-marks.js';
 
 const v=(...n)=>new T.Vector3(...n), clamp=T.MathUtils.clamp, mix=T.MathUtils.lerp;
 const ease=t=>{t=clamp(t,0,1);return t*t*(3-2*t)};
@@ -95,7 +96,7 @@ export async function createStage(host,match,{onCamera,onMoment,onLost}={}){
  Object.assign(sun.shadow.camera,{left:-22,right:22,top:22,bottom:-22,near:1,far:85});sun.shadow.normalBias=.021;sun.shadow.bias=-.00012;sun.shadow.radius=2;scene.add(sun,sun.target);
  const rim=new T.DirectionalLight('#d9e9ff',.54);rim.position.set(13,10,16);scene.add(rim);
  const skyFill=new T.DirectionalLight('#fff5e6',.29);skyFill.position.set(9,6,-19);scene.add(skyFill);
- stadium(scene,light);
+ stadium(scene,light);addStadiumMarks(scene,{small:light});
  const camera=new T.PerspectiveCamera(25,1,.09,215);
  const renderer=new T.WebGLRenderer({antialias:!light,powerPreference:light?'default':'high-performance',alpha:false});
  renderer.setPixelRatio(Math.min(devicePixelRatio,light?1:1.4));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.98;
