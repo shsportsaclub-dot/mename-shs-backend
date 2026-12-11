@@ -2029,26 +2029,7 @@ async function fbCached(key, ttl, fn) {
 let APP_PAGE = null;
 function appPage() {
   if (APP_PAGE) return APP_PAGE;
-  // The public match page uses its score and commentary while the new 3D field is being verified.
-  const source = fs.readFileSync(new URL('./app-index.html', import.meta.url), 'utf8')
-    .replace(/\/\* -+ 130 VIRTUAL BROADCAST[\s\S]*?(?=<\/script>\s*<script>\s*\/\* My 3D avatar)/, '')
-    .replace(/function ar7Bar\(W\)\{[\s\S]*?(?=\ncx3Panel=)/, "function ar7Bar(){return ''}");
-  const matchViewing = `<script>
-    (() => {
-      const view = XV.wmatch;
-      XV.wmatch = function () {
-        const html = view.apply(this, arguments);
-        const match = UI.wm?.m;
-        if (!match?.id) return html;
-        const id = encodeURIComponent(match.id);
-        const label = match.ended ? 'Score Broadcast Replay' : 'Live Score Broadcast';
-        return '<div class="card" style="display:flex;gap:8px;flex-wrap:wrap">'
-          + '<a class="btn" href="/virtual-live?view=score&amp;lang=en&amp;id=' + id + '">' + label + '</a>'
-          + '<a class="btn ghost" href="/virtual-live?view=field&amp;lang=en&amp;id=' + id + '">3D Preview</a></div>' + html;
-      };
-    })();
-  </script>`;
-  const html = Buffer.from(source.replace('__SH_BUILD__', String(E.RENDER_GIT_COMMIT || '').slice(0, 7) || 'local').replace('</body>', matchViewing + '<script src="/external-watch-link.js" defer></script></body>').replace('</head>', '<style id="sh-main-live-reference">' + fs.readFileSync(new URL('./public/main-live-reference.css', import.meta.url), 'utf8') + '</style><script>' + fs.readFileSync(new URL('./public/match-market-display.js', import.meta.url), 'utf8') + '</script></head>'));
+  const html = Buffer.from(fs.readFileSync(new URL('./app-index.html', import.meta.url), 'utf8').replace('__SH_BUILD__', String(E.RENDER_GIT_COMMIT || '').slice(0, 7) || 'local').replace('</body>', '<script src="/external-watch-link.js" defer></script></body>').replace('</head>', '<style id="sh-main-live-reference">' + fs.readFileSync(new URL('./public/main-live-reference.css', import.meta.url), 'utf8') + '</style><script>' + fs.readFileSync(new URL('./public/match-market-display.js', import.meta.url), 'utf8') + '</script></head>'));
   return (APP_PAGE = { html, gz: zlib.gzipSync(html, { level: 9 }), br: zlib.brotliCompressSync(html, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 6 } }), etag: '"' + crypto.createHash('sha1').update(html).digest('hex').slice(0, 24) + '"' });
 }
 const hlCache = new Map(); let hlDay = { d: '', n: 0 }, tnDay = { d: '', n: 0 };
@@ -2995,7 +2976,7 @@ http.createServer(async (req, res) => {
         url: f.url, type: f.type === 'mp4' ? 'video/mp4' : 'application/vnd.apple.mpegurl' }));
     return out(200, { ok: true, matchId, territory, feeds, reason: feeds.length ? null : 'No authorized stream configured for this match and territory' });
   }
-  if (req.method === 'GET' && /^\/vendor\/(three\.core\.js|three\.module\.js|GLTFLoader\.js|SkeletonUtils\.js|BufferGeometryUtils\.js|shdress\.js|shface\.js|shface3d\.js|sh-helmet\.js|sh-pads\.js|sh-pad-front\.webp|sh-pad-back\.webp|sh-pad-strap\.webp|shstadium\.js|shbody\.js|shbat\.js|shbatplay\.js|batting-master\.js|shglyph\.js|shfx3d\.js|shea\.js|shout\.js|Xbot\.glb|sh_(?:p[1-9]|f[1-3]|anim)\.glb)$/.test(path)) {   // 3D engine and the animated human model used by the game streams
+  if (req.method === 'GET' && /^\/vendor\/(three\.core\.js|three\.module\.js|GLTFLoader\.js|SkeletonUtils\.js|BufferGeometryUtils\.js|shdress\.js|shface\.js|shface3d\.js|sh-helmet\.js|sh-pads\.js|sh-pad-front\.webp|sh-pad-back\.webp|sh-pad-strap\.webp|shstadium\.js|shbody\.js|shbat\.js|shbatplay\.js|shplay3d\.js|batting-master\.js|shglyph\.js|shfx3d\.js|shea\.js|shout\.js|Xbot\.glb|sh_(?:p[1-9]|f[1-3]|anim)\.glb)$/.test(path)) {   // 3D engine and the animated human model used by the game streams
     try {
       const f = path.slice('/vendor/'.length), body = fs.readFileSync(new URL('./public/vendor/' + f, import.meta.url));
       res.writeHead(200, { 'content-type': f.endsWith('.glb') ? 'model/gltf-binary' : f.endsWith('.webp') ? 'image/webp' : 'text/javascript; charset=utf-8', 'cache-control': /^(sh[a-z]*|batting-master)\.js$/.test(f) ? 'public, max-age=300' : 'public, max-age=604800', 'access-control-allow-origin': '*', 'x-content-type-options': 'nosniff' });
@@ -3130,15 +3111,7 @@ http.createServer(async (req, res) => {
   if (req.method === 'GET' && (path === '/avatar-view' || path === '/avatar-view.html')) {   // the profile's 360° 3D avatar viewer (embedded in My profile)
     try { const html = fs.readFileSync(new URL('./public/avatar-view.html', import.meta.url)); res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' }); return res.end(html); } catch { return out(404, { ok: false }); }
   }
-  if (req.method === 'GET' && (path === '/player-creator' || path === '/player-creator.html')) {
-    try { const html = fs.readFileSync(new URL('./public/player-creator.html', import.meta.url)); res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' }); return res.end(html); } catch { return out(404, { ok: false }); }
-  }
   if (req.method === 'GET' && (path === '/virtual-live' || path === '/virtual-live.html')) {   // virtual broadcast: provider live data drawn as TV graphics with own commentary, AI voice and crowd sound (in-app Watch live and the YouTube auto-streamer)
-    const query = new URL(req.url, 'http://x').searchParams;
-    if (!['field', 'score'].includes(query.get('view')) && query.get('auto') !== '1') {
-      res.writeHead(302, { location: '/', 'cache-control': 'no-store' });
-      return res.end();
-    }
     try { const html = fs.readFileSync(new URL('./public/virtual-live.html', import.meta.url)); res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' }); return res.end(html); }
     catch { return out(404, { ok: false, error: 'Virtual broadcast not installed' }); }
   }

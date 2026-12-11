@@ -170,6 +170,7 @@ input[type=color]{width:44px;height:44px;border:0;background:none;padding:0}
     <div>
       <h3>Batter character</h3>
       <div class="seg">
+        <button class="btn" id="charP">Classic cricketer</button>
         <label class="btn" for="glbIn" style="display:grid;place-items:center">Upload rigged .glb</label>
         <input id="glbIn" type="file" accept=".glb,.gltf,model/gltf-binary">
       </div>
@@ -228,18 +229,10 @@ const GROUND_YD=Math.min(90,Math.max(55,+new URLSearchParams(location.search).ge
 const CENTER=V(0,0,-10.06), BOUNDARY=Math.round(GROUND_YD*0.9144*10)/10, CIRCLE=Math.min(27.43,BOUNDARY*0.55);
 
 // ---- renderer / scene ----
-const WV=/; wv\)|ScoringHeroesApp/.test(navigator.userAgent);
-const MOBILE=WV||/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||!!(window.matchMedia&&matchMedia('(max-width: 700px)').matches);
-const requireHuman = new URLSearchParams(location.search).get('requireHuman') === '1';
-let renderer;
-try {
-  renderer=new THREE.WebGLRenderer({antialias:!MOBILE,powerPreference:MOBILE?'default':'high-performance'});
-} catch (error) {
-  if (requireHuman && window.parent !== window) window.parent.postMessage({shb3d:'renderer-unavailable',reason:'webgl'},location.origin);
-  throw error;
-}
-renderer.setPixelRatio(Math.min(devicePixelRatio,MOBILE?1.15:2));
-renderer.shadowMap.enabled=!MOBILE;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const WV=/; wv\)|ScoringHeroesApp/.test(navigator.userAgent);   /* inside the Android app the GPU runs in the app itself: draw lighter so a phone never runs out of graphics memory */
+const renderer=new THREE.WebGLRenderer({antialias:!WV,powerPreference:WV?'default':'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,WV?1.25:2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
 $('stage').appendChild(renderer.domElement);
 const scene=new THREE.Scene();
@@ -249,7 +242,7 @@ const controls=new OrbitControls(camera,renderer.domElement);controls.enabled=fa
 
 const hemi=new THREE.HemisphereLight(0xdbe8ff,0x1d3a1a,1.0);scene.add(hemi);const lamps=[];
 const sun=new THREE.DirectionalLight(0xfff6e5,2.1);sun.position.set(9,28,8);sun.target.position.set(0,0,-8);
-sun.castShadow=!MOBILE;sun.shadow.mapSize.set(MOBILE?512:2048,MOBILE?512:2048);Object.assign(sun.shadow.camera,{left:-16,right:16,top:20,bottom:-20,near:1,far:70});sun.shadow.bias=-0.0004;
+sun.castShadow=true;sun.shadow.mapSize.set(WV?1024:2048,WV?1024:2048);Object.assign(sun.shadow.camera,{left:-16,right:16,top:20,bottom:-20,near:1,far:70});sun.shadow.bias=-0.0004;
 scene.add(sun,sun.target);
 /* floodlight rim from the far side: a cool edge light on shoulders, helmets and pads so players separate from the grass (no shadows, cheap) */
 const rim=new THREE.DirectionalLight(0xdbeafe,0.75);rim.position.set(-14,18,-26);scene.add(rim);
@@ -397,17 +390,25 @@ class Rig{
   hand(side){return wp(this.b[side][2])}
 }
 
-// No geometry is constructed for a missing athlete. These hidden joints keep
-// the simulation safe during loading; they are never a visible player.
-function unpublishedAthleteRig(){
-  const root=new THREE.Group();root.visible=false;
-  const J=(p,x,y,z)=>{const j=new THREE.Object3D();j.position.set(x,y,z);p.add(j);return j};
+function buildHuman(o){
+  const shirt=mat(o.shirt,.8),pants=mat(o.pants,.85),skin=mat(o.skin||0x9a6a45,.7),shoe=mat(0x1f2937,.6);
+  const root=new THREE.Group();const J=(p,x,y,z)=>{const j=new THREE.Object3D();j.position.set(x,y,z);p.add(j);return j};
+  const seg=(j,r,len,m,y=-len/2,sz=1)=>{const g=new THREE.Mesh(new THREE.CapsuleGeometry(r,Math.max(0.01,len-2*r),4,10),m);g.position.y=y;g.scale.z=sz;g.castShadow=true;j.add(g);return g};
   const hips=J(root,0,0.98,0),spine=J(hips,0,0.08,0),chest=J(spine,0,0.24,0),head=J(chest,0,0.27,0);
-  const arm=side=>{const u=J(chest,side*0.2,0.17,0),l=J(u,0,-0.31,0),h=J(l,0,-0.29,0);return [u,l,h]};
-  const leg=side=>{const t=J(hips,side*0.095,-0.04,0),k=J(t,0,-0.44,0),f=J(k,0,-0.43,0);return [t,k,f]};
-  const rig=new Rig(root,{hips,spine,chest,head,armL:arm(1),armR:arm(-1),legL:leg(1),legR:leg(-1)},0);
-  rig.pendingAthlete=true;
-  return rig;
+  const pel=new THREE.Mesh(new THREE.CapsuleGeometry(0.12,0.1,4,10),pants);pel.rotation.z=Math.PI/2;pel.scale.set(1,1,0.8);pel.castShadow=true;hips.add(pel);
+  const tor=seg(spine,0.16,0.48,shirt,0.2,0.68);tor.scale.x=1.08;
+  seg(chest,0.05,0.12,skin,0.18);
+  const hd=new THREE.Mesh(new THREE.SphereGeometry(0.105,20,16),skin);hd.position.y=0.07;hd.scale.set(0.92,1.08,1);hd.castShadow=true;head.add(hd);
+  {const face=mat(o.skin||0x9a6a45,.65);const nose=new THREE.Mesh(new THREE.ConeGeometry(0.018,0.045,8),face);nose.rotation.x=Math.PI/2;nose.position.set(0,0.06,0.1);head.add(nose);
+   for(const sx of [1,-1]){const ear=new THREE.Mesh(new THREE.SphereGeometry(0.024,8,6),face);ear.scale.set(0.5,1,0.8);ear.position.set(sx*0.097,0.07,0);head.add(ear)}
+   if(!o.hat){const hair=new THREE.Mesh(new THREE.SphereGeometry(0.11,18,12,0,Math.PI*2,0,Math.PI*0.5),mat(0x15110e,.9));hair.position.set(0,0.085,-0.008);hair.scale.set(0.95,1.05,1.04);head.add(hair)}
+   const col=new THREE.Mesh(new THREE.TorusGeometry(0.062,0.018,8,20),shirt);col.rotation.x=Math.PI/2;col.position.y=0.15;chest.add(col);
+   for(const sx of [1,-1]){const sh=new THREE.Mesh(new THREE.SphereGeometry(0.062,14,10),shirt);sh.scale.set(1,0.8,0.85);sh.position.set(sx*0.175,0.15,0);sh.castShadow=true;chest.add(sh)}}
+  if(o.hat){const hat=new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.12,0.06,16),mat(o.hat,.6));hat.position.y=0.15;head.add(hat);const br=new THREE.Mesh(new THREE.CylinderGeometry(0.19,0.19,0.01,20),mat(o.hat,.6));br.position.y=0.125;head.add(br)}
+  const arm=side=>{const u=J(chest,side*0.2,0.17,0);seg(u,0.052,0.32,o.sleeve?shirt:skin);const l=J(u,0,-0.31,0);seg(l,0.045,0.3,o.coat?shirt:skin);const h=J(l,0,-0.29,0);const hm=new THREE.Mesh(new THREE.SphereGeometry(0.045,10,8),o.glove?mat(0xf8fafc,.6):skin);hm.position.y=-0.04;hm.castShadow=true;h.add(hm);return [u,l,h]};
+  const leg=side=>{const t=J(hips,side*0.095,-0.04,0);seg(t,0.075,0.46,pants);const s=J(t,0,-0.44,0);seg(s,0.058,0.45,pants);const f=J(s,0,-0.43,0);const fm=new THREE.Mesh(new THREE.BoxGeometry(0.1,0.07,0.26),shoe);fm.position.set(0,-0.035,0.06);fm.castShadow=true;f.add(fm);return [t,s,f]};
+  const b={hips,spine,chest,head,armL:arm(1),armR:arm(-1),legL:leg(1),legR:leg(-1)};
+  const r=new Rig(root,b,0);r.isProc=true;r.shirtMat=shirt;r.pantsMat=pants;return r;
 }
 
 // ---- cricket kit attached to bones (pads, gloves, helmet, badge) ----
@@ -420,7 +421,6 @@ function drawBack(g,w,h,num,label){g.clearRect(0,0,w,h);g.textAlign='center';g.t
   const t=String(label||'').toUpperCase().slice(0,12);g.font=`800 ${t.length>7?34:44}px "Barlow Condensed",sans-serif`;g.strokeText(t,w/2,44);g.fillText(t,w/2,44);
   g.font='800 150px "Barlow Condensed",sans-serif';g.strokeText(String(num),w/2,160);g.fillText(String(num),w/2,160)}
 function addBack(rig,num,side){
-  if(rig.pendingAthlete)return null;
   const r=rig.root,keep=[r.position.clone(),r.quaternion.clone()];r.position.set(0,0,0);r.quaternion.identity();for(const [o,p,q] of rig.rest){o.position.copy(p);o.quaternion.copy(q)}r.updateMatrixWorld(true);
   const nf=V(0,0,1).applyAxisAngle(UP,-rig.yaw0),q=new THREE.Quaternion().setFromAxisAngle(UP,-rig.yaw0+Math.PI);
   const tex=canvasTex(256,256,(g,w,h)=>drawBack(g,w,h,num,''));
@@ -429,7 +429,27 @@ function addBack(rig,num,side){
   r.position.copy(keep[0]);r.quaternion.copy(keep[1]);r.updateMatrixWorld(true);
   const b={tex,num,side,mesh:m,rig};backs.push(b);return b}
 function refreshBacks(T){for(const b of backs){const nm=(T[b.side]&&T[b.side].name)||'';const lbl=nm.split(/\s+/)[0].length<=10?nm.split(/\s+/)[0]:nm.slice(0,3);const c=b.tex.image;drawBack(c.getContext('2d'),c.width,c.height,b.num,lbl);b.tex.needsUpdate=true}}
-function dressBatter(rig,num=18){if(rig.kitted)addBack(rig,num,'A');}
+function dressBatter(rig,num=18){
+  if(rig.kitted){addBack(rig,num,'A');return}
+  const r=rig.root;r.position.set(0,0,0);r.quaternion.identity();for(const [o,p,q] of rig.rest){o.position.copy(p);o.quaternion.copy(q)}r.updateMatrixWorld(true);
+  const nf=V(0,0,1).applyAxisAngle(UP,-rig.yaw0),qY=new THREE.Quaternion().setFromAxisAngle(UP,-rig.yaw0);
+  const white=mat(0xf8fafc,.7),navy=mat(0x0f2a5c,.45,.2);
+  for(const k of ['legL','legR']){const c=rig.b[k],kn=wp(c[1]),an=wp(c[2]),len=kn.distanceTo(an);
+    const pad=new THREE.Group();const p=new THREE.Mesh(new THREE.BoxGeometry(0.16,len+0.16,0.07),white);pad.add(p);
+    for(let i=-2;i<=2;i++){const rib=new THREE.Mesh(new THREE.BoxGeometry(0.03,len+0.1,0.02),white);rib.position.set(i*0.032,0,0.04);pad.add(rib)}
+    const roll=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,0.17,12),white);roll.rotation.z=Math.PI/2;roll.position.set(0,len/2+0.05,0.02);pad.add(roll);
+    const q=new THREE.Quaternion().setFromUnitVectors(UP,kn.clone().sub(an).normalize()).multiply(qY);
+    attach(c[1],pad,kn.clone().lerp(an,0.5).addScaledVector(nf,0.06),q)}
+  for(const k of ['armL','armR']){const c=rig.b[k],h=wp(c[2]),dir=h.clone().sub(wp(c[1])).normalize();const gl=new THREE.Mesh(new THREE.BoxGeometry(0.1,0.12,0.08),white);attach(c[2],gl,h.clone().addScaledVector(dir,0.05),new THREE.Quaternion().setFromUnitVectors(UP,dir).multiply(qY))}
+  const hp=wp(rig.b.head).addScaledVector(UP,rig.isProc?0.075:0.1);const hel=new THREE.Group();
+  const shell=new THREE.Mesh(new THREE.SphereGeometry(0.128,20,14,0,Math.PI*2,0,Math.PI*0.55),navy);shell.position.y=0.005;hel.add(shell);
+  const peak=new THREE.Mesh(new THREE.BoxGeometry(0.2,0.012,0.08),navy);peak.position.set(0,0.0,0.13);peak.rotation.x=0.25;hel.add(peak);
+  const gm=mat(0xcbd5e1,.3,.8);for(let i=0;i<3;i++){const bar=new THREE.Mesh(new THREE.TorusGeometry(0.12,0.006,6,24,Math.PI*0.9),gm);bar.rotation.set(Math.PI/2,0,Math.PI*0.05);bar.position.set(0,-0.03-i*0.035,0.0);bar.scale.z=1;hel.add(bar)}
+  attach(rig.b.head,hel,hp,qY);
+  const cp=wp(rig.b.chest).addScaledVector(nf,rig.isProc?0.112:0.13).addScaledVector(UP,rig.isProc?0.04:0.02);
+  const badge=new THREE.Mesh(new THREE.PlaneGeometry(0.15,0.15),badgeMat);attach(rig.b.chest,badge,cp,qY);badge.castShadow=false;
+  if(rig.isProc)addBack(rig,num,'A');
+}
 
 // ---- bat ----
 const bat=new THREE.Group();scene.add(bat);
@@ -450,17 +470,7 @@ const bat=new THREE.Group();scene.add(bat);
  const cap=new THREE.Mesh(new THREE.SphereGeometry(0.018,12,8,0,Math.PI*2,0,Math.PI/2),gripCol);cap.position.y=0.285;bat.add(cap);
  const spl=new THREE.Mesh(new THREE.CylinderGeometry(0.015,0.011,0.07,10),willow);spl.position.set(0,-0.015,-0.012);bat.add(spl);   /* handle splice into the blade */
  const toe=new THREE.Mesh(new THREE.BoxGeometry(0.112,0.012,0.064),mat(0x111827,.8));toe.position.set(0,-0.562,-0.01);bat.add(toe);
- const batBadge=canvasTex(256,320,()=>{});
- const updateBatBadge=()=>{
-   const g=batBadge.image.getContext('2d');g.clearRect(0,0,256,320);
-   g.fillStyle='#0f172a';g.fillRect(0,0,256,320);
-   g.fillStyle='#c59c4a';g.fillRect(0,0,256,10);g.fillRect(0,310,256,10);
-   if(shLogoOk){const h=Math.min(230,220*SHLOGO.height/SHLOGO.width),w=h*SHLOGO.width/SHLOGO.height;g.drawImage(SHLOGO,(256-w)/2,(320-h)/2,w,h)}
-   else{g.fillStyle='#f8fafc';g.font='900 94px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText('SH',128,160)}
-   batBadge.needsUpdate=true;
- };
- updateBatBadge();SHLOGO.addEventListener('load',updateBatBadge);
- const stk=(w,h,y,z,ry)=>{const st=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:batBadge,roughness:.45}));st.position.set(0,y,z);st.rotation.y=ry;bat.add(st)};
+ const stk=(w,h,y,z,ry)=>{const st=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshStandardMaterial({map:canvasTex(64,96,(g,W,H)=>{g.fillStyle='#0f172a';g.fillRect(0,0,W,H);g.fillStyle='#fde047';g.fillRect(0,0,W,6);g.fillRect(0,H-6,W,6);g.font='800 40px "Barlow Condensed",sans-serif';g.textAlign='center';g.fillText('SH',W/2,60)}),roughness:.45}));st.position.set(0,y,z);st.rotation.y=ry;bat.add(st)};
  stk(0.09,0.12,-0.12,0.0245,0);stk(0.04,0.11,-0.3,-0.0405,Math.PI);
 bat.traverse(c=>{if(c.isMesh)c.castShadow=true})}
 const BAT={top:V(0,0.21,0),bot:V(0,0.07,0),grip:0.13,ss:-0.40,toe:-0.56,half:0.054,thick:0.034};
@@ -530,10 +540,10 @@ const deep=(name,dx,dz)=>{const L=Math.hypot(dx,dz),R=BOUNDARY-8;return [name,CE
 const FIELD=[['Keeper',0.4,10.5,'k'],['1st slip',1.6,10.2,'c'],['Point',21,-3],['Cover',19,-16],['Mid-off',9,-33],['Mid-on',-9,-33],deep('Deep point',1,0.3),deep('Long-on',-0.35,-1),deep('Deep midwicket',-1,-0.4),deep('Fine leg',-0.55,1)];
 function label(text){const t=canvasTex(256,64,(g,w,h)=>{g.fillStyle='rgba(8,14,28,.8)';g.beginPath();g.roundRect(4,8,w-8,h-16,10);g.fill();g.fillStyle='#fff';g.font='700 30px "Barlow Condensed",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(text,w/2,h/2+1)});const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest:false,transparent:true,sizeAttenuation:false}));s.scale.set(0.12,0.03,1);s.renderOrder=9;scene.add(s);return s}
 const BATTER_POS=V(-0.46,0,-1.3);
-const fielders=FIELD.map(([name,x,z,kind])=>{const rig=unpublishedAthleteRig();scene.add(rig.root);
+const fielders=FIELD.map(([name,x,z,kind])=>{const rig=buildHuman({shirt:kind==='k'?0x1e3a8a:0x0b3d91,pants:0x0b3d91,glove:kind==='k',sleeve:true});scene.add(rig.root);
   const home=V(x,0,z);{const d=V(x-CENTER.x,0,z-CENTER.z),L=d.length(),max=BOUNDARY-6;if(L>max)home.copy(CENTER).addScaledVector(d,max/L)}return {name,kind,rig,home,pos:home.clone(),yaw:0,ph:0,state:'set',speed:kind==='k'?5.5:7.2,react:kind?0.18:0.55,lab:label(name)}});
-const bowler={rig:unpublishedAthleteRig(),name:'Bowler',kind:'b',speed:7,react:0.2,state:'set',pos:V(0.45,0,-31),yaw:0,ph:0};scene.add(bowler.rig.root);
-const extras=[{rig:unpublishedAthleteRig(),pos:V(-0.6,0,-22.2),yaw:0},{rig:unpublishedAthleteRig(),pos:V(-20,0,-0.8),yaw:Math.PI/2},{rig:unpublishedAthleteRig(),pos:V(-1.1,0,-19.6),yaw:0.2,ns:true}];
+const bowler={rig:buildHuman({shirt:0x0b3d91,pants:0x0b3d91,sleeve:true}),name:'Bowler',kind:'b',speed:7,react:0.2,state:'set',pos:V(0.45,0,-31),yaw:0,ph:0};scene.add(bowler.rig.root);
+const extras=[{rig:buildHuman({shirt:0xf8fafc,pants:0x111827,hat:0x111827,coat:true,sleeve:true}),pos:V(-0.6,0,-22.2),yaw:0},{rig:buildHuman({shirt:0xf8fafc,pants:0x111827,hat:0x111827,coat:true,sleeve:true}),pos:V(-20,0,-0.8),yaw:Math.PI/2},{rig:buildHuman({shirt:0x1d4ed8,pants:0xf1f5f9,sleeve:true,glove:true}),pos:V(-1.1,0,-19.6),yaw:0.2,ns:true}];
 extras.forEach(e=>{scene.add(e.rig.root);if(e.ns)dressBatter(e.rig,7)});
 [45,10,33,3,23,99,12,1,8,17].forEach((n,i)=>{if(fielders[i])addBack(fielders[i].rig,n,'B')});addBack(bowler.rig,11,'B');
 
@@ -544,7 +554,7 @@ function makeDugout(x,z,yaw){const g=new THREE.Group();g.position.set(x,0,z);g.r
   const roof=new THREE.Mesh(new THREE.BoxGeometry(9.4,0.18,3.4),team);roof.position.set(0,2.75,-0.1);roof.rotation.x=-0.08;g.add(roof);
   for(const sx of [-4.4,4.4]){const w=new THREE.Mesh(new THREE.BoxGeometry(0.15,2.6,3),dark);w.position.set(sx,1.4,0);g.add(w)}
   const bench=new THREE.Mesh(new THREE.BoxGeometry(8.4,0.12,0.6),mat(0xe2e8f0,.6));bench.position.set(0,0.6,-0.8);g.add(bench);
-  const sitters=[];
+  const sitters=[];for(let i=0;i<6;i++){const p=new THREE.Group();p.position.set(-3.4+i*1.35,0.66,-0.8);const body=new THREE.Mesh(new THREE.CapsuleGeometry(0.17,0.42,4,8),team.clone());body.position.y=0.38;p.add(body);const hd=new THREE.Mesh(new THREE.SphereGeometry(0.11,12,10),mat(0x9a6a45,.7));hd.position.y=0.86;p.add(hd);g.add(p);sitters.push(body.material)}
   g.traverse(o=>{if(o.isMesh)o.castShadow=true});scene.add(g);const lab=label('');lab.position.set(x,3.6,z);return {g,team,sitters,lab}}
 const dugA=makeDugout(-(BOUNDARY+5),CENTER.z+9,Math.PI/2),dugB=makeDugout(-(BOUNDARY+5),CENTER.z-9,Math.PI/2);
 
@@ -552,6 +562,7 @@ const dugA=makeDugout(-(BOUNDARY+5),CENTER.z+9,Math.PI/2),dugB=makeDugout(-(BOUN
 let batter=null;
 let BAT_YAW_OFF=2.0;
 function setBatter(rig){rig.yawOff=BAT_YAW_OFF;if(batter){scene.remove(batter.root);for(let i=backs.length-1;i>=0;i--)if(backs[i].rig===batter)backs.splice(i,1)}batter=rig;scene.add(rig.root);dressBatter(rig);try{rig.shirtMat&&rig.shirtMat.color.set(teams.A.col);refreshBacks(teams)}catch(e){}}
+function procBatter(){const r=buildHuman({shirt:0x1d4ed8,pants:0xf1f5f9,sleeve:true,glove:true});r.isProc=true;return r}
 
 // Batter frame & poses (right-hander faces +x, front shoulder toward the bowler)
 const BASE=V(-0.46,0.92,-1.30);
@@ -666,9 +677,9 @@ function applyFrame(t){const F=replay.frames;let i=0;while(i<F.length-2&&F[i+1].
   const o=replay.objs;for(let j=0;j<o.length;j++){const k=j*7,m=o[j];m.position.set(lerp(A.a[k],B.a[k],u),lerp(A.a[k+1],B.a[k+1],u),lerp(A.a[k+2],B.a[k+2],u));_qa.set(A.a[k+3],A.a[k+4],A.a[k+5],A.a[k+6]);_qb.set(B.a[k+3],B.a[k+4],B.a[k+5],B.a[k+6]);m.quaternion.copy(_qa.slerp(_qb,u))}
   trailGeo.setDrawRange(0,trailOn?A.trail:0)}
 function canReplay(){return replay.frames.length>30&&!replay.on&&(sim.phase==='dead'||sim.phase==='idle')}
-function startReplay(rate=0.35){if(!canReplay())return;autoReplayRate=rate;replay.rec=false;const F=replay.frames;const rel=bw.relT??F[0].t;replay.t0=Math.max(F[0].t,rel-0.55);replay.t1=F[F.length-1].t;replay.t=replay.t0;replay.on=true;replay.pending=null;$('replayTag').classList.add('on');$('toast').classList.remove('show');camShot=null;if('speechSynthesis' in window)try{speechSynthesis.cancel()}catch(e){}}
-function stopReplay(){replay.on=false;autoReplayRate=0.35;$('replayTag').classList.remove('on');applyFrame(replay.t1);trailGeo.setDrawRange(0,trailOn?trailN:0);resultT=Math.min(resultT,sim.t-0.6);camShot=null}
-function replayTick(rdt){replay.t+=Math.min(rdt,0.05)*autoReplayRate;if(replay.t>=replay.t1){stopReplay();return}applyFrame(replay.t);
+function startReplay(){if(!canReplay())return;replay.rec=false;const F=replay.frames;const rel=bw.relT??F[0].t;replay.t0=Math.max(F[0].t,rel-0.55);replay.t1=F[F.length-1].t;replay.t=replay.t0;replay.on=true;replay.pending=null;$('replayTag').classList.add('on');$('toast').classList.remove('show');camShot=null;if('speechSynthesis' in window)try{speechSynthesis.cancel()}catch(e){}}
+function stopReplay(){replay.on=false;$('replayTag').classList.remove('on');applyFrame(replay.t1);trailGeo.setDrawRange(0,trailOn?trailN:0);resultT=Math.min(resultT,sim.t-0.6);camShot=null}
+function replayTick(rdt){replay.t+=Math.min(rdt,0.05)*0.35;if(replay.t>=replay.t1){stopReplay();return}applyFrame(replay.t);
   const b=ballMesh.position,near=b.distanceTo(BATTER_POS)<6||replay.t<(replay.hitT??1e9)+0.25;
   let pos,tgt,fov;if(near){pos=V(4.1,1.3,-4.3);tgt=V(-0.15,0.65,-0.95);fov=Math.max(36,2*Math.atan(Math.tan(19*D2R)/camera.aspect)/D2R)}
   else{const dir=V(b.x-BATTER_POS.x,0,b.z-BATTER_POS.z).normalize();pos=b.clone().addScaledVector(dir,-9).add(V(0,4,0));tgt=b.clone();fov=40}
@@ -1018,7 +1029,6 @@ function runShot(){const u=sim.t-runs.t0,end=runs.n*LEG+0.5;if(u>end)return null
 
 // ---- main tick ----
 function tick(rdt){
-  handleAutoBroadcast();
   trail.visible=trailOn&&replay.on;   /* TV never draws a tracer line in live play; it is shown only in the replay */
   if(replay.on){replayTick(rdt);return}
   const dt=Math.min(rdt,0.05)*sim.scale;sim.t+=dt;
@@ -1170,56 +1180,8 @@ function nextLang(){if(!cycleLang)return;const i=LANGS.findIndex(l=>l.code===com
 const SHOTMAP={cover_drive:'cover',square_cut:'cut',defense:'defend',defence:'defend',pull:'pull',straight_drive:'straight',flick:'flick',cover:'cover',cut:'cut',defend:'defend',straight:'straight',leave:'leave'};
 const num=v=>typeof v==='number'&&isFinite(v)&&v>=0?Math.floor(v):null;
 function feedMsg(t,bad){const m=$('feedMsg');m.textContent=t;m.classList.toggle('bad',!!bad)}
-// APK feed freshness + automatic broadcast fallback. Repeated identical polling snapshots do not reset the idle timer.
-let liveFeedSeenAt=performance.now(),liveFeedSignature='',autoBroadcastMode='LIVE',autoBroadcastNextAt=0,autoHighlightIndex=0,autoReplayRate=0.35;
-const liveHighlightEvents=[];
-function noteLiveFeed(d){
-  const sig=JSON.stringify([d.eventId??d.deliveryId??'',d.eventKey??'',d.wicketEvent??'',d.runs??'',d.wickets??'',d.balls??'',d.eventRuns??'',d.batter??'',d.bowler??'',d.commentary??'',d.lastBall??'']);
-  if(sig===liveFeedSignature)return;
-  liveFeedSignature=sig;liveFeedSeenAt=performance.now();autoBroadcastNextAt=0;
-  if(autoBroadcastMode!=='LIVE'){
-    if(replay.on)stopReplay();
-    autoBroadcastMode='LIVE';camMode='auto';camShot=null;updateCam.shot=null;
-    $('replayTag').classList.remove('on');
-  }
-  const ev=String(d.eventKey|| (d.wicketEvent===true?'wicket':'')).toLowerCase();
-  if(['four','six','wicket','out'].includes(ev)){
-    liveHighlightEvents.push({event:ev,batter:String(d.batter||''),bowler:String(d.bowler||''),runs:num(d.eventRuns)??(ev==='six'?6:ev==='four'?4:0),commentary:String(d.commentary||d.lastBall||'')});
-    if(liveHighlightEvents.length>20)liveHighlightEvents.shift();
-  }
-}
-function handleAutoBroadcast(){
-  const idleSec=(performance.now()-liveFeedSeenAt)/1000;
-  if(idleSec<6||replay.on||wkc||ent||!['idle','dead'].includes(sim.phase))return;
-  const now=performance.now();if(now<autoBroadcastNextAt)return;
-  if(idleSec<16){
-    autoBroadcastMode='REPLAY';autoBroadcastNextAt=now+5200;
-    if(canReplay()){
-      sayText('Action replay from the last locally recorded delivery.');
-      startReplay(0.4);
-      $('replayTag').textContent='AUTO REPLAY · 0.4×';
-    }else{
-      camMode='side';camShot=null;info('<b>ACTION REPLAY</b> · Waiting for a recorded 3D delivery clip.');
-    }
-    return;
-  }
-  if(liveHighlightEvents.length){
-    autoBroadcastMode='HIGHLIGHTS';autoBroadcastNextAt=now+5000;
-    const clip=liveHighlightEvents[autoHighlightIndex++%liveHighlightEvents.length];
-    const label=clip.event==='wicket'||clip.event==='out'?'WICKET':clip.event.toUpperCase();
-    const detail=clip.commentary || [clip.batter,clip.event==='wicket'?'dismissed':('scored '+clip.runs),clip.bowler?('off '+clip.bowler):''].filter(Boolean).join(' ');
-    camMode=['side','top','tv','auto'][autoHighlightIndex%4];camShot=null;
-    info('<b>MATCH HIGHLIGHT · '+label+'</b>'+(detail?' · '+detail.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])):''));
-    sayText(detail||('Match highlight: '+label));
-    return;
-  }
-  autoBroadcastMode='FILLER';autoBroadcastNextAt=now+4200;
-  camMode=['top','side','tv','auto'][autoHighlightIndex++%4];camShot=null;
-  info('<b>LIVE PREVIEW</b> · Waiting for the next official match update.');
-}
 function pushLive(d){
   if(!d||typeof d!=='object'||Array.isArray(d))return false;
-  noteLiveFeed(d);
   if(typeof d.matchTitle==='string'&&d.matchTitle.trim())$('mtitle').textContent=d.matchTitle.trim().slice(0,60);
   if(typeof d.teamA==='string'&&d.teamA.trim())teams.A.name=d.teamA.trim().slice(0,14);
   if(typeof d.teamB==='string'&&d.teamB.trim()){teams.B.name=d.teamB.trim().slice(0,14)}
@@ -1372,95 +1334,38 @@ const FACE={};function faceFor(name){if(!name)return Promise.resolve(null);if(FA
   return FACE[name]=fetch(custBase.replace(/player-3d$/,'avatar-face')+'?name='+encodeURIComponent(name)).then(r=>r.ok?r.blob().then(b=>{try{b.fit=JSON.parse(r.headers.get('x-face-fit')||'null')}catch(e){}return b}):null).then(b=>{if(!b)setTimeout(()=>{delete FACE[name]},6e5);return b}).catch(()=>null)}
 function custFor(name,meta){if(!name)return Promise.resolve(null);if(CUST[name])return CUST[name];const q=new URLSearchParams({name,...Object.fromEntries(Object.entries(meta||{}).filter(([k,v])=>v))});
   return CUST[name]=fetch(custBase+'?'+q).then(r=>r.ok?r.arrayBuffer():null).then(b=>b&&loader.parseAsync(b,'')).then(g=>{if(!g)return null;const bb=new THREE.Box3().setFromObject(g.scene),h=bb.max.y-bb.min.y;g.shH=h>1.4&&h<2.3?h:1.8;CUSTOK[name]=g;return g}).catch(e=>{console.warn("player 3d body not loaded",name,e&&e.message||e);return null})}
-function paintNamedFace(rig,name,base='/vendor/'){
-  if(!rig||!name||!rig.root)return false;
-  const owner=rig.root,target=rig.faceTarget||rig.root;
-  const requestId=(owner.userData.faceRequestId||0)+1;
-  owner.userData.faceRequestId=requestId;
-  rig.faceName=name;
-  if(rig.dress&&rig.dress.setFace)rig.dress.setFace(name);
-  faceFor(name).then(async blob=>{
-    if(!blob||owner.userData.faceRequestId!==requestId||owner.userData.isDisposed)return;
-    let top=owner;while(top.parent)top=top.parent;
-    if(top!==scene)return;
-    let node=target;while(node&&node!==owner)node=node.parent;
-    if(node!==owner)return;
-    const F=await import(base+'shface3d.js');
-    if(owner.userData.faceRequestId!==requestId||owner.userData.isDisposed)return;
-    await F.paintFace(THREE,target,blob,blob.fit,{requestId,owner});
-  }).catch(e=>console.warn('face',name,e));
-  return true;
-}
-let ACTIVE_PLAYER_NAMES={};
-function setActivePlayers(names={}){
-  ACTIVE_PLAYER_NAMES={...ACTIVE_PLAYER_NAMES,...names};
-  if(!RP)return false;
-  const put=(rig,name)=>{if(!rig||!name)return false;paintNamedFace(rig,String(name));return true};
-  put(batter,ACTIVE_PLAYER_NAMES.batter);
-  put((extras.find(e=>e.ns)||{}).rig,ACTIVE_PLAYER_NAMES.nonStriker);
-  put(bowler.rig,ACTIVE_PLAYER_NAMES.bowler);
-  const keeper=fielders.find(f=>f.kind==='k');
-  put(keeper&&keeper.rig,ACTIVE_PLAYER_NAMES.keeper);
-  if(Array.isArray(ACTIVE_PLAYER_NAMES.fielders)){
-    let i=0;
-    fielders.filter(f=>f!==keeper).forEach(f=>put(f.rig,ACTIVE_PLAYER_NAMES.fielders[i++]));
-  }
-  const umpires=extras.filter(e=>!e.ns);
-  const umpNames=Array.isArray(ACTIVE_PLAYER_NAMES.umpires)?ACTIVE_PLAYER_NAMES.umpires:[ACTIVE_PLAYER_NAMES.umpire,ACTIVE_PLAYER_NAMES.umpire2];
-  umpires.forEach((e,i)=>put(e.rig,umpNames[i]));
-  return true;
-}
 const LOOK={};function setLook(who,skin,hair,name,meta){LOOK[who]=[skin,hair,name];if(meta)LOOKM[who]=meta;if(name){rebody(who,name);if(!CUSTOK[name]&&RP)custFor(name,LOOKM[who]).then(g=>{if(g&&LOOK[who]&&LOOK[who][2]===name)rebody(who,name)})}
   const r=who==='bowl'?bowler.rig:who==='ns'?(extras.find(e=>e.ns)||{}).rig:batter;if(!r||!r.dress)return;if(name&&r.dress.setFace&&r.faceOf!==name){r.faceOf=name;r.dress.setFace(name)}if(r.dress.setLook&&!r.custom)r.dress.setLook(skin,hair)}
 function reLook(){for(const w in LOOK)setLook(w,...LOOK[w])}
 function setBowlType(spin){bowlSpin=!!spin;headGear(batter);for(const e of extras)if(e.ns)headGear(e.rig)}
 async function realPlayers(o={}){
-  const generation=++realPlayerGeneration;
-  if(o.activePlayers)ACTIVE_PLAYER_NAMES={...ACTIVE_PLAYER_NAMES,...o.activePlayers};
-  const base=o.base||'/vendor/';ACTIVE_FORMAT=['test','odi','t20'].includes(o.format)?o.format:ACTIVE_FORMAT;const isTest=ACTIVE_FORMAT==='test';
+  const base=o.base||'/vendor/';
   const [SU,D]=await Promise.all([import('three/addons/utils/SkeletonUtils.js'),import(base+'shdress.js')]);
   // realistic CC0 athletes (Ara 3D Gen / MakeHuman: real skin, face, hair, eyes); the Xbot body stays the fallback
   const load=pre=>Promise.allSettled([1,2,3].map(i=>loader.loadAsync(base+pre+i+'.glb'))).then(rs=>rs.filter(r=>r.status==='fulfilled').map(r=>r.value));
   const [men,women]=o.real===false?[[],[]]:await Promise.all([load('sh_p'),o.women?load('sh_f'):Promise.resolve([])]);   // women's matches: women athletes; umpires from the men's set
-  if(generation!==realPlayerGeneration)return false;
-  if(o.women&&!women.length)throw new Error('Women 3D athlete assets could not be loaded; refusing to substitute male/Xbot players.');
-  if(!men.length&&!women.length)throw new Error('Real 3D athlete assets could not be loaded; refusing to show the Xbot fallback.');
-  kitUpdates.length=0;
-  let bi=0;const pickBody=(kit,ix)=>{const set=kit!=='ump'&&women.length?women:men.length?men:women;if(!set.length)throw new Error('Missing human cricket rig');const i=ix!=null?ix%set.length:(bi++)%set.length;return {gl:set[i],h:set===women?1.70:1.78,ix:i}};
-  if(o.requireHuman){
-    if(!MOC.ok&&!await mocLoad(base+'sh_anim.glb'))throw new Error('Human locomotion clips not available.');
-    if(generation!==realPlayerGeneration)return false;
-  } else if(o.moc!==false)mocLoad(base+'sh_anim.glb');   /* free play may show the fallback poses while clips load */
-  const T=o.teams||teams,hex=c=>'#'+new THREE.Color(c).getHexString(),kitA=isTest?'#f8fafc':(o.kitA||hex(T.A.col)),kitB=isTest?'#f8fafc':(o.kitB||hex(T.B.col)),pantsA=isTest?'#f8fafc':(o.pantsA||kitA),pantsB=isTest?'#f8fafc':(o.pantsB||kitB),accentA=isTest?'#f8fafc':(o.accentA||'#f2c94c'),accentB=isTest?'#f8fafc':(o.accentB||'#f2c94c');
-  const make=(col,kit,extra)=>{const pb=extra&&extra.gl?{gl:extra.gl,h:extra.h||1.8,ix:extra.key}:pickBody(kit,extra&&extra.bodyIx),gl=pb.gl,clone=SU.clone(gl.scene);clone.updateMatrixWorld(true);const rig=rigFromGLTF(clone,pb.h);let d=null;const battingSide=new THREE.Color(col).getHex()===new THREE.Color(T.A.col).getHex(),side=isTest||kit==='ump'?'#f8fafc':(battingSide?kitA:kitB),trouser=isTest||kit==='ump'?'#f8fafc':(battingSide?pantsA:pantsB),trim=isTest||kit==='ump'?'#f8fafc':(battingSide?accentA:accentB);
-    try{d=D.dress(THREE,gl,clone,rig.root,Object.assign({shirt:side,pants:trouser,accent:trim,kit,gender:women.length?'female':'male',hairColor:'#241a16',matchFormat:ACTIVE_FORMAT},extra||{}))}catch(e){console.warn('kit',e)}
-    if(d&&d.update)kitUpdates.push(()=>d.update({expr:rig.face&&rig.face.expr,t:sim.t}));rig.kitted=!!d;rig.dress=d;rig.bodyIx=pb.ix;rig.faceTarget=clone;rig.faceName=extra&&extra.face||'';if(extra&&extra.face)paintNamedFace(rig,extra.face,base);if(kit==='bat'){rig.spinHead=Math.random()<0.55?'cap':'none';headGear(rig)}return rig};
-  const swap=(holder,rig)=>{
-    const oldRig=holder.rig;
-    oldRig.root.userData.isDisposed=true;
-    oldRig.root.userData.faceRequestId=(oldRig.root.userData.faceRequestId||0)+1;
-    import(base+'shface3d.js').then(F=>F.cleanupFace(oldRig.root)).catch(()=>{});
-    scene.remove(oldRig.root);
-    for(let i=backs.length-1;i>=0;i--)if(backs[i].rig===oldRig)backs.splice(i,1);
-    holder.rig=rig;scene.add(rig.root)
-  };
+  const gx=men.length||women.length?null:await loader.loadAsync(base+'Xbot.glb');
+  let bi=0;const pickBody=(kit,ix)=>{const set=kit!=='ump'&&women.length?women:men.length?men:women;if(!set.length)return {gl:gx,h:1.78,ix:-1};const i=ix!=null?ix%set.length:(bi++)%set.length;return {gl:set[i],h:set===women?1.70:1.78,ix:i}};
+  if(o.moc!==false)mocLoad(base+'sh_anim.glb');   /* motion-capture clips load alongside; everything falls back to the code poses until they arrive */
+  const T=o.teams||teams,hex=c=>'#'+new THREE.Color(c).getHexString();
+  const make=(col,kit,extra)=>{const pb=extra&&extra.gl?{gl:extra.gl,h:extra.h||1.8,ix:extra.key}:pickBody(kit,extra&&extra.bodyIx),gl=pb.gl,clone=SU.clone(gl.scene);clone.updateMatrixWorld(true);const rig=rigFromGLTF(clone,pb.h);let d=null;
+    try{d=D.dress(THREE,gl,clone,rig.root,Object.assign({shirt:hex(col),kit},extra||{}))}catch(e){console.warn('kit',e)}
+    if(d&&d.update)kitUpdates.push(()=>d.update({expr:rig.face&&rig.face.expr,t:sim.t}));rig.kitted=!!d;rig.dress=d;rig.bodyIx=pb.ix;rig.faceName=extra&&extra.face||'';if(extra&&extra.face)faceFor(extra.face).then(b=>b&&import(base+'shface3d.js').then(F=>F.paintFace(THREE,clone,b))).catch(e=>console.warn('face',e));if(kit==='bat'){rig.spinHead=Math.random()<0.55?'cap':'none';headGear(rig)}return rig};
+  const swap=(holder,rig)=>{scene.remove(holder.rig.root);for(let i=backs.length-1;i>=0;i--)if(backs[i].rig===holder.rig)backs.splice(i,1);holder.rig=rig;scene.add(rig.root)};
   const nums=[45,10,33,3,23,99,12,1,8,17];
   fielders.forEach((f,i)=>{const r=make(T.B.col,f.kind==='k'?'wk':'field',f.kind==='k'||i%3!==1?null:{head:'none'});swap(f,r);addBack(r,nums[i]||i+2,'B')});
   {const r=make(T.B.col,'bowl',{head:'none'});swap(bowler,r);addBack(r,11,'B')}
   for(const e of extras){if(e.ns){const r=make(T.A.col,'bat');swap(e,r);addBack(r,7,'A')}else{const r=make('#f8fafc','ump');swap(e,r)}}
   setBatter(make(T.A.col,'bat'));if(window.__batGrip)__batGrip.color.set(T.A.col).multiplyScalar(.85);   /* grip in the batting side's colour */
   refreshBacks(T);headGear(batter);for(const e of extras)if(e.ns)headGear(e.rig);
-  RP={make,swap,men,women,T,womenMatch:!!women.length};reLook();if(Object.keys(ACTIVE_PLAYER_NAMES).length)setActivePlayers(ACTIVE_PLAYER_NAMES);
+  RP={make,swap,men,women,T};reLook();
   // more faces: six more CC0 bodies load in the background; then the fielders are re-dressed so the side shows nine different faces
-  if(!women.length&&men.length&&o.more!==false)Promise.allSettled([4,5,6,7,8,9].map(i=>loader.loadAsync(base+'sh_p'+i+'.glb'))).then(rs=>{if(generation!==realPlayerGeneration)return;const add=rs.filter(r=>r.status==='fulfilled').map(r=>r.value);if(!add.length)return;men.push(...add);
+  if(!women.length&&men.length&&o.more!==false)Promise.allSettled([4,5,6,7,8,9].map(i=>loader.loadAsync(base+'sh_p'+i+'.glb'))).then(rs=>{const add=rs.filter(r=>r.status==='fulfilled').map(r=>r.value);if(!add.length)return;men.push(...add);
     const go=()=>{if(sim.phase!=='idle'||wkc||ent){setTimeout(go,1500);return}fielders.forEach((f,i)=>{const r=make(teams.B.col,f.kind==='k'?'wk':'field',Object.assign({bodyIx:(i*4+1)%men.length},f.kind==='k'||i%3!==1?{}:{head:'none'}));swap(f,r);addBack(r,nums[i]||i+2,'B')});refreshBacks(teams);reLook()};go()});
   return true}
-function humanRosterReady(){
-  return !!RP && MOC.ok && [batter,bowler.rig,...extras.map(e=>e.rig),...fielders.map(f=>f.rig)].every(r=>r?.kitted && r.bodyIx!==-1);
-}
-let RP=null,ACTIVE_FORMAT='t20',realPlayerGeneration=0;   // reject stale async athlete loads when the match format/category changes
+let RP=null;   // the live rig builder, kept so a new striker, non-striker or bowler can get his own body
 // one body per player name (same player, same face every time); swapped only between balls
-function bodyFor(name,who){if(!RP||!name)return -1;const pool=RP.womenMatch?RP.women:RP.men;if(!pool.length)return -1;let h=7;for(const c of String(name))h=(h*31+c.charCodeAt(0))>>>0;const n=pool.length;let ix=h%n;
+function bodyFor(name,who){if(!RP||!RP.men.length||!name)return -1;let h=7;for(const c of String(name))h=(h*31+c.charCodeAt(0))>>>0;const n=RP.men.length;let ix=h%n;
   const ns=(extras.find(e=>e.ns)||{}).rig,taken=[who!=='bat'&&batter&&batter.bodyIx,who!=='ns'&&ns&&ns.bodyIx,who!=='bowl'&&bowler.rig&&bowler.rig.bodyIx];
   for(let k=0;k<n&&taken.includes(ix);k++)ix=(ix+1)%n;return ix}   /* never the same face as the other batter or the bowler on screen */
 function rebody(who,name){const cg=CUSTOK[name],ix=cg?'c:'+name:bodyFor(name,who);if(ix===-1)return;const T=teams,ex=o=>cg?{...o,gl:cg,h:cg.shH,key:ix,face:name}:{...o,face:name};
@@ -1468,32 +1373,20 @@ function rebody(who,name){const cg=CUSTOK[name],ix=cg?'c:'+name:bodyFor(name,who
   else if(who==='ns'){const e=extras.find(e=>e.ns);if(!e||e.rig.bodyIx===ix&&e.rig.faceName===name)return;if(sim.phase!=='idle'||ent||wkc){setTimeout(()=>rebody(who,name),1200);return}const r=RP.make(T.A.col,'bat',ex({bodyIx:ix}));r.custom=!!cg;RP.swap(e,r);addBack(r,7,'A');headGear(r)}
   else if(who==='bowl'){if(bowler.rig.bodyIx===ix&&bowler.rig.faceName===name)return;if(sim.phase!=='idle'||ent||wkc){setTimeout(()=>rebody(who,name),1200);return}const r=RP.make(T.B.col,'bowl',ex({bodyIx:ix,head:'none'}));r.custom=!!cg;RP.swap(bowler,r);addBack(r,11,'B')}
   refreshBacks(T);const L=LOOK[who];if(L)setLook(who,...L)}
-function loadGLB(buf,name){return new Promise((res,rej)=>loader.parse(buf,'',g=>{try{const r=rigFromGLTF(g.scene);setBatter(r);$('rigMsg').textContent=`Loaded ${name}: hands locked to the bat with IK.`;res(r)}catch(e){$('rigMsg').textContent=`${name}: ${e.message}. No replacement athlete was loaded.`;rej(e)}},e=>{$('rigMsg').textContent=`Could not read ${name}.`;rej(e)}))}
+function loadGLB(buf,name){return new Promise((res,rej)=>loader.parse(buf,'',g=>{try{const r=rigFromGLTF(g.scene);setBatter(r);$('rigMsg').textContent=`Loaded ${name}: hands locked to the bat with IK.`;res(r)}catch(e){$('rigMsg').textContent=`${name}: ${e.message}. Using the classic cricketer.`;rej(e)}},e=>{$('rigMsg').textContent=`Could not read ${name}.`;rej(e)}))}
 $('glbIn').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;$('rigMsg').textContent='Loading '+f.name+'…';try{await loadGLB(await f.arrayBuffer(),f.name)}catch(err){}});
-async function loadSample(){
-  $('rigMsg').textContent='Loading human athletes…';
-  try{await realPlayers({base:'/vendor/'});$('rigMsg').textContent='Human athletes loaded.'}
-  catch(e){$('rigMsg').textContent='Human athlete files unavailable.'}
-}
+$('charP').addEventListener('click',()=>{setBatter(procBatter());$('rigMsg').textContent='Classic cricketer selected.'});
+async function loadSample(){$('rigMsg').textContent='Loading sample human…';try{const r=await fetch('Xbot.glb');if(!r.ok)throw 0;await loadGLB(await r.arrayBuffer(),'X Bot')}catch(e){if(!batter)setBatter(procBatter());$('rigMsg').textContent='Sample human not available here; using the classic cricketer.'}}
 
 // ---- resize & loop ----
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();camShot=null}
 addEventListener('resize',resize);resize();
-setBatter(unpublishedAthleteRig());
+setBatter(procBatter());
 setMood(new URLSearchParams(location.search).get('sky')||'auto');
-let last=performance.now(),lastFrame=0;
-const FRAME_STEP=MOBILE?1000/30:1000/60;
-renderer.domElement.addEventListener('webglcontextlost',e=>{e.preventDefault();info('Graphics paused · restoring the 3D match…')});
-renderer.domElement.addEventListener('webglcontextrestored',()=>{resize();info('3D match restored')});
-document.addEventListener('visibilitychange',()=>{last=performance.now();if(!document.hidden){resize();renderer.render(scene,camera)}});
-window.CRK={humanRosterReady,setMatchFormat:(format,women)=>{ACTIVE_FORMAT=['test','odi','t20'].includes(format)?format:'t20';if(RP)return realPlayers({base:'/vendor/',women:!!women,format:ACTIVE_FORMAT,kitA:teams.A.col,kitB:teams.B.col,activePlayers:ACTIVE_PLAYER_NAMES});return Promise.resolve(false)},setActivePlayers,batPos:()=>batter&&wp(batter.b.hips).toArray().map(v=>+v.toFixed(2)),stumpPos:()=>stumpsBat.st.map(m=>wp(m).toArray().map(v=>+v.toFixed(2))),faceNew:name=>{delete FACE[name];for(const [who,L] of Object.entries(LOOK)){if(L&&L[2]===name){const r=who==='bat'?batter:who==='bowl'?bowler.rig:(extras.find(e=>e.ns)||{}).rig;if(r)r.faceName='';rebody(who,name)}}const active=[batter,bowler.rig,...extras.map(e=>e.rig),...fielders.map(f=>f.rig)];for(const r of active)if(r&&r.faceName===name)paintNamedFace(r,name)},setCustBase:u=>{custBase=u},custState:()=>({ok:Object.keys(CUSTOK),req:Object.keys(CUST),rp:!!RP}),custFor,zingTest:()=>breakStumps(stumpsBat,V(0,0,6)),mocLoad,mocClips:()=>MOC.clips,mocS:(n,t)=>mocSample(n,t,true),mocA0:()=>MOC.A0,matchEnd:()=>{matchOver=true},entry:entStart,busy:()=>!!(ent||wkc),setLook,setBowlType,pushLive,teams,replay,audio,startReplay,score,bowler,fielders,bw,manual:false,tick,render:()=>{for(const u of kitUpdates)u();renderer.render(scene,camera)},realPlayers,setMood,setVenue,bowl,commit,setShot:k=>{selShot=k},set auto(v){autoTiming=v},state:()=>({phase:sim.phase,bs:bs.state,key:bs.committed,score:{...score},info:ui.info.textContent,toast:ui.toast.textContent,ball:ball.p.toArray().map(n=>+n.toFixed(2)),dead:deadInfo}),ball,sim,bs,setDelivery:v=>{$('delivery').value=v},loadSample,camModeSet:m=>{camMode=m;camShot=null},setLofted:v=>{lofted=!!v},setVoice:v=>{voiceOn=!!v},applyTeams,drawBoard,batterRig:()=>batter,extras,wicketShow:v=>{wkcOn=!!v},wkc:()=>wkc,target:v=>{want=v==null?null:String(v)},batYaw:v=>{BAT_YAW_OFF=v;if(batter)batter.yawOff=v},bat};
-function loop(now){requestAnimationFrame(loop);if(document.hidden||window.CRK.manual){last=lastFrame=now;return}if(now-lastFrame+.5<FRAME_STEP)return;const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=lastFrame=now;tick(dt);for(const u of kitUpdates)u();renderer.render(scene,camera)}
+let last=performance.now();
+window.CRK={batPos:()=>batter&&wp(batter.b.hips).toArray().map(v=>+v.toFixed(2)),stumpPos:()=>stumpsBat.st.map(m=>wp(m).toArray().map(v=>+v.toFixed(2))),faceNew:name=>{delete FACE[name];for(const [who,L] of Object.entries(LOOK)){if(L&&L[2]===name){const r=who==='bat'?batter:who==='bowl'?bowler.rig:(extras.find(e=>e.ns)||{}).rig;if(r)r.faceName='';rebody(who,name)}}},setCustBase:u=>{custBase=u},custState:()=>({ok:Object.keys(CUSTOK),req:Object.keys(CUST),rp:!!RP}),custFor,zingTest:()=>breakStumps(stumpsBat,V(0,0,6)),mocLoad,mocClips:()=>MOC.clips,mocS:(n,t)=>mocSample(n,t,true),mocA0:()=>MOC.A0,matchEnd:()=>{matchOver=true},entry:entStart,busy:()=>!!(ent||wkc),setLook,setBowlType,pushLive,teams,replay,audio,startReplay,score,bowler,fielders,bw,manual:false,tick,render:()=>{for(const u of kitUpdates)u();renderer.render(scene,camera)},realPlayers,setMood,setVenue,bowl,commit,setShot:k=>{selShot=k},set auto(v){autoTiming=v},state:()=>({phase:sim.phase,bs:bs.state,key:bs.committed,score:{...score},info:ui.info.textContent,toast:ui.toast.textContent,ball:ball.p.toArray().map(n=>+n.toFixed(2)),dead:deadInfo}),ball,sim,bs,setDelivery:v=>{$('delivery').value=v},loadSample,camModeSet:m=>{camMode=m;camShot=null},setLofted:v=>{lofted=!!v},setVoice:v=>{voiceOn=!!v},applyTeams,drawBoard,batterRig:()=>batter,extras,wicketShow:v=>{wkcOn=!!v},wkc:()=>wkc,target:v=>{want=v==null?null:String(v)},batYaw:v=>{BAT_YAW_OFF=v;if(batter)batter.yawOff=v},bat};
+function loop(now){requestAnimationFrame(loop);const dt=(now-last)/1000;last=now;if(!window.CRK.manual){tick(dt);for(const u of kitUpdates)u();renderer.render(scene,camera)}}
 drawBoard();applyTeams();requestAnimationFrame(loop);
-if(!new URLSearchParams(location.search).has('mode'))loadSample();
-// Notify the broadcast parent only after the first real Three.js frame has rendered.
-// virtual-live.html waits for this handshake before hiding its static stadium fallback and player-card layer.
-let parentReadySent=false;
-requestAnimationFrame(()=>{try{renderer.render(scene,camera);if(window.parent!==window&&!parentReadySent){parentReadySent=true;window.parent.postMessage({shb3d:'ready',version:1},location.origin)}}catch(e){console.warn('3D parent ready handshake',e)}});
 // photo of the current 3D frame (rendered and read in the same task, so no preserveDrawingBuffer cost)
 window.__shbShot=(type='image/jpeg',q=0.92)=>{for(const u of kitUpdates)u();renderer.render(scene,camera);return renderer.domElement.toDataURL(type,q)};
 {const l=$('load');l.style.opacity=0;setTimeout(()=>l.remove(),450);info('Tap <b>Bowl</b>. Pick a shot, or leave it on <b>Auto</b>.')}

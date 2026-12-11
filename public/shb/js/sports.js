@@ -81,14 +81,10 @@ const cricket = {
     const n = v => (typeof v === 'number' && isFinite(v) && v >= 0 ? Math.floor(v) : null);
     for (const [k, f] of [['runs', 'runs'], ['wickets', 'wkts'], ['balls', 'balls'], ['fours', 'fours'], ['sixes', 'sixes'], ['target', 'target'], ['oversLimit', 'limit']]) { const v = n(p[k]); if (v !== null) st[f] = k === 'wickets' ? Math.min(10, v) : v; }
     if (st.target > 0 && st.inn === 1 && n(p.target)) st.inn = 2;
-    const raw = typeof p.eventKey === 'string' ? p.eventKey.trim().toLowerCase() : p.wicketEvent === true ? 'wicket' : '';
-    const aliases = { '1': 'runs', '2': 'runs', '3': 'runs', single: 'runs', double: 'runs', triple: 'runs', run: 'runs', wd: 'wide', wideball: 'wide', nb: 'noball', 'no-ball': 'noball', no_ball: 'noball', out: 'wicket', bowled: 'wicket', caught: 'wicket', lbw: 'wicket' };
-    const k = aliases[raw] || raw;
-    const rawRuns = /^[123]$/.test(raw) ? Number(raw) : raw === 'single' ? 1 : raw === 'double' ? 2 : raw === 'triple' ? 3 : null;
-    const runs = rawRuns ?? n(p.eventRuns) ?? 1;
-    const tag = { four: '4', six: '6', wicket: 'W', dot: '•', runs: String(runs), wide: 'wd', noball: 'nb' }[k];
+    const k = typeof p.eventKey === 'string' ? p.eventKey : p.wicketEvent === true ? 'wicket' : '';
+    const tag = { four: '4', six: '6', wicket: 'W', out: 'W', dot: '•', runs: String(n(p.eventRuns) ?? 1), wide: 'wd', noball: 'nb' }[k];
     if (tag) { st.over.push(tag); st.over = st.over.slice(-12); }
-    const map = { four: ['four', 'FOUR!'], six: ['six', 'SIX!'], wicket: ['wicket', 'WICKET!'], dot: ['dot', 'DOT BALL'], runs: ['run', `${runs} RUN${runs === 1 ? '' : 'S'}`], wide: ['extra', 'WIDE'], noball: ['extra', 'NO-BALL'] };
+    const map = { four: ['four', 'FOUR!'], six: ['six', 'SIX!'], wicket: ['wicket', 'WICKET!'], out: ['wicket', 'WICKET!'], dot: ['dot', 'DOT BALL'], runs: ['run', `${n(p.eventRuns) ?? 1} RUN${(n(p.eventRuns) ?? 1) === 1 ? '' : 'S'}`], wide: ['extra', 'WIDE'], noball: ['extra', 'NO-BALL'] };
     return map[k] ? { k: map[k][0], t: map[k][1] } : null;
   },
 };

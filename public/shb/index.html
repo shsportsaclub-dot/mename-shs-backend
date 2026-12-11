@@ -95,7 +95,7 @@ pre{white-space:pre-wrap;font-size:12px;background:#0d1526;padding:10px;border-r
   <div class="card"><h2>Match title</h2><input id="title" type="text" maxlength="70"></div>
   <div class="card"><h2>Teams (colours stay fixed until you change them)</h2>
     <div id="teamsBox"></div>
-    <div id="crkBox" style="margin-top:10px"><div class="row"><label class="note" for="matchFormat" style="flex:2">Match format</label><select id="matchFormat" style="flex:1"><option value="test">Test</option><option value="odi">ODI</option><option value="t20">T20</option></select></div><div class="row"><label class="note" for="matchGender" style="flex:2">Player category</label><select id="matchGender" style="flex:1"><option value="men">Men</option><option value="women">Women</option></select></div><div class="row"><label class="note" for="overs" style="flex:2">Cricket overs per innings</label><input id="overs" type="number" min="1" max="50" inputmode="numeric" style="flex:1"></div></div>
+    <div id="crkBox" class="row" style="margin-top:10px"><label class="note" style="flex:2">Cricket overs per innings</label><input id="overs" type="number" min="1" max="50" inputmode="numeric" style="flex:1"></div>
   </div>
   <div class="card"><h2>Stream delay sync</h2>
     <div class="row"><span>Overlay waits <b id="dlv">0</b> s</span></div>
@@ -208,8 +208,6 @@ function teamRow(k) {
 $('teamsBox').append(teamRow('A'), teamRow('B'));
 $('title').oninput = e => store.set(s => { s.title = e.target.value; });
 $('overs').onchange = e => store.set(s => { s.games.cricket.limit = Math.max(1, Math.min(50, +e.target.value || 20)); });
-$('matchFormat').onchange = e => store.set(s => { s.format = e.target.value; });
-$('matchGender').onchange = e => store.set(s => { s.players = e.target.value; });
 $('delay').oninput = e => store.set(s => { s.delay = +e.target.value; });
 $('dpre').innerHTML = [0, 5, 10, 15, 20, 30].map(v => `<button data-v="${v}">${v}s</button>`).join('');
 $('dpre').onclick = e => { const b = e.target.closest('button'); if (b) store.set(s => { s.delay = +b.dataset.v; }); };
@@ -275,7 +273,7 @@ function draw(s) {
   for (const w of $('teamsBox').children) { const k = w.dataset.k, t = s.teams[k];
     for (const f of ['name', 'short', 'logo']) { const inp = w.querySelector(`[data-f=${f}]`); if (document.activeElement !== inp) inp.value = t[f] || ''; }
     w.querySelectorAll('.sw button').forEach(b => b.classList.toggle('on', b.dataset.c === t.col)); w.querySelector('input[type=color]').value = t.col; }
-  $('crkBox').style.display = s.sport === 'cricket' ? '' : 'none'; if (document.activeElement !== $('overs')) $('overs').value = s.games.cricket.limit; if (document.activeElement !== $('matchFormat')) $('matchFormat').value = s.format || 't20'; if (document.activeElement !== $('matchGender')) $('matchGender').value = s.players || 'men';
+  $('crkBox').style.display = s.sport === 'cricket' ? '' : 'none'; if (document.activeElement !== $('overs')) $('overs').value = s.games.cricket.limit;
   if (document.activeElement !== $('pq')) $('pq').value = s.poll.q;
   $('delay').value = s.delay; $('dlv').textContent = s.delay;
   $('dpre').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.v === s.delay));
