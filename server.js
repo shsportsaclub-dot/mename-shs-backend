@@ -2032,7 +2032,11 @@ function appPage() {
   // The public match page uses its score and commentary while the new 3D field is being verified.
   const source = fs.readFileSync(new URL('./app-index.html', import.meta.url), 'utf8')
     .replace(/\/\* -+ 130 VIRTUAL BROADCAST[\s\S]*?(?=<\/script>\s*<script>\s*\/\* My 3D avatar)/, '')
-    .replace(/function ar7Bar\(W\)\{[\s\S]*?(?=\ncx3Panel=)/, "function ar7Bar(){return ''}");
+    .replace(/function ar7Bar\(W\)\{[\s\S]*?(?=\ncx3Panel=)/, `function ar7Bar(W){
+      if(!W?.m?.id || !W.m.started || W.m.ended)return '';
+      const href='/watch?matchId='+encodeURIComponent(W.m.id);
+      return '<div class="ar7"><a class="btn" href="'+href+'">Direct Live</a></div>';
+    }`);
   const html = Buffer.from(source.replace('__SH_BUILD__', String(E.RENDER_GIT_COMMIT || '').slice(0, 7) || 'local').replace('</body>', '<script src="/external-watch-link.js" defer></script></body>').replace('</head>', '<style id="sh-main-live-reference">' + fs.readFileSync(new URL('./public/main-live-reference.css', import.meta.url), 'utf8') + '</style><script>' + fs.readFileSync(new URL('./public/match-market-display.js', import.meta.url), 'utf8') + '</script></head>'));
   return (APP_PAGE = { html, gz: zlib.gzipSync(html, { level: 9 }), br: zlib.brotliCompressSync(html, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 6 } }), etag: '"' + crypto.createHash('sha1').update(html).digest('hex').slice(0, 24) + '"' });
 }
