@@ -11,6 +11,8 @@
 // it, so a main match never misses its live because small matches used up the day. YT_PLAN_DAILY (default 24 a day)
 // caps lives for small matches only. YT_PLAN_AHEAD_H (list main matches starting within this many hours, default 24),
 // YT_DAILY_UNITS (default 10000), YT_PRIVACY public|unlisted|private.
+// Cleanup: a live the app listed that never went on air is deleted YT_UNAIRED_GRACE_MIN (default 60, at least 15) minutes after
+// its planned start, or as soon as it is a duplicate or its match is over. Lives that aired or have a recording are never deleted.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,24 +36,52 @@ const whenIst = t => { if (!t) return ''; const d = ist(t), h = d.getUTCHours(),
 const code = t => String(t.short || t.name || '?').replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 5) || '?';
 const hue = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) % 360; return h; };
 
-export function createYtPlanner({ db, save, env = process.env, accessToken, liveMatches, background, art = async () => null, base, streamerAlive }) {
+// ---------- which YouTube live belongs to which match ----------
+// Every live the app makes carries one line "SH ref: <match id> <teams@day> <language>" at the end of its description.
+// From that line the app knows its own lives on YouTube even after a restart (or a lost database), so it reuses a live
+// instead of listing the same match again, and it can safely delete the ones it made that never went on air.
+// The "teams@day" part also catches the same match coming back from the data provider under a new id.
+const normTeam = s => String(s || '').toLowerCase().replace(/\bwomen\b/g, 'w').replace(/\bmen\b/g, '').replace(/[^a-z0-9]/g, '');
+export const matchFp = m => {
+  const teams = (m.teams || []).map(t => normTeam(t && t.name)).filter(Boolean).sort().join('-') || normTeam(m.name) || String(m.id || '');
+  const t0 = gmt(m), day = t0 ? ist(t0).toISOString().slice(0, 10) : 'nodate';
+  return (teams.slice(0, 70) + '@' + day).replace(/\s/g, '');
+};
+export const refLine = (m, lang) => `SH ref: ${String(m.id || '').replace(/\s/g, '').slice(0, 40)} ${matchFp(m)} ${lang}`;
+const REF_RE = /SH ref: (\S+) (\S+) (en|hi|te)\b/;
+export const readRef = b => { const x = REF_RE.exec(String(b && b.snippet && b.snippet.description || '')); return x ? { id: x[1], fp: x[2], lang: x[3] } : null; };
+// lives made by older app versions (before the ref line): recognised by the app's own description wording
+export const isOldAppLive = b => {
+  const d = String(b && b.snippet && b.snippet.description || '');
+  return !readRef(b) && /Scoring Heroes/.test(d) && /(Live score in the app:|Follow the match in the app:|#ScoringHeroes)/.test(d);
+};
+// never went on air: no start time, nothing recorded, still only "created" or "ready"
+export const neverAired = b => {
+  const s = (b && b.status) || {}, sn = (b && b.snippet) || {};
+  return /^(created|ready)$/.test(String(s.lifeCycleStatus || '')) && !sn.actualStartTime && !sn.actualEndTime && (!s.recordingStatus || s.recordingStatus === 'notRecording');
+};
+export function createYtPlanner({ db, save, env = process.env, accessToken, liveMatches, background, art = async () => null, base, streamerAlive, fetchImpl = (...a) => fetch(...a), now = () => Date.now() }) {
   const PRIV = ['public', 'unlisted', 'private'].includes(env.YT_PRIVACY) ? env.YT_PRIVACY : 'public';
   const DAILY = Math.max(1, +env.YT_PLAN_DAILY || 24), AHEAD = Math.max(1, +env.YT_PLAN_AHEAD_H || 24) * 36e5;
-  const st = { last: null, lastError: '', made: 0, running: false };
+  // a live the app listed that has not gone on air this many minutes after its planned start is deleted from YouTube
+  // (default 60: a toss is 30 minutes before the start and a late streamer still makes it; a match delayed longer gets a fresh live
+  // the moment it really starts). YT_UNAIRED_GRACE_MIN changes it (15 or more).
+  const GRACE = Math.max(15, +env.YT_UNAIRED_GRACE_MIN || 60) * 60e3;
+  const st = { last: null, lastError: '', made: 0, running: false, deleted: 0, lastClean: null, old: [], ours: [] };
   const P = () => { const d = db(); d.ytPlan = d.ytPlan || { items: {}, day: '', used: 0 }; return d.ytPlan; };
   const today = () => new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10);
   // ---- YouTube daily quota (units), counted per Pacific-time day like YouTube does ----
   const LIMIT = Math.max(1000, +env.YT_DAILY_UNITS || 10000), RESERVE = Math.max(0, Math.min(LIMIT - 500, env.YT_MAIN_RESERVE_UNITS == null || env.YT_MAIN_RESERVE_UNITS === '' ? 3000 : +env.YT_MAIN_RESERVE_UNITS || 0));
   const CREATE_UNITS = 260;   // liveStreams.insert + liveBroadcasts.insert + bind + videos.update + thumbnails.set, plus a little
-  const ptDay = (t = Date.now()) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
+  const ptDay = (t = now()) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
   const Q = () => { const p = P(), d = ptDay(); if (p.qDay !== d) { p.qDay = d; p.units = 0; p.qBlocked = false; } return p; };
   const unitsOf = (method, url) => method === 'GET' ? 1 : 50;
   const quotaOk = (need, main) => { const q = Q(); return !q.qBlocked && (q.units || 0) + need <= LIMIT - (main ? 100 : RESERVE); };
 
   async function yt(method, url, body, raw) {
     const t = await accessToken(); if (!t) throw new Error('YouTube not connected');
-    const r = await fetch(url.startsWith('http') ? url : 'https://www.googleapis.com/youtube/v3/' + url, { method, headers: { authorization: 'Bearer ' + t, ...(raw ? { 'content-type': raw.type } : body ? { 'content-type': 'application/json' } : {}) }, body: raw ? raw.bytes : body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(60000) });
-    const j = await r.json().catch(() => ({}));
+    const r = await fetchImpl(url.startsWith('http') ? url : 'https://www.googleapis.com/youtube/v3/' + url, { method, headers: { authorization: 'Bearer ' + t, ...(raw ? { 'content-type': raw.type } : body ? { 'content-type': 'application/json' } : {}) }, body: raw ? raw.bytes : body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(60000) });
+    const j = r.status === 204 ? {} : await r.json().catch(() => ({}));
     const q = Q(); q.units = (q.units || 0) + unitsOf(method, url);
     if (!r.ok) {
       // out of daily quota (or YouTube's per-day rate limit): stop all YouTube calls until the new Pacific day
@@ -59,6 +89,27 @@ export function createYtPlanner({ db, save, env = process.env, accessToken, live
       throw new Error(`YouTube ${url.split('?')[0].split('/').pop()} ${r.status}: ${j.error?.message || ''}`);
     }
     return j;
+  }
+
+  // the channel's own upcoming lives, straight from YouTube (1 unit a page of 50)
+  let upCache = { t: 0, list: null, full: false };
+  async function upcoming(fresh) {
+    if (!fresh && upCache.list && now() - upCache.t < 60e3) return upCache;
+    const list = []; let tok = '', full = false;
+    for (let i = 0; i < 12; i++) {
+      const j = await yt('GET', `liveBroadcasts?part=id,snippet,status,contentDetails&broadcastStatus=upcoming&broadcastType=all&maxResults=50${tok ? '&pageToken=' + encodeURIComponent(tok) : ''}`);
+      for (const b of j.items || []) list.push(b);
+      tok = j.nextPageToken || ''; if (!tok) { full = true; break; }
+    }
+    upCache = { t: now(), list, full }; return upCache;
+  }
+  async function deleteLive(b) {
+    try { await yt('DELETE', `liveBroadcasts?id=${encodeURIComponent(b.id)}`); }
+    catch (e) { if (!/ 404/.test(e.message)) throw e; }
+    const sid = b.contentDetails && b.contentDetails.boundStreamId;
+    if (sid) try { await yt('DELETE', `liveStreams?id=${encodeURIComponent(sid)}`); } catch {}   // its private stream key goes too
+    if (upCache.list) upCache.list = upCache.list.filter(x => x.id !== b.id);
+    st.deleted++;
   }
 
   // ---------- words people search for ----------
@@ -85,7 +136,7 @@ export function createYtPlanner({ db, save, env = process.env, accessToken, live
       'This is a live score broadcast with graphics and commentary (no camera footage).',
       '',
       hash.join(' '),
-    ].filter((x, i, arr) => x !== '' || arr[i - 1] !== '').join('\n').slice(0, 4900);
+    ].filter((x, i, arr) => x !== '' || arr[i - 1] !== '').join('\n').slice(0, 4800) + '\n\n' + refLine(m, lang);
     const tg = [`${A} vs ${B}`, `${B} vs ${A}`, `${ca} vs ${cb}`, `${A} vs ${B} live`, `${A} vs ${B} live score`, `${ca} vs ${cb} live`, A, B, series, `${series} live`, `${f} live`, 'live cricket', 'cricket live', 'live cricket score', 'live score', 'cricket live streaming', 'today cricket match', 'cricket match today live', `${L.name} commentary`, `cricket ${L.name.toLowerCase()} commentary`, lang === 'te' ? 'telugu cricket' : lang === 'hi' ? 'hindi cricket' : 'cricket commentary', m.venue, 'ball by ball', 'Scoring Heroes'];
     const tags = []; let len = 0;
     for (const x of tg) { const v = String(x || '').replace(/[<>"]/g, '').trim().slice(0, 60); if (!v || tags.includes(v)) continue; const add = v.length + (v.includes(' ') ? 2 : 0) + 1; if (len + add > 480) break; tags.push(v); len += add; }
@@ -160,16 +211,40 @@ ${tm ? `<text x="640" y="572" text-anchor="middle" font-family="Anton" font-size
   }
 
   // ---------- one planned live ----------
+  const live = it => !!(it && !it.removed && !it.ytDeleted && it.broadcast);
+  // a live this app already has on YouTube for the match + language (made before a restart, or under the provider's old id):
+  // take it over instead of listing the same match again
+  async function adopt(m, lang) {
+    const up = await upcoming().catch(() => null); if (!up || !up.list) return null;
+    const id = String(m.id), fp = matchFp(m);
+    const b = up.list.filter(x => { const r = readRef(x); return r && r.lang === lang && (r.id === id || r.fp === fp) && neverAired(x) && x.contentDetails && x.contentDetails.boundStreamId; })
+      .sort((x, y) => String(x.snippet.publishedAt || '').localeCompare(String(y.snippet.publishedAt || '')))[0];
+    if (!b) return null;
+    const sid = b.contentDetails.boundStreamId;
+    const sj = await yt('GET', `liveStreams?part=id,cdn&id=${encodeURIComponent(sid)}`), ing = sj.items && sj.items[0] && sj.items[0].cdn && sj.items[0].cdn.ingestionInfo;
+    if (!ing || !ing.ingestionAddress) return null;
+    const it = { id, lang, name: m.name, broadcast: b.id, stream: sid, target: `${ing.ingestionAddress}/${ing.streamName}`, start: b.snippet.scheduledStartTime || new Date(now()).toISOString(), created: b.snippet.publishedAt || new Date(now()).toISOString(), title: b.snippet.title, adopted: true };
+    P().items[id + '|' + lang] = it; save();
+    console.log('YouTube live reused', m.name, lang, 'https://youtu.be/' + b.id);
+    return it;
+  }
+  async function ensure(m, lang) { const cur = P().items[m.id + '|' + lang]; if (live(cur)) return cur; return (await adopt(m, lang).catch(() => null)) || create(m, lang); }
+
   async function create(m, lang) {
     const key = m.id + '|' + lang, p = P();
     const w = words(m, lang), t0 = gmt(m);
-    const start = new Date(Math.max(Date.now() + 2 * 60e3, t0 || 0)).toISOString();
+    const start = new Date(Math.max(now() + 2 * 60e3, t0 || 0)).toISOString();
     const s = await yt('POST', 'liveStreams?part=snippet,cdn,contentDetails', { snippet: { title: w.title.slice(0, 128) }, cdn: { frameRate: '30fps', ingestionType: 'rtmp', resolution: '720p' }, contentDetails: { isReusable: false } });
-    const bc = await yt('POST', 'liveBroadcasts?part=snippet,status,contentDetails', { snippet: { title: w.title, description: w.description, scheduledStartTime: start }, status: { privacyStatus: PRIV, selfDeclaredMadeForKids: false }, contentDetails: { enableAutoStart: true, enableAutoStop: true, enableDvr: true, latencyPreference: 'low', monitorStream: { enableMonitorStream: false } } });
-    await yt('POST', `liveBroadcasts/bind?id=${bc.id}&part=id&streamId=${s.id}`);
+    let bc;
+    try { bc = await yt('POST', 'liveBroadcasts?part=snippet,status,contentDetails', { snippet: { title: w.title, description: w.description, scheduledStartTime: start }, status: { privacyStatus: PRIV, selfDeclaredMadeForKids: false }, contentDetails: { enableAutoStart: true, enableAutoStop: true, enableDvr: true, latencyPreference: 'low', monitorStream: { enableMonitorStream: false } } }); }
+    catch (e) { await yt('DELETE', `liveStreams?id=${s.id}`).catch(() => {}); throw e; }
+    // a half-made live (bind failed) is removed at once, so a retry never leaves an empty "Upcoming" behind
+    try { await yt('POST', `liveBroadcasts/bind?id=${bc.id}&part=id&streamId=${s.id}`); }
+    catch (e) { await deleteLive({ id: bc.id, contentDetails: { boundStreamId: s.id } }).catch(() => {}); throw e; }
     const ing = s.cdn.ingestionInfo;
-    const it = { id: String(m.id), lang, name: m.name, broadcast: bc.id, stream: s.id, target: `${ing.ingestionAddress}/${ing.streamName}`, start, created: new Date().toISOString(), title: w.title };
+    const it = { id: String(m.id), lang, name: m.name, broadcast: bc.id, stream: s.id, target: `${ing.ingestionAddress}/${ing.streamName}`, start, created: new Date(now()).toISOString(), title: w.title };
     p.items[key] = it; p.madeDay === today() ? p.made++ : (p.madeDay = today(), p.made = 1); save();
+    if (upCache.list) upCache.list.push({ id: bc.id, snippet: { title: w.title, description: w.description, scheduledStartTime: start, publishedAt: it.created }, status: { lifeCycleStatus: 'ready', recordingStatus: 'notRecording' }, contentDetails: { boundStreamId: s.id } });
     try { await yt('PUT', 'videos?part=snippet', { id: bc.id, snippet: { title: w.title, description: w.description, tags: w.tags, categoryId: '17', defaultLanguage: lang, defaultAudioLanguage: lang } }); it.tags = true; } catch (e) { it.tagErr = e.message; }
     try { const img = await thumbnail(m, lang); if (img) { await yt('POST', `https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=${bc.id}&uploadType=media`, null, { type: 'image/png', bytes: img }); it.thumb = true; } else it.thumbErr = 'no renderer'; } catch (e) { it.thumbErr = e.message; }
     save(); st.made++;
@@ -223,8 +298,8 @@ ${tm ? `<text x="640" y="572" text-anchor="middle" font-family="Anton" font-size
   }
 
   // upcoming main-market matches (Big Bash, ILT20, India...) starting within the planning window: their lives are listed
-  // ahead (Hindi) so fans find them, and kept until the match starts. Small matches are never listed ahead.
-  const upcomingMain = list => { const now = Date.now(); return list.filter(m => m && m.id && !m.ended && !m.started && named(m) && isMain(m) && gmt(m) && gmt(m) - now < AHEAD && gmt(m) - now > -3 * 36e5).sort((a, b) => prio(a) - prio(b) || gmt(a) - gmt(b)).slice(0, 6); };
+  // ahead (Hindi) so fans find them, and kept until the grace time after their start. Small matches are never listed ahead.
+  const upcomingMain = list => { const t = now(); return list.filter(m => m && m.id && !m.ended && !m.started && named(m) && isMain(m) && gmt(m) && gmt(m) - t < AHEAD && gmt(m) - t > -GRACE).sort((a, b) => prio(a) - prio(b) || gmt(a) - gmt(b)).slice(0, 6); };
   // list exactly what the boxes are streaming now, plus the upcoming main matches
   function wanted(list) {
     const byId = new Map(list.map(m => [String(m.id), m])), out = [];
@@ -244,52 +319,126 @@ ${tm ? `<text x="640" y="572" text-anchor="middle" font-family="Anton" font-size
   let lock = Promise.resolve();
   const serial = fn => { const r = lock.then(fn); lock = r.catch(() => {}); return r; };
 
+  // ---------- cleaning the channel ----------
+  // Only lives this app made (ref line) that never went on air are ever deleted here, and only when
+  //  - another live of the app is already there for the same match + language (duplicate), or
+  //  - the match is over, or
+  //  - its planned start is more than GRACE ago and no streamer is putting it on air.
+  // Lives that went on air (live, finished, with a recording) are never touched. Works for any sport: it reads only the ref line.
+  function cleanPlan(upList, list, onAir) {
+    const p = P(), t = now(), byId = new Map(list.map(m => [String(m.id), m])), tracked = new Set();
+    for (const it of Object.values(p.items)) if (live(it)) tracked.add(it.broadcast);
+    const airId = new Set(onAir), airFp = new Set();
+    for (const k of onAir) { const [id, l] = k.split('|'); const m = byId.get(id); if (m) airFp.add(matchFp(m) + '|' + l); }
+    const ours = upList.filter(b => readRef(b) && neverAired(b))
+      .sort((a, b) => (tracked.has(b.id) - tracked.has(a.id)) || String(a.snippet.publishedAt || '').localeCompare(String(b.snippet.publishedAt || '')));
+    const seenId = new Set(), seenFp = new Set(), out = [];
+    for (const b of ours) {
+      const r = readRef(b), kid = r.id + '|' + r.lang, kfp = r.fp + '|' + r.lang, m = byId.get(r.id);
+      const sched = Date.parse(b.snippet.scheduledStartTime || '') || 0;
+      let why = '';
+      if (seenId.has(kid) || seenFp.has(kfp)) why = 'duplicate';
+      else if (airId.has(kid) || airFp.has(kfp)) why = '';
+      else if (m && m.ended) why = 'match over, never on air';
+      else if (sched && t > sched + GRACE) why = `not on air ${Math.round(GRACE / 60e3)} min after its start`;
+      seenId.add(kid); seenFp.add(kfp);
+      if (why) out.push({ b, why, key: kid });
+    }
+    return out;
+  }
+  async function clean(list, onAir) {
+    const up = await upcoming(true), p = P(); p.gone = p.gone || {};
+    st.old = up.list.filter(b => isOldAppLive(b) && neverAired(b)).map(b => ({ id: b.id, title: String(b.snippet.title || ''), start: b.snippet.scheduledStartTime || '' }));
+    const todo = cleanPlan(up.list, list, onAir);
+    st.ours = todo.map(x => ({ id: x.b.id, title: x.b.snippet.title, why: x.why }));
+    let n = 0;
+    for (const { b, why, key } of todo) {
+      if (n >= 20 || !quotaOk(100, false)) break;   // the rest next round; never into the quota kept for main matches
+      try {
+        await deleteLive(b); n++;
+        console.log(`YouTube live removed (${why})`, b.snippet.title, b.id);
+        for (const it of Object.values(p.items)) if (it.broadcast === b.id) it.ytDeleted = true;
+        if (why !== 'duplicate') p.gone[key] = now();   // don't list this one as "Upcoming" again; it comes back only when it really streams
+      } catch (e) { st.lastError = 'could not remove a live: ' + e.message; }
+    }
+    // a live the app tracks that YouTube no longer lists as upcoming, and that was never handed to a streamer, was removed
+    // in YouTube Studio or by YouTube: never hand it out again
+    // (checked one by one: 1 unit each, a few per round)
+    if (up.full) {
+      const ids = new Set(up.list.map(b => b.id)); let chk = 0;
+      for (const [k, it] of Object.entries(p.items)) {
+        if (!live(it) || it.aired || ids.has(it.broadcast) || !(Date.parse(it.created || '') < up.t - 5000)) continue;
+        if (chk++ >= 10) break;
+        try {
+          const r = await yt('GET', `liveBroadcasts?part=status&id=${encodeURIComponent(it.broadcast)}`), s = r.items && r.items[0] && r.items[0].status && r.items[0].status.lifeCycleStatus;
+          if (!s) { it.ytDeleted = true; p.gone[k] = now(); } else if (/complete|revoked/.test(s)) it.ytDeleted = true;
+        } catch (e) { if (/ 404/.test(e.message)) { it.ytDeleted = true; p.gone[k] = now(); } }
+      }
+    }
+    st.lastClean = new Date(now()).toISOString();
+    return n;
+  }
+  // lives left by older app versions (before the ref line): listed for the owner, deleted only when the owner says yes
+  async function oldLives() { const up = await upcoming(true); return up.list.filter(b => isOldAppLive(b) && neverAired(b)); }
+  async function removeOld(ids) {
+    const want = ids === 'all' ? null : new Set((ids || []).map(String)), list = await oldLives();
+    let removed = 0, failed = 0;
+    for (const b of list) { if (want && !want.has(b.id)) continue; try { await deleteLive(b); removed++; } catch { failed++; } }
+    st.old = (await oldLives().catch(() => [])).map(b => ({ id: b.id, title: String(b.snippet.title || ''), start: b.snippet.scheduledStartTime || '' }));
+    return { removed, failed, left: st.old.length };
+  }
+
   async function tick() {
-    if (st.running) return; st.running = true; st.last = new Date().toISOString();
+    if (st.running) return; st.running = true; st.last = new Date(now()).toISOString();
     try {
       if (!(await accessToken())) { st.lastError = 'YouTube not connected'; return; }
-      if (!(env.YT_PLAN_ALWAYS === '1' || streamerAlive())) { st.lastError = 'waiting for the streamer server (no lives listed until it runs)'; return; }
-      const d = await liveMatches(), list = (d && d.matches) || [], p = P();
+      const d = await liveMatches(), list = (d && d.matches) || [], p = P(); p.gone = p.gone || {};
+      const streaming = env.YT_PLAN_ALWAYS === '1' || !!streamerAlive();
+      const onAir = streaming ? assignedKeys(list) : new Set();
+      st.lastError = '';
+      if (!Q().qBlocked) await clean(list, onAir).catch(e => { st.lastError = 'cleanup: ' + e.message; });   // runs even while no streamer is up, so unaired lives never pile up
+      if (!streaming) { st.lastError = 'waiting for the streamer server (no lives listed until it runs)'; save(); return; }
       const want = wanted(list), wantSet = new Set(want.map(([m, l]) => m.id + '|' + l));
       let n = 0;
       for (const [m, l] of want) {
-        if (p.items[m.id + '|' + l] && p.items[m.id + '|' + l].ytDeleted) delete p.items[m.id + '|' + l];   // tidied away earlier but wanted again
-        if (p.items[m.id + '|' + l]) continue;
+        const k = m.id + '|' + l;
+        if (live(p.items[k])) continue;
+        if (p.gone[k] && !onAir.has(k)) continue;   // listed once and never aired: comes back only when a streamer takes it
         const why = mayCreate(m); if (why) { st.lastError = why; continue; }
         if (n >= 4) break;   // a few per round
-        try { await serial(() => create(m, l)); n++; } catch (e) { st.lastError = String(e.message || e); if (Q().qBlocked) break; }
+        try { await serial(() => ensure(m, l)); n++; } catch (e) { st.lastError = String(e.message || e); if (Q().qBlocked) break; }
       }
       // tidy: remove lives that are no longer wanted. An entry that never went on air (dead "Upcoming": a lower-priority or
       // placeholder match the boxes will never reach) is deleted from YouTube so the channel shows only lives that truly stream.
       const byId = new Map(list.map(m => [String(m.id), m]));
       for (const [k, it] of Object.entries(p.items)) {
-        const age = Date.now() - Date.parse(it.start);
-        const m = byId.get(it.id);
-        if (age > 3 * 864e5) { delete p.items[k]; continue; }
-        if (it.removed) continue;
-        if (m && m.ended && it.aired) { delete p.items[k]; continue; }       // streamed and the match is over: forget it
+        const m = byId.get(it.id), age = now() - Date.parse(it.start);
+        if (age > 3 * 864e5 && (it.ytDeleted || it.aired || it.removed)) { delete p.items[k]; continue; }   // an unaired one stays until YouTube shows it gone
+        if (m && m.ended && it.aired) delete p.items[k];       // streamed and the match is over: forget it
       }
       // sweep our own lives that are not wanted right now: check each one's real YouTube state and delete it unless it is
       // actually on air. Catches dead "Upcoming" and wrongly-kept entries alike. Only our own auto-created broadcasts.
       let swept = 0;
       for (const [k, it] of Object.entries(p.items)) {
         if (it.ytDeleted || it.removed || !it.broadcast || wantSet.has(k)) continue;
-        const mm = byId.get(it.id); if (mm && isMain(mm) && !mm.ended) continue;   // a main match's live stays listed until the match is over
+        const mm = byId.get(it.id); if (mm && isMain(mm) && !mm.ended) continue;   // a main match's live stays listed (the grace rule in clean() removes it if it never airs)
+        if (it.aired) continue;   // handed to a streamer: never deleted here
         if (swept >= 8 || !quotaOk(60, false)) break;   // a few per tick, and never out of the quota kept for main matches
         try { const r = await yt('GET', `liveBroadcasts?part=status&id=${it.broadcast}`); const s = r.items?.[0]?.status?.lifeCycleStatus; if (!s) { it.ytDeleted = true; } else if (/created|ready/.test(s)) { await yt('DELETE', `liveBroadcasts?id=${it.broadcast}`); it.ytDeleted = true; } else if (/complete|revoked/.test(s)) { it.ytDeleted = true; } /* live/testing: on air, leave it */ } catch (e) { if (/404/.test(e.message)) it.ytDeleted = true; }
         swept++;
       }
+      for (const [k, t] of Object.entries(p.gone)) if (now() - t > 3 * 864e5) delete p.gone[k];
       save(); if (n) st.lastError = '';
     } catch (e) { st.lastError = String(e.message || e); }
     finally { st.running = false; }
   }
 
-  // the streamer asks for the live of one match + language: the planned one, or a new one made now
+  // the streamer asks for the live of one match + language: the planned one, a reused one, or a new one made now
   async function slot(id, lang) {
     if (!LANG[lang]) lang = 'en';
     const p = P(), k = id + '|' + lang;
     if (p.items[k] && p.items[k].ytDeleted) delete p.items[k];   // its YouTube live was tidied away earlier: make a new one
-    if (p.items[k] && !p.items[k].removed) {
+    if (live(p.items[k])) {
       if (p.items[k].aired) {   // already used once (e.g. the home computer handed over): only reuse it if it is not finished
         try { const r = await yt('GET', `liveBroadcasts?part=status&id=${p.items[k].broadcast}`); const s = r.items?.[0]?.status?.lifeCycleStatus; if (!s || /complete|revoked/.test(s)) delete p.items[k]; } catch {}
       }
@@ -299,17 +448,18 @@ ${tm ? `<text x="640" y="572" text-anchor="middle" font-family="Anton" font-size
     if (!m) throw new Error('match not found');
     if (!named(m)) throw new Error('teams not decided yet');
     const why = mayCreate(m); if (why) throw new Error(why);
-    const it = await serial(() => p.items[k] && !p.items[k].removed ? p.items[k] : create(m, lang));
+    const it = await serial(() => ensure(m, lang));
+    if (p.gone) delete p.gone[k];
     it.aired = true; save(); return it;
   }
 
   function start() { setTimeout(tick, 90e3); setInterval(tick, 10 * 60e3); }
-  function status() { const p = P(), q = Q(); return { last: st.last, lastError: st.lastError, madeToday: p.madeDay === today() ? p.made || 0 : 0, daily: DAILY, quota: { day: q.qDay, units: q.units || 0, limit: LIMIT, keptForMain: RESERVE, usedUp: !!q.qBlocked }, items: Object.values(p.items).map(i => ({ name: i.name, lang: i.lang, start: i.start, url: 'https://youtu.be/' + i.broadcast, thumb: !!i.thumb, tags: !!i.tags, aired: !!i.aired, removed: !!i.removed, err: i.thumbErr || i.tagErr || '' })) }; }
+  function status() { const p = P(), q = Q(); return { last: st.last, lastError: st.lastError, madeToday: p.madeDay === today() ? p.made || 0 : 0, daily: DAILY, quota: { day: q.qDay, units: q.units || 0, limit: LIMIT, keptForMain: RESERVE, usedUp: !!q.qBlocked }, cleanup: { graceMin: Math.round(GRACE / 60e3), lastRun: st.lastClean, removedSinceStart: st.deleted, pending: st.ours.length, oldAppLivesWaitingForOwner: st.old.length }, items: Object.values(p.items).map(i => ({ name: i.name, lang: i.lang, start: i.start, url: 'https://youtu.be/' + i.broadcast, thumb: !!i.thumb, tags: !!i.tags, aired: !!i.aired, removed: !!(i.removed || i.ytDeleted), err: i.thumbErr || i.tagErr || '' })) }; }
   // the YouTube video id currently streaming a match (the app shows it instead of rendering the 3D on the phone)
   function watch(id, lang) {
     const p = P(), order = [id + '|' + lang, id + '|hi', id + '|en', id + '|te'];
-    for (const k of order) { const it = p.items[k]; if (it && !it.removed && it.aired && it.broadcast) return { video: it.broadcast, lang: it.lang }; }
+    for (const k of order) { const it = p.items[k]; if (live(it) && it.aired) return { video: it.broadcast, lang: it.lang }; }
     return { video: null };
   }
-  return { start, tick, slot, status, words, svgThumb, thumbnail, assign, watch, orderedPairs, wanted, mayCreate };
+  return { start, tick, slot, status, words, svgThumb, thumbnail, assign, watch, orderedPairs, wanted, mayCreate, oldLives, removeOld, cleanPlan };
 }

@@ -141,6 +141,37 @@ const YTP = createYtPlanner({ db: () => db, save: () => saveDb(), env: E, access
   })(), base: 'https://scoring-heroes-api.onrender.com',
   streamerAlive: () => !db.ytPaused && (Date.now() - (db.ytSeen || 0) < 24 * 36e5 || !!OCI.status().created) });   // paused by the admin: no new lives listed
 setTimeout(() => YTP.start(), 60000);
+const YT_CLEANUP_PAGE = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Old empty YouTube lives</title>
+<body style="font:15px system-ui;background:#0b1630;color:#fff;margin:0;padding:16px;max-width:680px;margin:auto">
+<h2 style="margin:6px 0 4px">Old empty YouTube lives</h2>
+<p style="opacity:.8;margin:0 0 12px">Scheduled lives made by the app that never went on air (0 views). Lives that streamed are not in this list.</p>
+<div id="msg">Loading…</div><button id="go" style="display:none;margin:14px 0;padding:14px 18px;border:0;border-radius:10px;background:#e8141b;color:#fff;font:700 16px system-ui;width:100%"></button>
+<ol id="list" style="padding-left:22px;line-height:1.5"></ol>
+<script>
+const tok = (() => { try { return (JSON.parse(localStorage.getItem('sh.sess.v1') || 'null') || {}).tok || ''; } catch { return ''; } })();
+const msg = document.getElementById('msg'), go = document.getElementById('go'), ol = document.getElementById('list');
+let ids = [];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+async function load() {
+  if (!tok) { msg.textContent = 'Please sign in to Scoring Heroes as the admin on this same site, then open this page again.'; return; }
+  const r = await fetch('/api/yt/cleanup-old', { headers: { Authorization: 'Bearer ' + tok } }); const j = await r.json().catch(() => ({}));
+  if (!j.ok) { msg.textContent = j.error || 'Could not read YouTube right now.'; return; }
+  ids = j.lives.map(x => x.id);
+  ol.innerHTML = j.lives.map(x => '<li>' + esc(x.title) + ' <span style="opacity:.6">' + esc((x.start || '').slice(0, 16).replace('T', ' ')) + ' UTC</span></li>').join('');
+  msg.textContent = ids.length ? ids.length + ' empty lives found.' : 'No old empty lives left. Nothing to do.';
+  go.style.display = ids.length ? 'block' : 'none'; go.textContent = 'Delete these ' + ids.length + ' lives from YouTube';
+}
+go.onclick = async () => {
+  if (!confirm('Delete these ' + ids.length + ' empty lives from YouTube? This cannot be undone.')) return;
+  go.disabled = true; go.textContent = 'Deleting…';
+  const r = await fetch('/api/yt/cleanup-old', { method: 'POST', headers: { 'content-type': 'application/json', Authorization: 'Bearer ' + tok }, body: JSON.stringify({ ids }) });
+  const j = await r.json().catch(() => ({})); go.disabled = false;
+  msg.textContent = j.ok ? ('Deleted ' + j.removed + '.' + (j.failed ? ' ' + j.failed + ' could not be deleted.' : '') + ' Left: ' + j.left + '.') : (j.error || 'Something went wrong.');
+  if (j.ok) { const done = msg.textContent; await load(); msg.textContent = done + ' ' + msg.textContent; }
+};
+load();
+</script>`;
+
 // a streamer on a free host that sleeps when nobody visits (Hugging Face Space): visit it every 3 hours
 setInterval(() => { if (db.ytWakeUrl) fetch(db.ytWakeUrl, { signal: AbortSignal.timeout(60000) }).catch(() => {}); }, 3 * 36e5);   // YouTube channel connection for the automatic match streams   // permanent Player / Match IDs
 const userPid = (phone, u) => { if (!u) return null; if (u.shPid) return u.shPid; try { const em = String(phone).startsWith('e:'); const r = IDS.allocPlayer({ phone: em ? '' : phone, email: em ? String(phone).slice(2) : (u.email || ''), ref: 'u:' + phone, name: u.nick || u.name || '', verified: true }); u.shPid = r.public_player_id; saveDb(); return u.shPid; } catch (e) { console.error('player id', e.message); return null; } };
@@ -3087,6 +3118,22 @@ http.createServer(async (req, res) => {
     const sx = grUser(req); if (!sx || sx.u.role !== 'admin') return out(403, { ok: false, error: 'Admins only' });
     let body = ''; for await (const c of req) { body += c; if (body.length > 2000) break; } let j = {}; try { j = JSON.parse(body || '{}'); } catch {}
     db.ytPaused = j.paused === true ? { at: Date.now(), by: sx.u.name || 'admin' } : null; saveDb(); return out(200, { ok: true, paused: !!db.ytPaused });
+  }
+  // lives left on YouTube by older app versions that never went on air: an admin sees the list, and only an admin's yes deletes them
+  // (the app deletes its own new unaired lives by itself; these older ones wait for the owner, because a delete can't be undone)
+  if (path === '/api/yt/cleanup-old' && (req.method === 'GET' || req.method === 'POST')) {
+    const sx = grUser(req); if (!sx || sx.u.role !== 'admin') return out(403, { ok: false, error: 'Admins only' });
+    try {
+      if (req.method === 'GET') { const list = await YTP.oldLives(); return out(200, { ok: true, count: list.length, lives: list.map(b => ({ id: b.id, title: String(b.snippet.title || ''), start: b.snippet.scheduledStartTime || '' })) }); }
+      let body = ''; for await (const c of req) { body += c; if (body.length > 200000) break; } let j = {}; try { j = JSON.parse(body || '{}'); } catch {}
+      const ids = Array.isArray(j.ids) ? j.ids.map(String).filter(x => /^[A-Za-z0-9_-]{6,20}$/.test(x)).slice(0, 1000) : [];
+      if (!ids.length) return out(400, { ok: false, error: 'No lives chosen' });
+      return out(200, { ok: true, ...(await YTP.removeOld(ids)) });
+    } catch (e) { return out(502, { ok: false, error: String(e.message || e) }); }
+  }
+  if (req.method === 'GET' && path === '/yt/cleanup') {   // phone page for the admin: list of the old empty lives + one Delete button
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+    return res.end(YT_CLEANUP_PAGE);
   }
   if (db.ytPaused && (path === '/api/yt/token' || path === '/api/yt/slot') && req.method === 'GET') return out(503, { ok: false, error: 'Streams are paused by the admin' });
   if (req.method === 'GET' && path === '/api/yt/token') { const [c, b] = await YTL.api(new URL(req.url, 'http://x').searchParams); if (c === 200) { db.ytSeen = Date.now(); if (Date.now() - ytSeenSaved > 30 * 60e3) { ytSeenSaved = Date.now(); saveDb(); } } return out(c, b); }
