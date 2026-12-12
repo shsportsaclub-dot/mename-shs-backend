@@ -1323,6 +1323,9 @@ Rig.prototype.anim=function(name,t,pos,yaw){if(!MOC.ok)return null;if(!this.moc)
 
 // ---- SH athletes: the app's own smooth skinned body (Xbot skeleton) dressed in the SH kit, for every player ----
 const kitUpdates=[];
+// phones: every new striker, non-striker or bowler gets a fresh body; the one he replaced used to stay in memory (and on the GPU) for the whole match.
+// Once a body has been off the field for ~10 s, drop its per-frame kit update and free its own GPU copies (shared model data stays loaded).
+function freeRig(rig,ku){const i=kitUpdates.indexOf(ku);if(i>=0)kitUpdates.splice(i,1);try{rig.root.traverse(o=>{if(o.skeleton&&o.skeleton.dispose)o.skeleton.dispose();for(const m of [].concat(o.material||[])){for(const k in m){const v=m[k];if(v&&v.isCanvasTexture)v.dispose()}m.dispose()}})}catch(e){}}
 // head gear by the law of the game in practice: bowlers and most fielders bare-headed or in caps, never helmets; batters wear helmets against pace, and against spin a cap or nothing
 let bowlSpin=false;function headGear(r){if(r&&r.dress&&r.dress.setHead)r.dress.setHead(bowlSpin?(r.spinHead||'cap'):'helmet')}
 // players' skin and hair tone read from their photos (sent by the page): who = bat | ns | bowl
@@ -1350,7 +1353,7 @@ async function realPlayers(o={}){
   const T=o.teams||teams,hex=c=>'#'+new THREE.Color(c).getHexString();
   const make=(col,kit,extra)=>{const pb=extra&&extra.gl?{gl:extra.gl,h:extra.h||1.8,ix:extra.key}:pickBody(kit,extra&&extra.bodyIx),gl=pb.gl,clone=SU.clone(gl.scene);clone.updateMatrixWorld(true);const rig=rigFromGLTF(clone,pb.h);let d=null;
     try{d=D.dress(THREE,gl,clone,rig.root,Object.assign({shirt:hex(col),kit},extra||{}))}catch(e){console.warn('kit',e)}
-    if(d&&d.update)kitUpdates.push(()=>d.update({expr:rig.face&&rig.face.expr,t:sim.t}));rig.kitted=!!d;rig.dress=d;rig.bodyIx=pb.ix;rig.faceName=extra&&extra.face||'';if(extra&&extra.face)faceFor(extra.face).then(b=>b&&import(base+'shface3d.js').then(F=>F.paintFace(THREE,clone,b))).catch(e=>console.warn('face',e));if(kit==='bat'){rig.spinHead=Math.random()<0.55?'cap':'none';headGear(rig)}return rig};
+    if(d&&d.update){const ku=()=>{if(rig.root.parent){ku.off=0;d.update({expr:rig.face&&rig.face.expr,t:sim.t});return}if(++ku.off>600)freeRig(rig,ku)};ku.off=0;kitUpdates.push(ku)}   /* a replaced player stops updating and is freed (phones ran out of memory over a match) */rig.kitted=!!d;rig.dress=d;rig.bodyIx=pb.ix;rig.faceName=extra&&extra.face||'';if(extra&&extra.face)faceFor(extra.face).then(b=>b&&import(base+'shface3d.js').then(F=>F.paintFace(THREE,clone,b))).catch(e=>console.warn('face',e));if(kit==='bat'){rig.spinHead=Math.random()<0.55?'cap':'none';headGear(rig)}return rig};
   const swap=(holder,rig)=>{scene.remove(holder.rig.root);for(let i=backs.length-1;i>=0;i--)if(backs[i].rig===holder.rig)backs.splice(i,1);holder.rig=rig;scene.add(rig.root)};
   const nums=[45,10,33,3,23,99,12,1,8,17];
   fielders.forEach((f,i)=>{const r=make(T.B.col,f.kind==='k'?'wk':'field',f.kind==='k'||i%3!==1?null:{head:'none'});swap(f,r);addBack(r,nums[i]||i+2,'B')});
