@@ -1445,9 +1445,10 @@ function setBowlType(spin){bowlSpin=!!spin;headGear(batter);for(const e of extra
 async function realPlayers(o={}){
   const base=o.base||'/vendor/';
   const [SU,D]=await Promise.all([import('three/addons/utils/SkeletonUtils.js'),import(base+'shdress.js')]);
-  // realistic CC0 athletes (Ara 3D Gen / MakeHuman: real skin, face, hair, eyes); the Xbot body stays the fallback
-  const load=pre=>Promise.allSettled([1,2,3].map(i=>loader.loadAsync(base+pre+i+'.glb'))).then(rs=>rs.filter(r=>r.status==='fulfilled').map(r=>r.value));
-  const [men,women]=o.real===false?[[],[]]:await Promise.all([load('sh_p'),o.women?load('sh_f'):Promise.resolve([])]);   // women's matches: women athletes; umpires from the men's set
+  // real-looking people from the Microsoft Rocketbox avatar library (MIT licence), dressed in cricket kit; phones get the half-size copies (…m.glb); the Xbot body stays the fallback
+  const LITE=WV?'m':'';
+  const load=pre=>Promise.allSettled([1,2,3].map(i=>loader.loadAsync(base+pre+i+LITE+'.glb'))).then(rs=>rs.filter(r=>r.status==='fulfilled').map(r=>r.value));
+  const [men,women]=o.real===false?[[],[]]:await Promise.all([load('sh_r'),o.women?load('sh_rf'):Promise.resolve([])]);   // women's matches: women athletes; umpires from the men's set
   const gx=men.length||women.length?null:await loader.loadAsync(base+'Xbot.glb');
   let bi=0;const pickBody=(kit,ix)=>{const set=kit!=='ump'&&women.length?women:men.length?men:women;if(!set.length)return {gl:gx,h:1.78,ix:-1};const i=ix!=null?ix%set.length:(bi++)%set.length;return {gl:set[i],h:set===women?1.70:1.78,ix:i}};
   if(o.moc!==false)mocLoad(base+'sh_anim.glb');   /* motion-capture clips load alongside; everything falls back to the code poses until they arrive */
@@ -1464,7 +1465,7 @@ async function realPlayers(o={}){
   refreshBacks(T);headGear(batter);for(const e of extras)if(e.ns)headGear(e.rig);
   RP={make,swap,men,women,T};reLook();
   // more faces: six more CC0 bodies load in the background; then the fielders are re-dressed so the side shows nine different faces
-  if(!women.length&&men.length&&o.more!==false)Promise.allSettled([4,5,6,7,8,9].map(i=>loader.loadAsync(base+'sh_p'+i+'.glb'))).then(rs=>{const add=rs.filter(r=>r.status==='fulfilled').map(r=>r.value);if(!add.length)return;men.push(...add);
+  if(!women.length&&men.length&&o.more!==false)Promise.allSettled([4,5,6,7,8,9].map(i=>loader.loadAsync(base+'sh_r'+i+LITE+'.glb'))).then(rs=>{const add=rs.filter(r=>r.status==='fulfilled').map(r=>r.value);if(!add.length)return;men.push(...add);
     const go=()=>{if(sim.phase!=='idle'||wkc||ent){setTimeout(go,1500);return}fielders.forEach((f,i)=>{const r=make(teams.B.col,f.kind==='k'?'wk':'field',Object.assign({bodyIx:(i*4+1)%men.length},f.kind==='k'||i%3!==1?{}:{head:'none'}));swap(f,r);addBack(r,nums[i]||i+2,'B')});refreshBacks(teams);reLook()};go()});
   return true}
 let RP=null;   // the live rig builder, kept so a new striker, non-striker or bowler can get his own body
