@@ -6,7 +6,13 @@ test('app page: brotli/gzip, ETag, 304', async () => {
   const get = (h) => new Promise((res, rej) => http.get({ host: '127.0.0.1', port, path: '/', headers: h }, r => { let n = 0; r.on('data', c => n += c.length); r.on('end', () => res({ status: r.statusCode, h: r.headers, n })); }).on('error', rej));
   try {
     await new Promise(r => setTimeout(r, 1800));
-    const plain = await get({}); assert.equal(plain.status, 200); assert.ok(plain.n > 1.5e6);
+    const plain = await get({}); assert.equal(plain.status, 200); assert.ok(plain.n > 5e4 && plain.n < 1e6, `page ${plain.n}`);   // the big code lives in /app-js files
+    const html = await new Promise((res, rej) => http.get({ host: '127.0.0.1', port, path: '/' }, r => { let b = ''; r.setEncoding('utf8'); r.on('data', c => b += c); r.on('end', () => res(b)); }).on('error', rej));
+    const files = [...html.matchAll(/<script src="(\/app-js\/[0-9a-f]{20}\.js)"><\/script>/g)].map(m => m[1]); assert.ok(files.length >= 2, 'app code split into cached files');
+    for (const f of files) {
+      const js = await new Promise((res, rej) => http.get({ host: '127.0.0.1', port, path: f, headers: { 'accept-encoding': 'br' } }, r => { let n = 0; r.on('data', c => n += c.length); r.on('end', () => res({ status: r.statusCode, h: r.headers, n })); }).on('error', rej));
+      assert.equal(js.status, 200); assert.equal(js.h['content-encoding'], 'br'); assert.match(js.h['cache-control'], /max-age=31536000.*immutable/); assert.match(js.h['content-type'], /javascript; charset=utf-8/);
+    }
     const br = await get({ 'accept-encoding': 'br, gzip' }); assert.equal(br.h['content-encoding'], 'br'); assert.ok(br.n < plain.n * 0.8, `compressed ${br.n} vs ${plain.n}`);
     const gz = await get({ 'accept-encoding': 'gzip' }); assert.equal(gz.h['content-encoding'], 'gzip');
     assert.equal(br.h['cache-control'], 'no-cache'); assert.ok(br.h.etag);
