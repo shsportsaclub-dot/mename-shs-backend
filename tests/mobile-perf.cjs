@@ -120,14 +120,26 @@ const rendererRssMB = () => {
     // the 3D broadcast page itself (what DIRECT LIVE draws in the app): its own tab at phone size, 40 s
     if (/live/.test(mid)) {
       const id = mid.split(' ')[0];
-      const p3 = await ctx.newPage();
+      const p3 = await ctx.newPage(); const errs3 = [];
+      p3.on('pageerror', e => errs3.length < 6 && errs3.push(String(e.message).slice(0, 120)));
+      p3.on('console', m => { if (m.type() === 'error' && errs3.length < 6 && !/Failed to load resource|net::|404|CORS/i.test(m.text())) errs3.push(m.text().slice(0, 120)); });
       const r1 = rendererRssMB(), g1 = gpuRssMB(), c1 = chromeCpuS(), t3 = Date.now();
       try { await p3.goto('https://scoring-heroes-api.onrender.com/virtual-live?id=' + encodeURIComponent(id) + '&lang=en', { waitUntil: 'domcontentloaded', timeout: 60000 }); } catch (e) { }
       await p3.waitForTimeout(40000);
       const c2 = chromeCpuS();
       let st = null; try { st = await p3.evaluate(() => ({ threeD: document.body.classList.contains('sh3d'), photo: document.body.classList.contains('photo'), canvases: document.querySelectorAll('canvas').length, frames: document.querySelectorAll('iframe').length })); } catch (e) { st = { err: String(e.message).slice(0, 80) }; }
       await p3.screenshot({ path: `runtime-evidence/perf-${label}-${kind}-broadcast.png` }).catch(() => { });
-      match.broadcast = { ...st, rendererRssMB: rendererRssMB(), rendererRssAddedMB: rendererRssMB() - r1, gpuRssMB: gpuRssMB(), gpuRssAddedMB: gpuRssMB() - g1, cpuPctAllProcs: +((c2 - c1) / ((Date.now() - t3) / 1000) * 100).toFixed(0) };
+      // a match brings new batters and bowlers: give the 3D players 10 new names, one every 3 s, then see whether memory comes back down
+      const gf = p3.frames().find(f => /shb\/game/.test(f.url()));
+      let churn = null;
+      if (gf) {
+        const rA = rendererRssMB(), gA = gpuRssMB();
+        for (let i = 0; i < 10; i++) { await p3.evaluate(i => { try { window.__sh3d.f.contentWindow.postMessage({ shb3d: 'look', who: i % 2 ? 'bowl' : 'bat', name: 'Probe Player ' + i, skin: null, hair: null, meta: null }, location.origin); } catch (e) { } }, i).catch(() => { }); await p3.waitForTimeout(3000); }
+        const rB = rendererRssMB(), gB = gpuRssMB();
+        await p3.waitForTimeout(20000);
+        churn = { addedAfterNewPlayersMB: (rB - rA) + (gB - gA), addedAfter20sMoreMB: (rendererRssMB() - rA) + (gpuRssMB() - gA) };
+      }
+      match.broadcast = { ...st, churn, errors: errs3, rendererRssMB: rendererRssMB(), rendererRssAddedMB: rendererRssMB() - r1, gpuRssMB: gpuRssMB(), gpuRssAddedMB: gpuRssMB() - g1, cpuPctAllProcs: +((c2 - c1) / ((Date.now() - t3) / 1000) * 100).toFixed(0) };
       await p3.close();
     }
     // back to Home: memory should come back down (no leak)
