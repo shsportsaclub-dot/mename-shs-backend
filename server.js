@@ -3076,6 +3076,10 @@ http.createServer(async (req, res) => {
     for (const [k, v] of vlHealth) if (Date.now() - v.at > 3 * 36e5) vlHealth.delete(k);
     return out(200, { ok: true });
   }
+  if (req.method === 'GET' && path === '/api/yt/watch') {   // the app's DIRECT LIVE: the YouTube video id now streaming this match (so the phone plays the video instead of drawing the 3D itself)
+    const q = new URL(req.url, 'http://x').searchParams; const w = YTP.watch(String(q.get('id') || '').slice(0, 40), String(q.get('lang') || 'en').slice(0, 4));
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': '*' }); return res.end(JSON.stringify(w || { video: null }));
+  }
   if (req.method === 'GET' && path === '/api/yt/plan') return out(200, { ...YTP.status(), paused: !!db.ytPaused, streamer: (db.ytBeat && db.ytBeat.st) || null, pages: [...vlHealth.values()].filter(v => Date.now() - v.at < 5 * 60e3) });   // streamer report: picture health of each stream (black / frozen / drawing mode)
   if (req.method === 'GET' && path === '/api/yt/thumb') {   // preview of a match thumbnail (PNG)
     const q = new URL(req.url, 'http://x').searchParams, d = await liveMatches(), m = ((d && d.matches) || []).find(x => String(x.id) === String(q.get('id'))) || ((d && d.matches) || [])[0];

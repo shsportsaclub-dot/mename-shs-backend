@@ -17107,11 +17107,22 @@ if(window.shTk){
  install();setInterval(install,1500);
  // the player lives OUTSIDE the redrawn page: page refreshes never reload it, so sound stays on and nothing jumps.
  // It follows a placeholder slot in the page (sticky at the top, like a video player).
+ // prefer the YouTube live (the server already draws the 3D broadcast there, so the phone just plays a video — no 3D load).
+ // Fall back to drawing it in the app only for a match that is not being streamed to YouTube.
+ const vlLang=()=>{const l=String((()=>{try{return localStorage.getItem('vlLang')}catch(e){return ''}})()||(S.prefs&&S.prefs.lang)||'en').toLowerCase().split('-')[0];return ['te','hi'].includes(l)?l:'en'};
+ const ytV={};
+ const bestSrc=(id)=>{const l=vlLang(),k=id+'|'+l,b=(typeof apiBase==='function'&&apiBase())||'',c=ytV[k];
+  if(!c||Date.now()-c.t>30000){ytV[k]={vid:c?c.vid:undefined,t:Date.now()};fetch(b+'/api/yt/watch?id='+encodeURIComponent(id)+'&lang='+l).then(r=>r.json()).then(j=>{ytV[k]={vid:(j&&j.video)||'',t:Date.now()}}).catch(()=>{if(ytV[k])ytV[k].t=Date.now()-25000})}
+  const v=ytV[k].vid;
+  if(v)return 'https://www.youtube.com/embed/'+v+'?autoplay=1&mute=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1';
+  if(v==='')return dlSrc(id);     // not on YouTube -> draw it in the app
+  return '';                      // still checking -> stay black for a moment instead of loading the heavy 3D then switching
+ };
  let host=null,hostSrc='';
  const follow=()=>{const slot=document.getElementById('dlslot'),id=dlId();
   if(!slot||!id){if(host){host.remove();host=null;hostSrc=''}return}
   if(!host){host=document.createElement('div');host.id='dlhost';host.innerHTML='<iframe allow="autoplay; fullscreen" allowfullscreen title="Scoring Heroes live" style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe><div class="dlb"><button type="button" data-a="dlClose" aria-label="Close live player">✕</button></div>';document.body.appendChild(host)}
-  const src=dlSrc(id);if(src!==hostSrc){hostSrc=src;host.firstChild.src=src}
+  const src=bestSrc(id);if(src&&src!==hostSrc){hostSrc=src;host.firstChild.src=src}
   if(host.classList.contains('dlmax')){const W=innerWidth,H=innerHeight;   // phone held upright: turn the picture sideways so it fills the screen like a TV
     host.style.cssText=H>W?`position:fixed;left:0;top:0;width:${H}px;height:${W}px;transform-origin:0 0;transform:translateX(${W}px) rotate(90deg);z-index:9999;background:#000`:'position:fixed;left:0;top:0;width:100vw;height:100vh;height:100dvh;z-index:9999;background:#000';return}
   const r=slot.getBoundingClientRect(),top=Math.max(0,r.top);if((document.fullscreenElement||document.webkitFullscreenElement)===host)return;host.style.cssText=`position:fixed;z-index:45;left:${r.left}px;top:${top}px;width:${r.width}px;height:${r.height}px;background:#000;border-radius:0 0 10px 10px;overflow:hidden;box-shadow:0 6px 18px #0008`;
@@ -17132,7 +17143,10 @@ if(window.shTk){
 /* ---------------- 132 ONE SOUND SWITCH: the page's speaker button and the live player's sound button are the same switch. While the live player is open only the player talks (no second commentator from the page). ---------------- */
 {
  const frames=()=>[...document.querySelectorAll('#dlhost iframe,.vlw iframe')];
- const tell=on=>frames().forEach(f=>{try{f.contentWindow.postMessage({vlSound:!!on},'*')}catch(e){}});
+ const tell=on=>frames().forEach(f=>{try{
+   if(/youtube\.com\/embed/.test(f.src||'')){const c=m=>f.contentWindow.postMessage(JSON.stringify({event:'command',func:m,args:[]}),'*');c(on?'unMute':'mute');if(on)c('playVideo');}
+   else f.contentWindow.postMessage({vlSound:!!on},'*');
+  }catch(e){}});
  const install=()=>{
   if(A.voice&&!A.voice.__one){const v0=A.voice;const f=function(){const r=v0.apply(this,arguments);tell(voiceOn());return r};f.__one=1;A.voice=f}
   if(typeof speak==='function'&&!speak.__one){const s0=speak;const f=function(){if(frames().length)return;return s0.apply(this,arguments)};f.__one=1;speak=f}};

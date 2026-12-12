@@ -288,5 +288,11 @@ ${tm ? `<text x="640" y="572" text-anchor="middle" font-family="Anton" font-size
 
   function start() { setTimeout(tick, 90e3); setInterval(tick, 10 * 60e3); }
   function status() { const p = P(); return { last: st.last, lastError: st.lastError, madeToday: p.madeDay === today() ? p.made || 0 : 0, daily: DAILY, items: Object.values(p.items).map(i => ({ name: i.name, lang: i.lang, start: i.start, url: 'https://youtu.be/' + i.broadcast, thumb: !!i.thumb, tags: !!i.tags, aired: !!i.aired, removed: !!i.removed, err: i.thumbErr || i.tagErr || '' })) }; }
-  return { start, tick, slot, status, words, svgThumb, thumbnail, assign };
+  // the YouTube video id currently streaming a match (the app shows it instead of rendering the 3D on the phone)
+  function watch(id, lang) {
+    const p = P(), order = [id + '|' + lang, id + '|hi', id + '|en', id + '|te'];
+    for (const k of order) { const it = p.items[k]; if (it && !it.removed && it.aired && it.broadcast) return { video: it.broadcast, lang: it.lang }; }
+    return { video: null };
+  }
+  return { start, tick, slot, status, words, svgThumb, thumbnail, assign, watch };
 }
