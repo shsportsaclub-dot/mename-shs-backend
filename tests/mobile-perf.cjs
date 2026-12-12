@@ -30,6 +30,15 @@ const rendererRssMB = () => {
     const si = window.setInterval; window.setInterval = function () { window.__ivs++; return si.apply(this, arguments) };
     const raf = window.requestAnimationFrame; window.requestAnimationFrame = function (f) { window.__raf++; return raf.call(this, f) };
   });
+  // The page asks the live server (production) for matches. That server only answers its own sites, so pass its answers through here:
+  // both the old and the new app then show the same real live data, as on a phone.
+  let apiOk = 0, apiFail = 0;
+  await ctx.route(/^https:\/\/scoring-heroes-api\.onrender\.com\//, async route => {
+    const rq = route.request();
+    if (rq.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET,PUT,POST,DELETE,OPTIONS' } });
+    try { const r = await route.fetch({ timeout: 30000 }); apiOk++; return route.fulfill({ response: r, headers: { ...r.headers(), 'access-control-allow-origin': '*' } }); }
+    catch (e) { apiFail++; return route.abort(); }
+  });
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(String(e.message).slice(0, 140)));
   let reqs = 0, bytes = 0; page.on('request', () => reqs++);
@@ -57,8 +66,29 @@ const rendererRssMB = () => {
   const raf2 = await page.evaluate(() => window.__raf);
   await gc();
   const m3 = await metrics();
+  const homeRss = rendererRssMB();
   const ui = await page.evaluate(() => ({ view: typeof UI !== 'undefined' && UI.view, stage: typeof UI !== 'undefined' && UI.stage, intervals: window.__ivs, iframes: document.querySelectorAll('iframe').length, styles: document.querySelectorAll('style').length, imgs: document.images.length, anims: (document.getAnimations ? document.getAnimations().length : -1) }));
   const busy = (m2.TaskDuration - m1.TaskDuration) / IDLE_S;
+  const fs = require('node:fs'); fs.mkdirSync('runtime-evidence', { recursive: true });
+  const shot = n => page.screenshot({ path: `runtime-evidence/perf-${label}-${kind}-${n}.png` }).catch(() => { });
+  await shot('home');
+  const homeCards = await page.evaluate(() => (typeof UI !== 'undefined' && UI.live && UI.live.matches || []).length);
+  // Open the first live match (or the first match) the way a tap does, then stay on it: this is where the live player and 3D load.
+  const mid = await page.evaluate(() => { const L = (typeof UI !== 'undefined' && UI.live && UI.live.matches) || []; const m = L.find(x => x.started && !x.ended) || L[0]; if (!m) return null; try { A.wOpen({ id: m.id }); } catch (e) { return 'err ' + e.message; } return m.id + (m.started && !m.ended ? ' (live)' : ''); });
+  let match = null;
+  if (mid) {
+    const k1 = await metrics(); const t1 = Date.now(); const raf3 = await page.evaluate(() => window.__raf);
+    await page.waitForTimeout(25000);
+    const k2 = await metrics(); const raf4 = await page.evaluate(() => window.__raf); await shot('match');
+    const rss = rendererRssMB();
+    const mi = await page.evaluate(() => ({ view: UI.view, tab: UI.wm && UI.wm.tab, iframes: [...document.querySelectorAll('iframe')].map(f => (f.getAttribute('src') || '').replace(/^https?:\/\/[^/]+/, '').slice(0, 40)), nodes: document.getElementsByTagName('*').length }));
+    await gc(); const k3 = await metrics();
+    match = { id: mid, ...mi, busyPct: +((k2.TaskDuration - k1.TaskDuration) / ((Date.now() - t1) / 1000) * 100).toFixed(1), rafPerSec: +((raf4 - raf3) / 25).toFixed(1), jsHeapMB: +(k3.JSHeapUsedSize / 1048576).toFixed(1), frames: k3.Frames, documents: k3.Documents, rendererRssMB: rss };
+    // back to Home: memory should come back down (no leak)
+    await page.evaluate(() => { try { UI.view = 'home'; UI.wm = null; render(); } catch (e) { } });
+    await page.waitForTimeout(8000); await gc(); const k4 = await metrics();
+    match.backHomeJsHeapMB = +(k4.JSHeapUsedSize / 1048576).toFixed(1); match.backHomeRssMB = rendererRssMB(); match.backHomeDocuments = k4.Documents;
+  }
   const out = {
     label, kind, url,
     htmlKB: nav.htmlKB, htmlRawKB: nav.htmlRawKB, htmlArrivedMs: nav.html, domReadyMs: nav.dcl, loadMs, shownMs,
@@ -71,7 +101,7 @@ const rendererRssMB = () => {
     idleRequestsPerMin: +((reqs - r1) / IDLE_S * 60).toFixed(1),
     jsHeapMB: +(m3.JSHeapUsedSize / 1048576).toFixed(1), jsHeapPeakMB: +(m2.JSHeapTotalSize / 1048576).toFixed(1),
     domNodes: m3.Nodes, listeners: m3.JSEventListeners, documents: m3.Documents, frames: m3.Frames,
-    rendererRssMB: rendererRssMB(), requests: reqs, ...ui,
+    rendererRssMB: homeRss, requests: reqs, apiOk, apiFail, homeMatches: homeCards, ...ui, match,
     errors: [...new Set(errors)].slice(0, 6),
   };
   console.log('PERF ' + JSON.stringify(out));

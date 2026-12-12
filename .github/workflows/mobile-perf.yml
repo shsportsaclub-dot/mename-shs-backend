@@ -35,3 +35,9 @@ jobs:
           done
           node tests/mobile-perf.cjs http://localhost:8091/ before android
           node tests/mobile-perf.cjs http://localhost:8092/ after android
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phone-screens
+          path: runtime-evidence/perf-*.png
+          retention-days: 7
