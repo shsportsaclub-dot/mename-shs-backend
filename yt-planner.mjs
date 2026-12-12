@@ -51,7 +51,8 @@ export function createYtPlanner({ db, save, env = process.env, accessToken, live
     let title = `🔴 LIVE: ${A} vs ${B} | ${f}${lang !== 'en' ? ' | ' + L.name + ' Commentary' : ''} | Live Score`;
     if (lang === 'te') title += ' తెలుగు'; if (lang === 'hi') title += ' हिंदी';
     if (title.length > 100) title = `🔴 LIVE: ${ca} vs ${cb} | ${f} | ${L.name} Commentary | Live Score`.slice(0, 100);
-    const hash = [`#${ca}vs${cb}`, `#${A.replace(/[^A-Za-z0-9]/g, '')}vs${B.replace(/[^A-Za-z0-9]/g, '')}`, '#Cricket', '#LiveCricket', '#CricketLive', `#${f.replace(/[^A-Za-z0-9]/g, '')}`, lang === 'te' ? '#TeluguCommentary' : lang === 'hi' ? '#HindiCommentary' : '#CricketCommentary', '#ScoringHeroes'];
+    const lg = (() => { const x = (series + ' ' + A + ' ' + B).toLowerCase(), F = [[/big bash|\bbbl\b|scorchers|sixers|strikers|brisbane heat|hurricanes|renegades|melbourne stars|sydney thunder/, ['#BBL', '#BigBash']], [/indian premier|\bipl\b|super kings|mumbai indians|royal challengers|knight riders|sunrisers|rajasthan royals|delhi capitals|punjab kings|lucknow|gujarat titans/, ['#IPL', '#TATAIPL']], [/pakistan super|\bpsl\b|qalandars|zalmi|gladiators|multan sultans|islamabad united|karachi kings/, ['#PSL', '#HBLPSL']], [/\bsa20\b|paarl royals|pretoria capitals|joburg super kings|mi cape town|eastern cape/, ['#SA20']], [/\bilt20\b|international league|desert vipers|gulf giants|mi emirates|sharjah warriors|dubai capitals/, ['#ILT20']], [/caribbean premier|\bcpl\b|tallawahs|amazon warriors|trinbago/, ['#CPL']], [/world cup/, ['#WorldCup', '#CricketWorldCup']], [/asia cup/, ['#AsiaCup']], [/ashes/, ['#Ashes']]]; for (const [r, t] of F) if (r.test(x)) return t; return []; })();
+    const hash = [...lg, `#${ca}vs${cb}`, `#${A.replace(/[^A-Za-z0-9]/g, '')}vs${B.replace(/[^A-Za-z0-9]/g, '')}`, '#Cricket', '#LiveCricket', '#CricketLive', `#${f.replace(/[^A-Za-z0-9]/g, '')}`, lang === 'te' ? '#TeluguCommentary' : lang === 'hi' ? '#HindiCommentary' : '#CricketCommentary', '#ScoringHeroes'];
     const description = [
       `${hash.slice(0, 3).join(' ')}`,
       `${A} vs ${B} live${series ? ' – ' + series : ''} (${f}).`,
@@ -62,6 +63,7 @@ export function createYtPlanner({ db, save, env = process.env, accessToken, live
       '',
       `📲 Live score in the app: ${base}`,
       `🔔 Subscribe and press the bell to get every live match.`,
+      `👍 Like  🔁 Share with your friends  💬 Comment your prediction: who wins today? (live chat is for subscribers)`,
       '',
       'This is a live score broadcast with graphics and commentary (no camera footage).',
       '',
