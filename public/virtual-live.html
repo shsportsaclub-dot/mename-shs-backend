@@ -1380,7 +1380,7 @@ function kitAgent(T2){if(!TLOGOP&&S.id)return logoAgent().then(()=>kitAgent(T2))
 function kitClash(a,b){const h=x=>[1,3,5].map(i=>parseInt(x.slice(i,i+2),16));const p=h(a),q=h(b);return Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])<90}
 function sh3dTeams(force){if(!SH3D.ok||!S.m)return;{const p=kitAgent(S.m.teams);if(p){p.then(()=>sh3dTeams(true));return}}const T2=S.m.teams||[],I=inn(),bs=I?sideOf(String(I.inning).replace(/ Inning.*/,'')):0,b=bs===1?1:0;
   const nA=String((T2[b]||{}).name||''),nB=String((T2[1-b]||{}).name||''),kA=kitFor(nA,b?C2:C1),kB0=kitFor(nB,b?C1:C2),kB=kitClash(kA,kB0)?[C2,C1,'#c8102e','#f2c200','#f8fafc','#0e6b47','#7c3aed'].find(c=>!kitClash(kA,c))||kB0:kB0;   /* a clash never gives both sides the same kit */
-  const A={name:nA,col:kA},B={name:nB,col:kB},k=JSON.stringify([A,B]);if(!force&&k===SH3D.key)return;SH3D.key=k;sh3dPost({shb3d:'teams',A,B});if(CU.spin!=null)sh3dPost({shb3d:'bowlType',spin:CU.spin});if(S.m&&S.m.ended)sh3dPost({shb3d:'end'})}
+  const A={name:nA,col:kA},B={name:nB,col:kB},fixture={id:S.m.id,type:S.m.type||S.m.matchType||''},k=JSON.stringify([A,B,fixture]);if(!force&&k===SH3D.key)return;SH3D.key=k;sh3dPost({shb3d:'teams',A,B,fixture});if(CU.spin!=null)sh3dPost({shb3d:'bowlType',spin:CU.spin});if(S.m&&S.m.ended)sh3dPost({shb3d:'end'})}
 
 // ---- close-up name straps (data from the scorecard; the 3D says who is on screen) ----
 // player card picture: the real photo; with no photo, a clean initials badge in the team colour (no grey silhouette)

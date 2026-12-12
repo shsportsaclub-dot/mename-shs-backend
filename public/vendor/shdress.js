@@ -1,5 +1,6 @@
 /* Scoring Heroes: original kit for the animated human model. Everything here is generated in code (colours painted per body part from the skin weights, helmet, pads, gloves, caps, hats, name on the back). No bought or copied assets. */
 import * as THREE_NS from 'three';
+import { fixtureKitById, addFixtureShirtPattern } from './shfixturekits.js';
 /* the owner's own pro helmet module (sh-helmet.js, used exactly as he made it): it reads THREE from window and registers window.ScoringHeroesHelmet */
 try{if(!window.THREE)window.THREE=THREE_NS;if(!window.ScoringHeroesHelmet)await import(new URL('./sh-helmet.js',import.meta.url).href)}catch(e){console.warn('SH helmet module',e)}
 try{window.SH_VENDOR_BASE=window.SH_VENDOR_BASE||new URL('./',import.meta.url).href;if(!window.ScoringHeroesPads)await import(new URL('./sh-pads.js',import.meta.url).href)}catch(e){console.warn('SH pads module',e)}   /* the owner's pads module (same API as his helmet) */
@@ -132,26 +133,46 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
  const shirtMat=matCache.get('s')||(matCache.set('s',new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.62,metalness:.04})),matCache.get('s'));
  let names=null;root.traverse(m=>{if(m.isSkinnedMesh&&!names)names=m.skeleton.bones.map(b=>b.name)});
  const src=gl.scene;const srcMesh={};src.traverse(m=>{if(m.isSkinnedMesh)srcMesh[m.name]=m});
- let real=false;root.traverse(m=>{if(m.isMesh&&m.material&&m.material.name==='Skin')real=true});
+ let real=false,setFixtureKit=()=>{};root.traverse(m=>{if(m.isMesh&&m.material&&m.material.name==='Skin')real=true});
  if(real){   /* realistic CC0 body (Ara 3D Gen / MakeHuman): keep its skin, face, eyes and hair; colour its shirt and trousers as the team kit */
-  const sc=new T.Color(o.shirt||'#2563eb'),dark=sc.clone().lerp(new T.Color('#141a26'),.86),ump=kit==='ump',helm=kit==='bat'&&!o.nohelm;const mc=new Map();
+  const sc=new T.Color(o.shirt||'#2563eb'),dark=sc.clone().lerp(new T.Color('#141a26'),.86),ump=kit==='ump',helm=kit==='bat'&&!o.nohelm;const mc=new Map(), clothes=[];
   root.updateMatrixWorld(true);
   /* real cricket kit hangs off the body: push the cloth out along its (skinned) normals so the shirt and trousers stand off the skin instead of looking painted on;
      the shirt stands further out than the trousers so its hem visibly overlaps the waistband. A fine knit weave breaks the flat plastic look. */
   const weave=matCache.get('weave')||(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,64,64);
     for(let y=0;y<64;y+=4)for(let i=(y%8?2:0);i<64;i+=4){x.fillStyle='rgba(0,0,0,.10)';x.fillRect(i,y,2,2);x.fillStyle='rgba(0,0,0,.04)';x.fillRect(i+1,y+2,2,1)}
     const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(24,24);t.colorSpace=T.SRGBColorSpace;matCache.set('weave',t);return t})();
-  const tint=(m,c,mesh,loose)=>{const sw=mesh?new T.Vector3().setFromMatrixScale(mesh.matrixWorld).x||1:1,inf=(loose||0)/sw,k=m.uuid+c.getHex()+'|'+inf.toFixed(4);
+  const tint=(m,c,mesh,loose,variant)=>{const sw=mesh?new T.Vector3().setFromMatrixScale(mesh.matrixWorld).x||1:1,inf=(loose||0)/sw,k=m.uuid+c.getHex()+'|'+inf.toFixed(4)+'|'+(variant?.id||'');
    if(!mc.has(k)){const n=m.clone();n.map=loose?weave:null;n.color=c.clone();n.roughness=.86;n.metalness=0;
-    if(inf){n.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <skinning_vertex>','#include <skinning_vertex>\n transformed += normalize(objectNormal) * '+inf.toFixed(5)+';')};n.customProgramCacheKey=()=>'loose'+inf.toFixed(5)}
+    if(inf||variant){n.onBeforeCompile=sh=>{
+      if(inf)sh.vertexShader=sh.vertexShader.replace('#include <skinning_vertex>','#include <skinning_vertex>\n transformed += normalize(objectNormal) * '+inf.toFixed(5)+';');
+      if(variant)addFixtureShirtPattern(T,sh,variant);
+    };n.customProgramCacheKey=()=>'loose'+inf.toFixed(5)+'|'+(variant?.id||'')}
+    if(variant)n.userData.shFixtureKit=variant.id;
     mc.set(k,n)}return mc.get(k)};
   root.traverse(m=>{if(!m.isMesh||!m.material)return;m.frustumCulled=false;m.castShadow=true;const n=m.material.name||'';
-   if(n==='Football shirt')m.material=tint(m.material,ump?new T.Color('#f4f4f2'):sc,m,.018);
-   else if(n==='Football shirt collar and cuffs')m.material=tint(m.material,ump?new T.Color('#1f2937'):dark,m,.019);
+   if(n==='Football shirt'||n==='Football shirt collar and cuffs'){
+     const shirt=n==='Football shirt', original=m.material, loose=shirt?.018:.019;
+     m.material=tint(original,ump?new T.Color(shirt?'#f4f4f2':'#1f2937'):shirt?sc:dark,m,loose);
+     if(!ump)clothes.push({m,original,shirt,loose});
+   }
    else if(n==='Trousers')m.material=tint(m.material,ump?new T.Color('#2a2f3a'):dark,m,.019);
    else if(/^Jersey number/.test(n))m.visible=false;   /* our own name and number go on the back */
    else if(n==='Hair'&&(helm||kit==='ump'))m.visible=false;   /* under the helmet / umpire hat */
-  })}
+  });
+  let active=null;
+  setFixtureKit=(id,fallback)=>{
+    const v=fixtureKitById(id);
+    if(v===active)return;
+    active=v;
+    const base=new T.Color(v?.shirt||fallback||o.shirt||'#2563eb');
+    const trim=v?new T.Color(v.collar):base.clone().lerp(new T.Color('#141a26'),.86);
+    for(const {m,original,shirt,loose} of clothes){
+      m.material=tint(original,shirt?base:trim,m,loose,shirt?v:null);
+    }
+  };
+  setFixtureKit(o.fixtureKit,o.shirt);
+ }
  else root.traverse(m=>{if(m.isSkinnedMesh){m.frustumCulled=false;const s=srcMesh[m.name]||m;m.geometry=paint(T,s,m.skeleton.bones.map(b=>b.name),pal);m.material=shirtMat}});
  const B=n=>root.getObjectByName('mixamorig'+n)||root.getObjectByName(n),bn={hd:B('Head'),lk:B('LeftLeg'),lu:B('LeftUpLeg'),ru:B('RightUpLeg'),rk:B('RightLeg'),la:B('LeftFoot'),ra:B('RightFoot'),lh:B('LeftHand'),rh:B('RightHand'),sp:B('Spine2'),la2:B('LeftArm'),ra2:B('RightArm'),lf:B('LeftForeArm'),rf:B('RightForeArm')};
  const K=new T.Group();g.add(K);const parts={};
@@ -206,7 +227,7 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
   const want=new T.Color(hex),base=new T.Color(ref),cl=v=>Math.min(1.8,Math.max(.2,v));   /* tint skin/hair toward the colour read from the player's photo; ref = how the stock texture reads in a photo */
   root.traverse(m=>{if(!m.isMesh||!m.material||!names.includes(m.material.name))return;if(!m.userData.ownMat){m.material=m.material.clone();m.userData.ownMat=1}
    m.material.color.setRGB(cl(want.r/base.r),cl(want.g/base.g),cl(want.b/base.b))})};
- return{setFace:faceFrom,setLook(skin,hair){toneTo(['Skin','Skin details'],skin,'#b07a5c');toneTo(['Hair','Eyebrows'],hair,'#2a211b')},
+ return{setFixtureKit,setFace:faceFrom,setLook(skin,hair){toneTo(['Skin','Skin details'],skin,'#b07a5c');toneTo(['Hair','Eyebrows'],hair,'#2a211b')},
   setHead(mode){if(!HG.helm)return;const on=mode!=='none';parts.head.visible=on;HG.helm.visible=mode==='helmet';HG.cap.visible=mode==='cap';hairM.forEach(m=>m.visible=!on)},
   update(st={}){g.updateMatrixWorld(true);g.getWorldQuaternion(gq);gq.invert();face(st);
   if(parts.face&&parts.face.userData.mo){const{brows,irises,mo}=parts.face.userData,ex=st.expr||'focus',t=st.t||0;   /* face reacts to the ball: focus, smile (four), aggressive (six), shock (out) */

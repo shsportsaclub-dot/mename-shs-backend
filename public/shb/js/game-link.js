@@ -6,6 +6,7 @@
 import { Bridge, getRoom } from './bridge.js';
 import { createOverlay } from './overlay-view.js';
 import { cleanState, applyFeed } from './store.js';
+import { chennaiTeamKits } from '/vendor/shfixturekits.js';
 
 const q = new URLSearchParams(location.search);
 const BC = q.get('mode') === 'broadcast';
@@ -92,7 +93,7 @@ wait().then(CRK => {
 
 // ?mode=embed — the 3D ground inside the app's live player (virtual-live). The player keeps its own
 // graphics, commentary and crowd sound; this frame only draws the match, silently, from its messages:
-//   {shb3d:'teams', A:{name,col}, B:{name,col}}   A = batting side, B = fielding side
+//   {shb3d:'teams', A:{name,col}, B:{name,col}, fixture:{id,type}}   A = batting side, B = fielding side
 //   {shb3d:'look', who:'bat'|'ns'|'bowl', skin:'#rrggbb', hair:'#rrggbb', meta:{country,team,role,style,born}}   tones read from the player's photo; meta builds his own 3D body
 //   {shb3d:'entry'}   innings start: umpires, fielding side and openers walk out
 //   {shb3d:'face', name}   that player's face was just saved: repaint his head
@@ -133,7 +134,15 @@ function embed(CRK) {
     if (e.source !== window.parent) return;
     const d = e.data; if (!d || typeof d !== 'object') return;
     if (d.shb3d === 'teams') {
-      for (const k of ['A', 'B']) { const t = d[k]; if (!t) continue; if (typeof t.name === 'string' && t.name.trim()) CRK.teams[k].name = t.name.trim().slice(0, 18); if (col(t.col)) CRK.teams[k].col = t.col; }
+      const fixtureKits = e.origin === location.origin ? chennaiTeamKits(d.fixture, d.A, d.B) : null;
+      for (const k of ['A', 'B']) {
+        const t = d[k]; if (!t) continue;
+        if (typeof t.name === 'string' && t.name.trim()) CRK.teams[k].name = t.name.trim().slice(0, 18);
+        const variant = fixtureKits?.[k];
+        if (variant) CRK.teams[k].fixtureKit = variant.id;
+        else delete CRK.teams[k].fixtureKit;
+        if (variant || col(t.col)) CRK.teams[k].col = variant?.shirt || t.col;
+      }
       CRK.applyTeams();
       // first team colours known: swap the stick players for the app's SH athletes (skinned body + SH kit), when the app serves them
       if (!embed.real && CRK.realPlayers) { embed.real = 1; const women = ['A', 'B'].some(k => /\bwomen\b|\bwomens\b|\(w\)|\bw$/i.test((d[k] && d[k].name) || '')); CRK.realPlayers({ base: '/vendor/', women }).catch(e => console.warn('SH athletes not available', e)); }
