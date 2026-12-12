@@ -227,19 +227,15 @@ ${tm ? `<text x="640" y="572" text-anchor="middle" font-family="Anton" font-size
         const m = byId.get(it.id);
         if (age > 3 * 864e5) { delete p.items[k]; continue; }
         if (it.removed) continue;
-        const wantedNow = wantSet.has(k);
-        if (it.aired) { if (m && m.ended) delete p.items[k]; continue; }   // it streamed; let it finish, forget once the match ends
-        if (!wantedNow) {   // never aired and not wanted now -> dead Upcoming, delete it from the channel
-          try { const r = await yt('GET', `liveBroadcasts?part=status&id=${it.broadcast}`); const s = r.items?.[0]?.status?.lifeCycleStatus; if (!s) { it.removed = true; } else if (/live|testing/.test(s)) { it.aired = true; } else { await yt('DELETE', `liveBroadcasts?id=${it.broadcast}`); it.removed = true; } } catch (e) { if (/404/.test(e.message)) it.removed = true; }
-        }
+        if (m && m.ended && it.aired) { delete p.items[k]; continue; }       // streamed and the match is over: forget it
       }
-      // clear our own old strays: entries we already dropped (removed) whose broadcast may still sit on the channel as
-      // "upcoming" from an earlier run. Only our own auto-created broadcasts are touched; nothing the user made by hand.
+      // sweep our own lives that are not wanted right now: check each one's real YouTube state and delete it unless it is
+      // actually on air. Catches dead "Upcoming" and wrongly-kept entries alike. Only our own auto-created broadcasts.
       let swept = 0;
       for (const [k, it] of Object.entries(p.items)) {
-        if (!it.removed || it.ytDeleted || !it.broadcast || wantSet.has(k)) continue;
+        if (it.ytDeleted || it.removed || !it.broadcast || wantSet.has(k)) continue;
         if (swept >= 8) break;   // a few per tick, to stay within the YouTube daily budget
-        try { const r = await yt('GET', `liveBroadcasts?part=status&id=${it.broadcast}`); const s = r.items?.[0]?.status?.lifeCycleStatus; if (!s || /created|ready/.test(s)) { if (s) await yt('DELETE', `liveBroadcasts?id=${it.broadcast}`); it.ytDeleted = true; } else { it.ytDeleted = true; } } catch (e) { if (/404/.test(e.message)) it.ytDeleted = true; }
+        try { const r = await yt('GET', `liveBroadcasts?part=status&id=${it.broadcast}`); const s = r.items?.[0]?.status?.lifeCycleStatus; if (!s) { it.ytDeleted = true; } else if (/created|ready/.test(s)) { await yt('DELETE', `liveBroadcasts?id=${it.broadcast}`); it.ytDeleted = true; } else if (/complete|revoked/.test(s)) { it.ytDeleted = true; } /* live/testing: on air, leave it */ } catch (e) { if (/404/.test(e.message)) it.ytDeleted = true; }
         swept++;
       }
       save(); if (n) st.lastError = '';
