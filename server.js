@@ -14,6 +14,7 @@ import { createOciLauncher } from './oci-launcher.mjs';
 import { createYtPlanner } from './yt-planner.mjs';
 import { createMatchJournal } from './match-journal.mjs';
 import * as YKP from './yorker-provider.mjs';
+import { drawRank as streamRank, isMain as streamMain } from './stream-rank.mjs';
 import { createSportmonks } from './sportmonks.mjs';
 import { createFootball } from './sportmonks-football.mjs';
 import { createHighlightly, SPORTS as HL_SPORTS } from './highlightly.mjs';
@@ -549,6 +550,8 @@ const routes = {
           try { const v = matchJournal.view(m.id), sc = v && Array.isArray(v.score) ? v.score : null; if (sc && sc.length) return { ...m, score: sc.map(x => ({ inning: x.inning, r: x.r, w: x.w, o: x.o })) }; } catch (e) {}
           return m;
         });
+        // drawRank / main: how big a draw the match is (Big Bash, ILT20, India... first). The YouTube streamer uses it to pick matches.
+        d.matches = d.matches.map(m => m && typeof m === 'object' ? { ...m, drawRank: streamRank(m), main: streamMain(m) } : m);
       }
       return [200, d];
     }

@@ -5,11 +5,16 @@
 //
 // Lives are only listed while a streamer is running (it checks in through /api/yt/token), so the channel never shows
 // "upcoming" lives that nobody will stream. YT_PLAN_ALWAYS=1 lists them anyway.
-// Budget: YouTube gives 10,000 API units a day; one planned live costs about 250. YT_PLAN_DAILY (default 24 a day),
-// YT_PLAN_AHEAD_H (list matches starting within this many hours, default 24), YT_PRIVACY public|unlisted|private.
+// Budget: YouTube gives 10,000 API units a day (new day at midnight Pacific time); one planned live costs about 250.
+// Every call's units are counted. Main-market matches (Big Bash, ILT20, SA20, IPL, India, big-nation internationals...)
+// always come first, and YT_MAIN_RESERVE_UNITS (default 3000, about 12 lives) is kept for them: small matches never use
+// it, so a main match never misses its live because small matches used up the day. YT_PLAN_DAILY (default 24 a day)
+// caps lives for small matches only. YT_PLAN_AHEAD_H (list main matches starting within this many hours, default 24),
+// YT_DAILY_UNITS (default 10000), YT_PRIVACY public|unlisted|private.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { drawRank, isMain, isTestLike } from './stream-rank.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FONTS = ['Anton_400Regular.ttf', 'Inter_800ExtraBold.ttf'].map(f => path.join(HERE, 'assets/fonts', f));
@@ -35,12 +40,24 @@ export function createYtPlanner({ db, save, env = process.env, accessToken, live
   const st = { last: null, lastError: '', made: 0, running: false };
   const P = () => { const d = db(); d.ytPlan = d.ytPlan || { items: {}, day: '', used: 0 }; return d.ytPlan; };
   const today = () => new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10);
+  // ---- YouTube daily quota (units), counted per Pacific-time day like YouTube does ----
+  const LIMIT = Math.max(1000, +env.YT_DAILY_UNITS || 10000), RESERVE = Math.max(0, Math.min(LIMIT - 500, env.YT_MAIN_RESERVE_UNITS == null || env.YT_MAIN_RESERVE_UNITS === '' ? 3000 : +env.YT_MAIN_RESERVE_UNITS || 0));
+  const CREATE_UNITS = 260;   // liveStreams.insert + liveBroadcasts.insert + bind + videos.update + thumbnails.set, plus a little
+  const ptDay = (t = Date.now()) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
+  const Q = () => { const p = P(), d = ptDay(); if (p.qDay !== d) { p.qDay = d; p.units = 0; p.qBlocked = false; } return p; };
+  const unitsOf = (method, url) => method === 'GET' ? 1 : 50;
+  const quotaOk = (need, main) => { const q = Q(); return !q.qBlocked && (q.units || 0) + need <= LIMIT - (main ? 100 : RESERVE); };
 
   async function yt(method, url, body, raw) {
     const t = await accessToken(); if (!t) throw new Error('YouTube not connected');
     const r = await fetch(url.startsWith('http') ? url : 'https://www.googleapis.com/youtube/v3/' + url, { method, headers: { authorization: 'Bearer ' + t, ...(raw ? { 'content-type': raw.type } : body ? { 'content-type': 'application/json' } : {}) }, body: raw ? raw.bytes : body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(60000) });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(`YouTube ${url.split('?')[0].split('/').pop()} ${r.status}: ${j.error?.message || ''}`);
+    const q = Q(); q.units = (q.units || 0) + unitsOf(method, url);
+    if (!r.ok) {
+      // out of daily quota (or YouTube's per-day rate limit): stop all YouTube calls until the new Pacific day
+      if (r.status === 403 && /quota|rate ?limit|exceed/i.test(JSON.stringify(j.error || ''))) { q.qBlocked = true; q.units = Math.max(q.units, LIMIT); save(); }
+      throw new Error(`YouTube ${url.split('?')[0].split('/').pop()} ${r.status}: ${j.error?.message || ''}`);
+    }
     return j;
   }
 
@@ -160,47 +177,29 @@ ${tm ? `<text x="640" y="572" text-anchor="middle" font-family="Anton" font-size
     return it;
   }
 
-  // priority = likely viewers (stream the biggest-draw matches first): India–Pakistan, India, big nation vs big nation,
-  // famous leagues (IPL/BBL/PSL/CPL/SA20/ILT20/The Hundred/MLC) and ICC events, then everything else; women/youth/associate lower.
-  const BIG = ['india', 'pakistan', 'australia', 'england', 'south africa', 'new zealand', 'sri lanka', 'bangladesh', 'west indies', 'afghanistan'];
-  const LEAGUES = /(indian premier|\bipl\b|big bash|\bbbl\b|pakistan super|\bpsl\b|caribbean premier|\bcpl\b|\bsa20\b|international league|\bilt20\b|the hundred|major league|\bmlc\b|super smash|vitality blast|world cup|champions trophy|asia cup)/i;
-  // famous league franchises by team name too: the data provider often sends only the team names (no series), e.g. "Perth Scorchers v Sydney Sixers"
-  const FRANCH = /^(adelaide strikers|brisbane heat|hobart hurricanes|melbourne renegades|melbourne stars|perth scorchers|sydney sixers|sydney thunder|chennai super kings|mumbai indians|royal challengers|kolkata knight riders|sunrisers hyderabad|rajasthan royals|delhi capitals|punjab kings|lucknow super giants|gujarat titans|karachi kings|lahore qalandars|islamabad united|peshawar zalmi|quetta gladiators|multan sultans|paarl royals|pretoria capitals|joburg super kings|durban'?s? super giants|mi cape town|sunrisers eastern cape|abu dhabi knight riders|desert vipers|dubai capitals|gulf giants|mi emirates|sharjah warriors|trinbago knight riders|guyana amazon warriors|barbados royals|jamaica tallawahs|st lucia kings|saint lucia kings|antigua (and|&) barbuda falcons|st kitts (and|&) nevis patriots|seattle orcas|texas super kings|washington freedom|san francisco unicorns|los angeles knight riders|mi new york)\b/i;
-  const prio = m => {
-    if (m.prio != null) return m.prio;
-    const teams = (m.teams || []).map(t => String(t.name || '').toLowerCase());
-    const series = String(m.series || '').toLowerCase();
-    const base = n => n.replace(/\s+(women|w|a|u19|u-19|under.?19|xi|emerging)\b.*$/, '').trim();
-    const bigCount = teams.filter(n => BIG.includes(base(n))).length;
-    const women = /\bwomen\b/.test(series) || teams.some(n => /\bwomen\b/.test(n));
-    const youth = /(u19|u-19|under.?19|youth|academy)/.test(series) || teams.some(n => /(u19|u-19)/.test(n));
-    let s;
-    if (teams.some(n => /^india/.test(n)) && teams.some(n => /^pakistan/.test(n))) s = 0;      // India–Pakistan: biggest draw
-    else if (teams.some(n => /^india/.test(n))) s = 6;                                          // India in it
-    else if (bigCount === 2) s = 12;                                                            // two big nations
-    else if (LEAGUES.test(series) || teams.filter(n => FRANCH.test(n)).length === 2) s = 16;                                                      // famous league / ICC event
-    else if (bigCount === 1) s = 22;
-    else s = 40;                                                                                // associate / minor domestic
-    if (women) s += 16;
-    if (youth) s += 26;
-    const t = String(m.type || '').toLowerCase();
-    s += /t20|t10|hundred/.test(t) ? 0 : /odi|list/.test(t) ? 6 : 14;                            // T20 first, then ODI, then Test (Tests are slow)
-    return s;
-  };
-  const isTest = m => /test|first.?class|\bfc\b|multi.?day|\d.?day/.test(String(m.type || '').toLowerCase());
+  // priority = likely viewers (stream the biggest-draw matches first), from stream-rank.mjs. The list's own "prio" is only
+  // the app's display order (India first, then T20) and must not decide streams: it put an Oman D20 or U19 match ahead of ILT20 / Big Bash.
+  const prio = m => drawRank(m);
+  const isTest = m => isTestLike(m);
   // only list matches with real, decided teams (skip "TBC / TBD / Team 1" placeholders that never become a real broadcast)
   const named = m => (m.teams || []).length >= 2 && (m.teams || []).every(t => { const x = String(t && t.name || '').trim(); return x && !/\b(tbc|tbd|tba)\b|^team\s*\d|winner of|loser of|qualifier|^q\d|^tbd/i.test(x); });
   const LANGS = ['hi', 'en', 'te'];
 
   // Boxes ask the app what to stream. The ordered list of (match, language) jobs, best first:
-  // ALL live matches in Hindi, then all in English, then all in Telugu. So with many matches the boxes spread out
-  // (4 matches -> 4 Hindi lives); with one match they stack languages (1 match -> Hindi, English, Telugu).
+  // main-market T20/ODI matches (Big Bash, ILT20, SA20, IPL, India...) first: all of them in Hindi, then English, then
+  // Telugu; then one main Test in Hindi; only then the small matches (same language order); then one other Test.
+  // So a main match always takes the first box, and a small match is stopped when a main match needs its box.
   function orderedPairs(list) {
     const ms = list.filter(m => m && m.id && !m.ended && m.started && named(m)).sort((a, b) => prio(a) - prio(b) || gmt(a) - gmt(b));
     const quick = ms.filter(m => !isTest(m)), tests = ms.filter(m => isTest(m));
+    const mainQ = quick.filter(isMain), minorQ = quick.filter(m => !isMain(m)), mainT = tests.find(isMain);
     const out = [];
-    for (const l of LANGS) for (const m of quick) out.push([m, l]);      // T20/ODI: full breadth then languages
-    if (tests[0]) { out.push([tests[0], 'hi']); if (quick.length === 0) out.push([tests[0], 'en'], [tests[0], 'te']); }  // only ONE Test box; more only if nothing else is live
+    for (const l of LANGS) for (const m of mainQ) out.push([m, l]);
+    if (mainT) out.push([mainT, 'hi']);
+    for (const l of LANGS) for (const m of minorQ) out.push([m, l]);
+    const t1 = mainT || tests[0];
+    if (t1 && !mainT) out.push([t1, 'hi']);                                    // only ONE Test box; more only if nothing else is live
+    if (t1 && quick.length === 0) out.push([t1, 'en'], [t1, 'te']);
     return out;
   }
   const BOXES = () => { const d = db(); d.ytBoxes = d.ytBoxes || {}; return d.ytBoxes; };
@@ -223,14 +222,23 @@ ${tm ? `<text x="640" y="572" text-anchor="middle" font-family="Anton" font-size
     return keys;
   }
 
-  // list exactly what the boxes are streaming now, plus one upcoming match (Hindi) for discovery
+  // upcoming main-market matches (Big Bash, ILT20, India...) starting within the planning window: their lives are listed
+  // ahead (Hindi) so fans find them, and kept until the match starts. Small matches are never listed ahead.
+  const upcomingMain = list => { const now = Date.now(); return list.filter(m => m && m.id && !m.ended && !m.started && named(m) && isMain(m) && gmt(m) && gmt(m) - now < AHEAD && gmt(m) - now > -3 * 36e5).sort((a, b) => prio(a) - prio(b) || gmt(a) - gmt(b)).slice(0, 6); };
+  // list exactly what the boxes are streaming now, plus the upcoming main matches
   function wanted(list) {
     const byId = new Map(list.map(m => [String(m.id), m])), out = [];
     for (const k of assignedKeys(list)) { const [id, l] = k.split('|'); const m = byId.get(id); if (m) out.push([m, l]); }
-    const now = Date.now();
-    const soon = list.filter(m => m && m.id && !m.ended && !m.started && named(m) && gmt(m) && gmt(m) - now < AHEAD && gmt(m) - now > -3 * 36e5).sort((a, b) => gmt(a) - gmt(b))[0];
-    if (soon && !out.some(([m]) => m.id === soon.id)) out.push([soon, 'hi']);
+    out.sort((a, b) => (isMain(a[0]) ? 0 : 1) - (isMain(b[0]) ? 0 : 1));   // main matches get their lives first
+    for (const m of upcomingMain(list)) if (!out.some(([x]) => x.id === m.id)) out.push([m, 'hi']);
     return out;
+  }
+  // may a new live be made for this match now? Main matches: while quota lasts. Small matches: daily count + reserve kept.
+  function mayCreate(m) {
+    const p = P(), main = isMain(m);
+    if (!quotaOk(CREATE_UNITS, main)) return main ? 'YouTube daily quota used up, more after midnight Pacific time' : 'YouTube quota kept for main matches';
+    if (!main && p.madeDay === today() && (p.made || 0) >= DAILY) return 'daily YouTube budget for small matches used, more tomorrow';
+    return '';
   }
 
   let lock = Promise.resolve();
@@ -245,10 +253,11 @@ ${tm ? `<text x="640" y="572" text-anchor="middle" font-family="Anton" font-size
       const want = wanted(list), wantSet = new Set(want.map(([m, l]) => m.id + '|' + l));
       let n = 0;
       for (const [m, l] of want) {
+        if (p.items[m.id + '|' + l] && p.items[m.id + '|' + l].ytDeleted) delete p.items[m.id + '|' + l];   // tidied away earlier but wanted again
         if (p.items[m.id + '|' + l]) continue;
-        if (p.madeDay === today() && (p.made || 0) >= DAILY) { st.lastError = 'daily YouTube budget used, more tomorrow'; break; }
+        const why = mayCreate(m); if (why) { st.lastError = why; continue; }
         if (n >= 4) break;   // a few per round
-        await serial(() => create(m, l)); n++;
+        try { await serial(() => create(m, l)); n++; } catch (e) { st.lastError = String(e.message || e); if (Q().qBlocked) break; }
       }
       // tidy: remove lives that are no longer wanted. An entry that never went on air (dead "Upcoming": a lower-priority or
       // placeholder match the boxes will never reach) is deleted from YouTube so the channel shows only lives that truly stream.
@@ -265,7 +274,8 @@ ${tm ? `<text x="640" y="572" text-anchor="middle" font-family="Anton" font-size
       let swept = 0;
       for (const [k, it] of Object.entries(p.items)) {
         if (it.ytDeleted || it.removed || !it.broadcast || wantSet.has(k)) continue;
-        if (swept >= 8) break;   // a few per tick, to stay within the YouTube daily budget
+        const mm = byId.get(it.id); if (mm && isMain(mm) && !mm.ended) continue;   // a main match's live stays listed until the match is over
+        if (swept >= 8 || !quotaOk(60, false)) break;   // a few per tick, and never out of the quota kept for main matches
         try { const r = await yt('GET', `liveBroadcasts?part=status&id=${it.broadcast}`); const s = r.items?.[0]?.status?.lifeCycleStatus; if (!s) { it.ytDeleted = true; } else if (/created|ready/.test(s)) { await yt('DELETE', `liveBroadcasts?id=${it.broadcast}`); it.ytDeleted = true; } else if (/complete|revoked/.test(s)) { it.ytDeleted = true; } /* live/testing: on air, leave it */ } catch (e) { if (/404/.test(e.message)) it.ytDeleted = true; }
         swept++;
       }
@@ -278,6 +288,7 @@ ${tm ? `<text x="640" y="572" text-anchor="middle" font-family="Anton" font-size
   async function slot(id, lang) {
     if (!LANG[lang]) lang = 'en';
     const p = P(), k = id + '|' + lang;
+    if (p.items[k] && p.items[k].ytDeleted) delete p.items[k];   // its YouTube live was tidied away earlier: make a new one
     if (p.items[k] && !p.items[k].removed) {
       if (p.items[k].aired) {   // already used once (e.g. the home computer handed over): only reuse it if it is not finished
         try { const r = await yt('GET', `liveBroadcasts?part=status&id=${p.items[k].broadcast}`); const s = r.items?.[0]?.status?.lifeCycleStatus; if (!s || /complete|revoked/.test(s)) delete p.items[k]; } catch {}
@@ -286,17 +297,19 @@ ${tm ? `<text x="640" y="572" text-anchor="middle" font-family="Anton" font-size
     }
     const d = await liveMatches(), m = ((d && d.matches) || []).find(x => String(x.id) === String(id));
     if (!m) throw new Error('match not found');
+    if (!named(m)) throw new Error('teams not decided yet');
+    const why = mayCreate(m); if (why) throw new Error(why);
     const it = await serial(() => p.items[k] && !p.items[k].removed ? p.items[k] : create(m, lang));
     it.aired = true; save(); return it;
   }
 
   function start() { setTimeout(tick, 90e3); setInterval(tick, 10 * 60e3); }
-  function status() { const p = P(); return { last: st.last, lastError: st.lastError, madeToday: p.madeDay === today() ? p.made || 0 : 0, daily: DAILY, items: Object.values(p.items).map(i => ({ name: i.name, lang: i.lang, start: i.start, url: 'https://youtu.be/' + i.broadcast, thumb: !!i.thumb, tags: !!i.tags, aired: !!i.aired, removed: !!i.removed, err: i.thumbErr || i.tagErr || '' })) }; }
+  function status() { const p = P(), q = Q(); return { last: st.last, lastError: st.lastError, madeToday: p.madeDay === today() ? p.made || 0 : 0, daily: DAILY, quota: { day: q.qDay, units: q.units || 0, limit: LIMIT, keptForMain: RESERVE, usedUp: !!q.qBlocked }, items: Object.values(p.items).map(i => ({ name: i.name, lang: i.lang, start: i.start, url: 'https://youtu.be/' + i.broadcast, thumb: !!i.thumb, tags: !!i.tags, aired: !!i.aired, removed: !!i.removed, err: i.thumbErr || i.tagErr || '' })) }; }
   // the YouTube video id currently streaming a match (the app shows it instead of rendering the 3D on the phone)
   function watch(id, lang) {
     const p = P(), order = [id + '|' + lang, id + '|hi', id + '|en', id + '|te'];
     for (const k of order) { const it = p.items[k]; if (it && !it.removed && it.aired && it.broadcast) return { video: it.broadcast, lang: it.lang }; }
     return { video: null };
   }
-  return { start, tick, slot, status, words, svgThumb, thumbnail, assign, watch };
+  return { start, tick, slot, status, words, svgThumb, thumbnail, assign, watch, orderedPairs, wanted, mayCreate };
 }

@@ -1,3 +1,4 @@
+import { baseRank, MAIN_RANK } from './stream-rank.mjs';
 // Cricket Score API (score.yorker99.com/v1, cricket only, no betting data) as a match provider.
 // Returns the same shapes the app already reads from CricketData/Sportmonks. Key stays in YORKER_API_KEY.
 // Every answer is cached so the daily call allowance (1,000 on the trial plan) is spent only on what viewers open.
@@ -69,13 +70,14 @@ function row(m) {
 
 // All matches the feed knows (live, upcoming, finished within 30 days) in ONE call.
 // Market-based priority (lower = shown first): India first, then T20 formats, then the most-followed competitions.
-const BIG = /\b(ipl|indian premier|world cup|champions trophy|asia cup|t20i?|icc|wpl|women'?s premier)\b/i;
-const POP = /\b(big bash|bbl|wbbl|sa20|psl|pakistan super|cpl|caribbean|hundred|ilt20|international league|mlc|major league cricket|bpl|lpl|lanka premier|the ashes|ashes|border.gavaskar|test series|tour of)\b/i;
+// The competition tier comes from stream-rank.mjs: IPL/ICC events/big-nation series, then the famous leagues (Big Bash, ILT20,
+// SA20, PSL...), then other senior cricket, then youth/A-team/minor (a generic "T20" or "Asia Cup" in a name no longer lifts a small match).
 export function priority(m) {
   const names = (m.teams || []).map(t => String(t.name || '')), series = String(m.series?.name || m.series || '');
   const india = names.some(n => /^india( women)?$/i.test(n.trim())), indiaAny = names.some(n => /^india\b/i.test(n.trim()));
   const f = String(m.format || m.type || '').toLowerCase(), t20 = /t20|t10/.test(f), odi = /odi|one day/.test(f);
-  const tier = BIG.test(series) ? 0 : POP.test(series) ? 1 : (names.every(n => /\b(a|u19|u-19|emerging)\b/i.test(n)) ? 3 : 2);
+  const br = baseRank({ teams: m.teams, series, women: m.gender === 'women' || m.women });
+  const tier = br <= 12 ? 0 : br <= MAIN_RANK ? 1 : br <= 40 ? 2 : 3;
   return (india ? 0 : indiaAny ? 1 : 2) * 100 + (t20 ? 0 : odi ? 1 : 2) * 10 + tier;
 }
 export async function liveMatches(fetchImpl) {
