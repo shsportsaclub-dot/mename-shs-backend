@@ -17098,7 +17098,7 @@ if(window.shTk){
  // later blocks (some load after this one) replace these functions again: keep our layer on top of whatever is current
  const install=()=>{
   if(!A.mskin.__dl){const ms3=A.mskin;const f=function(d,el){const W=UI.wm;   // any match state: the broadcast itself shows the start time, the live play or the result
-    if(d&&d.v==='cb'&&UI.view==='wmatch'&&W&&W.m&&W.m.id){UI.dlOn=UI.dlOn===W.m.id?null:W.m.id;render();try{window.scrollTo({top:0,behavior:'smooth'})}catch(e){}return}
+    if(d&&d.v==='cb'&&UI.view==='wmatch'&&W&&W.m&&W.m.id){UI.dlMode='app';UI.dlOn=UI.dlOn===W.m.id?null:W.m.id;render();try{window.scrollTo({top:0,behavior:'smooth'})}catch(e){}return}
     return ms3.apply(this,arguments)};f.__dl=1;A.mskin=f}
   if(!XV.wmatch.__dl){const w3=XV.wmatch;const f=function(){const h=w3.apply(this,arguments),id=dlId();if(!id)return h;
     const ui=h;
@@ -17111,7 +17111,8 @@ if(window.shTk){
  // Fall back to drawing it in the app only for a match that is not being streamed to YouTube.
  const vlLang=()=>{const l=String((()=>{try{return localStorage.getItem('vlLang')}catch(e){return ''}})()||(S.prefs&&S.prefs.lang)||'en').toLowerCase().split('-')[0];return ['te','hi'].includes(l)?l:'en'};
  const ytV={};
- const bestSrc=(id)=>{const l=vlLang(),k=id+'|'+l,b=(typeof apiBase==='function'&&apiBase())||'',c=ytV[k];
+ const bestSrc=(id)=>{if(UI.dlMode!=='yt')return dlSrc(id);   // DIRECT LIVE draws in the app; only 3D STREAM uses the YouTube live
+  const l=vlLang(),k=id+'|'+l,b=(typeof apiBase==='function'&&apiBase())||'',c=ytV[k];
   if(!c||Date.now()-c.t>30000){ytV[k]={vid:c?c.vid:undefined,t:Date.now()};fetch(b+'/api/yt/watch?id='+encodeURIComponent(id)+'&lang='+l).then(r=>r.json()).then(j=>{ytV[k]={vid:(j&&j.video)||'',t:Date.now()}}).catch(()=>{if(ytV[k])ytV[k].t=Date.now()-25000})}
   const v=ytV[k].vid;
   if(v)return 'https://www.youtube.com/embed/'+v+'?autoplay=1&mute=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1';
@@ -17223,6 +17224,28 @@ if(window.shTk){
    <select id="myavsex" aria-label="Body" onchange="myAvRedo()"><option value="m">Man</option><option value="w">Woman</option></select>
    <select id="myavhair" aria-label="Hair style" onchange="myAvRedo()"><option value="auto">Hair: from my photo</option>${Object.entries({buzz:'Buzz cut',short04:'Very short',short01:'Short',short02:'Short with fringe',short03:'Side fringe',culturalibre_hair_05:'Short tousled',culturalibre_hair_02:'Slicked back',toigo_blunt_bob:'Bob',toigo_blunt_bob_with_bangs:'Bob with fringe',culturalibre_hair_01:'Long straight',long01:'Long with fringe',ponytail01:'Ponytail',rehmanpolanski_hair_bun_brown:'Bun',elvs_french_braid_variation:'Braid',afro01:'Afro'}).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')}</select></div>
    <div id="myavmsg" class="mu sm" style="margin-top:6px"></div></div>`+o};
+})();
+</script>
+<script>
+/* ---------------- 3D STREAM: rename the "3D Avatar / Virtual" card to "3D STREAM" and make it open the live YouTube broadcast
+   (the server already draws the 3D there, so the phone just plays a video — no 3D load). DIRECT LIVE keeps the in-app render. */
+(function(){
+ const isVirtual=btn=>{const t=(btn.textContent||'');return /3D\s*Avatar|VIRTUAL\s*LIVE|Virtual\s*match|Virtual\s*Live/i.test(t)&&!/3D\s*STREAM/i.test(t);};
+ const relabel=()=>{document.querySelectorAll('.ar7 button, .ar7 a').forEach(btn=>{
+   if(!isVirtual(btn))return;
+   const b=btn.querySelector('b'),s=btn.querySelector('small');
+   if(b){const lv=b.querySelector('.lv');b.textContent='3D STREAM';if(lv)b.appendChild(lv);}
+   if(s)s.textContent='Live broadcast · low data';
+   btn.dataset.sh3dstream='1';btn.classList.add('v');
+ });};
+ setInterval(relabel,800);relabel();
+ document.addEventListener('click',e=>{
+   const btn=e.target&&e.target.closest&&e.target.closest('[data-sh3dstream="1"]');
+   if(!btn)return;
+   e.preventDefault();e.stopPropagation();if(e.stopImmediatePropagation)e.stopImmediatePropagation();
+   const W=(typeof UI!=='undefined')&&UI.wm,id=W&&W.m&&W.m.id;
+   if(id){const open=(UI.dlOn===id&&UI.dlMode==='yt');UI.dlMode='yt';UI.dlOn=open?null:id;if(typeof render==='function')render();try{window.scrollTo({top:0,behavior:'smooth'})}catch(_){}}
+ },true);
 })();
 </script>
 </body>
