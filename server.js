@@ -111,6 +111,23 @@ const VLBG = (() => {
 })();
 const YTL = (await import('./yt-live.mjs')).createYtLive({ db: () => db, save: () => saveDb() });
 let ytSeenSaved = 0; const vlHealth = new Map();   // streamed broadcast pages: 3D on air or not (see /api/vl-health)   // the streamer checks in through /api/yt/token: lives are listed on YouTube only while it runs
+// SUBSCRIBER THANKS: once a minute the channel's newest subscribers (YouTube shows only people whose subscriptions are public) are read;
+// anyone new is thanked on air by name and picture. 1 quota unit a call. The first read after a start only remembers who is already there.
+setInterval(async () => {
+  try {
+    if (db.ytPaused) return; const t = await YTL.accessToken(); if (!t) return;
+    const r = await fetch('https://www.googleapis.com/youtube/v3/subscriptions?part=subscriberSnippet&myRecentSubscribers=true&maxResults=20', { headers: { authorization: 'Bearer ' + t }, signal: AbortSignal.timeout(15000) });
+    const j = await r.json().catch(() => ({})); if (!r.ok) return;
+    const S = db.ytSubs ||= { seen: [], list: [] }, first = !S.seeded, now = Date.now();
+    for (const it of (j.items || []).slice().reverse()) {
+      const sn = it.subscriberSnippet || {}, id = String(sn.channelId || it.id || ''); if (!id || S.seen.includes(id)) continue;
+      S.seen.push(id); if (first) continue;
+      const th = sn.thumbnails || {}, pic = String((th.medium || th.default || th.high || {}).url || '');
+      S.list.unshift({ id, name: String(sn.title || 'New subscriber').slice(0, 40), pic: /^https:\/\/[a-z0-9.-]*(ggpht|googleusercontent|ytimg)\.com\//i.test(pic) ? pic : '', t: now });
+    }
+    S.seeded = 1; S.seen = S.seen.slice(-2000); S.list = S.list.slice(0, 50); saveDb();
+  } catch {}
+}, 60e3);
 const YTP = createYtPlanner({ db: () => db, save: () => saveDb(), env: E, accessToken: () => YTL.accessToken(), liveMatches: () => liveMatches(), background: k => VLBG.get(k), art: (() => {   // match-poster artwork (free Pollinations picture), kept on disk and in memory
     const dir = path.join(path.dirname(DATA_FILE), 'yt-art'), mem = new Map();
     return async (prompt, seed) => { const k = crypto.createHash('md5').update(prompt + '|' + seed).digest('hex').slice(0, 16), f = path.join(dir, k + '.img');
@@ -3093,6 +3110,10 @@ http.createServer(async (req, res) => {
   if (req.method === 'GET' && path === '/api/yt/watch') {   // the app's DIRECT LIVE: the YouTube video id now streaming this match (so the phone plays the video instead of drawing the 3D itself)
     const q = new URL(req.url, 'http://x').searchParams; const w = YTP.watch(String(q.get('id') || '').slice(0, 40), String(q.get('lang') || 'en').slice(0, 4));
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': '*' }); return res.end(JSON.stringify(w || { video: null }));
+  }
+  if (req.method === 'GET' && path === '/api/yt/subs') {   // new subscribers for the on-air thank-you card (name + picture), newest first
+    const since = +new URL(req.url, 'http://x').searchParams.get('since') || 0, L = (db.ytSubs && db.ytSubs.list) || [];
+    return out(200, { ok: true, now: Date.now(), subs: L.filter(x => x.t > since && Date.now() - x.t < 30 * 60e3).slice(0, 10).map(x => ({ id: x.id, name: x.name, pic: x.pic, t: x.t })) });
   }
   if (req.method === 'GET' && path === '/api/yt/plan') return out(200, { ...YTP.status(), paused: !!db.ytPaused, streamer: (db.ytBeat && db.ytBeat.st) || null, pages: [...vlHealth.values()].filter(v => Date.now() - v.at < 5 * 60e3) });   // streamer report: picture health of each stream (black / frozen / drawing mode)
   if (req.method === 'GET' && path === '/api/yt/thumb') {   // preview of a match thumbnail (PNG)

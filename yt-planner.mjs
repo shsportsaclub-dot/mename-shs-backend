@@ -51,7 +51,8 @@ export function createYtPlanner({ db, save, env = process.env, accessToken, live
     let title = `🔴 LIVE: ${A} vs ${B} | ${f}${lang !== 'en' ? ' | ' + L.name + ' Commentary' : ''} | Live Score`;
     if (lang === 'te') title += ' తెలుగు'; if (lang === 'hi') title += ' हिंदी';
     if (title.length > 100) title = `🔴 LIVE: ${ca} vs ${cb} | ${f} | ${L.name} Commentary | Live Score`.slice(0, 100);
-    const hash = [`#${ca}vs${cb}`, `#${A.replace(/[^A-Za-z0-9]/g, '')}vs${B.replace(/[^A-Za-z0-9]/g, '')}`, '#Cricket', '#LiveCricket', '#CricketLive', `#${f.replace(/[^A-Za-z0-9]/g, '')}`, lang === 'te' ? '#TeluguCommentary' : lang === 'hi' ? '#HindiCommentary' : '#CricketCommentary', '#ScoringHeroes'];
+    const lg = (() => { const x = (series + ' ' + A + ' ' + B).toLowerCase(), F = [[/big bash|\bbbl\b|scorchers|sixers|strikers|brisbane heat|hurricanes|renegades|melbourne stars|sydney thunder/, ['#BBL', '#BigBash']], [/indian premier|\bipl\b|super kings|mumbai indians|royal challengers|knight riders|sunrisers|rajasthan royals|delhi capitals|punjab kings|lucknow|gujarat titans/, ['#IPL', '#TATAIPL']], [/pakistan super|\bpsl\b|qalandars|zalmi|gladiators|multan sultans|islamabad united|karachi kings/, ['#PSL', '#HBLPSL']], [/\bsa20\b|paarl royals|pretoria capitals|joburg super kings|mi cape town|eastern cape/, ['#SA20']], [/\bilt20\b|international league|desert vipers|gulf giants|mi emirates|sharjah warriors|dubai capitals/, ['#ILT20']], [/caribbean premier|\bcpl\b|tallawahs|amazon warriors|trinbago/, ['#CPL']], [/world cup/, ['#WorldCup', '#CricketWorldCup']], [/asia cup/, ['#AsiaCup']], [/ashes/, ['#Ashes']]]; for (const [r, t] of F) if (r.test(x)) return t; return []; })();
+    const hash = [...lg, `#${ca}vs${cb}`, `#${A.replace(/[^A-Za-z0-9]/g, '')}vs${B.replace(/[^A-Za-z0-9]/g, '')}`, '#Cricket', '#LiveCricket', '#CricketLive', `#${f.replace(/[^A-Za-z0-9]/g, '')}`, lang === 'te' ? '#TeluguCommentary' : lang === 'hi' ? '#HindiCommentary' : '#CricketCommentary', '#ScoringHeroes'];
     const description = [
       `${hash.slice(0, 3).join(' ')}`,
       `${A} vs ${B} live${series ? ' – ' + series : ''} (${f}).`,
@@ -62,6 +63,7 @@ export function createYtPlanner({ db, save, env = process.env, accessToken, live
       '',
       `📲 Live score in the app: ${base}`,
       `🔔 Subscribe and press the bell to get every live match.`,
+      `👍 Like  🔁 Share with your friends  💬 Comment your prediction: who wins today? (live chat is for subscribers)`,
       '',
       'This is a live score broadcast with graphics and commentary (no camera footage).',
       '',
@@ -162,6 +164,8 @@ ${tm ? `<text x="640" y="572" text-anchor="middle" font-family="Anton" font-size
   // famous leagues (IPL/BBL/PSL/CPL/SA20/ILT20/The Hundred/MLC) and ICC events, then everything else; women/youth/associate lower.
   const BIG = ['india', 'pakistan', 'australia', 'england', 'south africa', 'new zealand', 'sri lanka', 'bangladesh', 'west indies', 'afghanistan'];
   const LEAGUES = /(indian premier|\bipl\b|big bash|\bbbl\b|pakistan super|\bpsl\b|caribbean premier|\bcpl\b|\bsa20\b|international league|\bilt20\b|the hundred|major league|\bmlc\b|super smash|vitality blast|world cup|champions trophy|asia cup)/i;
+  // famous league franchises by team name too: the data provider often sends only the team names (no series), e.g. "Perth Scorchers v Sydney Sixers"
+  const FRANCH = /^(adelaide strikers|brisbane heat|hobart hurricanes|melbourne renegades|melbourne stars|perth scorchers|sydney sixers|sydney thunder|chennai super kings|mumbai indians|royal challengers|kolkata knight riders|sunrisers hyderabad|rajasthan royals|delhi capitals|punjab kings|lucknow super giants|gujarat titans|karachi kings|lahore qalandars|islamabad united|peshawar zalmi|quetta gladiators|multan sultans|paarl royals|pretoria capitals|joburg super kings|durban'?s? super giants|mi cape town|sunrisers eastern cape|abu dhabi knight riders|desert vipers|dubai capitals|gulf giants|mi emirates|sharjah warriors|trinbago knight riders|guyana amazon warriors|barbados royals|jamaica tallawahs|st lucia kings|saint lucia kings|antigua (and|&) barbuda falcons|st kitts (and|&) nevis patriots|seattle orcas|texas super kings|washington freedom|san francisco unicorns|los angeles knight riders|mi new york)\b/i;
   const prio = m => {
     if (m.prio != null) return m.prio;
     const teams = (m.teams || []).map(t => String(t.name || '').toLowerCase());
@@ -174,7 +178,7 @@ ${tm ? `<text x="640" y="572" text-anchor="middle" font-family="Anton" font-size
     if (teams.some(n => /^india/.test(n)) && teams.some(n => /^pakistan/.test(n))) s = 0;      // India–Pakistan: biggest draw
     else if (teams.some(n => /^india/.test(n))) s = 6;                                          // India in it
     else if (bigCount === 2) s = 12;                                                            // two big nations
-    else if (LEAGUES.test(series)) s = 16;                                                      // famous league / ICC event
+    else if (LEAGUES.test(series) || teams.filter(n => FRANCH.test(n)).length === 2) s = 16;                                                      // famous league / ICC event
     else if (bigCount === 1) s = 22;
     else s = 40;                                                                                // associate / minor domestic
     if (women) s += 16;
