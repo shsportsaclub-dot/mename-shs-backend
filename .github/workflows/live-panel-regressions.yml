@@ -29,6 +29,7 @@ jobs:
       - run: node tests/scorer-workspace.cjs
       - run: node tests/match-journal-browser.cjs
       - run: node tests/live-window-browser.cjs
+      - run: node tests/three-d-view-only.cjs
       - run: node tests/delivery-effects-browser.cjs
       - run: node tests/identity-assets-browser.cjs
       - uses: actions/upload-artifact@v4

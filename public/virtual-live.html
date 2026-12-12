@@ -162,6 +162,10 @@ body.pro{--ff:"Barlow Condensed","Segoe UI",Roboto,"Noto Sans Telugu","Noto Sans
 #ph.on{opacity:1}
 #sh3d{position:absolute;left:0;top:0;width:100%;height:100%;border:0;z-index:1;opacity:0;transition:opacity .8s;pointer-events:none;background:#06120a}
 body.sh3d #sh3d{opacity:1}
+body.only3d:not(.sh3d) #stage>*:not(#sh3dStatus){visibility:hidden}
+body.only3d:not(.sh3d) #stage{background:#07111b}
+#sh3dStatus{position:absolute;inset:0;display:grid;place-items:center;padding:1em;text-align:center;color:#f1f5f9;font:600 44px/1.3 system-ui,sans-serif;z-index:85}
+body.sh3d #sh3dStatus{display:none}
 body.sh3d #ph,body.sh3d #pw,body.sh3d #fans,body.sh3d #pcs,body.sh3d #bgc,body.sh3d #s3d,body.sh3d #p3d{display:none!important}
 body.pro.sh3d #cap{bottom:110px}body.pro.mini.sh3d #cap{bottom:168px}body.pro.sh3d #board{bottom:110px}
 /* with the 3D match on, graphics cards sit to the left so the batter in the middle of the picture is never covered */
@@ -507,14 +511,14 @@ body.pro #rib .md .mds:has(img.mlogo) small{grid-area:sn}body.pro #rib .md .mds:
 <script>
 (()=>{
 'use strict';
-const Q=new URLSearchParams(location.search);
+const Q=new URLSearchParams(location.search),ONLY3D=Q.get('only3d')==='1';
 let LANG=(()=>{let l=Q.get('lang');if(!Q.get('lang')){try{l=localStorage.getItem('vlLang')||l}catch(e){}}return ['en','te','hi'].includes(l)?l:'en'})();document.documentElement.lang=LANG;
 const VERT=Q.get('fmt')==='v',CLEAR=Q.get('bg')==='0',AUTO=Q.get('id')==='auto'||!Q.get('id');
 const DELAY=Math.max(0,Math.min(30,+Q.get('delay')||0))*1000;
 const hex=v=>/^#?[0-9a-f]{3,8}$/i.test(v||'')?(v[0]==='#'?v:'#'+v):'';
 const C1=hex(Q.get('c1'))||'#0a1f5c',C2=hex(Q.get('c2'))||'#c8102e';
 document.documentElement.style.setProperty('--c1',C1);document.documentElement.style.setProperty('--c2',C2);
-if(VERT)document.body.classList.add('v');if(CLEAR)document.body.classList.add('clear');
+if(VERT)document.body.classList.add('v');if(CLEAR)document.body.classList.add('clear');if(ONLY3D)document.body.classList.add('only3d');
 const $=id=>document.getElementById(id);
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const stage=$('stage');
@@ -524,7 +528,7 @@ addEventListener('resize',fit);fit();
 /* ================= stadium backdrop (canvas, animated crowd lights) ================= */
 const cv=$('bgc'),cx=cv.getContext('2d');let dots=[],wave=-1e9;
 function bgInit(){cv.width=VERT?720:1280;cv.height=VERT?1280:720;dots=Array.from({length:420},()=>({x:Math.random(),y:Math.random()*.42,p:Math.random()*6.28,s:.5+Math.random()*1.6}))}
-function bgDraw(t){if(CLEAR)return;{const bc=document.body.classList;if(bc.contains('sh3d')||bc.contains('photo'))return}   /* phones: the flat backdrop is hidden under the 3D ground or the photo: don't repaint it 60 times a second */const W=cv.width,H=cv.height;
+function bgDraw(t){if(CLEAR||ONLY3D)return;{const bc=document.body.classList;if(bc.contains('sh3d')||bc.contains('photo'))return}   /* phones: the flat backdrop is hidden under the 3D ground or the photo: don't repaint it 60 times a second */const W=cv.width,H=cv.height;
   const g=cx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#050a1a');g.addColorStop(.45,'#0b1838');g.addColorStop(1,'#06120d');cx.fillStyle=g;cx.fillRect(0,0,W,H);
   for(const [lx,ly] of [[.08,.06],[.92,.06],[.3,.02],[.7,.02]]){const r=cx.createRadialGradient(lx*W,ly*H,0,lx*W,ly*H,W*.35);r.addColorStop(0,'rgba(255,250,220,.32)');r.addColorStop(1,'rgba(255,250,220,0)');cx.fillStyle=r;cx.fillRect(0,0,W,H)}
   const wv=(t-wave)/1000;for(const d of dots){let a=.25+.35*Math.sin(t/700*d.s+d.p);if(wv>=0&&wv<3){const k=Math.abs(d.x-wv/2.4);if(k<.12)a=Math.min(1,a+(1-k/.12)*.9)}cx.fillStyle=`rgba(${d.x<.5?'120,170,255':'255,120,140'},${a})`;cx.fillRect(d.x*W,H*.12+d.y*H*.55,2,2)}
@@ -1105,7 +1109,7 @@ function take(cls,text){if(!PRO)return;const el=$('take'),b=S.cur||{},I=inn();le
   const ps=$('psc');ps.classList.remove('ev');void ps.offsetWidth;ps.classList.add('ev');
   clearTimeout(el._t);el._t=setTimeout(()=>{el.className=''},cls==='ms'?3600:3200)}
 // photo-real stadium (free AI picture made once on the server); the drawn 3D stadium stays as the fallback
-function bgPhoto(){if(CLEAR||Q.get('photo')==='0')return Promise.resolve(false);const h=new Date().getHours(),t=Q.get('sky')||(h>=7&&h<16?'day':h>=16&&h<18?'dusk':'night'),u=`/api/vl-bg?k=${t}-${VERT?'v':'h'}`;
+function bgPhoto(){if(CLEAR||ONLY3D||Q.get('photo')==='0')return Promise.resolve(false);const h=new Date().getHours(),t=Q.get('sky')||(h>=7&&h<16?'day':h>=16&&h<18?'dusk':'night'),u=`/api/vl-bg?k=${t}-${VERT?'v':'h'}`;
   return new Promise(res=>{const im=new Image(),to=setTimeout(()=>res(false),70000);im.onload=()=>{clearTimeout(to);$('ph').style.backgroundImage=`url("${u}")`;$('pwi').style.backgroundImage=`url("${u}")`;$('ph').classList.add('on');document.body.classList.add('photo');res(true)};im.onerror=()=>{clearTimeout(to);res(false)};im.src=u})}
 function proHide(){if(!PRO)return;const k=$('board').dataset.k;setTimeout(()=>{const B=$('board');if(B.dataset.k!==k||S.holdUntil>Date.now())return;const c=B.firstElementChild;if(!c)return;c.classList.add('out');setTimeout(()=>{if(B.dataset.k===k){B.innerHTML='';B.dataset.k=''}},450)},8000)}
 
@@ -1365,6 +1369,14 @@ window.__vlSound=soundTo;
 /* ---------- SH 3D ground: the app's own 3D match (/shb/game.html) is the picture behind the graphics.
    It is silent (sound and commentary stay here). If it cannot start, the stadium photo stays. ---------- */
 const SH3D={f:null,ok:false,key:'',wait:null};window.__sh3d=SH3D;
+let only3dStatus=null;
+if(ONLY3D){
+  only3dStatus=document.createElement('div');only3dStatus.id='sh3dStatus';only3dStatus.setAttribute('role','status');
+  only3dStatus.textContent=({te:'3D వ్యూ తెరుచుకుంటోంది…',hi:'3D व्यू खुल रहा है…'})[LANG]||'Loading 3D view…';
+  $('stage').appendChild(only3dStatus);
+}
+function only3dUnavailable(){if(only3dStatus)only3dStatus.textContent=({te:'3D వ్యూ ప్రస్తుతం అందుబాటులో లేదు.',hi:'3D व्यू अभी उपलब्ध नहीं है।'})[LANG]||'3D view is currently unavailable.'}
+
 const sh3dPost=m=>{try{SH3D.f&&SH3D.f.contentWindow.postMessage(m,location.origin)}catch(e){}};
 // 3D kit colour from the team's real playing colours (a c1/c2 in the link still wins); the two kits never clash
 const KIT=[[/mi emirates|mumbai indians|mi new york|mi cape town|\bmi\b/i,'#0a4fa3'],[/chennai super|\bcsk\b|joburg super|texas super/i,'#f2c200'],[/royal challengers|\brcb\b/i,'#c8102e'],[/knight riders|\bkkr\b/i,'#3a225d'],[/sunrisers|\bsrh\b/i,'#f26522'],[/delhi capitals|dubai capitals|pretoria capitals/i,'#17449b'],[/punjab kings|\bpbks\b/i,'#dd1f2d'],[/rajasthan royals|paarl royals/i,'#e4007c'],[/gujarat titans/i,'#1b2133'],[/lucknow super|durban super/i,'#0057e2'],[/gulf giants/i,'#f37021'],[/desert vipers/i,'#7a1b2b'],[/sharjah warrior/i,'#5a2d82'],
@@ -1413,11 +1425,11 @@ const VENUE_YD=[[/zayed|abu dhabi/i,75],[/dubai international|dubai cricket/i,76
   [/kensington oval/i,68],[/providence/i,72],[/sabina park/i,68],[/premadasa/i,72],[/galle/i,68],[/shere bangla|mirpur/i,70],[/tribhuvan|kirtipur/i,65],[/mulpani/i,62]];
 const groundFor=v=>{v=String(v||'');for(const [re,y] of VENUE_YD)if(re.test(v))return y;return 70};
 const SH_LITE=(()=>{try{return Q.get('lite')==='1'||sessionStorage.getItem('shLite')==='1'}catch(e){return Q.get('lite')==='1'}})();   /* light mode (Android app after a 3D overload): stadium picture + graphics, no 3D players */
-function sh3dMake(){if(SH3D.f||CLEAR||SH_LITE||Q.get('sh3d')==='0')return;const yd=/^\d{2}$/.test(Q.get('ground')||'')?+Q.get('ground'):groundFor(S.m&&S.m.venue);
+function sh3dMake(){if(SH3D.f)return;if(CLEAR||SH_LITE||Q.get('sh3d')==='0'){only3dUnavailable();return}const yd=/^\d{2}$/.test(Q.get('ground')||'')?+Q.get('ground'):groundFor(S.m&&S.m.venue);
   const f=document.createElement('iframe');f.id='sh3d';f.setAttribute('aria-hidden','true');f.tabIndex=-1;f.src='/shb/game.html?mode=embed&ground='+yd;$('ph').after(f);SH3D.f=f;SH3D.yd=yd;SH3D.tries=(SH3D.tries||0)+1;
   /* a phone gets 45 s; the YouTube streamer (auto=1, a small server drawing 3D without a graphics card) gets 3 minutes, and if the 3D still
      has not started it is tried again a minute later, again and again: the stadium photo is only a stand-in, never the final picture */
-  setTimeout(()=>{if(!SH3D.ok){f.remove();SH3D.f=null;if(STREAMER)setTimeout(()=>{if(!SH3D.f&&!SH3D.ok)sh3dMake()},Math.min(180000,60000*SH3D.tries))}},STREAMER?180000:45000)}
+  setTimeout(()=>{if(!SH3D.ok){f.remove();SH3D.f=null;only3dUnavailable();if(STREAMER)setTimeout(()=>{if(!SH3D.f&&!SH3D.ok)sh3dMake()},Math.min(180000,60000*SH3D.tries))}},STREAMER?180000:45000)}
 const STREAMER=Q.get('auto')==='1';
 /* streamer health: in a YouTube stream the page tells the app every minute whether the 3D is on air (and which drawing engine the server has),
    so a stream showing only the stadium photo is seen from the app (/api/yt/plan) */

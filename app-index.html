@@ -6119,8 +6119,12 @@ const slots=key=>Array.from({length:SRV},(_,n)=>({i:n+1,...parseStream(getStream
 const blocked=(s,iso)=>!!(s.url&&s.geo.length&&iso&&!s.geo.includes(iso));
 const eh0=embedHTML;embedHTML=function(u,key){const o=eh0(u,key);if(!o)return o;if(String(key).startsWith('w'))return o.replace(/<div class="swbug">[\s\S]*?<\/div>/g,'').replace(/&controls=0/g,'&controls=1');return o.replace(/^(<div class="swin[^>]*>)/,'$1<img class="swlogo" src="'+logoSrc()+'" alt="">')};
 streamCard=function(key,live){
-  const outside=String(key).charAt(0)==='w';if(outside&&!canStream()&&!slots(key).some(s=>s.url))return '';
+  const outside=String(key).charAt(0)==='w';if(outside&&!canStream())return '';
   const all=slots(key),def=parseStream(S.settings.channelUrl||''),ed=canStream(),iso=viewerISO(),cfg=all.filter(s=>s.url);
+  const rows=all.map(s=>`<div class="svrow"><b>Server ${s.i}</b><input name="url${s.i}" inputmode="url" placeholder="https://www.youtube.com/live/..." value="${esc(s.url)}"><input name="geo${s.i}" class="geo" placeholder="IN, AE" value="${esc(s.geo.join(', '))}" title="Only these countries (empty = everywhere)"></div>`).join('');
+  const mgr=ed?`<details style="margin-top:10px"><summary class="mu sm" style="cursor:pointer">Manage video servers (only scorers and streamers see this)</summary><form data-f="stream4" style="margin-top:8px"><input type="hidden" name="key" value="${esc(key)}"><div class="mu sm">Add up to ${SRV} links: YouTube live, Facebook live, .m3u8 or an https player page. Second box = countries where it may play (empty = everywhere). Add only streams you own or have permission to show.</div>${rows}<div class="row" style="margin-top:8px"><button class="btn sm">Save servers</button></div></form><details style="margin-top:8px"><summary class="mu sm" style="cursor:pointer">How to stream from your phone</summary><ol class="sm" style="padding-left:18px;line-height:1.7"><li>Open the YouTube app, tap Create, Go live (or Facebook Live) and name it with the match.</li><li>Point the camera at the pitch and start the stream.</li><li>Copy the live link, paste it in Server 1 and save.</li><li>Viewers see it here with the live score on top, and the SH logo on the player.</li></ol><div class="row"><a class="btn sm ghost" href="https://www.youtube.com/live_dashboard" target="_blank" rel="noopener">YouTube Live</a><a class="btn sm ghost" href="https://www.facebook.com/live/producer" target="_blank" rel="noopener">Facebook Live</a></div><div class="mu sm">Streaming straight from this web page to YouTube needs a streaming server and is not available yet.</div></details></details>`:'';
+  // Provider Match Center is score only. Staff can still configure links, without loading any player.
+  if(outside)return mgr;
   const useDef=!outside&&!cfg.length&&def.url&&live;if(useDef)cfg.push({i:1,...def});
   let cur=UI.svr[key]||cfg[0]&&cfg[0].i||1;if(!cfg.some(s=>s.i===cur))cur=cfg[0]?cfg[0].i:1;
   const src=cfg.find(s=>s.i===cur)||{url:'',geo:[]},grid=!!UI.svrGrid[key]&&cfg.length>1;
@@ -6131,8 +6135,6 @@ streamCard=function(key,live){
   else if(grid)view=`<div class="svgrid">${cfg.map(s=>blocked(s,iso)?`<div class="svcell"><div class="mu sm">Server ${s.i} is not available in your country</div></div>`:`<div class="svcell"><div class="svlbl">Server ${s.i}</div>${embedHTML(s.url,key)}<button class="btn sm ghost" data-a="srvPick" data-k="${esc(key)}" data-v="${s.i}">Watch full size</button></div>`).join('')}</div>`;
   else if(blocked(src,iso))view=`<div class="mu sm" style="margin:8px 0">Server ${cur} is not available in your country${iso?' ('+esc(iso)+')':''}.${cfg.length>1?' Try another server.':''} Live score is shown above.</div>`;
   else view=(useDef?`<div class="mu sm" style="margin-top:6px">${esc(S.settings.appName||'Scoring Heroes')} channel</div>`:'')+embedHTML(src.url,key)+(cfg.length>1?`<div class="mu sm" style="margin-top:6px">Video not loading or buffering? Try another server.</div>`:'');
-  const rows=all.map(s=>`<div class="svrow"><b>Server ${s.i}</b><input name="url${s.i}" inputmode="url" placeholder="https://www.youtube.com/live/..." value="${esc(s.url)}"><input name="geo${s.i}" class="geo" placeholder="IN, AE" value="${esc(s.geo.join(', '))}" title="Only these countries (empty = everywhere)"></div>`).join('');
-  const mgr=ed?`<details style="margin-top:10px"><summary class="mu sm" style="cursor:pointer">Manage video servers (only scorers and streamers see this)</summary><form data-f="stream4" style="margin-top:8px"><input type="hidden" name="key" value="${esc(key)}"><div class="mu sm">Add up to ${SRV} links: YouTube live, Facebook live, .m3u8 or an https player page. Second box = countries where it may play (empty = everywhere). Add only streams you own or have permission to show.</div>${rows}<div class="row" style="margin-top:8px"><button class="btn sm">Save servers</button></div></form><details style="margin-top:8px"><summary class="mu sm" style="cursor:pointer">How to stream from your phone</summary><ol class="sm" style="padding-left:18px;line-height:1.7"><li>Open the YouTube app, tap Create, Go live (or Facebook Live) and name it with the match.</li><li>Point the camera at the pitch and start the stream.</li><li>Copy the live link, paste it in Server 1 and save.</li><li>Viewers see it here with the live score on top, and the SH logo on the player.</li></ol><div class="row"><a class="btn sm ghost" href="https://www.youtube.com/live_dashboard" target="_blank" rel="noopener">YouTube Live</a><a class="btn sm ghost" href="https://www.facebook.com/live/producer" target="_blank" rel="noopener">Facebook Live</a></div><div class="mu sm">Streaming straight from this web page to YouTube needs a streaming server and is not available yet.</div></details></details>`:'';
   return `<div class="card sh-watch" style="margin:10px 0"><div class="row" style="justify-content:space-between"><b>Watch live</b>${live?'<span class="pill live pulse">LIVE</span>':'<span class="mu sm">opens when the match is live</span>'}</div>${tabs}${view}${mgr}</div>`};
 F.stream4=async function(fd){const key=String(fd.get('key')||'');let bad=0,n=0;
   for(let i=1;i<=SRV;i++){let url=String(fd.get('url'+i)||'').trim();const geo=String(fd.get('geo'+i)||'').split(/[ ,;]+/).map(x=>x.trim().toUpperCase()).filter(x=>/^[A-Z]{2}$/.test(x));
@@ -6966,7 +6968,7 @@ try{if(typeof detectISO==='function')setTimeout(()=>{detectISO()},800)}catch(e){
 {const st=document.createElement('style');st.textContent=`.ar7{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0}.ar7 button{display:flex;gap:8px;align-items:center;text-align:left;border-radius:12px;padding:10px;background:#0a1230;color:#fff;border:1.5px solid #e11d2e;cursor:pointer;min-width:0}.ar7 button.v{border-color:#2f6bff}.ar7 b{font-size:13px;display:block}.ar7 small{font-size:10px;opacity:.85;display:block}.ar7 .lv{background:#e11d2e;border-radius:4px;font-size:9px;font-weight:800;padding:1px 5px;margin-left:4px}.ar7t{margin:6px 0;padding:8px 10px;border:1px solid #2a3d7a;border-radius:10px;background:#0a1230;color:#ffd24a;font-weight:700;font-size:13px}`;document.head.appendChild(st)}
 function ar7Target(W){const L=(W&&W.sc&&W.sc.scorecard)||[];if(L.length<2)return '';const f=L[0],tot=f&&(f.total??f.r??(f.score&&f.score.r));const t=+tot;if(!(t>0)||/test|first.?class/i.test(String((W.m&&W.m.type)||'')))return '';const c=L[1],cr=+(c.total??c.r??0);return `<div class="ar7t">TARGET ${t+1} · Need ${Math.max(0,t+1-cr)} more</div>`}
 function ar7Bar(W){const live=W&&W.m&&W.m.started&&!W.m.ended,src=W&&W.bb&&W.bb.source;
- return `<div class="ar7">${live?`<button type="button" data-a="mskin" data-v="cb"><span>🎥</span><span><b>DIRECT LIVE<span class="lv">LIVE</span></b><small>Verified feed${src?' · '+esc(String(src).slice(0,24)):''}</small></span></button>`:''}<button type="button" class="v" data-a="mskin" data-v="ca"><span>🧍</span><span><b>VIRTUAL LIVE</b><small>3D replay of verified events · not real footage</small></span></button></div>`}
+ return `<div class="ar7">${live?`<button type="button" data-a="matchVideoView" data-v="direct" aria-pressed="${UI.dlOn!==W.m.id}"><span>🎥</span><span><b>DIRECT LIVE<span class="lv">LIVE</span></b><small>Verified feed${src?' · '+esc(String(src).slice(0,24)):''}</small></span></button>`:''}<button type="button" class="v" data-a="matchVideoView" data-v="3d" aria-pressed="${UI.dlOn===W.m.id}"><span>🧍</span><span><b>3D VIEW</b><small>Scoring Heroes match broadcast</small></span></button></div>`}
 cx3Panel=(o=>function(W){const h=o.apply(this,arguments);if(!h)return h;if(UI.view!=='wmatch'||window.__legacyLive)return h;return ar7Bar(W)+ar7Target(W)+h})(cx3Panel);
 /* ---------------- AR8: live screen laid out like the approved mock-up ---------------- */
 {const st=document.createElement('style');st.textContent=`.ar8{background:radial-gradient(120% 60% at 50% 0,#0b2a7a55,transparent 70%),linear-gradient(180deg,#050a22,#0b0716);margin:0 -4px;padding:8px 0;color:#fff}.ar8tb{display:flex;justify-content:space-between;gap:8px;align-items:center;margin:0 4px 10px;padding:9px 12px;border:1px solid #c9162b;border-radius:10px;background:#0a0f26;font-weight:700;font-size:13px}.ar8tb span:last-child{font-weight:600;opacity:.9;text-align:right}.ar8hero{display:grid;grid-template-columns:64px minmax(0,1fr) 64px;gap:6px;align-items:center;margin:0 4px 10px}.ar8tm{text-align:center;font-weight:800;font-size:15px}.ar8tm .sh-team-mark{display:inline-grid;place-items:center;width:52px;height:44px}.ar8sc{border:1px solid #2f6bff;border-radius:12px;background:#08122e;padding:8px 6px;text-align:center}.ar8sc big{font-size:44px;line-height:1;font-weight:800;letter-spacing:-1px}.ar8sc big small{font-size:20px;font-weight:600;margin-left:4px}.ar8m{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;font-size:11.5px;margin-top:6px;border-top:1px solid #243a78;padding-top:6px}.ar8m b{color:#ffd24a}.ar8lead{margin-top:6px;color:#ffd24a;font-size:12px;font-weight:700}.ar8 .ar7{margin:0 4px 10px}.ar8 .ar6{margin:0 4px 10px}.ar8 .ar6box{border-color:#2f6bff;box-shadow:0 0 0 1px #0a1a55 inset}.ar8bar{height:10px;border-radius:99px;background:#2a2f45;overflow:hidden;margin-top:8px}.ar8bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#16c05a,#7dff9b)}.ar8bar.y i{background:linear-gradient(90deg,#d8a800,#ffd24a)}.ar8pc{display:flex;justify-content:space-between;font-size:12px;font-weight:800;color:#7dff9b;margin-top:2px}.ar8pc.y{color:#ffd24a}.ar8bb{margin:0 4px 10px;border:1px solid #2f6bff;border-radius:14px;background:#08122e;padding:10px 12px}.ar8bb h4{margin:0 0 8px;font-size:14px;letter-spacing:.3px}.ar8bs{display:flex;gap:10px;overflow-x:auto;padding-bottom:4px}.ar8bs div{flex:0 0 auto;text-align:center;font-size:11px;opacity:.95}.ar8bs .cx3b{display:inline-grid;place-items:center;width:40px;height:40px;border-radius:50%;margin-bottom:3px}.ar8fl{font-size:11px;font-weight:700;display:block;margin-top:2px}.sh-live-window:has(.ar8) .sh-live-window-head{display:none}.sh-live-window:has(.ar8){padding:0;border:0;background:none}#app:has(.ar8) .mskbar,#app:has(.ar8) .sh-strip,#app:has(.ar8) .cbp-h>div:not(.cbp-tabs):not(.cbp-top){display:none!important}#app:has(.ar8) .cbp-tabs{display:flex;justify-content:space-between;overflow:hidden;gap:0;padding:0 6px;background:#050a22;border-bottom:1px solid #1b2a66}#app:has(.ar8) .cbp-tabs button{flex:1 1 0;min-width:0;padding:12px 2px;font-size:13px;font-weight:700;letter-spacing:.2px;text-align:center;background:none}#app:has(.ar8) .cbp-tabs button:nth-child(n+7){display:none}#app:has(.ar8) .sh-voice-settings{display:none}#app:has(.ar8) .cbp-tabs{padding:0!important;margin:0!important;gap:0!important}#app:has(.ar8) .cbp-tabs button{font-size:10.5px!important;flex:1 1 auto!important}#app:has(.ar8) .cbp-tabs button{font-size:11px;padding:12px 0!important;margin:0!important;border:0!important}#app:has(.ar8) .cbp-tabs button.on,#app:has(.ar8) .cbp-tabs button[aria-selected=true]{border-bottom:3px solid #e11d2e!important}#app:has(.ar8) .msk,#app:has(.ar8) main{background:#050a22!important}#app:has(.ar8) .ar6bw{grid-template-columns:repeat(8,minmax(0,1fr))!important;gap:2px!important}#app:has(.ar8) .ar6bw span{font-size:9px}#app:has(.ar8) .ar6bw b{font-size:15px}#app:has(.ar8) .cbp-tabs button{font-size:12px;letter-spacing:0;white-space:nowrap}#app:has(.ar8) .cbp-h{background:#050a22;border:0;border-radius:0;box-shadow:none}#app:has(.ar8) .cbp-tabs button[aria-selected=true],#app:has(.ar8) .cbp-tabs button.on{border-bottom:3px solid #e11d2e;color:#fff}`;document.head.appendChild(st)}
@@ -7031,7 +7033,7 @@ function ar9Panel(W){if(window.__legacyLive||(S.settings&&S.settings.mskin==='ca
  let h11='';try{const dx=shDreamXI(W);if(dx&&dx.xi&&dx.xi.length>=3){const ab=r=>/wicket|keeper|wk/i.test(r||'')?'WK':/all/i.test(r||'')?'AR':/bowl/i.test(r||'')?'BOWL':/bat/i.test(r||'')?'BAT':'',sh=n=>{const q=String(n).split(' ');return q.length>1?q[0][0]+'. '+q.slice(1).join(' '):n},rol=Object.fromEntries((typeof shRoster==='function'?shRoster(W):[]).map(x=>[x.name,x.role]));h11=`<section class="h11"><h3><span>HEROES 11<em>(Our Pick)</em></span><button type="button" data-a="wmTab" data-v="sh11">MORE ›</button></h3><div class="ps">${dx.xi.map((x,k)=>`<div class="p">${k<2?`<span class="cv ${k?'v':''}">${k?'VC':'C'}</span>`:''}<div class="sph">${cbpImg(x.playerImg,x.name)}</div>${esc(sh(x.name))}<small>${ab(rol[x.name]||(x.bowl&&!x.bat?'bowl':x.bat?'bat':''))}</small></div>`).join('')}</div></section>`}}catch(e){}
  const tossT=W.mi&&W.mi.tossWinner?`<b>${esc(W.mi.tossWinner)}</b> won the toss${W.mi.tossChoice?' and opted to <b style="color:var(--gold)">'+esc(W.mi.tossChoice)+'</b>':''}`:'',cards2=(tossT||m.venue)?`<div class="cards2">${tossT?`<div><h3>Toss &amp; Playing Conditions</h3>${tossT}</div>`:'<div></div>'}${m.venue?`<div><h3>Venue</h3><b>${esc(String(m.venue).split(',')[0])}</b><br>${esc(String(m.venue).split(',').slice(1).join(',').trim())}</div>`:'<div></div>'}</div>`:'';
  const rfl=(W.ctx&&W.ctx.recentTeams)||[],form=rfl.length?`<section class="iform"><h3>Recent Form</h3>${t.slice(0,2).map(tm=>{const n=shTeamName(tm),rows=(rfl.find(x=>x.team===n)||{}).matches||[];return rows.length?`<div class="rw">${esc(tm.short||n)} ${rows.slice(0,8).map(x=>{const c=x.winner?(x.winner===n?'W':'L'):'N';return `<span class="${c}">${c==='N'?'–':c}</span>`}).join('')}</div>`:''}).join('')}</section>`:'';
- const notes=(W.bb&&Array.isArray(W.bb.notes)?W.bb.notes.slice().reverse():[]).slice(0,30),nf=!raw.length?((typeof ar12Feed==='function'&&!notes.length&&ar12Feed(W,'comm'))||`<div class="ovh"><span>Score updates</span><span>${notes.length?'live tracker':'waiting'}</span></div>`+(notes.length?window.shNoteGroups(notes):`<div class="cl" style="grid-template-columns:1fr"><span>Ball-by-ball is not sent by the data provider for this match yet. Updates appear here automatically.</span></div>`)):'';return `<div class="rp">${hero}${m.ended?'':strip}<div class="sv"><button type="button" class="d" data-a="mskin" data-v="cb"><span class="ic2">🎥</span><span><b>DIRECT LIVE${m.started&&!m.ended?'<span class="lv">LIVE</span>':''}</b><small>Real match · live scoring</small></span></button><button type="button" class="v" data-a="mskin" data-v="ca"><span class="ic2">🧍</span><span><b>3D Avatar</b><small>Virtual match · 3D animation of verified events</small></span></button></div><div id="view">${(m.ended&&typeof ar15Card==='function'&&ar15Card(W))||bats+box+bbt}${subs}${comm||nf}${h11}${cards2}${form}</div></div>`}
+ const notes=(W.bb&&Array.isArray(W.bb.notes)?W.bb.notes.slice().reverse():[]).slice(0,30),nf=!raw.length?((typeof ar12Feed==='function'&&!notes.length&&ar12Feed(W,'comm'))||`<div class="ovh"><span>Score updates</span><span>${notes.length?'live tracker':'waiting'}</span></div>`+(notes.length?window.shNoteGroups(notes):`<div class="cl" style="grid-template-columns:1fr"><span>Ball-by-ball is not sent by the data provider for this match yet. Updates appear here automatically.</span></div>`)):'';return `<div class="rp">${hero}${m.ended?'':strip}<div class="sv"><button type="button" class="d" data-a="matchVideoView" data-v="direct" aria-pressed="${UI.dlOn!==W.m.id}"><span class="ic2">🎥</span><span><b>DIRECT LIVE${m.started&&!m.ended?'<span class="lv">LIVE</span>':''}</b><small>Real match · live scoring</small></span></button><button type="button" class="v" data-a="matchVideoView" data-v="3d" aria-pressed="${UI.dlOn===W.m.id}"><span class="ic2">🧍</span><span><b>3D VIEW</b><small>Scoring Heroes match broadcast</small></span></button></div><div id="view">${(m.ended&&typeof ar15Card==='function'&&ar15Card(W))||bats+box+bbt}${subs}${comm||nf}${h11}${cards2}${form}</div></div>`}
 cx3Panel=(o=>function(W){const h=o.apply(this,arguments);if(!h||UI.view!=='wmatch')return h;const p=ar9Panel(W);if(p){setTimeout(ar9Zoom,0);return p}return h})(cx3Panel);
 /* tracker notes + credit must survive later commentary rewrites */
 cbpBbb=(o=>function(W){const h=o.apply(this,arguments),bb=W&&W.bb;if(typeof h!=='string'||!bb||typeof shNotesFn!=='function')return h;let a='';if(bb.tracked&&h.indexOf('Updates between checks')<0)a+=shNotesFn(bb);if(h.indexOf('Ball records:')<0)a+=shCrFn(bb);return h+a})(cbpBbb);
@@ -13179,7 +13181,7 @@ const SH_ICON='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALAAAACwCAYAAACvt+R
   const m=/^https:\/\/www\.youtube\.com\/embed\/live_stream\?channel=(UC[\w-]{22})/.exec(u);
   if(m)return swBox(`<iframe src="https://www.youtube.com/embed/live_stream?channel=${m[1]}&autoplay=1&mute=1&playsinline=1&rel=0" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen></iframe>`);
   return e0.apply(this,arguments)};
- const sc0=streamCard;streamCard=function(){const h=sc0.apply(this,arguments);return h+`<div class="mu sm" style="margin:-4px 0 10px;text-align:center"><a href="${PAGE}" target="_blank" rel="noopener" style="color:inherit;font-weight:700">▶ SH Sports Club on YouTube</a></div>`};
+ const sc0=streamCard;streamCard=function(key){const h=sc0.apply(this,arguments);if(String(key).startsWith('w'))return h;return h+`<div class="mu sm" style="margin:-4px 0 10px;text-align:center"><a href="${PAGE}" target="_blank" rel="noopener" style="color:inherit;font-weight:700">▶ SH Sports Club on YouTube</a></div>`};
 }
 
 /* ---------------- 124 DEMO AUCTION READY TO TRY: "Hero Champions League" with 8 franchises (team names only, no IPL logos, no affiliation), a DEMO player pool and the league logo, so the whole auction flow can be tested ---------------- */
@@ -17068,70 +17070,46 @@ if(window.shTk){
   setTimeout(()=>{try{const a=document.querySelector('.bnav.mc button.on');if(a&&a.scrollIntoView)a.scrollIntoView({inline:'center',block:'nearest'})}catch(e){}},0);
   return `<nav class="bnav mc" aria-label="Match sections"><button class="hm" data-a="mcHome" aria-label="Home">${ic('home')}Home</button>${MT.map(([k,l])=>k==='@score'?`<button data-a="go" data-v="score">${I('sco')}${l}</button>`:`<button class="${cur===k?'on':''}" data-a="wmTab" data-v="${k}">${I(k)}${l}</button>`).join('')}</nav>`}}
 
-/* ---------------- 130 VIRTUAL BROADCAST ON EVERY PROVIDER MATCH: Watch live opens the Scoring Heroes broadcast (provider live data, own graphics and commentary, AI voice, crowd sound) whenever no video server is set for that match ---------------- */
+/* Only 3D View opens the SH broadcast. Direct Live remains the score view. */
 {
- const sc0=streamCard;
- streamCard=function(key,live){
-  const h=sc0.apply(this,arguments),k=String(key),id=k.slice(1);
-  if(k[0]!=='w'||!/^[a-z0-9_-]{3,64}$/i.test(id)||!live||h.indexOf('class="swin')>=0)return h;
-  const b=(typeof apiBase==='function'&&apiBase())||'',vlg=String((S.prefs&&S.prefs.lang)||'en').toLowerCase().split('-')[0],src=b+'/virtual-live?id='+encodeURIComponent(id)+'&lang='+(['te','hi'].includes(vlg)?vlg:'en'),adm=S.user&&S.user.role==='admin';
-  const rest=h.replace(/<div class="mu sm" style="margin:8px 0">Live video is not connected[^<]*<\/div>/,'');
-  return `<div class="card sh-vlive" style="margin:10px 0"><div class="row" style="justify-content:space-between"><b>Watch live</b><span class="pill live pulse">LIVE</span></div>
-   <div class="vlw"><iframe src="${esc(src)}" allow="autoplay; fullscreen" allowfullscreen title="Scoring Heroes live broadcast" loading="lazy"></iframe></div>
-   <div class="row" style="gap:8px;margin-top:8px;flex-wrap:wrap"><button type="button" class="btn sm" data-a="vlFull">Full screen</button><a class="btn sm ghost" href="${esc(src)}" target="_blank" rel="noopener">Open in new tab</a><a class="btn sm ghost" href="${esc(src+'&fmt=v')}" target="_blank" rel="noopener">Vertical</a></div>
-   <div class="mu sm" style="margin-top:6px">Scoring Heroes broadcast: live score graphics, commentary and crowd sound. Tap the picture once to turn the sound on.</div>
-   ${adm?`<details style="margin-top:8px"><summary class="mu sm" style="cursor:pointer">YouTube broadcast links (admin)</summary><div class="mu sm" style="margin-top:6px;overflow-wrap:anywhere">This match: ${esc(src)}<br>Always the top live match: ${esc(b+'/virtual-live?id=auto')} (add &amp;lang=te or &amp;lang=hi for Telugu or Hindi)</div><button type="button" class="btn sm ghost" style="margin-top:6px" data-a="vlCopy" data-v="${esc(b+'/virtual-live?id=auto')}">Copy auto link</button></details>`:''}
-  </div>`+rest};
- Object.assign(A,{
-  vlFull(){const w=document.querySelector('.vlw');if(!w)return;const f=w.requestFullscreen||w.webkitRequestFullscreen;if(f)f.call(w);else w.classList.toggle('th')},
-  async vlCopy(d){try{await navigator.clipboard.writeText(d.v);toast('Link copied')}catch(e){toast(d.v,6000)}}});
- const st=document.createElement('style');st.textContent='.vlw{position:relative;width:100%;aspect-ratio:16/9;border-radius:10px;overflow:hidden;background:#000;margin-top:8px}.vlw iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.vlw:fullscreen{border-radius:0}.vlw.th{position:fixed;inset:0;z-index:80;aspect-ratio:auto;border-radius:0}';
- document.head.appendChild(st);
-}
-
-/* ---------------- 131 DIRECT LIVE = SH BROADCAST ON TOP: on a live match, DIRECT LIVE pins the Scoring Heroes broadcast (3D ground, graphics, commentary, crowd) at the top of the match page, like a video player; the tabs and the whole live page stay underneath ---------------- */
-{
- const dlId=()=>UI.view==='wmatch'&&UI.wm&&UI.wm.m&&UI.dlOn===UI.wm.m.id?UI.wm.m.id:'';
- const dlSrc=id=>{const b=(typeof apiBase==='function'&&apiBase())||'',l=String((()=>{try{return localStorage.getItem('vlLang')}catch(e){return ''}})()||(S.prefs&&S.prefs.lang)||'en').toLowerCase().split('-')[0];return b+'/virtual-live?id='+encodeURIComponent(id)+'&lang='+(['te','hi'].includes(l)?l:'en')};
- A.dlClose=function(){UI.dlOn=null;render()};
- A.dlFull=function(){const w=document.querySelector('.dlw');if(!w)return;const f=w.requestFullscreen||w.webkitRequestFullscreen;if(f)f.call(w)};
- // later blocks (some load after this one) replace these functions again: keep our layer on top of whatever is current
- const install=()=>{
-  if(!A.mskin.__dl){const ms3=A.mskin;const f=function(d,el){const W=UI.wm;   // any match state: the broadcast itself shows the start time, the live play or the result
-    if(d&&d.v==='cb'&&UI.view==='wmatch'&&W&&W.m&&W.m.id){UI.dlMode='app';UI.dlOn=UI.dlOn===W.m.id?null:W.m.id;render();try{window.scrollTo({top:0,behavior:'smooth'})}catch(e){}return}
-    return ms3.apply(this,arguments)};f.__dl=1;A.mskin=f}
-  if(!XV.wmatch.__dl){const w3=XV.wmatch;const f=function(){const h=w3.apply(this,arguments),id=dlId();if(!id)return h;
-    const ui=h;
-    return `<div class="dlw" id="dlslot"></div>`+ui};f.__dl=1;XV.wmatch=f}
-  if(!streamCard.__dl){const sc3=streamCard;const f=function(key,live){const k=String(key);if(k[0]==='w'&&k.slice(1)===dlId())return '';return sc3.apply(this,arguments)};f.__dl=1;streamCard=f}};   // one player only: the pinned one
- install();setInterval(install,1500);
- // the player lives OUTSIDE the redrawn page: page refreshes never reload it, so sound stays on and nothing jumps.
- // It follows a placeholder slot in the page (sticky at the top, like a video player).
- // prefer the YouTube live (the server already draws the 3D broadcast there, so the phone just plays a video — no 3D load).
- // Fall back to drawing it in the app only for a match that is not being streamed to YouTube.
- const vlLang=()=>{const l=String((()=>{try{return localStorage.getItem('vlLang')}catch(e){return ''}})()||(S.prefs&&S.prefs.lang)||'en').toLowerCase().split('-')[0];return ['te','hi'].includes(l)?l:'en'};
- const ytV={};
- const bestSrc=(id)=>{if(UI.dlMode!=='yt')return dlSrc(id);   // DIRECT LIVE draws in the app; only 3D STREAM uses the YouTube live
-  const l=vlLang(),k=id+'|'+l,b=(typeof apiBase==='function'&&apiBase())||'',c=ytV[k];
-  if(!c||Date.now()-c.t>30000){ytV[k]={vid:c?c.vid:undefined,t:Date.now()};fetch(b+'/api/yt/watch?id='+encodeURIComponent(id)+'&lang='+l).then(r=>r.json()).then(j=>{ytV[k]={vid:(j&&j.video)||'',t:Date.now()}}).catch(()=>{if(ytV[k])ytV[k].t=Date.now()-25000})}
-  const v=ytV[k].vid;
-  if(v)return 'https://www.youtube.com/embed/'+v+'?autoplay=1&mute=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1';
-  if(v==='')return dlSrc(id);     // not on YouTube -> draw it in the app
-  return '';                      // still checking -> stay black for a moment instead of loading the heavy 3D then switching
+ const liveMatch=()=>UI.view==='wmatch'&&UI.wm&&UI.wm.m&&(UI.wm.tab||'live')==='live'?UI.wm.m.id:'';
+ const dlId=()=>UI.dlOn&&UI.dlOn===liveMatch()?UI.dlOn:'';
+ const lang=()=>{let saved='';try{saved=localStorage.getItem('vlLang')}catch(e){}const l=String(saved||(S.prefs&&S.prefs.lang)||'en').toLowerCase().split('-')[0];return ['te','hi'].includes(l)?l:'en'};
+ A.matchVideoView=function(d){
+  const id=liveMatch();if(!id)return;
+  if(d.v==='direct'||(d.v==='3d'&&dlId())){A.dlClose();return}
+  if(d.v!=='3d')return;
+  UI.dlOn=id;render();try{window.scrollTo({top:0,behavior:'smooth'})}catch(e){}
+ };
+ const wmTab=A.wmTab;A.wmTab=function(){if(dlId())resetPlayer();return wmTab.apply(this,arguments)};
+ const matchView=XV.wmatch;XV.wmatch=function(){const h=matchView.apply(this,arguments);return dlId()?'<div class="dlw" id="dlslot"></div>'+h:h};
+ // Keep the player outside the redrawn score page so a new ball never reloads the stream.
+ const ytV=new Map();
+ const bestSrc=(id)=>{
+  const l=lang(),k=id+'|'+l,b=apiBase();
+  let c=ytV.get(k);
+  if(!c||Date.now()-c.t>30000){
+   c={vid:c?.vid,t:Date.now()};ytV.set(k,c);
+   if(ytV.size>40)ytV.delete(ytV.keys().next().value);
+   fetch(b+'/api/yt/watch?id='+encodeURIComponent(id)+'&lang='+l+'&only3d=1',{signal:globalThis.AbortSignal?.timeout?.(5000)})
+    .then(r=>r.ok?r.json():null).then(j=>{const v=String(j?.video||'');c.vid=/^[\w-]{11}$/.test(v)?v:''}).catch(()=>{c.vid=''});
+  }
+  if(c.vid)return 'https://www.youtube.com/embed/'+c.vid+'?autoplay=1&mute=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1';
+  return c.vid===''?b+'/virtual-live?id='+encodeURIComponent(id)+'&lang='+l+'&only3d=1':'';
  };
  let host=null,hostSrc='';
  const follow=()=>{const slot=document.getElementById('dlslot'),id=dlId();
-  if(!slot||!id){if(host){host.remove();host=null;hostSrc=''}return}
+  if(!slot||!id){resetPlayer();return}
   if(!host){host=document.createElement('div');host.id='dlhost';host.innerHTML='<iframe allow="autoplay; fullscreen" allowfullscreen title="Scoring Heroes live" style="position:absolute;inset:0;width:100%;height:100%;border:0"></iframe><div class="dlb"><button type="button" data-a="dlClose" aria-label="Close live player">✕</button></div>';document.body.appendChild(host)}
   const src=bestSrc(id);if(src&&src!==hostSrc){hostSrc=src;host.firstChild.src=src}
   if(host.classList.contains('dlmax')){const W=innerWidth,H=innerHeight;   // phone held upright: turn the picture sideways so it fills the screen like a TV
     host.style.cssText=H>W?`position:fixed;left:0;top:0;width:${H}px;height:${W}px;transform-origin:0 0;transform:translateX(${W}px) rotate(90deg);z-index:9999;background:#000`:'position:fixed;left:0;top:0;width:100vw;height:100vh;height:100dvh;z-index:9999;background:#000';return}
   const r=slot.getBoundingClientRect(),top=Math.max(0,r.top);if((document.fullscreenElement||document.webkitFullscreenElement)===host)return;host.style.cssText=`position:fixed;z-index:45;left:${r.left}px;top:${top}px;width:${r.width}px;height:${r.height}px;background:#000;border-radius:0 0 10px 10px;overflow:hidden;box-shadow:0 6px 18px #0008`;
   host.style.display=document.fullscreenElement&&document.fullscreenElement!==host?'none':''};
- // phones: follow the slot every frame only while DIRECT LIVE is open; otherwise the loop sleeps (no 60-per-second wake-ups on Home)
+ // Follow the slot only while 3D View is open.
  let looping=false;const loop=()=>{try{follow()}catch(e){}if(host||document.getElementById('dlslot'))requestAnimationFrame(loop);else looping=false};
  const kick=()=>{if(!looping){looping=true;requestAnimationFrame(loop)}};kick();
- const rDl=render;render=function(){const o=rDl.apply(this,arguments);try{if(document.getElementById('dlslot'))kick()}catch(e){}return o};
+ const rDl=render;render=function(){if(UI.dlOn&&!dlId())resetPlayer();const o=rDl.apply(this,arguments);if(document.getElementById('dlslot'))kick();return o};
  setInterval(()=>{try{if(document.getElementById('dlslot'))kick()}catch(e){}},1000);
  A.dlFull=function(){if(!host)return;const fe=document.fullscreenElement||document.webkitFullscreenElement;
   if(fe){try{(document.exitFullscreen||document.webkitExitFullscreen).call(document)}catch(e){}return}
@@ -17140,14 +17118,19 @@ if(window.shTk){
   const f=host.requestFullscreen||host.webkitRequestFullscreen;
   if(!f||document.fullscreenEnabled===false)return max();
   try{const pr=f.call(host);if(pr&&pr.then)pr.then(()=>{try{screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{})}catch(e){}}).catch(max)}catch(e){max()}};
- A.dlClose=function(){if(host&&host.classList.contains('dlmax')){host.classList.remove('dlmax');document.documentElement.style.overflow=''}UI.dlOn=null;render()};
+ function resetPlayer(){
+  UI.dlOn=null;if(!host)return;
+  if(host.classList.contains('dlmax'))document.documentElement.style.overflow='';
+  host.remove();host=null;hostSrc='';
+ }
+ A.dlClose=function(){resetPlayer();render()};
  const st=document.createElement('style');st.textContent='.dlw{position:sticky;top:0;z-index:40;width:min(100%,calc(58vh * 16 / 9));aspect-ratio:16/9;background:#000;margin:0 auto 8px;box-shadow:0 6px 18px #0008;border-radius:0 0 10px 10px;overflow:hidden}.dlw iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.dlw:fullscreen{aspect-ratio:auto}.dlb{position:absolute;left:6px;top:6px;display:flex;gap:6px;z-index:2}.dlb button{width:30px;height:30px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;font:700 14px system-ui;cursor:pointer}';
  document.head.appendChild(st);
 }
 
 /* ---------------- 132 ONE SOUND SWITCH: the page's speaker button and the live player's sound button are the same switch. While the live player is open only the player talks (no second commentator from the page). ---------------- */
 {
- const frames=()=>[...document.querySelectorAll('#dlhost iframe,.vlw iframe')];
+ const frames=()=>[...document.querySelectorAll('#dlhost iframe')];
  const tell=on=>frames().forEach(f=>{try{
    if(/youtube\.com\/embed/.test(f.src||'')){const c=m=>f.contentWindow.postMessage(JSON.stringify({event:'command',func:m,args:[]}),'*');c(on?'unMute':'mute');if(on)c('playVideo');}
    else f.contentWindow.postMessage({vlSound:!!on},'*');
@@ -17159,7 +17142,7 @@ if(window.shTk){
  addEventListener('message',e=>{const d=e.data;if(!d||typeof d.vlSound!=='boolean')return;if(!frames().some(f=>f.contentWindow===e.source))return;
   if(voiceOn()!==d.vlSound){S.settings.voice=d.vlSound;try{if(!d.vlSound&&window.speechSynthesis)speechSynthesis.cancel()}catch(x){}commit()}});
  addEventListener('message',e=>{const d=e.data;if(!d||!d.vlFull)return;const f=frames().find(x=>x.contentWindow===e.source);if(!f)return;
-  if(f.closest('#dlhost'))A.dlFull();else if(A.vlFull)A.vlFull()});
+  A.dlFull()});
  // a player that opens later starts in the same state as the switch
  let seen=new WeakSet();setInterval(()=>{for(const f of frames()){if(seen.has(f))continue;seen.add(f);f.addEventListener('load',()=>{setTimeout(()=>tell(voiceOn()),400)})}},700);
 }
@@ -17230,34 +17213,7 @@ if(window.shTk){
    <div id="myavmsg" class="mu sm" style="margin-top:6px"></div></div>`+o};
 })();
 </script>
-<script>
-/* ---------------- 3D STREAM: rename the "3D Avatar / Virtual" card to "3D STREAM" and make it open the live YouTube broadcast
-   (the server already draws the 3D there, so the phone just plays a video — no 3D load). DIRECT LIVE keeps the in-app render. */
-(function(){
- // Target the VIRTUAL card by its stable attribute (data-a="mskin" data-v="ca"), NOT by its visible text:
- // the phone browser can auto-translate the page ("3D Avatar" shown as "3d avthar view"), which breaks any text match.
- // The live bar lives in different containers across layouts (.sv in the ar9 layout, .ar7 in others), so DON'T scope to one.
- // The match-LIST skin toggle also uses mskin/ca but sits in .mskbar and has no <b>/<small> label, so exclude those.
- const isVCard=b=>b&&b.getAttribute&&b.getAttribute('data-a')==='mskin'&&b.getAttribute('data-v')==='ca'&&!b.closest('.mskbar')&&(b.querySelector('b')||b.querySelector('small'));
- const vbtns=()=>Array.prototype.slice.call(document.querySelectorAll('[data-a="mskin"][data-v="ca"]')).filter(isVCard);
- const relabel=()=>{vbtns().forEach(btn=>{
-   const b=btn.querySelector('b'),s=btn.querySelector('small');
-   if(b){const lv=b.querySelector('.lv'),cur=(b.textContent||'');if(!/^\s*3D\s*STREAM/i.test(cur)){b.textContent='3D STREAM';if(lv)b.appendChild(lv);}}
-   if(s&&!/Live broadcast/i.test(s.textContent||''))s.textContent='Live broadcast · low data';
-   btn.dataset.sh3dstream='1';btn.classList.add('v');
- });};
- setInterval(relabel,800);relabel();
- document.addEventListener('click',e=>{
-   // match a click on the virtual (ca) card in any layout, by attribute — works whatever the label says / language
-   let btn=e.target&&e.target.closest&&e.target.closest('[data-a="mskin"][data-v="ca"]');
-   if(!btn||!isVCard(btn))btn=e.target&&e.target.closest&&e.target.closest('[data-sh3dstream="1"]');
-   if(!btn)return;
-   e.preventDefault();e.stopPropagation();if(e.stopImmediatePropagation)e.stopImmediatePropagation();
-   const W=(typeof UI!=='undefined')&&UI.wm,id=W&&W.m&&W.m.id;
-   if(id){const open=(UI.dlOn===id&&UI.dlMode==='yt');UI.dlMode='yt';UI.dlOn=open?null:id;if(typeof render==='function')render();try{window.scrollTo({top:0,behavior:'smooth'})}catch(_){}}
- },true);
-})();
-</script>
+
 </body>
 </html>
 

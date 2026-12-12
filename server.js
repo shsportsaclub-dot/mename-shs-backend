@@ -3110,8 +3110,14 @@ http.createServer(async (req, res) => {
     for (const [k, v] of vlHealth) if (Date.now() - v.at > 3 * 36e5) vlHealth.delete(k);
     return out(200, { ok: true });
   }
-  if (req.method === 'GET' && path === '/api/yt/watch') {   // the app's DIRECT LIVE: the YouTube video id now streaming this match (so the phone plays the video instead of drawing the 3D itself)
-    const q = new URL(req.url, 'http://x').searchParams; const w = YTP.watch(String(q.get('id') || '').slice(0, 40), String(q.get('lang') || 'en').slice(0, 4));
+  if (req.method === 'GET' && path === '/api/yt/watch') {
+    const q = new URL(req.url, 'http://x').searchParams, id = String(q.get('id') || '').slice(0, 40);
+    let w = YTP.watch(id, String(q.get('lang') || 'en').slice(0, 4));
+    // 3D View must not use a stream still showing the fallback picture or one no longer on air.
+    if (q.get('only3d') === '1' && w?.video) {
+      const h = vlHealth.get(id + '|' + w.lang);
+      if (db.ytPaused || h?.sh3d !== 'on' || Date.now() - h.at > 120e3) w = null;
+    }
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': '*' }); return res.end(JSON.stringify(w || { video: null }));
   }
   if (req.method === 'GET' && path === '/api/yt/subs') {   // new subscribers for the on-air thank-you card (name + picture), newest first
