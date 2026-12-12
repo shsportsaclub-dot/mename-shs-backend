@@ -561,7 +561,7 @@ const dugA=makeDugout(-(BOUNDARY+5),CENTER.z+9,Math.PI/2),dugB=makeDugout(-(BOUN
 // ---- batter ----
 let batter=null;
 let BAT_YAW_OFF=2.0;
-function setBatter(rig){rig.yawOff=BAT_YAW_OFF;if(batter){scene.remove(batter.root);for(let i=backs.length-1;i>=0;i--)if(backs[i].rig===batter)backs.splice(i,1)}batter=rig;scene.add(rig.root);dressBatter(rig);try{rig.shirtMat&&rig.shirtMat.color.set(teams.A.col);refreshBacks(teams)}catch(e){}}
+function setBatter(rig){rig.yawOff=BAT_YAW_OFF;if(batter){scene.remove(batter.root);for(let i=backs.length-1;i>=0;i--)if(backs[i].rig===batter)backs.splice(i,1);laterFree(batter)}batter=rig;scene.add(rig.root);dressBatter(rig);try{rig.shirtMat&&rig.shirtMat.color.set(teams.A.col);refreshBacks(teams)}catch(e){}}
 function procBatter(){const r=buildHuman({shirt:0x1d4ed8,pants:0xf1f5f9,sleeve:true,glove:true});r.isProc=true;return r}
 
 // Batter frame & poses (right-hander faces +x, front shoulder toward the bowler)
@@ -1325,7 +1325,14 @@ Rig.prototype.anim=function(name,t,pos,yaw){if(!MOC.ok)return null;if(!this.moc)
 const kitUpdates=[];
 // phones: every new striker, non-striker or bowler gets a fresh body; the one he replaced used to stay in memory (and on the GPU) for the whole match.
 // Once a body has been off the field for ~10 s, drop its per-frame kit update and free its own GPU copies (shared model data stays loaded).
-function freeRig(rig,ku){const i=kitUpdates.indexOf(ku);if(i>=0)kitUpdates.splice(i,1);try{rig.root.traverse(o=>{if(o.skeleton&&o.skeleton.dispose)o.skeleton.dispose();for(const m of [].concat(o.material||[])){for(const k in m){const v=m[k];if(v&&v.isCanvasTexture)v.dispose()}m.dispose()}})}catch(e){}}
+function freeRig(rig){if(!rig||rig.freed||!rig.root||rig.root.parent)return;rig.freed=1;const i=kitUpdates.indexOf(rig.ku);if(i>=0)kitUpdates.splice(i,1);
+  try{rig.root.traverse(o=>{if(o.skeleton&&o.skeleton.dispose)o.skeleton.dispose();for(const m of [].concat(o.material||[])){for(const k in m){const v=m[k];if(v&&v.isCanvasTexture)v.dispose()}m.dispose()}})}catch(e){}
+  if(typeof rig.bodyIx==='string'&&rig.bodyIx.startsWith('c:'))custTrim()}
+function laterFree(rig){if(rig)setTimeout(()=>freeRig(rig),8000)}   /* 8 s after leaving the field (never while still on it) */
+// each player's own 3D body (from /api/player-3d) is a full model of its own; keep the ones on the field plus the last few, free the rest
+const CUSTLRU=[];function custTrim(){const live=new Set();const add=r=>{if(r&&typeof r.bodyIx==='string')live.add(r.bodyIx.slice(2))};add(batter);add(bowler.rig);for(const e of extras)add(e.rig);for(const f of fielders)add(f.rig);
+  for(let i=CUSTLRU.length-1-4;i>=0;i--){const n=CUSTLRU[i];if(live.has(n))continue;const g=CUSTOK[n];CUSTLRU.splice(i,1);delete CUSTOK[n];delete CUST[n];
+    if(g)try{g.scene.traverse(o=>{if(o.geometry)o.geometry.dispose();for(const m of [].concat(o.material||[])){for(const k in m){const v=m[k];if(v&&v.isTexture)v.dispose()}m.dispose()}})}catch(e){}}}
 // head gear by the law of the game in practice: bowlers and most fielders bare-headed or in caps, never helmets; batters wear helmets against pace, and against spin a cap or nothing
 let bowlSpin=false;function headGear(r){if(r&&r.dress&&r.dress.setHead)r.dress.setHead(bowlSpin?(r.spinHead||'cap'):'helmet')}
 // players' skin and hair tone read from their photos (sent by the page): who = bat | ns | bowl
@@ -1336,7 +1343,7 @@ const CUST={},CUSTOK={},LOOKM={};let custBase='/api/player-3d';
 const FACE={};function faceFor(name){if(!name)return Promise.resolve(null);if(FACE[name])return FACE[name];
   return FACE[name]=fetch(custBase.replace(/player-3d$/,'avatar-face')+'?name='+encodeURIComponent(name)).then(r=>r.ok?r.blob().then(b=>{try{b.fit=JSON.parse(r.headers.get('x-face-fit')||'null')}catch(e){}return b}):null).then(b=>{if(!b)setTimeout(()=>{delete FACE[name]},6e5);return b}).catch(()=>null)}
 function custFor(name,meta){if(!name)return Promise.resolve(null);if(CUST[name])return CUST[name];const q=new URLSearchParams({name,...Object.fromEntries(Object.entries(meta||{}).filter(([k,v])=>v))});
-  return CUST[name]=fetch(custBase+'?'+q).then(r=>r.ok?r.arrayBuffer():null).then(b=>b&&loader.parseAsync(b,'')).then(g=>{if(!g)return null;const bb=new THREE.Box3().setFromObject(g.scene),h=bb.max.y-bb.min.y;g.shH=h>1.4&&h<2.3?h:1.8;CUSTOK[name]=g;return g}).catch(e=>{console.warn("player 3d body not loaded",name,e&&e.message||e);return null})}
+  return CUST[name]=fetch(custBase+'?'+q).then(r=>r.ok?r.arrayBuffer():null).then(b=>b&&loader.parseAsync(b,'')).then(g=>{if(!g)return null;const bb=new THREE.Box3().setFromObject(g.scene),h=bb.max.y-bb.min.y;g.shH=h>1.4&&h<2.3?h:1.8;CUSTOK[name]=g;{const j=CUSTLRU.indexOf(name);if(j>=0)CUSTLRU.splice(j,1);CUSTLRU.push(name)}return g}).catch(e=>{console.warn("player 3d body not loaded",name,e&&e.message||e);return null})}
 const LOOK={};function setLook(who,skin,hair,name,meta){LOOK[who]=[skin,hair,name];if(meta)LOOKM[who]=meta;if(name){rebody(who,name);if(!CUSTOK[name]&&RP)custFor(name,LOOKM[who]).then(g=>{if(g&&LOOK[who]&&LOOK[who][2]===name)rebody(who,name)})}
   const r=who==='bowl'?bowler.rig:who==='ns'?(extras.find(e=>e.ns)||{}).rig:batter;if(!r||!r.dress)return;if(name&&r.dress.setFace&&r.faceOf!==name){r.faceOf=name;r.dress.setFace(name)}if(r.dress.setLook&&!r.custom)r.dress.setLook(skin,hair)}
 function reLook(){for(const w in LOOK)setLook(w,...LOOK[w])}
@@ -1353,8 +1360,8 @@ async function realPlayers(o={}){
   const T=o.teams||teams,hex=c=>'#'+new THREE.Color(c).getHexString();
   const make=(col,kit,extra)=>{const pb=extra&&extra.gl?{gl:extra.gl,h:extra.h||1.8,ix:extra.key}:pickBody(kit,extra&&extra.bodyIx),gl=pb.gl,clone=SU.clone(gl.scene);clone.updateMatrixWorld(true);const rig=rigFromGLTF(clone,pb.h);let d=null;
     try{d=D.dress(THREE,gl,clone,rig.root,Object.assign({shirt:hex(col),kit},extra||{}))}catch(e){console.warn('kit',e)}
-    if(d&&d.update){const ku=()=>{if(rig.root.parent){ku.off=0;d.update({expr:rig.face&&rig.face.expr,t:sim.t});return}if(++ku.off>600)freeRig(rig,ku)};ku.off=0;kitUpdates.push(ku)}   /* a replaced player stops updating and is freed (phones ran out of memory over a match) */rig.kitted=!!d;rig.dress=d;rig.bodyIx=pb.ix;rig.faceName=extra&&extra.face||'';if(extra&&extra.face)faceFor(extra.face).then(b=>b&&import(base+'shface3d.js').then(F=>F.paintFace(THREE,clone,b))).catch(e=>console.warn('face',e));if(kit==='bat'){rig.spinHead=Math.random()<0.55?'cap':'none';headGear(rig)}return rig};
-  const swap=(holder,rig)=>{scene.remove(holder.rig.root);for(let i=backs.length-1;i>=0;i--)if(backs[i].rig===holder.rig)backs.splice(i,1);holder.rig=rig;scene.add(rig.root)};
+    if(d&&d.update){const ku=()=>{if(rig.root.parent)d.update({expr:rig.face&&rig.face.expr,t:sim.t})};rig.ku=ku;kitUpdates.push(ku)}   /* a replaced player stops updating (and is freed by freeRig) */rig.kitted=!!d;rig.dress=d;rig.bodyIx=pb.ix;rig.faceName=extra&&extra.face||'';if(extra&&extra.face)faceFor(extra.face).then(b=>b&&import(base+'shface3d.js').then(F=>F.paintFace(THREE,clone,b))).catch(e=>console.warn('face',e));if(kit==='bat'){rig.spinHead=Math.random()<0.55?'cap':'none';headGear(rig)}return rig};
+  const swap=(holder,rig)=>{scene.remove(holder.rig.root);for(let i=backs.length-1;i>=0;i--)if(backs[i].rig===holder.rig)backs.splice(i,1);laterFree(holder.rig);holder.rig=rig;scene.add(rig.root)};
   const nums=[45,10,33,3,23,99,12,1,8,17];
   fielders.forEach((f,i)=>{const r=make(T.B.col,f.kind==='k'?'wk':'field',f.kind==='k'||i%3!==1?null:{head:'none'});swap(f,r);addBack(r,nums[i]||i+2,'B')});
   {const r=make(T.B.col,'bowl',{head:'none'});swap(bowler,r);addBack(r,11,'B')}
