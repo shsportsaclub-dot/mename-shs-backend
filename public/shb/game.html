@@ -1160,8 +1160,8 @@ const teams={A:{name:'SH XI',col:'#1d4ed8'},B:{name:'HAPUR XI',col:'#059669'}};
 try{const t=JSON.parse(localStorage.getItem('crkTeams'));if(t&&t.A&&t.B){Object.assign(teams.A,t.A);Object.assign(teams.B,t.B)}}catch(e){}
 function relabel(lab,text){const c=lab.material.map.image,g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);g.fillStyle='rgba(8,14,28,.8)';g.beginPath();g.roundRect(4,8,c.width-8,c.height-16,10);g.fill();g.fillStyle='#fff';g.font='700 30px "Barlow Condensed",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(text,c.width/2,c.height/2+1);lab.material.map.needsUpdate=true}
 function applyTeams(){try{redrawAds()}catch(e){}const a=new THREE.Color(teams.A.col),b=new THREE.Color(teams.B.col);
-  const batRigs=[batter,extras.find(e=>e.ns)?.rig];for(const r of batRigs){if(r?.shirtMat)r.shirtMat.color.copy(a);r?.dress?.setFixtureKit(teams.A.fixtureKit,teams.A.col)}
-  for(const f of [...fielders,bowler]){if(f.rig.shirtMat){f.rig.shirtMat.color.copy(b);f.rig.pantsMat.color.copy(b).multiplyScalar(f.kind==='k'?0.7:0.85)}f.rig.dress?.setFixtureKit(teams.B.fixtureKit,teams.B.col)}
+  const batRigs=[batter,extras.find(e=>e.ns)?.rig];for(const r of batRigs){if(r?.shirtMat)r.shirtMat.color.copy(a);r?.dress?.setFixtureKit?.(teams.A.fixtureKit,teams.A.col)}
+  for(const f of [...fielders,bowler]){if(f.rig.shirtMat){f.rig.shirtMat.color.copy(b);f.rig.pantsMat.color.copy(b).multiplyScalar(f.kind==='k'?0.7:0.85)}f.rig.dress?.setFixtureKit?.(teams.B.fixtureKit,teams.B.col)}
   dugA.team.color.copy(a);dugA.sitters.forEach(m=>m.color.copy(a));dugB.team.color.copy(b);dugB.sitters.forEach(m=>m.color.copy(b));
   refreshBacks(teams);relabel(dugA.lab,teams.A.name+' dugout');relabel(dugB.lab,teams.B.name+' dugout');
   $('teamName').textContent=teams.A.name;$('teamIn').value=teams.A.name;$('teamBIn').value=teams.B.name;
@@ -1340,7 +1340,7 @@ function reLook(){for(const w in LOOK)setLook(w,...LOOK[w])}
 function setBowlType(spin){bowlSpin=!!spin;headGear(batter);for(const e of extras)if(e.ns)headGear(e.rig)}
 async function realPlayers(o={}){
   const base=o.base||'/vendor/';
-  const [SU,D]=await Promise.all([import('three/addons/utils/SkeletonUtils.js'),import(base+'shdress.js')]);
+  const [SU,D]=await Promise.all([import('three/addons/utils/SkeletonUtils.js'),import(base+'shdress.js?fixture-kits=1')]);
   // realistic CC0 athletes (Ara 3D Gen / MakeHuman: real skin, face, hair, eyes); the Xbot body stays the fallback
   const load=pre=>Promise.allSettled([1,2,3].map(i=>loader.loadAsync(base+pre+i+'.glb'))).then(rs=>rs.filter(r=>r.status==='fulfilled').map(r=>r.value));
   const [men,women]=o.real===false?[[],[]]:await Promise.all([load('sh_p'),o.women?load('sh_f'):Promise.resolve([])]);   // women's matches: women athletes; umpires from the men's set
