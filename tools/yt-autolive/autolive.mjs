@@ -200,9 +200,18 @@ function plan(list) {
   return want.slice(0, MAX);
 }
 
+// the system uses one box per language (sh-autolive-hi / -en / -te); the bare "sh-autolive" box is an obsolete leftover
+// that would stream the same match+language as a dedicated box and clash on YouTube. Find our own name and, if we are that
+// leftover, idle (stream nothing) so the dedicated boxes run clean. On a non-Oracle box (pc) the lookup just fails and we run.
+let SELFNAME = '';
+if (WHO === 'cloud') try { const r = await fetch('http://169.254.169.254/opc/v2/instance/', { headers: { Authorization: 'Bearer Oracle' }, signal: AbortSignal.timeout(5000) }); if (r.ok) SELFNAME = (await r.json()).displayName || ''; } catch {}
+const IDLE_BOX = WHO === 'cloud' && SELFNAME === 'sh-autolive';
+if (IDLE_BOX) log('this is the obsolete bare "sh-autolive" box: idling so the per-language boxes run without clashing');
+
 await sound();
 log(`Scoring Heroes auto-streamer: ${MODE} mode, up to ${MAX} streams, ${W}x${H} ${FPS}fps`);
 for (;;) {
+  if (IDLE_BOX) { if (slots.size) for (const s of [...slots.values()]) await stopSlot(s, 'retired leftover box'); await sleep(CHECK); continue; }
   let beat = null;
   if (MODE === 'api') try { beat = await (await fetch(`${APP}/api/yt/beat?k=${encodeURIComponent(SECRET)}&who=${WHO}${SELF_URL ? '&url=' + encodeURIComponent(SELF_URL) : ''}&st=${encodeURIComponent(JSON.stringify({ cores: CORES, fps: FPS, slots: [...slots.values()].map(x => ({ name: x.name, lang: x.lang, since: x.since, ...(x.health || {}) })) }).slice(0, 1800))}`, { signal: AbortSignal.timeout(20000) })).json(); } catch {}
   if (beat && beat.paused) {   // the admin paused the streams in the app: everything goes off air until resumed
