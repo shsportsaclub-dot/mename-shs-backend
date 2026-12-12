@@ -17230,17 +17230,20 @@ if(window.shTk){
 /* ---------------- 3D STREAM: rename the "3D Avatar / Virtual" card to "3D STREAM" and make it open the live YouTube broadcast
    (the server already draws the 3D there, so the phone just plays a video — no 3D load). DIRECT LIVE keeps the in-app render. */
 (function(){
- const isVirtual=btn=>{const t=(btn.textContent||'');return /3D\s*Avatar|VIRTUAL\s*LIVE|Virtual\s*match|Virtual\s*Live/i.test(t)&&!/3D\s*STREAM/i.test(t);};
- const relabel=()=>{document.querySelectorAll('.ar7 button, .ar7 a').forEach(btn=>{
-   if(!isVirtual(btn))return;
+ // Target the VIRTUAL card by its stable attribute (data-v="ca") inside the match-page .ar7 bar,
+ // NOT by its visible text: the phone browser can auto-translate the page (e.g. "VIRTUAL LIVE" shown
+ // as "3d avthar view" in another language), which breaks any text match. The attribute never changes.
+ const vbtns=()=>Array.prototype.slice.call(document.querySelectorAll('.ar7 [data-a="mskin"][data-v="ca"]'));
+ const relabel=()=>{vbtns().forEach(btn=>{
    const b=btn.querySelector('b'),s=btn.querySelector('small');
-   if(b){const lv=b.querySelector('.lv');b.textContent='3D STREAM';if(lv)b.appendChild(lv);}
-   if(s)s.textContent='Live broadcast · low data';
+   if(b){const lv=b.querySelector('.lv'),cur=(b.textContent||'');if(!/^\s*3D\s*STREAM/i.test(cur)){b.textContent='3D STREAM';if(lv)b.appendChild(lv);}}
+   if(s&&!/Live broadcast/i.test(s.textContent||''))s.textContent='Live broadcast · low data';
    btn.dataset.sh3dstream='1';btn.classList.add('v');
  });};
  setInterval(relabel,800);relabel();
  document.addEventListener('click',e=>{
-   const btn=e.target&&e.target.closest&&e.target.closest('[data-sh3dstream="1"]');
+   // match a click on the virtual (ca) card in the .ar7 bar, by attribute — works whatever the label says
+   const btn=e.target&&e.target.closest&&e.target.closest('.ar7 [data-a="mskin"][data-v="ca"], [data-sh3dstream="1"]');
    if(!btn)return;
    e.preventDefault();e.stopPropagation();if(e.stopImmediatePropagation)e.stopImmediatePropagation();
    const W=(typeof UI!=='undefined')&&UI.wm,id=W&&W.m&&W.m.id;
