@@ -60,13 +60,14 @@ const fs = require('node:fs');
   assert.match(result.after,/AFTER POWERPLAY/);assert.match(result.after,/max 5 fielders/);
   assert.match(result.penalty,/max 4 fielders/);assert(result.customNoICC);
   assert.match(result.phases,/0\.0–6\.0/);assert.match(result.phases,/0\.0–1\.3/);assert.match(result.target,/50/);assert.match(result.chase,/49 run/);
-  assert.match(result.external,/AAAAAAAAAAA/);assert(!/class="swlogo"|class="swbug"/.test(result.external));
-  assert.match(result.own,/class="swlogo"/);assert.match(result.fanVideo,/AAAAAAAAAAA/);
-  assert(!/data-f="stream4"/.test(result.fanVideo));assert.match(result.emptyVideo,/channel\/UCEZj3e0XMZJmOQ7VteUM7Vg/);assert(result.fit);
+  // Since Dec 12 the provider Match Center is score only: staff keep the link manager, no player loads, and fans see no video card (3D View is the only broadcast).
+  assert.match(result.external,/data-f="stream4"/);assert.match(result.external,/AAAAAAAAAAA/);
+  assert(!/<iframe|<video|class="swin|class="swlogo"|class="swbug"/.test(result.external));
+  assert.match(result.own,/class="swlogo"/);assert.equal(result.fanVideo,'');assert.equal(result.emptyVideo,'');assert(result.fit);
   assert.deepEqual(errors,[]);
   await page.screenshot({path:`runtime-evidence/master-gap-${width}.png`,fullPage:true});
   evidence.push({width,passed:true,fixture:'synthetic',...result,persisted:undefined});await page.close();
  }
  fs.writeFileSync('runtime-evidence/master-gap.json',JSON.stringify(evidence,null,2));
- await browser.close();console.log('PASS: Money/Points auction, photo, purse safety, exact powerplay, revised target, authorized streams at 320/412/1280');
+ await browser.close();console.log('PASS: Money/Points auction, photo, purse safety, exact powerplay, revised target, score-only Match Center streams at 320/412/1280');
 })().catch(e=>{console.error(e);process.exit(1)});
