@@ -3065,7 +3065,9 @@ http.createServer(async (req, res) => {
     if (!sec || k.length !== sec.length || !crypto.timingSafeEqual(Buffer.from(k), Buffer.from(sec))) return out(403, { ok: false });
     const who = q.get('who') === 'pc' ? 'pc' : 'cloud'; db.ytBeat = db.ytBeat || {}; db.ytBeat[who] = Date.now(); try { const st = JSON.parse(String(q.get('st') || 'null')); if (st && typeof st === 'object') db.ytBeat.st = { ...st, who, at: Date.now() }; } catch {} db.ytSeen = Date.now(); const su = String(q.get('url') || ''); if (/^https:\/\/[a-z0-9-]+\.hf\.space$/.test(su)) db.ytWakeUrl = su;
     if (Date.now() - ytSeenSaved > 30 * 60e3) { ytSeenSaved = Date.now(); saveDb(); }
-    return out(200, { ok: true, paused: !!db.ytPaused, cloud: Date.now() - (db.ytBeat.cloud || 0) < 5 * 60e3, pc: Date.now() - (db.ytBeat.pc || 0) < 5 * 60e3 });
+    let assign = null; const boxId = String(q.get('box') || '').slice(0, 60);
+    if (who === 'cloud' && boxId) { try { assign = await YTP.assign(boxId, +q.get('cap') || 1); } catch (e) {} }
+    return out(200, { ok: true, paused: !!db.ytPaused, cloud: Date.now() - (db.ytBeat.cloud || 0) < 5 * 60e3, pc: Date.now() - (db.ytBeat.pc || 0) < 5 * 60e3, assign });
   }
   if (req.method === 'GET' && path === '/api/vl-health') {   // the streamed broadcast page reports once a minute: is the 3D on air, which drawing engine
     const q = new URL(req.url, 'http://x').searchParams, id = String(q.get('id') || '').slice(0, 40), lang = String(q.get('lang') || 'en').slice(0, 4);

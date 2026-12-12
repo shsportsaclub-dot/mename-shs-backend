@@ -161,19 +161,44 @@ ${tm ? `<text x="640" y="572" text-anchor="middle" font-family="Anton" font-size
   const prio = m => { if (m.prio != null) return m.prio; const n = (m.teams || []).map(t => String(t.name || '')); const ind = n.some(x => /^india\b/i.test(x.trim())) ? 0 : 2; return ind * 100 + (/t20|t10/.test(String(m.type)) ? 0 : 5); };
   // only list matches with real, decided teams (skip "TBC / TBD / Team 1" placeholders that never become a real broadcast)
   const named = m => (m.teams || []).length >= 2 && (m.teams || []).every(t => { const x = String(t && t.name || '').trim(); return x && !/\b(tbc|tbd|tba)\b|^team\s*\d|winner of|loser of|qualifier|^q\d|^tbd/i.test(x); });
-  const LANGS = ['hi', 'en', 'te'];   // the languages we actually stream (one box each)
-  // Only list what the boxes can really stream: with one box per language, that is the single top-priority LIVE match in each
-  // language, plus the next upcoming top match (so there is one real scheduled entry) — never a pile of lives that never go live.
-  function wanted(list) {
-    const now = Date.now();
-    const ok = list.filter(m => m && m.id && !m.ended && named(m));
-    const liveMs = ok.filter(m => m.started).sort((a, b) => prio(a) - prio(b) || gmt(a) - gmt(b));
-    const soon = ok.filter(m => !m.started && gmt(m) && gmt(m) - now < AHEAD && gmt(m) - now > -3 * 36e5).sort((a, b) => gmt(a) - gmt(b));
-    const pick = [];
-    if (liveMs[0]) pick.push(liveMs[0]);       // the match streaming now
-    if (soon[0]) pick.push(soon[0]);            // one upcoming match, listed ahead, that will actually stream when it starts
+  const LANGS = ['hi', 'en', 'te'];
+
+  // Boxes ask the app what to stream. The ordered list of (match, language) jobs, best first:
+  // ALL live matches in Hindi, then all in English, then all in Telugu. So with many matches the boxes spread out
+  // (4 matches -> 4 Hindi lives); with one match they stack languages (1 match -> Hindi, English, Telugu).
+  function orderedPairs(list) {
+    const ms = list.filter(m => m && m.id && !m.ended && m.started && named(m)).sort((a, b) => prio(a) - prio(b) || gmt(a) - gmt(b));
     const out = [];
-    for (const m of pick) for (const l of LANGS) out.push([m, l]);
+    for (const l of LANGS) for (const m of ms) out.push([m, l]);
+    return out;
+  }
+  const BOXES = () => { const d = db(); d.ytBoxes = d.ytBoxes || {}; return d.ytBoxes; };
+  const aliveBoxes = () => { const B = BOXES(), now = Date.now(); for (const k of Object.keys(B)) if (now - (B[k].ts || 0) > 180000) delete B[k]; return Object.keys(B).sort(); };
+  let liveCache = { t: 0, list: [] };
+  async function cachedLive() { if (Date.now() - liveCache.t < 20000) return liveCache.list; const d = await liveMatches().catch(() => null); if (d && d.matches) liveCache = { t: Date.now(), list: d.matches }; return liveCache.list; }
+
+  // one box's share of the ordered jobs (a contiguous slice sized to its capacity)
+  async function assign(boxId, cap) {
+    const B = BOXES(); if (boxId) B[boxId] = { ts: Date.now(), cap: Math.max(1, +cap || 1) };
+    const ids = aliveBoxes(), list = await cachedLive(), pairs = orderedPairs(list);
+    let start = 0; for (const id of ids) { if (id === boxId) break; start += (B[id] && B[id].cap) || 1; }
+    const mine = pairs.slice(start, start + ((B[boxId] && B[boxId].cap) || 1));
+    return mine.map(([m, l]) => ({ id: m.id, lang: l }));
+  }
+  // the union of every box's current jobs = exactly what should have a YouTube live right now
+  function assignedKeys(list) {
+    const B = BOXES(), ids = aliveBoxes(), pairs = orderedPairs(list), keys = new Set(); let off = 0;
+    for (const id of ids) { const cap = (B[id] && B[id].cap) || 1; for (const [m, l] of pairs.slice(off, off + cap)) keys.add(m.id + '|' + l); off += cap; }
+    return keys;
+  }
+
+  // list exactly what the boxes are streaming now, plus one upcoming match (Hindi) for discovery
+  function wanted(list) {
+    const byId = new Map(list.map(m => [String(m.id), m])), out = [];
+    for (const k of assignedKeys(list)) { const [id, l] = k.split('|'); const m = byId.get(id); if (m) out.push([m, l]); }
+    const now = Date.now();
+    const soon = list.filter(m => m && m.id && !m.ended && !m.started && named(m) && gmt(m) && gmt(m) - now < AHEAD && gmt(m) - now > -3 * 36e5).sort((a, b) => gmt(a) - gmt(b))[0];
+    if (soon && !out.some(([m]) => m.id === soon.id)) out.push([soon, 'hi']);
     return out;
   }
 
@@ -240,5 +265,5 @@ ${tm ? `<text x="640" y="572" text-anchor="middle" font-family="Anton" font-size
 
   function start() { setTimeout(tick, 90e3); setInterval(tick, 10 * 60e3); }
   function status() { const p = P(); return { last: st.last, lastError: st.lastError, madeToday: p.madeDay === today() ? p.made || 0 : 0, daily: DAILY, items: Object.values(p.items).map(i => ({ name: i.name, lang: i.lang, start: i.start, url: 'https://youtu.be/' + i.broadcast, thumb: !!i.thumb, tags: !!i.tags, aired: !!i.aired, removed: !!i.removed, err: i.thumbErr || i.tagErr || '' })) }; }
-  return { start, tick, slot, status, words, svgThumb, thumbnail };
+  return { start, tick, slot, status, words, svgThumb, thumbnail, assign };
 }

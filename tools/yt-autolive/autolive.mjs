@@ -200,20 +200,17 @@ function plan(list) {
   return want.slice(0, MAX);
 }
 
-// the system uses one box per language (sh-autolive-hi / -en / -te); the bare "sh-autolive" box is an obsolete leftover
-// that would stream the same match+language as a dedicated box and clash on YouTube. Find our own name and, if we are that
-// leftover, idle (stream nothing) so the dedicated boxes run clean. On a non-Oracle box (pc) the lookup just fails and we run.
+// a stable id for this box, so the app can hand each box a distinct share of the work. Use the Oracle instance name when
+// available (stable across restarts), otherwise a random id for this run.
 let SELFNAME = '';
 if (WHO === 'cloud') try { const r = await fetch('http://169.254.169.254/opc/v2/instance/', { headers: { Authorization: 'Bearer Oracle' }, signal: AbortSignal.timeout(5000) }); if (r.ok) SELFNAME = (await r.json()).displayName || ''; } catch {}
-const IDLE_BOX = WHO === 'cloud' && SELFNAME === 'sh-autolive';
-if (IDLE_BOX) log('this is the obsolete bare "sh-autolive" box: idling so the per-language boxes run without clashing');
+const BOXID = E.BOX_ID || SELFNAME || (WHO + '-' + Math.random().toString(36).slice(2, 9));
 
 await sound();
-log(`Scoring Heroes auto-streamer: ${MODE} mode, up to ${MAX} streams, ${W}x${H} ${FPS}fps`);
+log(`Scoring Heroes auto-streamer: ${MODE} mode, box ${BOXID}, up to ${MAX} streams, ${W}x${H} ${FPS}fps`);
 for (;;) {
-  if (IDLE_BOX) { if (slots.size) for (const s of [...slots.values()]) await stopSlot(s, 'retired leftover box'); await sleep(CHECK); continue; }
   let beat = null;
-  if (MODE === 'api') try { beat = await (await fetch(`${APP}/api/yt/beat?k=${encodeURIComponent(SECRET)}&who=${WHO}${SELF_URL ? '&url=' + encodeURIComponent(SELF_URL) : ''}&st=${encodeURIComponent(JSON.stringify({ cores: CORES, fps: FPS, slots: [...slots.values()].map(x => ({ name: x.name, lang: x.lang, since: x.since, ...(x.health || {}) })) }).slice(0, 1800))}`, { signal: AbortSignal.timeout(20000) })).json(); } catch {}
+  if (MODE === 'api') try { beat = await (await fetch(`${APP}/api/yt/beat?k=${encodeURIComponent(SECRET)}&who=${WHO}&box=${encodeURIComponent(BOXID)}&cap=${MAX}${SELF_URL ? '&url=' + encodeURIComponent(SELF_URL) : ''}&st=${encodeURIComponent(JSON.stringify({ cores: CORES, fps: FPS, slots: [...slots.values()].map(x => ({ name: x.name, lang: x.lang, since: x.since, ...(x.health || {}) })) }).slice(0, 1800))}`, { signal: AbortSignal.timeout(20000) })).json(); } catch {}
   if (beat && beat.paused) {   // the admin paused the streams in the app: everything goes off air until resumed
     if (slots.size) { log('streams paused by the admin'); for (const s of [...slots.values()]) await stopSlot(s, 'paused by the admin'); }
     await sleep(CHECK); continue;
@@ -224,7 +221,10 @@ for (;;) {
   }
   const list = await liveList();
   if (list) {
-    const want = plan(list), wantKeys = new Set(want.map(([m, l]) => m.id + '|' + l)), byId = new Map(list.map(m => [m.id, m]));
+    const byId = new Map(list.map(m => [m.id, m]));
+    // the app tells this box which matches+languages to stream (its share of all live matches); fall back to the local plan
+    const want = (beat && Array.isArray(beat.assign)) ? beat.assign.map(a => [byId.get(a.id), a.lang]).filter(([m]) => m) : plan(list);
+    const wantKeys = new Set(want.map(([m, l]) => m.id + '|' + l));
     for (const s of [...slots.values()]) {
       const m = byId.get(s.id);
       if (m && m.ended) { if (!endedAt.has(s.key)) endedAt.set(s.key, Date.now()); if (Date.now() - endedAt.get(s.key) > 150e3) await stopSlot(s, 'match finished'); continue; }   // keep the result board on air for 2.5 minutes
