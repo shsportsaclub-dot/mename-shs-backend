@@ -1,0 +1,476 @@
+{
+  "schema_version": 1,
+  "project": "Scoring Heroes",
+  "reviewed_on": "2026-12-12",
+  "uploads_screened_by_filename": 63,
+  "selected_and_imported": 33,
+  "verification": "Blender 4.3.2 FBX import; motion quality and match integration not tested",
+  "directly_playable_cricket_batting_or_bowling_verified": false,
+  "raw_assets_in_git": false,
+  "summary": {
+    "movement": 11,
+    "reaction": 6,
+    "adapt": 8,
+    "reference": 6,
+    "rig": 1,
+    "alternate": 1
+  },
+  "assets": [
+    {
+      "file": "Walk Forward Arc Right.fbx",
+      "category": "movement",
+      "proposed_use": "Curved walk for repositioning; this is not a running turn between wickets.",
+      "rig_bones": 65,
+      "actions": [
+        {
+          "frames": 44.0,
+          "fps": 30,
+          "changing_bone_channels": 201
+        }
+      ],
+      "publication": "team-only-source"
+    },
+    {
+      "file": "Victory.fbx",
+      "category": "reaction",
+      "proposed_use": "Post-wicket, milestone or match-win celebration; trim for the context.",
+      "rig_bones": 65,
+      "actions": [
+        {
+          "frames": 256.0,
+          "fps": 30,
+          "changing_bone_channels": 207
+        }
+      ],
+      "publication": "team-only-source"
+    },
+    {
+      "file": "Unarmed Run Forward.fbx",
+      "category": "movement",
+      "proposed_use": "Short running loop; use as a base for chasing the ball or a bowler approach only. Add the bat or hand constraints separately.",
+      "rig_bones": 65,
+      "actions": [
+        {
+          "frames": 24.0,
+          "fps": 30,
+          "changing_bone_channels": 91
+        }
+      ],
+      "publication": "team-only-source"
+    },
+    {
+      "file": "Strafe.fbx",
+      "category": "movement",
+      "proposed_use": "Lateral fielding repositioning; contact and ball direction come from the engine.",
+      "rig_bones": 65,
+      "actions": [
+        {
+          "frames": 20.0,
+          "fps": 30,
+          "changing_bone_channels": 207
+        }
+      ],
+      "publication": "team-only-source"
+    },
+    {
+      "file": "Standing.fbx",
+      "category": "movement",
+      "proposed_use": "Neutral standing idle outside an active delivery.",
+      "rig_bones": 65,
+      "actions": [
+        {
+          "frames": 83.0,
+          "fps": 30,
+          "changing_bone_channels": 171
+        }
+      ],
+      "publication": "team-only-source"
+    },
+    {
+      "file": "Standard Run.fbx",
+      "category": "movement",
+      "proposed_use": "Alternative running cycle for fielders and between-wicket running; synchronize the bat hand separately.",
+      "rig_bones": 65,
+      "actions": [
+        {
+          "frames": 22.0,
+          "fps": 30,
+          "changing_bone_channels": 203
+        }
+      ],
+      "publication": "team-only-source"
+    },
+    {
+      "file": "Sitting Clap.fbx",
+      "category": "reaction",
+      "proposed_use": "Seated applause for dugout or crowd, not an on-field umpire signal.",
+      "rig_bones": 65,
+      "actions": [
+        {
+          "frames": 100.0,
+          "fps": 30,
+          "changing_bone_channels": 203
+        }
+      ],
+      "publication": "team-only-source"
+    },
+    {
+      "file": "Side Step.fbx",
+      "category": "movement",
+      "proposed_use": "Lateral footwork as a base for wicketkeeper or close fielder.",
+      "rig_bones": 65,
+      "actions": [
+        {
+          "frames": 44.0,
+          "fps": 30,
+          "changing_bone_channels": 205
+        }
+      ],
+      "publication": "team-only-source"
+    },
+    {
+      "file": "Quarterback Pass.fbx",
+      "category": "adapt",
+      "proposed_use": "Overarm return-throw mechanics only; never substitute for a cricket delivery.",
+      "rig_bones": 65,
+      "actions": [
+        {
+          "frames": 230.0,
+          "fps": 30,
+          "changing_bone_channels": 211
+        }
+      ],
+      "publication": "team-only-source"
+    },
+    {
+      "file": "Run Forward.fbx",
+      "category": "movement",
+      "proposed_use": "Alternative short fielding sprint cycle; trim and scale stride to the scene.",
+      "rig_bones": 65,
+      "actions": [
+        {
+          "frames": 27.0,
+          "fps": 30,
+          "changing_bone_channels": 202
+        }
+      ],
+      "publication": "team-only-source"
+    },
+    {
+      "file": "Receiver Catch.fbx",
+      "category": "adapt",
+      "proposed_use": "High catch reference; re-time both hands and remove football-sized grip.",
+      "rig_bones": 65,
+      "actions": [
+        {
+          "frames": 104.0,
+          "fps": 30,
+          "changing_bone_channels": 211
+        }
+      ],
+      "publication": "team-only-source"
+    },
+    {
+      "file": "Run Look Back.fbx",
+      "category": "movement",
+      "proposed_use": "Tracking a lofted ball while running; retarget to the actual ball path where known.",
+      "rig_bones": 65,
+      "actions": [
+        {
+          "frames": 67.0,
+          "fps": 30,
+          "changing_bone_channels": 211
+        }
+      ],
+      "publication": "team-only-source"
+    },
+    {
+      "file": "Pick Up Item.fbx",
+      "category": "adapt",
+      "proposed_use": "Low collect or ball retrieval; align hand height and pickup time to the cricket ball.",
+      "rig_bones": 65,
+      "actions": [
+        {
+          "frames": 36.0,
+          "fps": 30,
+          "changing_bone_channels": 171
+        }
+      ],
+      "publication": "team-only-source"
+    },
+    {
+      "file": "Looking Around.fbx",
+      "category": "movement",
+      "proposed_use": "Dead-ball field awareness or idle reaction.",
+      "rig_bones": 65,
+      "actions": [
+        {
+          "frames": 190.0,
+          "fps": 30,
+          "changing_bone_channels": 211
+        }
+      ],
+      "publication": "team-only-source"
+    },
+    {
+      "file": "Jumping.fbx",
+      "category": "adapt",
+      "proposed_use": "Elevation and landing reference for a high catch; author cricket hand contact separately.",
+      "rig_bones": 65,
+      "actions": [
+        {
+          "frames": 86.0,
+          "fps": 30,
+          "changing_bone_channels": 171
+        }
+      ],
+      "publication": "team-only-source"
+    },
+    {
+      "file": "Golf Drive.fbx",
+      "category": "reference",
+      "proposed_use": "Reference for two-handed weight shift and follow-through only; not a cricket shot.",
+      "rig_bones": 65,
+      "actions": [
+        {
+          "frames": 93.0,
+          "fps": 30,
+          "changing_bone_channels": 159
+        }
+      ],
+      "publication": "team-only-source"
+    },
+    {
+      "file": "Golf Post-Swing.fbx",
+      "category": "reference",
+      "proposed_use": "Follow-through and recovery reference only; not a cricket shot.",
+      "rig_bones": 65,
+      "actions": [
+        {
+          "frames": 319.0,
+          "fps": 30,
+          "changing_bone_channels": 211
+        }
+      ],
+      "publication": "team-only-source"
+    },
+    {
+      "file": "Golf Chip.fbx",
+      "category": "reference",
+      "proposed_use": "Controlled short swing reference only; not a cricket shot.",
+      "rig_bones": 65,
+      "actions": [
+        {
+          "frames": 95.0,
+          "fps": 30,
+          "changing_bone_channels": 211
+        }
+      ],
+      "publication": "team-only-source"
+    },
+    {
+      "file": "Goalkeeper Diving Save.fbx",
+      "category": "adapt",
+      "proposed_use": "Base for a lateral diving stop; remove football reach/grip and verify landing on the actual side.",
+      "rig_bones": 65,
+      "actions": [
+        {
+          "frames": 97.0,
+          "fps": 30,
+          "changing_bone_channels": 211
+        }
+      ],
+      "publication": "team-only-source"
+    },
+    {
+      "file": "Goalkeeper Catch.fbx",
+      "category": "adapt",
+      "proposed_use": "Base for a two-handed keeper collect; tune catch height and glove spacing.",
+      "rig_bones": 65,
+      "actions": [
+        {
+          "frames": 81.0,
+          "fps": 30,
+          "changing_bone_channels": 211
+        }
+      ],
+      "publication": "team-only-source"
+    },
+    {
+      "file": "Dive Roll.fbx",
+      "category": "adapt",
+      "proposed_use": "Recovery after a fielding dive only; verify hands and safe transition, not an automatic catch or wicket.",
+      "rig_bones": 65,
+      "actions": [
+        {
+          "frames": 118.0,
+          "fps": 30,
+          "changing_bone_channels": 211
+        }
+      ],
+      "publication": "team-only-source"
+    },
+    {
+      "file": "Disappointed.fbx",
+      "category": "reaction",
+      "proposed_use": "Dead-ball reaction after a missed opportunity; do not infer disappointment from a dot ball.",
+      "rig_bones": 65,
+      "actions": [
+        {
+          "frames": 126.0,
+          "fps": 30,
+          "changing_bone_channels": 195
+        }
+      ],
+      "publication": "team-only-source"
+    },
+    {
+      "file": "Defeat.fbx",
+      "category": "reaction",
+      "proposed_use": "Optional brief end-of-match cutaway; no automatic trigger for losing a wicket.",
+      "rig_bones": 65,
+      "actions": [
+        {
+          "frames": 219.0,
+          "fps": 30,
+          "changing_bone_channels": 210
+        }
+      ],
+      "publication": "team-only-source"
+    },
+    {
+      "file": "Cover To Stand.fbx",
+      "category": "adapt",
+      "proposed_use": "Crouch-to-stand mechanics only; recreate a keeper stance and remove non-cricket upper-body behavior.",
+      "rig_bones": 65,
+      "actions": [
+        {
+          "frames": 45.0,
+          "fps": 30,
+          "changing_bone_channels": 171
+        }
+      ],
+      "publication": "team-only-source"
+    },
+    {
+      "file": "Cheering.fbx",
+      "category": "reaction",
+      "proposed_use": "Short team or crowd celebration.",
+      "rig_bones": 65,
+      "actions": [
+        {
+          "frames": 87.0,
+          "fps": 30,
+          "changing_bone_channels": 83
+        }
+      ],
+      "publication": "team-only-source"
+    },
+    {
+      "file": "Change Direction.fbx",
+      "category": "movement",
+      "proposed_use": "Fielder chase pivot or turn between wickets; bat-side constraints needed for a batter.",
+      "rig_bones": 65,
+      "actions": [
+        {
+          "frames": 65.0,
+          "fps": 30,
+          "changing_bone_channels": 211
+        }
+      ],
+      "publication": "team-only-source"
+    },
+    {
+      "file": "Ch12_nonPBR.fbx",
+      "category": "rig",
+      "proposed_use": "Local 65-bone test avatar, not an approved in-game player likeness.",
+      "rig_bones": 65,
+      "actions": [],
+      "publication": "team-only-source"
+    },
+    {
+      "file": "Blocking.fbx",
+      "category": "reference",
+      "proposed_use": "Guard and weight-transfer reference only; do not treat it as a cricket defensive stroke.",
+      "rig_bones": 65,
+      "actions": [
+        {
+          "frames": 36.0,
+          "fps": 30,
+          "changing_bone_channels": 91
+        }
+      ],
+      "publication": "team-only-source"
+    },
+    {
+      "file": "Baseball Umpire.fbx",
+      "category": "reference",
+      "proposed_use": "Study timing only; use separately authored cricket umpire signals.",
+      "rig_bones": 65,
+      "actions": [
+        {
+          "frames": 79.0,
+          "fps": 30,
+          "changing_bone_channels": 143
+        }
+      ],
+      "publication": "team-only-source"
+    },
+    {
+      "file": "Baseball Hit.fbx",
+      "category": "reference",
+      "proposed_use": "Hip rotation and swing sequencing reference; must not play directly as a cricket shot.",
+      "rig_bones": 65,
+      "actions": [
+        {
+          "frames": 117.0,
+          "fps": 30,
+          "changing_bone_channels": 211
+        }
+      ],
+      "publication": "team-only-source"
+    },
+    {
+      "file": "Agreeing.fbx",
+      "category": "reaction",
+      "proposed_use": "Optional huddle or dead-ball teammate acknowledgment.",
+      "rig_bones": 65,
+      "actions": [
+        {
+          "frames": 141.0,
+          "fps": 30,
+          "changing_bone_channels": 210
+        }
+      ],
+      "publication": "team-only-source"
+    },
+    {
+      "file": "X Bot@Unarmed Run Forward(1).fbx",
+      "category": "alternate",
+      "proposed_use": "Alternate X Bot running test export; not an additional cricket move.",
+      "rig_bones": 65,
+      "actions": [
+        {
+          "frames": 24.0,
+          "fps": 30,
+          "changing_bone_channels": 91
+        }
+      ],
+      "publication": "team-only-source"
+    },
+    {
+      "file": "Standard Walk.fbx",
+      "category": "movement",
+      "proposed_use": "Neutral walk for between-delivery or pre-play repositioning.",
+      "rig_bones": 65,
+      "actions": [
+        {
+          "frames": 35.0,
+          "fps": 30,
+          "changing_bone_channels": 193
+        }
+      ],
+      "publication": "team-only-source"
+    }
+  ]
+}
