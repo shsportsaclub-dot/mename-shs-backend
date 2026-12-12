@@ -766,7 +766,7 @@ function resetBall(){
   sim.phase='idle';Object.assign(ball,{held:true,hit:false,bounces:0,bounce:null,grounded:false,mode:'air',padded:false});ball.v.set(0,0,0);
   bs.state='stance';bs.plan=null;bs.committed=null;bs.from=mk(bs.P);bs.t0=sim.t;
   chase=null;hold=null;throwInfo=null;deadInfo=null;lastHit=null;replay.rec=false;replay.pending=null;
-  resetStumps(stumpsBat);fielders.forEach(f=>{const L=f.pos.distanceTo(f.home);if(L<0.3){f.pos.copy(f.home);f.state='set';f.homing=false}else{f.state='walk';f.homing=true;f.target=f.home.clone();f.jog=L>18?4.6:L>6?3.0:1.5}});bowler.state='set';
+  resetStumps(stumpsBat);fielders.forEach(f=>{const L=f.pos.distanceTo(f.home);if(L<(f.kind==='k'?0.04:0.3)){f.pos.copy(f.home);f.state='set';f.homing=false}else{f.state='walk';f.homing=true;f.target=f.home.clone();f.jog=L>18?4.6:L>6?3.0:1.5}});bowler.state='set';
   $('bowl').disabled=false;bw.done=false;
 }
 
@@ -1004,16 +1004,45 @@ function gazeAt(pos){if(sim.phase==='idle'||sim.phase==='dead')return BATTER_POS
 // real human locomotion when the mocap clips are loaded: walk / jog / sprint chosen by speed, played at a rate matched to the ground speed
 const MOC_SPD={Walk_Loop:1.15,Jog_Fwd_Loop:3.0,Sprint_Loop:5.6};
 function mocRun(R,o,sp,dt,pos,yaw){if(!MOC.ok)return null;const cl=sp>4.3?'Sprint_Loop':sp>2.2?'Jog_Fwd_Loop':'Walk_Loop';o.mt=(o.mt??(pos.x*1.7+pos.z)%2)+dt*clamp(sp/MOC_SPD[cl],0.6,1.5);return R.anim(cl,o.mt,pos,yaw)}
+/* side-on footwork (CMU mocap, a defensive slide): a fielder whose ball is only a couple of metres to one side stays square to it and
+   slides across instead of turning his back to run; the keeper slides onto the line of the ball as it comes through. SHUF.set = the
+   frame where both feet are down in a wide, low stance, held when the slide is over */
+const SHUF={Shuffle_R:{sp:2.1,set:0.2},Shuffle_L:{sp:2.2,set:0.23}};
+function shufAnim(f,sgn,sp,dt,yaw){const R=f.rig,cl=sgn>0?'Shuffle_R':'Shuffle_L',c=MOC.clips[cl];if(!c)return null;
+  if(f.shC!==cl){f.shC=cl;f.shT=0.02}
+  if(sp>0.05)f.shT+=dt*clamp(sp/SHUF[cl].sp,0.6,1.7);
+  else{const tg=SHUF[cl].set,cur=((f.shT%c.duration)+c.duration)%c.duration,gap=((tg-cur)%c.duration+c.duration)%c.duration;if(gap>0.01)f.shT+=Math.min(gap,dt)}
+  const P=R.anim(cl,f.shT,f.pos,yaw);if(P)P.moc=true;return P}
+function rightOf(yaw){return V(-Math.cos(yaw),0,Math.sin(yaw))}
+function shuffleRun(f,d,L2,dt){if(!MOC.ok||!MOC.clips.Shuffle_R)return false;
+  if(f.shFor!==f.target){f.shFor=f.target;f.shOn=false;f.shC=null;
+    const bx=ball.p.x-f.pos.x,bz=ball.p.z-f.pos.z,by=Math.atan2(bx,bz),lat=d.clone().normalize().dot(rightOf(by)),left=chase&&chase.f===f?chase.t-sim.t-f.react:1;
+    const need=L2/Math.max(0.05,left);f.shOn=L2<3.2&&Math.abs(lat)>0.75&&need<3.6&&Math.hypot(bx,bz)>2.5;f.shSp=clamp(Math.max(need,1.8),1.8,3.6)}
+  if(!f.shOn)return false;
+  const bx=ball.p.x-f.pos.x,bz=ball.p.z-f.pos.z;if(bx*bx+bz*bz>1)f.yaw=turnTo(f.yaw,Math.atan2(bx,bz),6*dt);
+  const sp=Math.min(f.shSp,L2/Math.max(dt,1e-3));f.pos.addScaledVector(d,Math.min(1,sp*dt/L2));
+  f.shP=shufAnim(f,Math.sign(d.dot(rightOf(f.yaw)))||1,sp,dt,f.yaw);return !!f.shP}
+function keeperLine(f,dt){
+  if(sim.phase!=='delivery'||ball.held||!(ball.v.z>2)||ball.p.z>f.pos.z-0.5||!MOC.clips.Shuffle_R){if(f.kl&&sim.phase==='delivery'&&!ball.held)return shufAnim(f,f.kl.s,0,dt,f.yaw);f.kl=null;return null}
+  const tz=f.pos.z-0.4,px=ball.p.x+ball.v.x*(tz-ball.p.z)/ball.v.z,tx=clamp(px,f.home.x-1.4,f.home.x+1.4),dx=tx-f.pos.x;
+  if(!f.kl&&Math.abs(dx)<0.18)return null;
+  const tp=V(ball.p.x-f.pos.x,0,ball.p.z-f.pos.z);if(tp.lengthSq()>1)f.yaw=turnTo(f.yaw,Math.atan2(tp.x,tp.z),6*dt);
+  const sp=Math.abs(dx)>0.04?Math.min(2.6,Math.abs(dx)/dt):0;if(sp)f.pos.x+=Math.sign(dx)*sp*dt;
+  const s=sp?Math.sign(Math.sign(dx)*rightOf(f.yaw).x)||1:(f.kl?f.kl.s:1);f.kl={s};return shufAnim(f,s,sp,dt,f.yaw)}
 function fielderMove(f,dt){
-  const R=f.rig;let P;
+  const R=f.rig;let P;if(f.lk==null){const i=fielders.indexOf(f);f.lk=!f.kind&&i%2===0?i+1:0}   /* every other fielder looks round between balls */
   if((f.state==='run'||f.state==='tostumps'||f.state==='walk')&&f.target){const d=f.target.clone().sub(f.pos);d.y=0;const L2=d.length();const sp=f.state==='walk'?(f.jog||2):f.speed;
     const spd=f.homing?(L2>5?sp:Math.min(sp,1.4)):sp;   /* walking back: jog from far, the last few metres at a walk */
-    if(L2>0.05){f.yaw=turnTo(f.yaw,Math.atan2(d.x,d.z),9*dt);f.pos.addScaledVector(d,Math.min(1,spd*dt/L2));f.ph+=spd*dt*1.9;P=mocRun(R,f,L2<0.4?Math.min(spd,1.2):spd,dt,f.pos,f.yaw);if(P)P.moc=true;else P=runPose(f.pos,f.yaw,f.ph,clamp(L2*2,0,1)*(spd>3?1:0.5))}
+    if(L2>0.05&&(f.state==='run'||(f.kind==='k'&&f.homing))&&shuffleRun(f,d,L2,dt)){P=f.shP}
+    else if(L2>0.05){f.yaw=turnTo(f.yaw,Math.atan2(d.x,d.z),9*dt);f.pos.addScaledVector(d,Math.min(1,spd*dt/L2));f.ph+=spd*dt*1.9;P=mocRun(R,f,L2<0.4?Math.min(spd,1.2):spd,dt,f.pos,f.yaw);if(P)P.moc=true;else P=runPose(f.pos,f.yaw,f.ph,clamp(L2*2,0,1)*(spd>3?1:0.5))}
     else{f.state=f.homing?'set':f.state==='tostumps'?'atstumps':'wait';f.homing=false}}
   /* walking in: as the bowler runs up, the ring and the deep fielders walk in a few paces toward the striker, so they are moving forward and balanced when the ball is hit */
   if(!P&&f.state==='set'&&!f.kind){const wi=walkInAmt();if(wi!=null){const d0=BATTER_POS.clone().sub(f.home).setY(0).normalize(),far=f.home.distanceTo(CENTER)>CIRCLE+3,tg=f.home.clone().addScaledVector(d0,(far?3.2:2.0)*wi),d=tg.sub(f.pos);d.y=0;const L3=d.length();
     if(L3>0.04){const sp=Math.min(far?2.1:1.6,L3*5);f.pos.addScaledVector(d,Math.min(1,sp*dt/L3));f.yaw=turnTo(f.yaw,Math.atan2(d0.x,d0.z),6*dt);P=mocRun(R,f,Math.max(sp,0.7),dt,f.pos,f.yaw);if(P)P.moc=true}}}
   if(!P&&MOC.ok){P=fieldAnim(f);if(P){P.moc=true;P.fa=true}}
+  if(!P&&MOC.ok&&f.kind==='k'&&f.state==='set')P=keeperLine(f,dt);else if(f.kind==='k')f.kl=null;
+  if(!P&&MOC.ok&&f.state==='set'&&!f.kind&&f.lk&&(sim.phase==='idle'||sim.phase==='dead'||(sim.phase==='runup'&&!walkInAmt()))&&MOC.clips.Look_Around){
+    const bx=BATTER_POS.x-f.pos.x,bz=BATTER_POS.z-f.pos.z;f.yaw=turnTo(f.yaw,Math.atan2(bx,bz),3*dt);P=R.anim('Look_Around',sim.t*0.85+f.lk*1.37,f.pos,f.yaw);if(P){P.moc=true;P.look=true}}
   if(!P){const tgt=ball.held||(hold&&hold.f===f)?BATTER_POS:ball.p,dx=tgt.x-f.pos.x,dz=tgt.z-f.pos.z;if(dx*dx+dz*dz>1.5)f.yaw=turnTo(f.yaw,Math.atan2(dx,dz),6*dt);
     /* ready position only as the bowler arrives: keeper and slip go down into the crouch, everyone else a split-step and knees bent; standing relaxed between balls */
     const live=sim.phase==='delivery'||(sim.phase==='runup'&&bw.go&&bw.R&&bw.t>bw.R.TA-0.45),set=f.state==='set'&&live;
@@ -1023,7 +1052,7 @@ function fielderMove(f,dt){
   else if(hold&&hold.f===f){const [sL,sR]=R.shoulders();const up=hold.wind?V(0,0.55,0).addScaledVector(P.F,-0.25):P.F.clone().multiplyScalar(0.4).add(V(0,-0.1,0));R.arms(sL.clone().addScaledVector(P.F,0.4),sR.clone().add(up),P.F.clone().negate(),P.F.clone().negate().add(V(0,-1,0)))}
   else if(f.state==='wait'||(f.kind==='k'&&f.state!=='run')){const tp=ball.p.clone();const [sL,sR]=R.shoulders();const near=tp.distanceTo(sR)<2.2;const base=sR.clone().lerp(sL,0.5).addScaledVector(P.F,0.45).add(V(0,f.kind==='k'?-0.35:-0.2,0));const tg=near?tp:base;R.arms(tg.clone().addScaledVector(P.Lf,0.05),tg.clone().addScaledVector(P.Lf,-0.05),V(0,-1,0).addScaledVector(P.F,-0.5),V(0,-1,0).addScaledVector(P.F,-0.5))}
   else if(!P.moc)hangArms(R,P,P.lean>0.3?1:P.lean>0.2?0.45:0,f.ph);   /* sprint = full arm drive, walk-in = easy swing */
-  if(!(hold&&hold.f===f))R.look(gazeAt(f.pos));   /* every fielder's eyes follow the ball (or the batter between balls) */
+  if(!(hold&&hold.f===f)&&!P.look)R.look(gazeAt(f.pos));   /* every fielder's eyes follow the ball (or the batter between balls) */
   if(f.lab){f.lab.visible=showLabels&&camera.fov>=28;   /* no floating name tags in close-ups */
     f.lab.position.set(f.pos.x,2.3,f.pos.z);const k=Math.tan(camera.fov*D2R/2)*(innerWidth<600?0.15:0.1);f.lab.scale.set(k,k*0.25,1)}
 }
