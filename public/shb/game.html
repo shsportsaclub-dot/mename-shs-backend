@@ -1354,13 +1354,13 @@ const teams={A:{name:'SH XI',col:'#1d4ed8'},B:{name:'HAPUR XI',col:'#059669'}};
 try{const t=JSON.parse(localStorage.getItem('crkTeams'));if(t&&t.A&&t.B){Object.assign(teams.A,t.A);Object.assign(teams.B,t.B)}}catch(e){}
 function relabel(lab,text){const c=lab.material.map.image,g=c.getContext('2d');g.clearRect(0,0,c.width,c.height);g.fillStyle='rgba(8,14,28,.8)';g.beginPath();g.roundRect(4,8,c.width-8,c.height-16,10);g.fill();g.fillStyle='#fff';g.font='700 30px "Barlow Condensed",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(text,c.width/2,c.height/2+1);lab.material.map.needsUpdate=true}
 function applyTeams(){try{redrawAds()}catch(e){}const a=new THREE.Color(teams.A.col),b=new THREE.Color(teams.B.col);
-  const batRigs=[batter,extras[2].rig];for(const r of batRigs)if(r&&r.shirtMat)r.shirtMat.color.copy(a);
-  for(const f of [...fielders,bowler]){if(f.rig.shirtMat){f.rig.shirtMat.color.copy(b);f.rig.pantsMat.color.copy(b).multiplyScalar(f.kind==='k'?0.7:0.85)}}
+  const batRigs=[batter,extras.find(e=>e.ns)?.rig];for(const r of batRigs){if(r?.shirtMat)r.shirtMat.color.copy(a);r?.dress?.setFixtureKit?.(teams.A.fixtureKit,teams.A.col)}
+  for(const f of [...fielders,bowler]){if(f.rig.shirtMat){f.rig.shirtMat.color.copy(b);f.rig.pantsMat.color.copy(b).multiplyScalar(f.kind==='k'?0.7:0.85)}f.rig.dress?.setFixtureKit?.(teams.B.fixtureKit,teams.B.col)}
   dugA.team.color.copy(a);dugA.sitters.forEach(m=>m.color.copy(a));dugB.team.color.copy(b);dugB.sitters.forEach(m=>m.color.copy(b));
   refreshBacks(teams);relabel(dugA.lab,teams.A.name+' dugout');relabel(dugB.lab,teams.B.name+' dugout');
   $('teamName').textContent=teams.A.name;$('teamIn').value=teams.A.name;$('teamBIn').value=teams.B.name;
   document.querySelectorAll('.jr').forEach(el=>el.querySelectorAll('.sw').forEach(sw=>sw.classList.toggle('on',sw.dataset.c===teams[el.dataset.t].col)));
-  try{localStorage.setItem('crkTeams',JSON.stringify(teams))}catch(e){}}
+  if(!Object.values(teams).some(t=>t.fixtureKit))try{localStorage.setItem('crkTeams',JSON.stringify(teams))}catch(e){}}
 document.querySelectorAll('.jr').forEach(el=>{el.innerHTML=JERSEYS.map(c=>`<button class="sw" data-c="${c}" style="background:${c}" aria-label="Jersey ${c}"></button>`).join('')+`<input type="color" aria-label="Custom jersey colour" value="${teams[el.dataset.t].col}">`;
   el.addEventListener('click',e=>{const b=e.target.closest('.sw');if(!b)return;teams[el.dataset.t].col=b.dataset.c;applyTeams()});
   el.querySelector('input').addEventListener('input',e=>{teams[el.dataset.t].col=e.target.value;applyTeams()})});
@@ -1545,7 +1545,7 @@ function setBowlType(spin){bowlSpin=!!spin;headGear(batter);for(const e of extra
     if(sim.phase==='idle')for(const f of [K,S])if(f.pos.distanceTo(f.home)>0.3){f.state='walk';f.homing=true;f.target=f.home.clone();f.jog=3}}}
 async function realPlayers(o={}){
   const base=o.base||'/vendor/';
-  const [SU,D]=await Promise.all([import('three/addons/utils/SkeletonUtils.js'),import(base+'shdress.js')]);
+  const [SU,D]=await Promise.all([import('three/addons/utils/SkeletonUtils.js'),import(base+'shdress.js?fixture-kits=1')]);
   // real-looking people from the Microsoft Rocketbox avatar library (MIT licence), dressed in cricket kit; phones get the half-size copies (…m.glb); the Xbot body stays the fallback
   const LITE=WV?'m':'';
   const load=pre=>Promise.allSettled([1,2,3].map(i=>loader.loadAsync(base+pre+i+LITE+'.glb'))).then(rs=>rs.filter(r=>r.status==='fulfilled').map(r=>r.value));
@@ -1555,7 +1555,7 @@ async function realPlayers(o={}){
   if(o.moc!==false)mocLoad(base+'sh_anim.glb');   /* motion-capture clips load alongside; everything falls back to the code poses until they arrive */
   const T=o.teams||teams,hex=c=>'#'+new THREE.Color(c).getHexString();
   const make=(col,kit,extra)=>{const pb=extra&&extra.gl?{gl:extra.gl,h:extra.h||1.8,ix:extra.key}:pickBody(kit,extra&&extra.bodyIx),gl=pb.gl,clone=SU.clone(gl.scene);clone.updateMatrixWorld(true);const rig=rigFromGLTF(clone,pb.h);let d=null;
-    try{d=D.dress(THREE,gl,clone,rig.root,Object.assign({shirt:hex(col),kit},extra||{}))}catch(e){console.warn('kit',e)}
+    try{d=D.dress(THREE,gl,clone,rig.root,Object.assign({shirt:hex(col),kit,fixtureKit:kit==='ump'?null:T[kit==='bat'?'A':'B'].fixtureKit},extra||{}))}catch(e){console.warn('kit',e)}
     if(d&&d.update){const ku=()=>{if(rig.root.parent){ku.off=0;d.update({expr:rig.face&&rig.face.expr,t:sim.t});return}if(++ku.off>600)freeRig(rig,ku)};ku.off=0;kitUpdates.push(ku)}   /* a replaced player stops updating and is freed (phones ran out of memory over a match) */rig.kitted=!!d;rig.dress=d;rig.bodyIx=pb.ix;rig.faceName=extra&&extra.face||'';if(extra&&extra.face)faceFor(extra.face).then(b=>b&&import(base+'shface3d.js').then(F=>F.paintFace(THREE,clone,b))).catch(e=>console.warn('face',e));if(kit==='bat'){rig.spinHead=Math.random()<0.55?'cap':'none';headGear(rig)}return rig};
   const swap=(holder,rig)=>{scene.remove(holder.rig.root);for(let i=backs.length-1;i>=0;i--)if(backs[i].rig===holder.rig)backs.splice(i,1);holder.rig=rig;scene.add(rig.root)};
   const nums=[45,10,33,3,23,99,12,1,8,17];
