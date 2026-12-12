@@ -14,6 +14,18 @@ const PHONES = {
 };
 const IDLE_S = +(process.env.PERF_IDLE_S || 30);
 
+const gpuRssMB = () => {
+  try {
+    const out = execSync("ps -eo rss=,args= | grep -- '--type=gpu-process' | grep -v grep || true", { encoding: 'utf8' });
+    return Math.round(out.split('\n').filter(Boolean).reduce((s, l) => s + (+l.trim().split(/\s+/)[0] || 0), 0) / 1024);
+  } catch { return null; }
+};
+const chromeCpuS = () => {   // CPU seconds used so far by every page and GPU process (cross-site frames included)
+  try {
+    const out = execSync("ps -eo times=,args= | grep -E -- '--type=(renderer|gpu-process)' | grep -v grep || true", { encoding: 'utf8' });
+    return out.split('\n').filter(Boolean).reduce((s, l) => s + (+l.trim().split(/\s+/)[0] || 0), 0);
+  } catch { return null; }
+};
 const rendererRssMB = () => {
   try {
     const out = execSync("ps -eo rss=,args= | grep -- '--type=renderer' | grep -v grep || true", { encoding: 'utf8' });
@@ -92,10 +104,13 @@ const rendererRssMB = () => {
     // DIRECT LIVE: the 3D broadcast pinned on top of the live match (heaviest screen in the app)
     if (/live/.test(mid)) {
       const d1 = await metrics(); const t2 = Date.now();
-      await page.evaluate(() => { try { UI.dlOn = UI.wm.m.id; render(); } catch (e) { } });
-      await page.waitForTimeout(30000);
+      const g1 = gpuRssMB(), c1 = chromeCpuS();
+      await page.evaluate(() => { try { UI.dlMode = 'app'; UI.dlOn = UI.wm.m.id; render(); } catch (e) { } });
+      await page.waitForTimeout(40000);
       const d2 = await metrics(); await shot('directlive');
-      match.directLive = { busyPct: +((d2.TaskDuration - d1.TaskDuration) / ((Date.now() - t2) / 1000) * 100).toFixed(1), rendererRssMB: rendererRssMB(), frames: d2.Frames, documents: d2.Documents, iframes: await page.evaluate(() => document.querySelectorAll('iframe').length) };
+      const fr = page.frames().map(f => f.url().replace(/^https?:\/\/[^/]+/, '').split('?')[0]).filter(u => u && u !== '/' && u !== 'about:blank');
+      let is3d = null; for (const f of page.frames()) { if (/virtual-live/.test(f.url())) { try { is3d = await f.evaluate(() => document.body.classList.contains('sh3d')); } catch (e) { } } }
+      match.directLive = { busyPct: +((d2.TaskDuration - d1.TaskDuration) / ((Date.now() - t2) / 1000) * 100).toFixed(1), rendererRssMB: rendererRssMB(), gpuRssMB: gpuRssMB(), gpuRssBeforeMB: g1, cpuPctAllProcs: +((chromeCpuS() - c1) / ((Date.now() - t2) / 1000) * 100).toFixed(0), frames: fr, threeD: is3d, documents: d2.Documents, iframes: await page.evaluate(() => document.querySelectorAll('iframe').length) };
       await page.evaluate(() => { try { A.dlClose(); } catch (e) { } });
       await page.waitForTimeout(3000);
     }
