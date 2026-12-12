@@ -105,12 +105,15 @@ const rendererRssMB = () => {
     if (/live/.test(mid)) {
       const d1 = await metrics(); const t2 = Date.now();
       const g1 = gpuRssMB(), c1 = chromeCpuS();
-      await page.evaluate(() => { try { UI.dlMode = 'app'; UI.dlOn = UI.wm.m.id; render(); } catch (e) { } });
-      await page.waitForTimeout(40000);
+      // the real tap: the DIRECT LIVE skin button on the match page
+      const tap = await page.evaluate(() => { try { A.mskin({ v: 'cb' }); } catch (e) { return 'err ' + e.message; } if (UI.dlOn !== (UI.wm && UI.wm.m && UI.wm.m.id)) { try { UI.dlMode = 'app'; UI.dlOn = UI.wm.m.id; render(); } catch (e) { } return 'set'; } return 'tap'; });
+      await page.waitForTimeout(4000);
+      const diag = await page.evaluate(() => ({ dlOn: UI.dlOn, mode: UI.dlMode, view: UI.view, wmId: UI.wm && UI.wm.m && UI.wm.m.id, slot: !!document.getElementById('dlslot'), host: !!document.getElementById('dlhost'), src: ((document.querySelector('#dlhost iframe') || {}).src || '').replace(/^https?:\/\/[^/]+/, '').slice(0, 60) }));
+      await page.waitForTimeout(36000);
       const d2 = await metrics(); await shot('directlive');
       const fr = page.frames().map(f => f.url().replace(/^https?:\/\/[^/]+/, '').split('?')[0]).filter(u => u && u !== '/' && u !== 'about:blank');
       let is3d = null; for (const f of page.frames()) { if (/virtual-live/.test(f.url())) { try { is3d = await f.evaluate(() => document.body.classList.contains('sh3d')); } catch (e) { } } }
-      match.directLive = { busyPct: +((d2.TaskDuration - d1.TaskDuration) / ((Date.now() - t2) / 1000) * 100).toFixed(1), rendererRssMB: rendererRssMB(), gpuRssMB: gpuRssMB(), gpuRssBeforeMB: g1, cpuPctAllProcs: +((chromeCpuS() - c1) / ((Date.now() - t2) / 1000) * 100).toFixed(0), frames: fr, threeD: is3d, documents: d2.Documents, iframes: await page.evaluate(() => document.querySelectorAll('iframe').length) };
+      match.directLive = { tap, diag, busyPct: +((d2.TaskDuration - d1.TaskDuration) / ((Date.now() - t2) / 1000) * 100).toFixed(1), rendererRssMB: rendererRssMB(), gpuRssMB: gpuRssMB(), gpuRssBeforeMB: g1, cpuPctAllProcs: +((chromeCpuS() - c1) / ((Date.now() - t2) / 1000) * 100).toFixed(0), frames: fr, threeD: is3d, documents: d2.Documents, iframes: await page.evaluate(() => document.querySelectorAll('iframe').length) };
       await page.evaluate(() => { try { A.dlClose(); } catch (e) { } });
       await page.waitForTimeout(3000);
     }
