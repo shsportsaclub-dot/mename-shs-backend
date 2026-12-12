@@ -159,12 +159,21 @@ ${tm ? `<text x="640" y="572" text-anchor="middle" font-family="Anton" font-size
   }
 
   const prio = m => { if (m.prio != null) return m.prio; const n = (m.teams || []).map(t => String(t.name || '')); const ind = n.some(x => /^india\b/i.test(x.trim())) ? 0 : 2; return ind * 100 + (/t20|t10/.test(String(m.type)) ? 0 : 5); };
-  // the same plan as the streamer: the top match in English, Telugu and Hindi; the next ones in English
+  // only list matches with real, decided teams (skip "TBC / TBD / Team 1" placeholders that never become a real broadcast)
+  const named = m => (m.teams || []).length >= 2 && (m.teams || []).every(t => { const x = String(t && t.name || '').trim(); return x && !/\b(tbc|tbd|tba)\b|^team\s*\d|winner of|loser of|qualifier|^q\d|^tbd/i.test(x); });
+  const LANGS = ['hi', 'en', 'te'];   // the languages we actually stream (one box each)
+  // Only list what the boxes can really stream: with one box per language, that is the single top-priority LIVE match in each
+  // language, plus the next upcoming top match (so there is one real scheduled entry) — never a pile of lives that never go live.
   function wanted(list) {
     const now = Date.now();
-    const ms = list.filter(m => m && m.id && !m.ended && (m.started || (gmt(m) && gmt(m) - now < AHEAD && gmt(m) - now > -6 * 36e5))).sort((a, b) => prio(a) - prio(b) || gmt(a) - gmt(b));
+    const ok = list.filter(m => m && m.id && !m.ended && named(m));
+    const liveMs = ok.filter(m => m.started).sort((a, b) => prio(a) - prio(b) || gmt(a) - gmt(b));
+    const soon = ok.filter(m => !m.started && gmt(m) && gmt(m) - now < AHEAD && gmt(m) - now > -3 * 36e5).sort((a, b) => gmt(a) - gmt(b));
+    const pick = [];
+    if (liveMs[0]) pick.push(liveMs[0]);       // the match streaming now
+    if (soon[0]) pick.push(soon[0]);            // one upcoming match, listed ahead, that will actually stream when it starts
     const out = [];
-    for (const [i, m] of ms.entries()) for (const l of i === 0 || prio(m) < 100 ? ['en', 'te', 'hi'] : ['en']) out.push([m, l]);
+    for (const m of pick) for (const l of LANGS) out.push([m, l]);
     return out;
   }
 
@@ -177,22 +186,26 @@ ${tm ? `<text x="640" y="572" text-anchor="middle" font-family="Anton" font-size
       if (!(await accessToken())) { st.lastError = 'YouTube not connected'; return; }
       if (!(env.YT_PLAN_ALWAYS === '1' || streamerAlive())) { st.lastError = 'waiting for the streamer server (no lives listed until it runs)'; return; }
       const d = await liveMatches(), list = (d && d.matches) || [], p = P();
+      const want = wanted(list), wantSet = new Set(want.map(([m, l]) => m.id + '|' + l));
       let n = 0;
-      for (const [m, l] of wanted(list)) {
+      for (const [m, l] of want) {
         if (p.items[m.id + '|' + l]) continue;
         if (p.madeDay === today() && (p.made || 0) >= DAILY) { st.lastError = 'daily YouTube budget used, more tomorrow'; break; }
         if (n >= 4) break;   // a few per round
         await serial(() => create(m, l)); n++;
       }
-      // tidy: forget old entries; delete listed lives whose match ended or vanished and never went on air
+      // tidy: remove lives that are no longer wanted. An entry that never went on air (dead "Upcoming": a lower-priority or
+      // placeholder match the boxes will never reach) is deleted from YouTube so the channel shows only lives that truly stream.
       const byId = new Map(list.map(m => [String(m.id), m]));
       for (const [k, it] of Object.entries(p.items)) {
         const age = Date.now() - Date.parse(it.start);
         const m = byId.get(it.id);
         if (age > 3 * 864e5) { delete p.items[k]; continue; }
-        if (it.aired || it.removed) continue;
-        if ((m && m.ended && age > 0) || (!m && age > 12 * 36e5)) {
-          try { const r = await yt('GET', `liveBroadcasts?part=status&id=${it.broadcast}`); const s = r.items?.[0]?.status?.lifeCycleStatus; if (!s) it.removed = true; else if (/created|ready/.test(s)) { await yt('DELETE', `liveBroadcasts?id=${it.broadcast}`); it.removed = true; } else it.aired = true; } catch (e) { if (/404/.test(e.message)) it.removed = true; }
+        if (it.removed) continue;
+        const wantedNow = wantSet.has(k);
+        if (it.aired) { if (m && m.ended) delete p.items[k]; continue; }   // it streamed; let it finish, forget once the match ends
+        if (!wantedNow) {   // never aired and not wanted now -> dead Upcoming, delete it from the channel
+          try { const r = await yt('GET', `liveBroadcasts?part=status&id=${it.broadcast}`); const s = r.items?.[0]?.status?.lifeCycleStatus; if (!s) { it.removed = true; } else if (/live|testing/.test(s)) { it.aired = true; } else { await yt('DELETE', `liveBroadcasts?id=${it.broadcast}`); it.removed = true; } } catch (e) { if (/404/.test(e.message)) it.removed = true; }
         }
       }
       save(); if (n) st.lastError = '';
