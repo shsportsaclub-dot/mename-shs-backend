@@ -229,7 +229,7 @@ const GROUND_YD=Math.min(90,Math.max(55,+new URLSearchParams(location.search).ge
 const CENTER=V(0,0,-10.06), BOUNDARY=Math.round(GROUND_YD*0.9144*10)/10, CIRCLE=Math.min(27.43,BOUNDARY*0.55);
 
 // ---- renderer / scene ----
-const WV=/; wv\)|ScoringHeroesApp/.test(navigator.userAgent);   /* inside the Android app the GPU runs in the app itself: draw lighter so a phone never runs out of graphics memory */
+const WV=/; wv\)|ScoringHeroesApp/.test(navigator.userAgent)||(()=>{try{return matchMedia('(pointer:coarse)').matches&&Math.min(screen.width,screen.height)<600}catch(e){return false}})();   /* inside the Android app the GPU runs in the app itself: draw lighter so a phone never runs out of graphics memory (phone browsers too, e.g. iPhone Safari) */
 const renderer=new THREE.WebGLRenderer({antialias:!WV,powerPreference:WV?'default':'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,WV?1.25:2));
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
