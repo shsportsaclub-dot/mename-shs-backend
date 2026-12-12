@@ -158,7 +158,31 @@ ${tm ? `<text x="640" y="572" text-anchor="middle" font-family="Anton" font-size
     return it;
   }
 
-  const prio = m => { if (m.prio != null) return m.prio; const n = (m.teams || []).map(t => String(t.name || '')); const ind = n.some(x => /^india\b/i.test(x.trim())) ? 0 : 2; return ind * 100 + (/t20|t10/.test(String(m.type)) ? 0 : 5); };
+  // priority = likely viewers (stream the biggest-draw matches first): India–Pakistan, India, big nation vs big nation,
+  // famous leagues (IPL/BBL/PSL/CPL/SA20/ILT20/The Hundred/MLC) and ICC events, then everything else; women/youth/associate lower.
+  const BIG = ['india', 'pakistan', 'australia', 'england', 'south africa', 'new zealand', 'sri lanka', 'bangladesh', 'west indies', 'afghanistan'];
+  const LEAGUES = /(indian premier|\bipl\b|big bash|\bbbl\b|pakistan super|\bpsl\b|caribbean premier|\bcpl\b|\bsa20\b|international league|\bilt20\b|the hundred|major league|\bmlc\b|super smash|vitality blast|world cup|champions trophy|asia cup)/i;
+  const prio = m => {
+    if (m.prio != null) return m.prio;
+    const teams = (m.teams || []).map(t => String(t.name || '').toLowerCase());
+    const series = String(m.series || '').toLowerCase();
+    const base = n => n.replace(/\s+(women|w|a|u19|u-19|under.?19|xi|emerging)\b.*$/, '').trim();
+    const bigCount = teams.filter(n => BIG.includes(base(n))).length;
+    const women = /\bwomen\b/.test(series) || teams.some(n => /\bwomen\b/.test(n));
+    const youth = /(u19|u-19|under.?19|youth|academy)/.test(series) || teams.some(n => /(u19|u-19)/.test(n));
+    let s;
+    if (teams.some(n => /^india/.test(n)) && teams.some(n => /^pakistan/.test(n))) s = 0;      // India–Pakistan: biggest draw
+    else if (teams.some(n => /^india/.test(n))) s = 6;                                          // India in it
+    else if (bigCount === 2) s = 12;                                                            // two big nations
+    else if (LEAGUES.test(series)) s = 16;                                                      // famous league / ICC event
+    else if (bigCount === 1) s = 22;
+    else s = 40;                                                                                // associate / minor domestic
+    if (women) s += 16;
+    if (youth) s += 26;
+    const t = String(m.type || '').toLowerCase();
+    s += /t20|t10|hundred/.test(t) ? 0 : /odi|list/.test(t) ? 2 : 4;                            // T20 draws casual views most
+    return s;
+  };
   // only list matches with real, decided teams (skip "TBC / TBD / Team 1" placeholders that never become a real broadcast)
   const named = m => (m.teams || []).length >= 2 && (m.teams || []).every(t => { const x = String(t && t.name || '').trim(); return x && !/\b(tbc|tbd|tba)\b|^team\s*\d|winner of|loser of|qualifier|^q\d|^tbd/i.test(x); });
   const LANGS = ['hi', 'en', 'te'];

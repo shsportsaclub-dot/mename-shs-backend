@@ -78,7 +78,28 @@ const stopAll = () => { for (const p of kids) try { p.kill('SIGTERM'); } catch {
 process.on('SIGTERM', () => { stopAll(); process.exit(0); });
 process.on('SIGINT', () => { stopAll(); process.exit(0); });
 
-const prio = m => { if (m.prio != null) return m.prio; const n = (m.teams || []).map(t => String(t.name || '')); const ind = n.some(x => /^india( women)?$/i.test(x.trim())) ? 0 : n.some(x => /^india\b/i.test(x.trim())) ? 1 : 2; const t = String(m.type || '').toLowerCase(); return ind * 100 + (/t20|t10/.test(t) ? 0 : t === 'odi' ? 1 : 2) * 10; };
+// fallback priority (when the app isn't assigning): biggest-draw matches first, matching the app's ranking
+const BIG = ['india', 'pakistan', 'australia', 'england', 'south africa', 'new zealand', 'sri lanka', 'bangladesh', 'west indies', 'afghanistan'];
+const LEAGUES = /(indian premier|\bipl\b|big bash|\bbbl\b|pakistan super|\bpsl\b|caribbean premier|\bcpl\b|\bsa20\b|international league|\bilt20\b|the hundred|major league|\bmlc\b|super smash|vitality blast|world cup|champions trophy|asia cup)/i;
+const prio = m => {
+  if (m.prio != null) return m.prio;
+  const teams = (m.teams || []).map(t => String(t.name || '').toLowerCase()), series = String(m.series || '').toLowerCase();
+  const base = n => n.replace(/\s+(women|w|a|u19|u-19|under.?19|xi|emerging)\b.*$/, '').trim();
+  const bigCount = teams.filter(n => BIG.includes(base(n))).length;
+  const women = /\bwomen\b/.test(series) || teams.some(n => /\bwomen\b/.test(n));
+  const youth = /(u19|u-19|under.?19|youth|academy)/.test(series) || teams.some(n => /(u19|u-19)/.test(n));
+  let s;
+  if (teams.some(n => /^india/.test(n)) && teams.some(n => /^pakistan/.test(n))) s = 0;
+  else if (teams.some(n => /^india/.test(n))) s = 6;
+  else if (bigCount === 2) s = 12;
+  else if (LEAGUES.test(series)) s = 16;
+  else if (bigCount === 1) s = 22;
+  else s = 40;
+  if (women) s += 16; if (youth) s += 26;
+  const t = String(m.type || '').toLowerCase();
+  s += /t20|t10|hundred/.test(t) ? 0 : /odi|list/.test(t) ? 2 : 4;
+  return s;
+};
 async function liveList() {
   try { const r = await fetch(APP + '/api/live', { signal: AbortSignal.timeout(40000) }); const d = await r.json(); return (d.matches || []).filter(m => m && m.id); }   // the first call may wake a sleeping server
   catch (e) { log('live list not reachable:', e.message); return null; }
