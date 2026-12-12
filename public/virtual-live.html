@@ -524,7 +524,7 @@ addEventListener('resize',fit);fit();
 /* ================= stadium backdrop (canvas, animated crowd lights) ================= */
 const cv=$('bgc'),cx=cv.getContext('2d');let dots=[],wave=-1e9;
 function bgInit(){cv.width=VERT?720:1280;cv.height=VERT?1280:720;dots=Array.from({length:420},()=>({x:Math.random(),y:Math.random()*.42,p:Math.random()*6.28,s:.5+Math.random()*1.6}))}
-function bgDraw(t){if(CLEAR)return;const W=cv.width,H=cv.height;
+function bgDraw(t){if(CLEAR)return;{const bc=document.body.classList;if(bc.contains('sh3d')||bc.contains('photo'))return}   /* phones: the flat backdrop is hidden under the 3D ground or the photo: don't repaint it 60 times a second */const W=cv.width,H=cv.height;
   const g=cx.createLinearGradient(0,0,0,H);g.addColorStop(0,'#050a1a');g.addColorStop(.45,'#0b1838');g.addColorStop(1,'#06120d');cx.fillStyle=g;cx.fillRect(0,0,W,H);
   for(const [lx,ly] of [[.08,.06],[.92,.06],[.3,.02],[.7,.02]]){const r=cx.createRadialGradient(lx*W,ly*H,0,lx*W,ly*H,W*.35);r.addColorStop(0,'rgba(255,250,220,.32)');r.addColorStop(1,'rgba(255,250,220,0)');cx.fillStyle=r;cx.fillRect(0,0,W,H)}
   const wv=(t-wave)/1000;for(const d of dots){let a=.25+.35*Math.sin(t/700*d.s+d.p);if(wv>=0&&wv<3){const k=Math.abs(d.x-wv/2.4);if(k<.12)a=Math.min(1,a+(1-k/.12)*.9)}cx.fillStyle=`rgba(${d.x<.5?'120,170,255':'255,120,140'},${a})`;cx.fillRect(d.x*W,H*.12+d.y*H*.55,2,2)}
@@ -572,7 +572,10 @@ function fxWicket(){const G=geo(),sx=G.sx||G.cx,sy=G.sy||G.fy-G.ry*.34;for(let i
   FX.push({k:'pulse',x:sx,y:sy,t:0,life:1.6,col:'255,41,67'})}
 function fxGold(){const G=geo();for(let i=0;i<160;i++)FX.push({k:'conf',x:rnd(0,G.W),y:rnd(-G.H*.4,0),vx:rnd(-1,1),vy:rnd(1.5,3.5),r:rnd(0,6),vr:rnd(-.2,.2),t:0,life:5,col:['#ffd23f','#facc15','#fff3b0','#f59e0b'][i%4]});FX.push({k:'spot',t:0,life:4})}
 function fxSweep(){FX.push({k:'sweep',t:0,life:1.6})}
-function fxDraw(now){const G=geo(),dt=1/60;fxx.clearRect(0,0,G.W,G.H);
+let fxIdle=false;
+function fxDraw(now){const G=geo(),dt=1/60;
+  /* phones: with no effect playing the layer is already clear, so skip the full-screen repaint every frame */
+  if(!FX.length&&!(ST.on&&now-wave>=0&&now-wave<3000)){if(fxIdle)return;fxx.clearRect(0,0,G.W,G.H);fxIdle=true;return}fxIdle=false;fxx.clearRect(0,0,G.W,G.H);
   if(ST.on){const wv=(now-wave)/1000;if(wv>=0&&wv<3){const x=wv/2.6*G.W,gw=fxx.createLinearGradient(x-140,0,x+140,0);gw.addColorStop(0,'rgba(255,240,190,0)');gw.addColorStop(.5,'rgba(255,240,190,.38)');gw.addColorStop(1,'rgba(255,240,190,0)');fxx.fillStyle=gw;fxx.fillRect(0,0,G.W,Math.max(40,G.fy-G.ry*1.02))}}
   for(let i=FX.length-1;i>=0;i--){const f=FX[i];f.t+=dt;const q=f.t/f.life;if(q>=1){FX.splice(i,1);f.done&&f.done();continue}
     if(f.k==='arc'||f.k==='roll'){const e=f.k==='arc'?q:1-Math.pow(1-q,2),x=f.x0+(f.x1-f.x0)*e,y=f.y0+(f.y1-f.y0)*e-(f.k==='arc'?Math.sin(Math.PI*e)*f.h:0);f.trail.push([x,y]);if(f.trail.length>26)f.trail.shift();

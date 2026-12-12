@@ -78,7 +78,28 @@ const stopAll = () => { for (const p of kids) try { p.kill('SIGTERM'); } catch {
 process.on('SIGTERM', () => { stopAll(); process.exit(0); });
 process.on('SIGINT', () => { stopAll(); process.exit(0); });
 
-const prio = m => { if (m.prio != null) return m.prio; const n = (m.teams || []).map(t => String(t.name || '')); const ind = n.some(x => /^india( women)?$/i.test(x.trim())) ? 0 : n.some(x => /^india\b/i.test(x.trim())) ? 1 : 2; const t = String(m.type || '').toLowerCase(); return ind * 100 + (/t20|t10/.test(t) ? 0 : t === 'odi' ? 1 : 2) * 10; };
+// fallback priority (when the app isn't assigning): biggest-draw matches first, matching the app's ranking
+const BIG = ['india', 'pakistan', 'australia', 'england', 'south africa', 'new zealand', 'sri lanka', 'bangladesh', 'west indies', 'afghanistan'];
+const LEAGUES = /(indian premier|\bipl\b|big bash|\bbbl\b|pakistan super|\bpsl\b|caribbean premier|\bcpl\b|\bsa20\b|international league|\bilt20\b|the hundred|major league|\bmlc\b|super smash|vitality blast|world cup|champions trophy|asia cup)/i;
+const prio = m => {
+  if (m.prio != null) return m.prio;
+  const teams = (m.teams || []).map(t => String(t.name || '').toLowerCase()), series = String(m.series || '').toLowerCase();
+  const base = n => n.replace(/\s+(women|w|a|u19|u-19|under.?19|xi|emerging)\b.*$/, '').trim();
+  const bigCount = teams.filter(n => BIG.includes(base(n))).length;
+  const women = /\bwomen\b/.test(series) || teams.some(n => /\bwomen\b/.test(n));
+  const youth = /(u19|u-19|under.?19|youth|academy)/.test(series) || teams.some(n => /(u19|u-19)/.test(n));
+  let s;
+  if (teams.some(n => /^india/.test(n)) && teams.some(n => /^pakistan/.test(n))) s = 0;
+  else if (teams.some(n => /^india/.test(n))) s = 6;
+  else if (bigCount === 2) s = 12;
+  else if (LEAGUES.test(series)) s = 16;
+  else if (bigCount === 1) s = 22;
+  else s = 40;
+  if (women) s += 16; if (youth) s += 26;
+  const t = String(m.type || '').toLowerCase();
+  s += /t20|t10|hundred/.test(t) ? 0 : /odi|list/.test(t) ? 6 : 14;
+  return s;
+};
 async function liveList() {
   try { const r = await fetch(APP + '/api/live', { signal: AbortSignal.timeout(40000) }); const d = await r.json(); return (d.matches || []).filter(m => m && m.id); }   // the first call may wake a sleeping server
   catch (e) { log('live list not reachable:', e.message); return null; }
@@ -200,20 +221,17 @@ function plan(list) {
   return want.slice(0, MAX);
 }
 
-// the system uses one box per language (sh-autolive-hi / -en / -te); the bare "sh-autolive" box is an obsolete leftover
-// that would stream the same match+language as a dedicated box and clash on YouTube. Find our own name and, if we are that
-// leftover, idle (stream nothing) so the dedicated boxes run clean. On a non-Oracle box (pc) the lookup just fails and we run.
+// a stable id for this box, so the app can hand each box a distinct share of the work. Use the Oracle instance name when
+// available (stable across restarts), otherwise a random id for this run.
 let SELFNAME = '';
 if (WHO === 'cloud') try { const r = await fetch('http://169.254.169.254/opc/v2/instance/', { headers: { Authorization: 'Bearer Oracle' }, signal: AbortSignal.timeout(5000) }); if (r.ok) SELFNAME = (await r.json()).displayName || ''; } catch {}
-const IDLE_BOX = WHO === 'cloud' && SELFNAME === 'sh-autolive';
-if (IDLE_BOX) log('this is the obsolete bare "sh-autolive" box: idling so the per-language boxes run without clashing');
+const BOXID = E.BOX_ID || SELFNAME || (WHO + '-' + Math.random().toString(36).slice(2, 9));
 
 await sound();
-log(`Scoring Heroes auto-streamer: ${MODE} mode, up to ${MAX} streams, ${W}x${H} ${FPS}fps`);
+log(`Scoring Heroes auto-streamer: ${MODE} mode, box ${BOXID}, up to ${MAX} streams, ${W}x${H} ${FPS}fps`);
 for (;;) {
-  if (IDLE_BOX) { if (slots.size) for (const s of [...slots.values()]) await stopSlot(s, 'retired leftover box'); await sleep(CHECK); continue; }
   let beat = null;
-  if (MODE === 'api') try { beat = await (await fetch(`${APP}/api/yt/beat?k=${encodeURIComponent(SECRET)}&who=${WHO}${SELF_URL ? '&url=' + encodeURIComponent(SELF_URL) : ''}&st=${encodeURIComponent(JSON.stringify({ cores: CORES, fps: FPS, slots: [...slots.values()].map(x => ({ name: x.name, lang: x.lang, since: x.since, ...(x.health || {}) })) }).slice(0, 1800))}`, { signal: AbortSignal.timeout(20000) })).json(); } catch {}
+  if (MODE === 'api') try { beat = await (await fetch(`${APP}/api/yt/beat?k=${encodeURIComponent(SECRET)}&who=${WHO}&box=${encodeURIComponent(BOXID)}&cap=${MAX}${SELF_URL ? '&url=' + encodeURIComponent(SELF_URL) : ''}&st=${encodeURIComponent(JSON.stringify({ cores: CORES, fps: FPS, slots: [...slots.values()].map(x => ({ name: x.name, lang: x.lang, since: x.since, ...(x.health || {}) })) }).slice(0, 1800))}`, { signal: AbortSignal.timeout(20000) })).json(); } catch {}
   if (beat && beat.paused) {   // the admin paused the streams in the app: everything goes off air until resumed
     if (slots.size) { log('streams paused by the admin'); for (const s of [...slots.values()]) await stopSlot(s, 'paused by the admin'); }
     await sleep(CHECK); continue;
@@ -224,7 +242,10 @@ for (;;) {
   }
   const list = await liveList();
   if (list) {
-    const want = plan(list), wantKeys = new Set(want.map(([m, l]) => m.id + '|' + l)), byId = new Map(list.map(m => [m.id, m]));
+    const byId = new Map(list.map(m => [m.id, m]));
+    // the app tells this box which matches+languages to stream (its share of all live matches); fall back to the local plan
+    const want = (beat && Array.isArray(beat.assign)) ? beat.assign.map(a => [byId.get(a.id), a.lang]).filter(([m]) => m) : plan(list);
+    const wantKeys = new Set(want.map(([m, l]) => m.id + '|' + l));
     for (const s of [...slots.values()]) {
       const m = byId.get(s.id);
       if (m && m.ended) { if (!endedAt.has(s.key)) endedAt.set(s.key, Date.now()); if (Date.now() - endedAt.get(s.key) > 150e3) await stopSlot(s, 'match finished'); continue; }   // keep the result board on air for 2.5 minutes
