@@ -17234,10 +17234,12 @@ if(window.shTk){
 /* ---------------- 3D STREAM: rename the "3D Avatar / Virtual" card to "3D STREAM" and make it open the live YouTube broadcast
    (the server already draws the 3D there, so the phone just plays a video — no 3D load). DIRECT LIVE keeps the in-app render. */
 (function(){
- // Target the VIRTUAL card by its stable attribute (data-v="ca") inside the match-page .ar7 bar,
- // NOT by its visible text: the phone browser can auto-translate the page (e.g. "VIRTUAL LIVE" shown
- // as "3d avthar view" in another language), which breaks any text match. The attribute never changes.
- const vbtns=()=>Array.prototype.slice.call(document.querySelectorAll('.ar7 [data-a="mskin"][data-v="ca"]'));
+ // Target the VIRTUAL card by its stable attribute (data-a="mskin" data-v="ca"), NOT by its visible text:
+ // the phone browser can auto-translate the page ("3D Avatar" shown as "3d avthar view"), which breaks any text match.
+ // The live bar lives in different containers across layouts (.sv in the ar9 layout, .ar7 in others), so DON'T scope to one.
+ // The match-LIST skin toggle also uses mskin/ca but sits in .mskbar and has no <b>/<small> label, so exclude those.
+ const isVCard=b=>b&&b.getAttribute&&b.getAttribute('data-a')==='mskin'&&b.getAttribute('data-v')==='ca'&&!b.closest('.mskbar')&&(b.querySelector('b')||b.querySelector('small'));
+ const vbtns=()=>Array.prototype.slice.call(document.querySelectorAll('[data-a="mskin"][data-v="ca"]')).filter(isVCard);
  const relabel=()=>{vbtns().forEach(btn=>{
    const b=btn.querySelector('b'),s=btn.querySelector('small');
    if(b){const lv=b.querySelector('.lv'),cur=(b.textContent||'');if(!/^\s*3D\s*STREAM/i.test(cur)){b.textContent='3D STREAM';if(lv)b.appendChild(lv);}}
@@ -17246,8 +17248,9 @@ if(window.shTk){
  });};
  setInterval(relabel,800);relabel();
  document.addEventListener('click',e=>{
-   // match a click on the virtual (ca) card in the .ar7 bar, by attribute — works whatever the label says
-   const btn=e.target&&e.target.closest&&e.target.closest('.ar7 [data-a="mskin"][data-v="ca"], [data-sh3dstream="1"]');
+   // match a click on the virtual (ca) card in any layout, by attribute — works whatever the label says / language
+   let btn=e.target&&e.target.closest&&e.target.closest('[data-a="mskin"][data-v="ca"]');
+   if(!btn||!isVCard(btn))btn=e.target&&e.target.closest&&e.target.closest('[data-sh3dstream="1"]');
    if(!btn)return;
    e.preventDefault();e.stopPropagation();if(e.stopImmediatePropagation)e.stopImmediatePropagation();
    const W=(typeof UI!=='undefined')&&UI.wm,id=W&&W.m&&W.m.id;

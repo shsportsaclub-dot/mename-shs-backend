@@ -2,10 +2,13 @@
 const { chromium } = require('playwright');
 (async () => {
   const b = await chromium.launch(), errs = [], p = await b.newPage({ viewport: { width: 360, height: 800 } }); p.on('pageerror', e => errs.push(e.message));
+  // Keep the page offline: the app looks up the viewer's country on the network, which would make
+  // the geo-limited server 2 appear or disappear depending on where the test machine is.
+  await p.route(/^https?:/, r => r.abort());
   await p.goto('file://' + require('path').resolve(__dirname, '../app-index.html')); await p.waitForTimeout(400);
   const ok = (c, m) => { if (!c) { console.error('FAIL', m); process.exitCode = 1; } };
   const r = await p.evaluate(async () => {
-    UI.stage = 'app'; S.user = { name: 'QA', role: 'admin', kind: 'Scorer' }; S.prefs = { ...S.prefs, asked: 1, welcomed: 1 }; delete S.settings.cricKey;
+    UI.iso = 'IN'; UI.stage = 'app'; S.user = { name: 'QA', role: 'admin', kind: 'Scorer' }; S.prefs = { ...S.prefs, asked: 1, welcomed: 1 }; delete S.settings.cricKey;
     S.players = Array.from({ length: 22 }, (_, i) => ({ id: 'p' + i, name: 'Player ' + i, role: 'BAT' }));
     S.teams = [{ id: 'a', name: 'India', short: 'IND', color: '#235bbb', players: S.players.slice(0, 11).map(p => p.id) }, { id: 'b', name: 'Australia', short: 'AUS', color: '#c9a400', players: S.players.slice(11).map(p => p.id) }];
     const m = newMatch({ a: 'a', b: 'b', overs: 20, toss: 'a', dec: 'bat', xiA: S.teams[0].players, xiB: S.teams[1].players }); startInnings(m, 0, 'p0', 'p1', 'p11'); const inn = m.innings[0]; inn.cur.bl = 'p11'; ball(m, { r: 1 });
