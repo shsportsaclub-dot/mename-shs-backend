@@ -36,12 +36,14 @@ const rendererRssMB = () => {
   await ctx.route(/^https:\/\/scoring-heroes-api\.onrender\.com\//, async route => {
     const rq = route.request();
     if (rq.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET,PUT,POST,DELETE,OPTIONS' } });
-    try { const r = await route.fetch({ timeout: 30000 }); apiOk++; return route.fulfill({ response: r, headers: { ...r.headers(), 'access-control-allow-origin': '*' } }); }
+    // pages and code of the app itself (3D broadcast, its scripts) come from the server under test, live data from production
+    const u = new URL(rq.url()), local = /^\/(virtual-live|shb\/|vendor\/|app-js\/|avatar-view|external-watch-link)/.test(u.pathname) ? new URL(u.pathname + u.search, url).href : undefined;
+    try { const r = await route.fetch({ timeout: 30000, url: local }); apiOk++; return route.fulfill({ response: r, headers: { ...r.headers(), 'access-control-allow-origin': '*' } }); }
     catch (e) { apiFail++; return route.abort(); }
   });
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(String(e.message).slice(0, 140)));
-  let reqs = 0, bytes = 0; page.on('request', () => reqs++);
+  let reqs = 0, bytes = 0, win = null; page.on('request', rq => { reqs++; if (win) { let k; try { const u = new URL(rq.url()); k = (/onrender|localhost/.test(u.host) ? '' : u.host) + u.pathname.replace(/\/(yk|w)?[a-z0-9]{8,}(?=\/|$)/gi, '/:id').slice(0, 48); } catch (e) { k = '?'; } win[k] = (win[k] || 0) + 1; } });
   page.on('response', async r => { try { const h = await r.allHeaders(); bytes += +(h['content-length'] || 0); } catch (e) { } });
   const cdp = await ctx.newCDPSession(page);
   await cdp.send('Performance.enable');
@@ -60,9 +62,12 @@ const rendererRssMB = () => {
   await page.waitForTimeout(10000);   // let the first data arrive and the home page settle
   const m1 = await metrics();
   const lt1 = await page.evaluate(() => window.__lt.slice());
-  const r1 = reqs, raf1 = await page.evaluate(() => window.__raf);
+  const r1 = reqs, raf1 = await page.evaluate(() => window.__raf); win = {};
   await page.waitForTimeout(IDLE_S * 1000);   // phone left open on Home: how busy is it while nobody touches it?
   const m2 = await metrics();
+  const idleCalls = win; win = null;
+  // compositor layers: each animated / blurred / fixed layer is a picture the phone keeps in graphics memory
+  let layers = null; try { const got = new Promise(res => cdp.once('LayerTree.layerTreeDidChange', e => res(e.layers || []))); await cdp.send('LayerTree.enable'); const L = await Promise.race([got, new Promise(r => setTimeout(() => r(null), 5000))]); await cdp.send('LayerTree.disable'); if (L) { const d = PHONES[kind].deviceScaleFactor; layers = { count: L.filter(l => l.drawsContent).length, MB: Math.round(L.filter(l => l.drawsContent).reduce((a, l) => a + l.width * l.height * d * d * 4, 0) / 1048576) }; } } catch (e) { }
   const raf2 = await page.evaluate(() => window.__raf);
   await gc();
   const m3 = await metrics();
@@ -84,6 +89,16 @@ const rendererRssMB = () => {
     const mi = await page.evaluate(() => ({ view: UI.view, tab: UI.wm && UI.wm.tab, iframes: [...document.querySelectorAll('iframe')].map(f => (f.getAttribute('src') || '').replace(/^https?:\/\/[^/]+/, '').slice(0, 40)), nodes: document.getElementsByTagName('*').length }));
     await gc(); const k3 = await metrics();
     match = { id: mid, ...mi, busyPct: +((k2.TaskDuration - k1.TaskDuration) / ((Date.now() - t1) / 1000) * 100).toFixed(1), rafPerSec: +((raf4 - raf3) / 25).toFixed(1), jsHeapMB: +(k3.JSHeapUsedSize / 1048576).toFixed(1), frames: k3.Frames, documents: k3.Documents, rendererRssMB: rss };
+    // DIRECT LIVE: the 3D broadcast pinned on top of the live match (heaviest screen in the app)
+    if (/live/.test(mid)) {
+      const d1 = await metrics(); const t2 = Date.now();
+      await page.evaluate(() => { try { UI.dlOn = UI.wm.m.id; render(); } catch (e) { } });
+      await page.waitForTimeout(30000);
+      const d2 = await metrics(); await shot('directlive');
+      match.directLive = { busyPct: +((d2.TaskDuration - d1.TaskDuration) / ((Date.now() - t2) / 1000) * 100).toFixed(1), rendererRssMB: rendererRssMB(), frames: d2.Frames, documents: d2.Documents, iframes: await page.evaluate(() => document.querySelectorAll('iframe').length) };
+      await page.evaluate(() => { try { A.dlClose(); } catch (e) { } });
+      await page.waitForTimeout(3000);
+    }
     // back to Home: memory should come back down (no leak)
     await page.evaluate(() => { try { UI.view = 'home'; UI.wm = null; render(); } catch (e) { } });
     await page.waitForTimeout(8000); await gc(); const k4 = await metrics();
@@ -98,7 +113,7 @@ const rendererRssMB = () => {
     idleScriptMsPerSec: Math.round((m2.ScriptDuration - m1.ScriptDuration) / IDLE_S * 1000),
     idleStyleLayoutMsPerSec: Math.round(((m2.RecalcStyleDuration - m1.RecalcStyleDuration) + (m2.LayoutDuration - m1.LayoutDuration)) / IDLE_S * 1000),
     idleRafPerSec: +((raf2 - raf1) / IDLE_S).toFixed(1),
-    idleRequestsPerMin: +((reqs - r1) / IDLE_S * 60).toFixed(1),
+    idleRequestsPerMin: +(Object.values(idleCalls).reduce((a, b) => a + b, 0) / IDLE_S * 60).toFixed(1), idleCalls, layers,
     jsHeapMB: +(m3.JSHeapUsedSize / 1048576).toFixed(1), jsHeapPeakMB: +(m2.JSHeapTotalSize / 1048576).toFixed(1),
     domNodes: m3.Nodes, listeners: m3.JSEventListeners, documents: m3.Documents, frames: m3.Frames,
     rendererRssMB: homeRss, requests: reqs, apiOk, apiFail, homeMatches: homeCards, ...ui, match,
