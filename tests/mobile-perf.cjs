@@ -136,8 +136,9 @@ const rendererRssMB = () => {
         const rA = rendererRssMB(), gA = gpuRssMB();
         for (let i = 0; i < 10; i++) { await p3.evaluate(i => { try { window.__sh3d.f.contentWindow.postMessage({ shb3d: 'look', who: i % 2 ? 'bowl' : 'bat', name: 'Probe Player ' + i, skin: null, hair: null, meta: null }, location.origin); } catch (e) { } }, i).catch(() => { }); await p3.waitForTimeout(3000); }
         const rB = rendererRssMB(), gB = gpuRssMB();
-        await p3.waitForTimeout(20000);
-        churn = { addedAfterNewPlayersMB: (rB - rA) + (gB - gA), addedAfter20sMoreMB: (rendererRssMB() - rA) + (gpuRssMB() - gA) };
+        await p3.waitForTimeout(25000);
+        try { const cdp3 = await ctx.newCDPSession(p3); await cdp3.send('HeapProfiler.collectGarbage'); await p3.waitForTimeout(2000); } catch (e) { }
+        churn = { addedAfterNewPlayersMB: (rB - rA) + (gB - gA), addedAfter25sMoreAndGcMB: (rendererRssMB() - rA) + (gpuRssMB() - gA) };
       }
       match.broadcast = { ...st, churn, errors: errs3, rendererRssMB: rendererRssMB(), rendererRssAddedMB: rendererRssMB() - r1, gpuRssMB: gpuRssMB(), gpuRssAddedMB: gpuRssMB() - g1, cpuPctAllProcs: +((c2 - c1) / ((Date.now() - t3) / 1000) * 100).toFixed(0) };
       await p3.close();
