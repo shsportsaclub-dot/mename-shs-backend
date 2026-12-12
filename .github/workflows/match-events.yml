@@ -1,0 +1,21 @@
+name: Match events on the broadcast (breaks, reviews, kinds of out)
+on:
+  push:
+    paths: [yorker-provider.mjs, public/virtual-live.html, public/shb/game.html, public/shb/js/game-link.js, tests/match-events.test.mjs, .github/workflows/match-events.yml]
+  pull_request:
+    paths: [yorker-provider.mjs, public/virtual-live.html, public/shb/game.html, public/shb/js/game-link.js, tests/match-events.test.mjs, .github/workflows/match-events.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: node --check yorker-provider.mjs && node --check public/shb/js/game-link.js
+      - run: node --test tests/match-events.test.mjs tests/yorker-provider.test.mjs

@@ -106,9 +106,18 @@ test('duplicates already on YouTube are reduced to one; lives that aired are nev
 test('future duplicates: the oldest stays, the copies go', async () => {
   let now = T0; const clock = () => now, yt = fakeYouTube(clock);
   const m = match('m5', 'Pakistan', 'Sri Lanka', T0 + 8 * 36e5);
-  for (let i = 0; i < 3; i++) { const id = 'B' + String(++yt.n).padStart(9, '0'); yt.b.set(id, { id, snippet: { title: 't', description: refLine(m, 'en'), scheduledStartTime: new Date(T0 + 8 * 36e5).toISOString(), publishedAt: new Date(T0 - 1000 + i).toISOString() }, status: { lifeCycleStatus: 'ready', recordingStatus: 'notRecording' }, contentDetails: {} }); }
+  for (let i = 0; i < 3; i++) { const id = 'B' + String(++yt.n).padStart(9, '0'); yt.b.set(id, { id, snippet: { title: 't', description: refLine(m, 'hi'), scheduledStartTime: new Date(T0 + 8 * 36e5).toISOString(), publishedAt: new Date(T0 - 1000 + i).toISOString() }, status: { lifeCycleStatus: 'ready', recordingStatus: 'notRecording' }, contentDetails: {} }); }
   await planner({ yt, clock, matches: () => [m], alive: () => false }).tick();
   assert.deepEqual(upcomingIds(yt), ['B000000001']);
+});
+
+test('one live per match: never-aired English / Telugu copies go, the Hindi live stays', async () => {
+  let now = T0; const clock = () => now, yt = fakeYouTube(clock);
+  const m = match('m6', 'Desert Vipers', 'Abu Dhabi Knight Riders', T0 + 8 * 36e5);
+  const add = (lang, i) => { const id = 'B' + String(++yt.n).padStart(9, '0'); yt.b.set(id, { id, snippet: { title: 't', description: refLine(m, lang), scheduledStartTime: new Date(T0 + 8 * 36e5).toISOString(), publishedAt: new Date(T0 - 1000 + i).toISOString() }, status: { lifeCycleStatus: 'ready', recordingStatus: 'notRecording' }, contentDetails: {} }); return id; };
+  add('en', 0); add('te', 1); const hi = add('hi', 2);   // the Hindi one is the newest, it still stays
+  await planner({ yt, clock, matches: () => [m], alive: () => false }).tick();
+  assert.deepEqual(upcomingIds(yt), [hi]);
 });
 
 test('lives from older app versions are only listed, and deleted only on the owner\'s yes', async () => {

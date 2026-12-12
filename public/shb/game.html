@@ -921,11 +921,12 @@ function onBatContact(loc,tAt,bq){
   else if(!sh||key==='defend'||key==='leave'){az=(sh?sh.az:0)-dl*300+rand(-12,12);spd=1.6+0.1*vin;loft=-10;txt=key==='defend'?'Solid defence':'Blocked'}
   else{const pw=sh.power+(lofted?3:0);spd=(0.14*vin+1.14*pw*(0.45+0.55*q))*rand(0.93,1.05);az=sh.az-dl*480+lat*160+rand(-16,16);if(lofted)loft=rand(24,32)+ySS*30;else{const Dl=rand(7,12),tt=Dl/spd;loft=Math.atan2((0.5*G*tt*tt-ball.p.y+RB)/tt,spd)/D2R+ySS*25}if(q<0.35){spd*=0.7;loft+=8;txt='Mistimed'}else txt=q>0.85?'Middle of the bat':'Good contact'}
   if(want!=null&&/^[12346]$/.test(want)){ball.p.addScaledVector(face,0.012);[az,loft,spd]=steer(+want,az,loft,spd);ball.p.addScaledVector(face,-0.012)}
+  else if(want==='W'&&/^caught/.test(wantHow)){ball.p.addScaledVector(face,0.012);[az,loft,spd]=catchSteer(az,loft,spd);ball.p.addScaledVector(face,-0.012);txt=wantHow==='caught-keeper'?'Outside edge!':'In the air'}
   const ca=Math.cos(loft*D2R);ball.v.set(Math.sin(az*D2R)*ca,Math.sin(loft*D2R),-Math.cos(az*D2R)*ca).multiplyScalar(spd);ball.p.addScaledVector(face,0.012);
   const ms=Math.round(dl*1000);const tl=!plan?'No shot played':Math.abs(ms)<=20?'<b>Perfect timing</b>':ms>0?`Early by <b>${ms} ms</b>`:`Late by <b>${-ms} ms</b>`;
   if(/edge/i.test(txt))audio.edge();else audio.bat(key==='defend'||!sh?0.45:0.7+0.5*q);
   info(`${txt} · ${tl} · ${Math.round(spd*3.6)} km/h off the bat`);
-  sim.phase='hit';lastHit={key,spd};planChase();if(want!=null&&/^[123]$/.test(want))runsStart(+want);if(want!=null&&want!=='W'&&chase&&chase.air)chase.catchOk=false;
+  sim.phase='hit';lastHit={key,spd};planChase();if(want!=null&&/^[123]$/.test(want))runsStart(+want);if(want!=null&&want!=='W'&&chase&&chase.air)chase.catchOk=false;if(want==='W'&&/^caught/.test(wantHow)&&chase&&chase.air)chase.catchOk=true;if(want==='W'&&wantHow==='run-out'&&!runs)runsStart(1);
 }
 function missText(){const p=bs.plan;if(!p||p.key==='leave'||p.arr==null)return '';const ms=Math.round((p.arr-p.tImp)*1000);return Math.abs(ms)<=20?' · Beaten by the movement':ms>0?` · Beaten: early by <b>${ms} ms</b>`:` · Beaten: late by <b>${-ms} ms</b>`}
 function segDist(p,a,b){const ab=b.clone().sub(a),t=clamp(p.clone().sub(a).dot(ab)/ab.lengthSq(),0,1);return p.distanceTo(a.clone().addScaledVector(ab,t))}
@@ -959,6 +960,23 @@ function findStop(samples){for(const smp of samples){if(smp.p.y>2.75)continue;fo
 // live data mode: the provider already knows the result of this ball; steer the shot so the 3D matches it
 // 1 = fielded inside the 30-yard circle, 2 = outfield, 3 = near the rope (fielded and thrown back), 4 = along the ground past every fielder, 6 = over the rope
 let want=null;
+// live data: HOW the batter is out (from the provider), so a catch looks like a catch, an lbw hits the pad, a stumping or run out breaks the stumps
+//   bowled | caught | caught-keeper | caught-bowler | lbw | stumped | run-out | hit-wicket   ('' = let the ball decide)
+let wantHow='';
+const HOW_TXT={bowled:'Bowled',caught:'Caught','caught-keeper':'Caught behind','caught-bowler':'Caught and bowled',lbw:'LBW',stumped:'Stumped','run-out':'Run out','hit-wicket':'Hit wicket'};
+const HOW_RX={bowled:/Bowled|Played on/,caught:/Caught/,'caught-keeper':/Caught/,'caught-bowler':/Caught/,lbw:/LBW/,stumped:/Stumped/,'run-out':/Run out/,'hit-wicket':/Hit wicket/};
+/* a catch from the data: send the ball, in the air, to a real fielder (keeper or slip for an edge, the bowler for caught and bowled,
+   the outfielder nearest the stroke's line for the rest), at a height he can take it */
+function catchSteer(az,loft,spd){
+  const at=ball.p,dirOf=f=>Math.atan2(f.pos.x-at.x,-(f.pos.z-at.z))/D2R,dist=f=>Math.hypot(f.pos.x-at.x,f.pos.z-at.z),gap=a=>Math.abs(((a-az+540)%360)-180);
+  let L=wantHow==='caught-keeper'?fielders.filter(f=>f.kind==='k'||f.kind==='c'):wantHow==='caught-bowler'?[bowler]:fielders.filter(f=>f.kind!=='k'&&dist(f)>14&&dist(f)<BOUNDARY-4);
+  if(!L.length)L=fielders.filter(f=>f.kind!=='k');if(!L.length)return [az,loft,spd];
+  const f=wantHow==='caught-keeper'?L.sort((a,b)=>dist(a)-dist(b))[0]:L.sort((a,b)=>gap(dirOf(a))-gap(dirOf(b)))[0];
+  const a=dirOf(f),D=dist(f),l=wantHow==='caught-keeper'?6:wantHow==='caught-bowler'?8:D<30?24:36;
+  const reach=sp=>{const s=cloneBall(ball);s.hit=true;s.grounded=false;s.bounces=0;s.mode='air';const ca=Math.cos(l*D2R);s.v.set(Math.sin(a*D2R)*ca,Math.sin(l*D2R),-Math.cos(a*D2R)*ca).multiplyScalar(sp);
+    let t=0;while(t<9){stepBall(s,1/120);t+=1/120;if(s.v.y<0&&s.p.y<=1.3)break;if(s.grounded)break}return Math.hypot(s.p.x-at.x,s.p.z-at.z)};
+  let lo=2,hi=60;for(let i=0;i<16;i++){const m=(lo+hi)/2;if(reach(m)<D)lo=m;else hi=m}
+  return [a,l,(lo+hi)/2]}
 function flight(az,loft,spd){const s=cloneBall(ball);s.hit=true;s.grounded=false;s.bounces=0;s.mode='air';const ca=Math.cos(loft*D2R);s.v.set(Math.sin(az*D2R)*ca,Math.sin(loft*D2R),-Math.cos(az*D2R)*ca).multiplyScalar(spd);
   const sm=[];let t=0;const h=1/120;let out=false;while(t<14){stepBall(s,h);t+=h;sm.push({t,p:s.p.clone(),air:!s.grounded,sp:s.v.length()});if(Math.hypot(s.p.x-CENTER.x,s.p.z-CENTER.z)>=BOUNDARY){out=true;break}if(s.grounded&&s.v.lengthSq()<1e-4)break}
   return {sm,out,air:out&&!s.grounded,R:Math.hypot(s.p.x-CENTER.x,s.p.z-CENTER.z)}}
@@ -1080,7 +1098,8 @@ function throwBall(){
 
 // ---- outcome & scoring ----
 function end(r,delay=0.9){
-  if(sim.phase==='dead')return;const call=want,dataOut=want==='W';if(want!=null&&/^[0-46]$/.test(want)&&!r.w&&r.r!==+want){const n=+want;r={...r,r:n,how:n===6?'six':n===4?'four':n?'':'dot'}}want=null;if(batter)batter.face={expr:r.w?'shock':r.r===6?'agg':r.r===4?'smile':'focus',t:sim.t};bowler.rig.face={expr:r.w?'cheer':r.r>=4?'shock':'focus'};for(const f of fielders)f.rig.face=r.w?{expr:Math.random()<0.5?'cheer':'smile'}:null;sim.phase='dead';deadInfo=r;r.at=sim.t;resultT=sim.t+delay;
+  if(sim.phase==='dead')return;const call=want,dataOut=want==='W',how=wantHow;wantHow='';
+  if(dataOut&&HOW_TXT[how]&&!(r.w&&HOW_RX[how].test(r.how||''))){r={...r,w:true,r:0,how:HOW_TXT[how]};if(/^(stumped|run-out|hit-wicket)$/.test(how)&&!stumpsBat.anim)breakStumps(stumpsBat,V(how==='hit-wicket'?0.6:0,0,how==='hit-wicket'?-3:6))}if(want!=null&&/^[0-46]$/.test(want)&&!r.w&&r.r!==+want){const n=+want;r={...r,r:n,how:n===6?'six':n===4?'four':n?'':'dot'}}want=null;if(batter)batter.face={expr:r.w?'shock':r.r===6?'agg':r.r===4?'smile':'focus',t:sim.t};bowler.rig.face={expr:r.w?'cheer':r.r>=4?'shock':'focus'};for(const f of fielders)f.rig.face=r.w?{expr:Math.random()<0.5?'cheer':'smile'}:null;sim.phase='dead';deadInfo=r;r.at=sim.t;resultT=sim.t+delay;
   const legal=true;if(legal)score.balls++;score.runs+=r.r||0;if(r.w)score.wk++;if(r.r===4)score.fours++;if(r.r===6)score.sixes++;if(!r.r)score.dots++;
   {const bowled=r.w&&/Bowled|Played on/.test(r.how);if(r.w){say(bowled?'wicket':'out');if(/Caught/.test(r.how))audio.catchIt();else if(!bowled)audio.wicket()}else if(r.r===6){say('six');audio.six()}else if(r.r===4){say('four');audio.four()}else if(r.r>0){say('runs',r.r);audio.runs()}else say('dot');
    if(replay.auto&&(r.w||r.r>=4))replay.pending=sim.t+(r.r>=4?1.3:1.0)}
@@ -1597,7 +1616,7 @@ addEventListener('resize',resize);resize();
 setBatter(procBatter());
 setMood(new URLSearchParams(location.search).get('sky')||'auto');
 let last=performance.now();
-window.CRK={bowlerProfile:()=>{const b=curBP();return {kind:b.kind,label:b.label,side:b.side,run:+(b.zg-b.z0).toFixed(1),vm:+b.vm.toFixed(2),bound:+b.bd.toFixed(2)}},batPos:()=>batter&&wp(batter.b.hips).toArray().map(v=>+v.toFixed(2)),stumpPos:()=>stumpsBat.st.map(m=>wp(m).toArray().map(v=>+v.toFixed(2))),faceNew:name=>{delete FACE[name];for(const [who,L] of Object.entries(LOOK)){if(L&&L[2]===name){const r=who==='bat'?batter:who==='bowl'?bowler.rig:(extras.find(e=>e.ns)||{}).rig;if(r)r.faceName='';rebody(who,name)}}},setCustBase:u=>{custBase=u},custState:()=>({ok:Object.keys(CUSTOK),req:Object.keys(CUST),rp:!!RP}),custFor,zingTest:()=>breakStumps(stumpsBat,V(0,0,6)),mocLoad,mocClips:()=>MOC.clips,mocS:(n,t)=>mocSample(n,t,true),mocA0:()=>MOC.A0,matchEnd:()=>{matchOver=true},entry:entStart,busy:()=>!!(ent||wkc),setLook,setBowlType,pushLive,teams,replay,audio,startReplay,score,bowler,fielders,bw,manual:false,tick,render:()=>{for(const u of kitUpdates)u();renderer.render(scene,camera)},realPlayers,setMood,setVenue,bowl,commit,setShot:k=>{selShot=k},set auto(v){autoTiming=v},state:()=>({phase:sim.phase,bs:bs.state,key:bs.committed,score:{...score},info:ui.info.textContent,toast:ui.toast.textContent,ball:ball.p.toArray().map(n=>+n.toFixed(2)),dead:deadInfo}),ball,sim,bs,setDelivery:v=>{$('delivery').value=v},loadSample,camModeSet:m=>{camMode=m;camShot=null},setLofted:v=>{lofted=!!v},setVoice:v=>{voiceOn=!!v},applyTeams,drawBoard,batterRig:()=>batter,extras,wicketShow:v=>{wkcOn=!!v},wkc:()=>wkc,target:v=>{want=v==null?null:String(v)},batYaw:v=>{BAT_YAW_OFF=v;if(batter)batter.yawOff=v},bat};
+window.CRK={bowlerProfile:()=>{const b=curBP();return {kind:b.kind,label:b.label,side:b.side,run:+(b.zg-b.z0).toFixed(1),vm:+b.vm.toFixed(2),bound:+b.bd.toFixed(2)}},batPos:()=>batter&&wp(batter.b.hips).toArray().map(v=>+v.toFixed(2)),stumpPos:()=>stumpsBat.st.map(m=>wp(m).toArray().map(v=>+v.toFixed(2))),faceNew:name=>{delete FACE[name];for(const [who,L] of Object.entries(LOOK)){if(L&&L[2]===name){const r=who==='bat'?batter:who==='bowl'?bowler.rig:(extras.find(e=>e.ns)||{}).rig;if(r)r.faceName='';rebody(who,name)}}},setCustBase:u=>{custBase=u},custState:()=>({ok:Object.keys(CUSTOK),req:Object.keys(CUST),rp:!!RP}),custFor,zingTest:()=>breakStumps(stumpsBat,V(0,0,6)),mocLoad,mocClips:()=>MOC.clips,mocS:(n,t)=>mocSample(n,t,true),mocA0:()=>MOC.A0,matchEnd:()=>{matchOver=true},entry:entStart,busy:()=>!!(ent||wkc),setLook,setBowlType,pushLive,teams,replay,audio,startReplay,score,bowler,fielders,bw,manual:false,tick,render:()=>{for(const u of kitUpdates)u();renderer.render(scene,camera)},realPlayers,setMood,setVenue,bowl,commit,setShot:k=>{selShot=k},set auto(v){autoTiming=v},state:()=>({phase:sim.phase,bs:bs.state,key:bs.committed,score:{...score},info:ui.info.textContent,toast:ui.toast.textContent,ball:ball.p.toArray().map(n=>+n.toFixed(2)),dead:deadInfo}),ball,sim,bs,setDelivery:v=>{$('delivery').value=v},loadSample,camModeSet:m=>{camMode=m;camShot=null},setLofted:v=>{lofted=!!v},setVoice:v=>{voiceOn=!!v},applyTeams,drawBoard,batterRig:()=>batter,extras,wicketShow:v=>{wkcOn=!!v},wkc:()=>wkc,target:v=>{want=v==null?null:String(v)},wantHow:v=>{wantHow=HOW_TXT[v]?String(v):''},batYaw:v=>{BAT_YAW_OFF=v;if(batter)batter.yawOff=v},bat};
 function loop(now){requestAnimationFrame(loop);const dt=(now-last)/1000;last=now;if(!window.CRK.manual){tick(dt);for(const u of kitUpdates)u();renderer.render(scene,camera)}}
 drawBoard();applyTeams();requestAnimationFrame(loop);
 // photo of the current 3D frame (rendered and read in the same task, so no preserveDrawingBuffer cost)
