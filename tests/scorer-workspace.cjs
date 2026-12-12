@@ -55,8 +55,13 @@ const assertRenderedMatch=async(locator,pattern,message)=>{await locator.filter(
    await p.reload();await p.evaluate(()=>{UI.stage='app';UI.view='score';render()});
    assert.equal(await p.evaluate(()=>S.matches[0].innings[0].ev.filter(e=>!e.id).length),0,'delivery identities survive reload');
    await p.locator('.sh-match-workspace [data-a="shScorerWatch"]').click();
-   await p.evaluate(()=>{S.user={role:'viewer',name:'QA fan'};render()});await p.locator('.sh-match-workspace [data-a="scoreIt"]').waitFor({state:'detached'});
-   assert.equal(await p.locator('.sh-match-workspace [data-a="scoreIt"]').count(),0);
+   // Dec 3 policy: anyone signed in can score their own matches; a match shared by another scorer stays read-only.
+   await p.evaluate(()=>{S.user={role:'viewer',name:'QA fan'};render()});
+   assert.equal(await p.locator('.sh-match-workspace [data-a="scoreIt"]').count(),1,'signed-in users can resume scoring their own match');
+   const shared=await p.evaluate(()=>{const own=S.matches[0],before=UI.mid,m=JSON.parse(JSON.stringify(own));m.id='shared-'+own.id;m.rm=true;m.by='Other scorer';S.matches.push(m);
+    const box=document.createElement('div');box.innerHTML=shMatchWorkspace(m,'viewer');A.scoreIt({id:m.id});const r={button:!!box.querySelector('[data-a="scoreIt"]'),entered:UI.mid===m.id};
+    S.matches=S.matches.filter(x=>x!==m);UI.mid=before;render();return r});
+   assert.deepEqual(shared,{button:false,entered:false},"another scorer's shared match stays read-only");
    {const h=await p.locator('#app').innerHTML();assert(/Live video is not connected/.test(h)||/embed\/live_stream\?channel=UC/.test(h)||/youtube\.com\/@SHSPORTSCLUB/.test(h),'viewer sees the video state explicitly (own stream, default SH channel, or not connected)')}
    assert.equal(await p.locator('.sh-match-workspace').evaluate(e=>e.getBoundingClientRect().right>innerWidth+1||e.scrollWidth>e.clientWidth+1),false);
    await p.evaluate(()=>{S.user={name:'QA scorer',role:'scorer',phone:'+910000000000'};const m=S.matches[0];while(calc(m,0).lg<36){if(!m.innings[0].cur.bl)m.innings[0].cur.bl='p12';ball(m,{r:0})}render()});
