@@ -1,0 +1,43 @@
+name: Mobile performance
+on:
+  push:
+    branches: ['perf/**']
+    paths: [app-index.html, server.js, 'public/**', tests/mobile-perf.cjs, .github/workflows/mobile-perf.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: before
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci && (cd before && npm ci)
+      - run: npm install --no-save --package-lock=false playwright@1.61.1
+      - run: npx playwright install --with-deps chromium
+      - name: Start main (before) and this branch (after)
+        run: |
+          (cd before && PORT=8091 nohup node server.js > ../before.log 2>&1 &)
+          PORT=8092 nohup node server.js > after.log 2>&1 &
+          for p in 8091 8092; do for i in $(seq 1 60); do curl -fs localhost:$p/health >/dev/null && break; sleep 1; done; done
+      - name: Phone probe (iPhone size, Android size; main vs this branch, twice each)
+        run: |
+          for round in 1 2; do
+            node tests/mobile-perf.cjs http://localhost:8091/ before iphone
+            node tests/mobile-perf.cjs http://localhost:8092/ after iphone
+          done
+          node tests/mobile-perf.cjs http://localhost:8091/ before android
+          node tests/mobile-perf.cjs http://localhost:8092/ after android
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phone-screens
+          path: runtime-evidence/perf-*.png
+          retention-days: 7
