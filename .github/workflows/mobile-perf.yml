@@ -12,29 +12,25 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with:
-          ref: main
-          path: before
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm ci && (cd before && npm ci)
       - run: npm install --no-save --package-lock=false playwright@1.61.1
       - run: npx playwright install --with-deps chromium
-      - name: Start main (before) and this branch (after)
+      - name: Live server (production) version and page weight
         run: |
-          (cd before && PORT=8091 nohup node server.js > ../before.log 2>&1 &)
-          PORT=8092 nohup node server.js > after.log 2>&1 &
-          for p in 8091 8092; do for i in $(seq 1 60); do curl -fs localhost:$p/health >/dev/null && break; sleep 1; done; done
-      - name: Phone probe (iPhone size, Android size; main vs this branch, twice each)
+          B=https://scoring-heroes-api.onrender.com
+          for i in $(seq 1 30); do curl -fs $B/health >/dev/null && break; sleep 5; done
+          echo "health: $(curl -s $B/health | head -c 600)"
+          curl -s -o page.br -D head.txt -H 'accept-encoding: br' $B/ ; grep -iE 'content-encoding|etag' head.txt || true; echo "page bytes (br): $(wc -c < page.br)"
+          curl -s --compressed $B/ -o page.html; echo "page bytes (unzipped): $(wc -c < page.html)"
+          for f in $(grep -o '/app-js/[0-9a-f]*\.js' page.html | sort -u); do curl -s -o /dev/null -D - -H 'accept-encoding: br' $B$f | grep -iE '^HTTP|cache-control|content-length' | tr '\r\n' '  '; echo " $f"; done
+          curl -s $B/shb/game.html | grep -c 'laterFree\|custTrim' | sed 's/^/game.html freeing code lines: /'
+      - name: Phone probe on the live app (iPhone size twice, Android size once)
         run: |
-          for round in 1 2; do
-            node tests/mobile-perf.cjs http://localhost:8091/ before iphone
-            node tests/mobile-perf.cjs http://localhost:8092/ after iphone
-          done
-          node tests/mobile-perf.cjs http://localhost:8091/ before android
-          node tests/mobile-perf.cjs http://localhost:8092/ after android
+          node tests/mobile-perf.cjs https://scoring-heroes-api.onrender.com/ live iphone
+          node tests/mobile-perf.cjs https://scoring-heroes-api.onrender.com/ live iphone
+          node tests/mobile-perf.cjs https://scoring-heroes-api.onrender.com/ live android
       - uses: actions/upload-artifact@v4
         if: always()
         with:
