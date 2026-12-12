@@ -9742,7 +9742,7 @@ window.shXIOf=(mine)=>{const c=mine.filter(p=>p.confirmed);if(c.length)return {x
  vSplash=function(){return `<div class="wsp" data-a="start" role="button" aria-label="Enter the app"><div class="tp"><button type="button" data-a="start">Skip →</button></div>
   <div style="display:flex;flex-direction:column;align-items:center;gap:6px"><div class="lgw"><div class="lg" style="--lg:url('${logoSrc()}')"><img src="${logoSrc()}" alt="Scoring Heroes helmet"><span class="sh"></span></div></div><div class="tt"><span class="a">Scoring</span><span class="b">Heroes</span></div></div>
   <div class="wbt"><div class="bar"><i id="wspb"></i></div><div class="wpc">Entering arena<b>•</b><span id="wspp">0%</span></div><div class="whn">Tap anywhere to enter</div></div></div>`};
- setInterval(()=>{const b=document.getElementById('wspb');if(!b)return;const p=Math.min(99,Math.floor((Date.now()-t0)/MS*100));b.style.width=p+'%';const e=document.getElementById('wspp');if(e)e.textContent=p+'%'},60);
+ const wspIv=setInterval(()=>{const b=document.getElementById('wspb');if(!b){if(Date.now()-t0>MS+3000)clearInterval(wspIv);return}const p=Math.min(99,Math.floor((Date.now()-t0)/MS*100));b.style.width=p+'%';const e=document.getElementById('wspp');if(e)e.textContent=p+'%'},60);   // phones: stop ticking once the splash is gone
 }
 
 
@@ -17128,7 +17128,11 @@ if(window.shTk){
     host.style.cssText=H>W?`position:fixed;left:0;top:0;width:${H}px;height:${W}px;transform-origin:0 0;transform:translateX(${W}px) rotate(90deg);z-index:9999;background:#000`:'position:fixed;left:0;top:0;width:100vw;height:100vh;height:100dvh;z-index:9999;background:#000';return}
   const r=slot.getBoundingClientRect(),top=Math.max(0,r.top);if((document.fullscreenElement||document.webkitFullscreenElement)===host)return;host.style.cssText=`position:fixed;z-index:45;left:${r.left}px;top:${top}px;width:${r.width}px;height:${r.height}px;background:#000;border-radius:0 0 10px 10px;overflow:hidden;box-shadow:0 6px 18px #0008`;
   host.style.display=document.fullscreenElement&&document.fullscreenElement!==host?'none':''};
- const loop=()=>{try{follow()}catch(e){}requestAnimationFrame(loop)};requestAnimationFrame(loop);
+ // phones: follow the slot every frame only while DIRECT LIVE is open; otherwise the loop sleeps (no 60-per-second wake-ups on Home)
+ let looping=false;const loop=()=>{try{follow()}catch(e){}if(host||document.getElementById('dlslot'))requestAnimationFrame(loop);else looping=false};
+ const kick=()=>{if(!looping){looping=true;requestAnimationFrame(loop)}};kick();
+ const rDl=render;render=function(){const o=rDl.apply(this,arguments);try{if(document.getElementById('dlslot'))kick()}catch(e){}return o};
+ setInterval(()=>{try{if(document.getElementById('dlslot'))kick()}catch(e){}},1000);
  A.dlFull=function(){if(!host)return;const fe=document.fullscreenElement||document.webkitFullscreenElement;
   if(fe){try{(document.exitFullscreen||document.webkitExitFullscreen).call(document)}catch(e){}return}
   if(host.classList.contains('dlmax')){host.classList.remove('dlmax');document.documentElement.style.overflow='';return}
