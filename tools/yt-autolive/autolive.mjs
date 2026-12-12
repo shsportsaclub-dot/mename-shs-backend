@@ -81,6 +81,8 @@ process.on('SIGINT', () => { stopAll(); process.exit(0); });
 // fallback priority (when the app isn't assigning): biggest-draw matches first, matching the app's ranking
 const BIG = ['india', 'pakistan', 'australia', 'england', 'south africa', 'new zealand', 'sri lanka', 'bangladesh', 'west indies', 'afghanistan'];
 const LEAGUES = /(indian premier|\bipl\b|big bash|\bbbl\b|pakistan super|\bpsl\b|caribbean premier|\bcpl\b|\bsa20\b|international league|\bilt20\b|the hundred|major league|\bmlc\b|super smash|vitality blast|world cup|champions trophy|asia cup)/i;
+// famous league franchises by team name too: the data provider often sends only the team names (no series), e.g. "Perth Scorchers v Sydney Sixers"
+const FRANCH = /^(adelaide strikers|brisbane heat|hobart hurricanes|melbourne renegades|melbourne stars|perth scorchers|sydney sixers|sydney thunder|chennai super kings|mumbai indians|royal challengers|kolkata knight riders|sunrisers hyderabad|rajasthan royals|delhi capitals|punjab kings|lucknow super giants|gujarat titans|karachi kings|lahore qalandars|islamabad united|peshawar zalmi|quetta gladiators|multan sultans|paarl royals|pretoria capitals|joburg super kings|durban'?s? super giants|mi cape town|sunrisers eastern cape|abu dhabi knight riders|desert vipers|dubai capitals|gulf giants|mi emirates|sharjah warriors|trinbago knight riders|guyana amazon warriors|barbados royals|jamaica tallawahs|st lucia kings|saint lucia kings|antigua (and|&) barbuda falcons|st kitts (and|&) nevis patriots|seattle orcas|texas super kings|washington freedom|san francisco unicorns|los angeles knight riders|mi new york)\b/i;
 const prio = m => {
   if (m.prio != null) return m.prio;
   const teams = (m.teams || []).map(t => String(t.name || '').toLowerCase()), series = String(m.series || '').toLowerCase();
@@ -92,7 +94,7 @@ const prio = m => {
   if (teams.some(n => /^india/.test(n)) && teams.some(n => /^pakistan/.test(n))) s = 0;
   else if (teams.some(n => /^india/.test(n))) s = 6;
   else if (bigCount === 2) s = 12;
-  else if (LEAGUES.test(series)) s = 16;
+  else if (LEAGUES.test(series) || teams.filter(n => FRANCH.test(n)).length === 2) s = 16;
   else if (bigCount === 1) s = 22;
   else s = 40;
   if (women) s += 16; if (youth) s += 26;
