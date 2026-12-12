@@ -97,7 +97,7 @@ const prio = m => {
   else s = 40;
   if (women) s += 16; if (youth) s += 26;
   const t = String(m.type || '').toLowerCase();
-  s += /t20|t10|hundred/.test(t) ? 0 : /odi|list/.test(t) ? 2 : 4;
+  s += /t20|t10|hundred/.test(t) ? 0 : /odi|list/.test(t) ? 6 : 14;
   return s;
 };
 async function liveList() {

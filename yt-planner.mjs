@@ -180,9 +180,10 @@ ${tm ? `<text x="640" y="572" text-anchor="middle" font-family="Anton" font-size
     if (women) s += 16;
     if (youth) s += 26;
     const t = String(m.type || '').toLowerCase();
-    s += /t20|t10|hundred/.test(t) ? 0 : /odi|list/.test(t) ? 2 : 4;                            // T20 draws casual views most
+    s += /t20|t10|hundred/.test(t) ? 0 : /odi|list/.test(t) ? 6 : 14;                            // T20 first, then ODI, then Test (Tests are slow)
     return s;
   };
+  const isTest = m => /test|first.?class|\bfc\b|multi.?day|\d.?day/.test(String(m.type || '').toLowerCase());
   // only list matches with real, decided teams (skip "TBC / TBD / Team 1" placeholders that never become a real broadcast)
   const named = m => (m.teams || []).length >= 2 && (m.teams || []).every(t => { const x = String(t && t.name || '').trim(); return x && !/\b(tbc|tbd|tba)\b|^team\s*\d|winner of|loser of|qualifier|^q\d|^tbd/i.test(x); });
   const LANGS = ['hi', 'en', 'te'];
@@ -192,8 +193,10 @@ ${tm ? `<text x="640" y="572" text-anchor="middle" font-family="Anton" font-size
   // (4 matches -> 4 Hindi lives); with one match they stack languages (1 match -> Hindi, English, Telugu).
   function orderedPairs(list) {
     const ms = list.filter(m => m && m.id && !m.ended && m.started && named(m)).sort((a, b) => prio(a) - prio(b) || gmt(a) - gmt(b));
+    const quick = ms.filter(m => !isTest(m)), tests = ms.filter(m => isTest(m));
     const out = [];
-    for (const l of LANGS) for (const m of ms) out.push([m, l]);
+    for (const l of LANGS) for (const m of quick) out.push([m, l]);      // T20/ODI: full breadth then languages
+    if (tests[0]) { out.push([tests[0], 'hi']); if (quick.length === 0) out.push([tests[0], 'en'], [tests[0], 'te']); }  // only ONE Test box; more only if nothing else is live
     return out;
   }
   const BOXES = () => { const d = db(); d.ytBoxes = d.ytBoxes || {}; return d.ytBoxes; };
