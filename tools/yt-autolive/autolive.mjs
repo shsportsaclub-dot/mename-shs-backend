@@ -64,6 +64,11 @@ const SELF_URL = E.SPACE_HOST ? 'https://' + E.SPACE_HOST : (E.SELF_URL || '');
 if (E.PORT) http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'application/json' }); r.end(JSON.stringify({ ok: true, who: WHO, mode: MODE, streams: [...slots.values()].map(x => ({ name: x.name, lang: x.lang })), up: Math.round(process.uptime()) })); }).listen(+E.PORT, '0.0.0.0');
 const PRIVACY = ['public', 'unlisted', 'private'].includes(E.PRIVACY) ? E.PRIVACY : 'public';
 const LANGS = { en: 'English', te: 'Telugu', hi: 'Hindi' };
+// "SH ref" line, same as yt-planner.mjs (kept inline: this file runs on its own on the streamer boxes)
+const refGmt = m => { const x = String(m.dateTimeGMT || ''); const t = Date.parse(x + (/Z|[+-]\d\d:?\d\d$/.test(x) ? '' : 'Z')); return isFinite(t) ? t : 0; };
+const refTeam = x => String(x || '').toLowerCase().replace(/\bwomen\b/g, 'w').replace(/\bmen\b/g, '').replace(/[^a-z0-9]/g, '');
+const refLine = (m, lang) => { const teams = (m.teams || []).map(t => refTeam(t && t.name)).filter(Boolean).sort().join('-') || refTeam(m.name) || String(m.id || ''), t0 = refGmt(m), day = t0 ? new Date(t0 + 5.5 * 36e5).toISOString().slice(0, 10) : 'nodate'; return `SH ref: ${String(m.id || '').replace(/\s/g, '').slice(0, 40)} ${(teams.slice(0, 70) + '@' + day).replace(/\s/g, '')} ${lang}`; };
+
 const keyOf = l => String(E['YT_KEY_' + l.toUpperCase()] || (l === 'en' ? E.YT_STREAM_KEY : '') || '').trim();
 const MODE = OUT_DIR ? 'file' : SECRET ? 'api' : 'keys';
 const log = (...a) => console.log(new Date().toISOString(), ...a);
@@ -129,14 +134,23 @@ async function createLive(m, lang) {
   // the app said no on purpose (quota kept for main matches, quota used up, teams not decided, paused): respect it, never make our own
   if (/quota|budget|teams not decided|paused|not found/i.test(said)) throw new Error(said);
   const title = `${m.name} | Live Score & ${LANGS[lang]} Commentary | Scoring Heroes`.slice(0, 100);
-  const desc = `${m.name}${m.series ? ' · ' + m.series : ''}\nLive score, ball-by-ball ${LANGS[lang]} commentary, player records and match graphics by Scoring Heroes.\nFollow the match in the app: ${APP}\n#cricket #livescore #ScoringHeroes`;
+  const desc = `${m.name}${m.series ? ' · ' + m.series : ''}\nLive score, ball-by-ball ${LANGS[lang]} commentary, player records and match graphics by Scoring Heroes.\nFollow the match in the app: ${APP}\n#cricket #livescore #ScoringHeroes\n\n${refLine(m, lang)}`;   // the ref line lets the app find this live again and delete it if it never goes on air
   const s = await yt('POST', 'liveStreams?part=snippet,cdn,contentDetails', { snippet: { title: title.slice(0, 128) }, cdn: { frameRate: FPS >= 60 ? '60fps' : '30fps', ingestionType: 'rtmp', resolution: VERT ? 'variable' : '720p' }, contentDetails: { isReusable: false } });
   const b = await yt('POST', 'liveBroadcasts?part=snippet,status,contentDetails', { snippet: { title, description: desc, scheduledStartTime: new Date(Date.now() + 30e3).toISOString() }, status: { privacyStatus: PRIVACY, selfDeclaredMadeForKids: false }, contentDetails: { enableAutoStart: true, enableAutoStop: true, latencyPreference: 'low', monitorStream: { enableMonitorStream: false } } });
   await yt('POST', `liveBroadcasts/bind?id=${b.id}&part=id&streamId=${s.id}`);
   const ing = s.cdn.ingestionInfo;
-  return { target: `${ing.ingestionAddress}/${ing.streamName}`, broadcast: b.id };
+  return { target: `${ing.ingestionAddress}/${ing.streamName}`, broadcast: b.id, stream: s.id, own: true };
 }
-async function endLive(slot) { if (slot.broadcast) try { await yt('POST', `liveBroadcasts/transition?broadcastStatus=complete&id=${slot.broadcast}&part=id`); } catch (e) { /* auto-stop also ends it */ } }
+async function endLive(slot) {
+  if (!slot.broadcast) return;
+  let life = '';
+  try { const r = await yt('GET', `liveBroadcasts?part=status&id=${slot.broadcast}`); life = r.items?.[0]?.status?.lifeCycleStatus || ''; } catch {}
+  if (/^(created|ready)$/.test(life)) {   // never went on air: a live this streamer made itself is deleted now (the app cleans its own planned ones)
+    if (slot.own) { try { await yt('DELETE', `liveBroadcasts?id=${slot.broadcast}`); if (slot.stream) await yt('DELETE', `liveStreams?id=${slot.stream}`); log('removed the unaired live', slot.broadcast); } catch (e) { log('could not remove the unaired live:', e.message); } }
+    return;
+  }
+  try { await yt('POST', `liveBroadcasts/transition?broadcastStatus=complete&id=${slot.broadcast}&part=id`); } catch (e) { /* auto-stop also ends it */ }
+}
 
 // ---------- one stream = one screen + speaker + voice server + browser + encoder ----------
 const free = Array.from({ length: MAX }, (_, i) => i);
