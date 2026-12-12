@@ -78,27 +78,29 @@ const stopAll = () => { for (const p of kids) try { p.kill('SIGTERM'); } catch {
 process.on('SIGTERM', () => { stopAll(); process.exit(0); });
 process.on('SIGINT', () => { stopAll(); process.exit(0); });
 
-// fallback priority (when the app isn't assigning): biggest-draw matches first, matching the app's ranking
+// fallback priority (when the app isn't assigning): biggest-draw matches first. The app sends drawRank with every match
+// (stream-rank.mjs); this copy of the same rule is used only when it is missing. The list's "prio" is the app's display
+// order (India first, then T20) and is NOT used: it put small T20 matches ahead of Big Bash / ILT20.
 const BIG = ['india', 'pakistan', 'australia', 'england', 'south africa', 'new zealand', 'sri lanka', 'bangladesh', 'west indies', 'afghanistan'];
-const LEAGUES = /(indian premier|\bipl\b|big bash|\bbbl\b|pakistan super|\bpsl\b|caribbean premier|\bcpl\b|\bsa20\b|international league|\bilt20\b|the hundred|major league|\bmlc\b|super smash|vitality blast|world cup|champions trophy|asia cup)/i;
-const prio = m => {
-  if (m.prio != null) return m.prio;
-  const teams = (m.teams || []).map(t => String(t.name || '').toLowerCase()), series = String(m.series || '').toLowerCase();
+const FRANCH = /^(adelaide strikers|brisbane heat|hobart hurricanes|melbourne renegades|melbourne stars|perth scorchers|sydney sixers|sydney thunder|chennai super kings|mumbai indians|royal challengers|kolkata knight riders|sunrisers hyderabad|rajasthan royals|delhi capitals|punjab kings|lucknow super giants|gujarat titans|karachi kings|lahore qalandars|islamabad united|peshawar zalmi|quetta gladiators|multan sultans|paarl royals|pretoria capitals|joburg super kings|durban'?s? super giants|mi cape town|sunrisers eastern cape|abu dhabi knight riders|desert vipers|dubai capitals|gulf giants|mi emirates|sharjah warriors|trinbago knight riders|guyana amazon warriors|barbados royals|jamaica tallawahs|st lucia kings|saint lucia kings|antigua (and|&) barbuda falcons|st kitts (and|&) nevis patriots|seattle orcas|texas super kings|washington freedom|san francisco unicorns|los angeles knight riders|mi new york)\b/i;
+const LEAGUES = /(indian premier|\bipl\b|big bash|\bbbl\b|pakistan super|\bpsl\b|caribbean premier|\bcpl\b|\bsa20\b|international league t20|\bilt20\b|the hundred|major league cricket|\bmlc\b|bangladesh premier|\bbpl\b|lanka premier|\blpl\b|abu dhabi t10|super smash|vitality blast|t20 blast|global t20|women'?s premier league|\bwpl\b|\bwbbl\b)/i;
+const ICC = /(world cup|champions trophy|world test championship|asia cup)/i, NOT_TOP = /(qualifier|qualifying|playoff|play-off|challenge league|cwc league|division|regional|sub.?regional)/i;
+const baseRank = m => {
+  const teams = (m.teams || []).map(t => String(t && t.name || '').toLowerCase()), series = String(m.series || m.seriesName || '').toLowerCase();
   const base = n => n.replace(/\s+(women|w|a|u19|u-19|under.?19|xi|emerging)\b.*$/, '').trim();
   const bigCount = teams.filter(n => BIG.includes(base(n))).length;
-  const women = /\bwomen\b/.test(series) || teams.some(n => /\bwomen\b/.test(n));
-  const youth = /(u19|u-19|under.?19|youth|academy)/.test(series) || teams.some(n => /(u19|u-19)/.test(n));
-  let s;
-  if (teams.some(n => /^india/.test(n)) && teams.some(n => /^pakistan/.test(n))) s = 0;
-  else if (teams.some(n => /^india/.test(n))) s = 6;
-  else if (bigCount === 2) s = 12;
-  else if (LEAGUES.test(series)) s = 16;
-  else if (bigCount === 1) s = 22;
-  else s = 40;
-  if (women) s += 16; if (youth) s += 26;
-  const t = String(m.type || '').toLowerCase();
-  s += /t20|t10|hundred/.test(t) ? 0 : /odi|list/.test(t) ? 6 : 14;
+  const women = !!m.women || /\bwomen\b/.test(series) || teams.some(n => /\bwomen\b/.test(n));
+  const youth = /(u19|u-19|under.?19|youth|academy)/.test(series) || teams.some(n => /(u19|u-19|under.?19)/.test(n));
+  const second = teams.some(n => /\s(a|xi|emerging)$/.test(n.replace(/\s+women$/, '')));
+  const india = teams.some(n => /^india\b/.test(n)), pak = teams.some(n => /^pakistan\b/.test(n)), icc = ICC.test(series) && !NOT_TOP.test(series);
+  let s = india && pak ? 0 : india ? 6 : /indian premier|\bipl\b/.test(series) ? 6 : icc && bigCount >= 1 ? 8 : bigCount === 2 ? 12 : LEAGUES.test(series) || teams.filter(n => FRANCH.test(n)).length === 2 ? 16 : icc ? 20 : bigCount === 1 ? 22 : 40;
+  if (second) s += 14; if (women) s += 16; if (youth) s += 26;
   return s;
+};
+const prio = m => {
+  if (m.drawRank != null && isFinite(+m.drawRank)) return +m.drawRank;
+  const t = String(m.type || '').toLowerCase();
+  return baseRank(m) + (/t20|t10|hundred/.test(t) ? 0 : /odi|list/.test(t) ? 6 : 14);
 };
 async function liveList() {
   try { const r = await fetch(APP + '/api/live', { signal: AbortSignal.timeout(40000) }); const d = await r.json(); return (d.matches || []).filter(m => m && m.id); }   // the first call may wake a sleeping server
@@ -122,7 +124,10 @@ async function yt(method, path, body) {
 }
 async function createLive(m, lang) {
   // the app lists every match on YouTube ahead (title, tags, thumbnail, schedule): take that live
-  try { const r = await fetch(`${APP}/api/yt/slot?k=${encodeURIComponent(SECRET)}&id=${encodeURIComponent(m.id)}&lang=${lang}`, { signal: AbortSignal.timeout(120000) }); const j = await r.json(); if (j.ok && j.target) return { target: j.target, broadcast: j.broadcast }; log('planned live not available:', j.error || r.status); } catch (e) { log('planned live not reachable:', e.message); }
+  let said = '';
+  try { const r = await fetch(`${APP}/api/yt/slot?k=${encodeURIComponent(SECRET)}&id=${encodeURIComponent(m.id)}&lang=${lang}`, { signal: AbortSignal.timeout(120000) }); const j = await r.json(); if (j.ok && j.target) return { target: j.target, broadcast: j.broadcast }; said = String(j.error || r.status); log('planned live not available:', said); } catch (e) { log('planned live not reachable:', e.message); }
+  // the app said no on purpose (quota kept for main matches, quota used up, teams not decided, paused): respect it, never make our own
+  if (/quota|budget|teams not decided|paused|not found/i.test(said)) throw new Error(said);
   const title = `${m.name} | Live Score & ${LANGS[lang]} Commentary | Scoring Heroes`.slice(0, 100);
   const desc = `${m.name}${m.series ? ' · ' + m.series : ''}\nLive score, ball-by-ball ${LANGS[lang]} commentary, player records and match graphics by Scoring Heroes.\nFollow the match in the app: ${APP}\n#cricket #livescore #ScoringHeroes`;
   const s = await yt('POST', 'liveStreams?part=snippet,cdn,contentDetails', { snippet: { title: title.slice(0, 128) }, cdn: { frameRate: FPS >= 60 ? '60fps' : '30fps', ingestionType: 'rtmp', resolution: VERT ? 'variable' : '720p' }, contentDetails: { isReusable: false } });
