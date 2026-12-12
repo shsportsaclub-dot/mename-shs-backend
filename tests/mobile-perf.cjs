@@ -34,7 +34,7 @@ const rendererRssMB = () => {
 };
 
 (async () => {
-  const browser = await chromium.launch({ args: ['--enable-precise-memory-info'] });
+  const browser = await chromium.launch({ args: ['--enable-precise-memory-info', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const ctx = await browser.newContext({ ...PHONES[kind], locale: 'en-IN', timezoneId: 'Asia/Kolkata' });
   await ctx.addInitScript(() => {
     window.__lt = []; window.__ivs = 0; window.__raf = 0;
@@ -116,6 +116,19 @@ const rendererRssMB = () => {
       match.directLive = { tap, diag, busyPct: +((d2.TaskDuration - d1.TaskDuration) / ((Date.now() - t2) / 1000) * 100).toFixed(1), rendererRssMB: rendererRssMB(), gpuRssMB: gpuRssMB(), gpuRssBeforeMB: g1, cpuPctAllProcs: +((chromeCpuS() - c1) / ((Date.now() - t2) / 1000) * 100).toFixed(0), frames: fr, threeD: is3d, documents: d2.Documents, iframes: await page.evaluate(() => document.querySelectorAll('iframe').length) };
       await page.evaluate(() => { try { A.dlClose(); } catch (e) { } });
       await page.waitForTimeout(3000);
+    }
+    // the 3D broadcast page itself (what DIRECT LIVE draws in the app): its own tab at phone size, 40 s
+    if (/live/.test(mid)) {
+      const id = mid.split(' ')[0];
+      const p3 = await ctx.newPage();
+      const r1 = rendererRssMB(), g1 = gpuRssMB(), c1 = chromeCpuS(), t3 = Date.now();
+      try { await p3.goto('https://scoring-heroes-api.onrender.com/virtual-live?id=' + encodeURIComponent(id) + '&lang=en', { waitUntil: 'domcontentloaded', timeout: 60000 }); } catch (e) { }
+      await p3.waitForTimeout(40000);
+      const c2 = chromeCpuS();
+      let st = null; try { st = await p3.evaluate(() => ({ threeD: document.body.classList.contains('sh3d'), photo: document.body.classList.contains('photo'), canvases: document.querySelectorAll('canvas').length, frames: document.querySelectorAll('iframe').length })); } catch (e) { st = { err: String(e.message).slice(0, 80) }; }
+      await p3.screenshot({ path: `runtime-evidence/perf-${label}-${kind}-broadcast.png` }).catch(() => { });
+      match.broadcast = { ...st, rendererRssMB: rendererRssMB(), rendererRssAddedMB: rendererRssMB() - r1, gpuRssMB: gpuRssMB(), gpuRssAddedMB: gpuRssMB() - g1, cpuPctAllProcs: +((c2 - c1) / ((Date.now() - t3) / 1000) * 100).toFixed(0) };
+      await p3.close();
     }
     // back to Home: memory should come back down (no leak)
     await page.evaluate(() => { try { UI.view = 'home'; UI.wm = null; render(); } catch (e) { } });
