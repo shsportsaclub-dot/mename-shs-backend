@@ -121,6 +121,9 @@ export function strokeOf(v, sport = 'cricket', flip = false) {
   return P.strokes.upright;
 }
 // swing speed -> how hard the ball comes off (1 = the shot's normal power)
+// Easy timing: move the bat-on-ball moment part of the way from when the player swung to when the ball actually arrives.
+// lead and eta in game seconds; pull 0 = no help, 1 = always perfect. Never later than the ball, never sooner than 40 ms.
+export const assistLead = (lead, eta, pull = 0.7) => clamp(lead + (Math.max(0.04, eta) - lead) * clamp(pull, 0, 1), 0.04, 0.6);
 export const powerOf = peak => clamp(0.78 + (peak - 380) / 1600, 0.75, 1.22);
 
 // Cricket: pick the game's shot from the swing and the ball that is coming
@@ -135,7 +138,7 @@ export function cricketShot(v, pick, flip = false) {
 
 // ---------------------------------------------------------------- page wiring (cricket 3D game) ----
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
-  window.SHSwing = { SwingDetector, readMotion, PROFILES, strokeOf, cricketShot, powerOf };
+  window.SHSwing = { SwingDetector, readMotion, PROFILES, strokeOf, cricketShot, powerOf, assistLead, assist: { on: false, pull: 0.7 } };
   const q = new URLSearchParams(location.search);
   if (q.get('mode') !== 'broadcast' && q.get('mode') !== 'embed') boot();
 }
@@ -199,7 +202,10 @@ function boot() {
       swingKey = key;
       Object.assign(CRK.swing, { pow: key === 'defend' ? 1 : powerOf(v.peak), loft: key !== 'defend' && v.peak >= det.o.big, src: source });
       hitSeen = false;
-      CRK.commit(key, false, (v.lead || 0) / 1000 * (CRK.sim.scale || 1));
+      let lead = (v.lead || 0) / 1000 * (CRK.sim.scale || 1);
+      const A = window.SHSwing.assist;   // easy timing (swing-modes.js): an early or late swing is pulled most of the way to the right moment
+      if (A && A.on) { const eta = CRK.eta && CRK.eta(); if (eta != null) lead = assistLead(lead, eta, A.pull); CRK.swing.maxLead = 0.6; } else CRK.swing.maxLead = 0;
+      CRK.commit(key, false, lead);
     }
 
     // ---- sensors ----

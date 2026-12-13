@@ -1,35 +1,47 @@
-# "Swing phone" play mode: the swing reader's unit tests, then the real 3D game page in a real browser with simulated phone sensors.
-# Screenshots, a short preview video and the results JSON are kept as the "swing-bat-evidence" artifact.
+# Phone play modes: "Swing phone" (bat), "Bowl phone", easy timing and target chase.
+# Unit tests, then the real 3D game page in a real browser with simulated phone sensors.
+# Screenshots, short preview videos and the results JSON are kept as the "swing-bat-evidence" artifact.
 name: Swing phone play mode
 on:
   push:
-    paths: ['public/shb/**', 'tests/swing-bat*', '.github/workflows/swing-bat.yml']
+    paths: ['public/shb/**', 'tests/swing-*', '.github/workflows/swing-bat.yml']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   swing:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/swing-bat.test.mjs
+      - run: node --test tests/swing-bat.test.mjs tests/swing-modes.test.mjs
       - run: npm install --no-save --no-package-lock --ignore-scripts playwright@1.61.1
       - run: npx playwright install --with-deps chromium
-      - run: node tests/swing-bat-browser.cjs
-      - name: Preview video from the frame strip
+      - name: Bat swing in the browser
+        run: node tests/swing-bat-browser.cjs
+      - name: Bowl phone, easy timing and target chase in the browser
+        if: always()
+        run: node tests/swing-modes-browser.cjs
+      - name: Preview videos from the frame strips
         if: always()
         run: |
-          if ls runtime-evidence/swing-bat/frames/*.jpg >/dev/null 2>&1; then
-            sudo apt-get install -y -qq ffmpeg >/dev/null
-            ffmpeg -y -loglevel error -framerate 30 -i runtime-evidence/swing-bat/frames/%04d.jpg -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -c:v libx264 -pix_fmt yuv420p -movflags +faststart runtime-evidence/swing-bat/swing-drive.mp4
-            rm -rf runtime-evidence/swing-bat/frames
-          fi
+          sudo apt-get install -y -qq ffmpeg >/dev/null
+          for d in swing-bat:swing-drive swing-modes:bowl-phone; do dir=runtime-evidence/${d%%:*}; out=$dir/${d##*:}.mp4
+            if ls $dir/frames/*.jpg >/dev/null 2>&1; then
+              ffmpeg -y -loglevel error -framerate 30 -i $dir/frames/%04d.jpg -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -c:v libx264 -pix_fmt yuv420p -movflags +faststart $out
+              rm -rf $dir/frames
+            fi
+          done
+      - name: Evidence dump (temporary)
+        if: always()
+        run: |
+          cd runtime-evidence/swing-modes
+          for f in *.png *.mp4 results.json; do [ -f "$f" ] || continue; echo "@@BEGIN $f"; base64 -w 60000 "$f"; echo "@@END $f"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: swing-bat-evidence
-          path: runtime-evidence/swing-bat/
+          path: runtime-evidence/
