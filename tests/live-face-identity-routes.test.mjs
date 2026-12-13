@@ -23,7 +23,7 @@ test('real routes serve only the admin-approved exact player ID; previously lock
    for(let i=0;i<60;i++){if(await fetch(base+'/health').then(r=>r.ok,()=>false))break;await new Promise(r=>setTimeout(r,100))}
    const get=(query)=>fetch(base+'/api/avatar-face?'+query);
    const lock=(t,body)=>fetch(base+'/api/avatar-face/lock',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+t},body:JSON.stringify({name:'Same Name',...body})});
-   const mod=await fetch(base+'/vendor/sh-live-face-id.mjs'); assert.equal(mod.status,200);assert.match(mod.headers.get('content-type'),/javascript/);
+   const mod=await fetch(base+'/vendor/sh-live-face-id.js'); assert.equal(mod.status,200);assert.match(mod.headers.get('content-type'),/javascript/);
    assert.equal((await get('name=Same%20Name')).status,200,'legacy manual check retained');
    assert.equal((await get('playerId=ykplus&name=Same%20Name')).status,404,'does not fall back to the same name');
    assert.equal((await lock(viewer,{playerId:'ykplus'})).status,403);

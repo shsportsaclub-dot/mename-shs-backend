@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createRoles, playerKey, lockFace, lookupFace} from '../public/vendor/sh-live-face-id.mjs';
+import {createRoles, playerKey, lockFace, lookupFace} from '../public/vendor/sh-live-face-id.js';
 import {matchTeamKits} from '../public/vendor/shfixturekits.js';
 const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return {promise,resolve}};
 test('identity publishes immediately without waiting for photos; late results cannot restore the last player', async()=>{

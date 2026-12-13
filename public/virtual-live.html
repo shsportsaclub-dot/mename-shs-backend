@@ -1218,7 +1218,7 @@ async function enrichRoleLook(p,who,strict=false){
 }
 let ROLELOOK=null;
 const queuedRoleLook=new Map();
-import('/vendor/sh-live-face-id.mjs').then(({createRoles})=>{
+import('/vendor/sh-live-face-id.js').then(({createRoles})=>{
   ROLELOOK=createRoles((who,p)=>sh3dPost({shb3d:'look',who,name:p.name,playerId:p.id,strictFace:true,skin:p.skin||null,hair:p.hair||null,meta:p.meta||null}),(p,who)=>enrichRoleLook(p,who,true));
   for(const [who,p] of queuedRoleLook) ROLELOOK.set(who,p);
   queuedRoleLook.clear();

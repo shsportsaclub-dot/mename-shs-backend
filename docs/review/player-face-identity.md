@@ -10,3 +10,6 @@ The live match owns the actor identity. A batting or bowling role changes on the
 - Face changes run on a compatible shared body: no skeleton replacement during a delivery. A generic head remains if permission/approval or ID is missing.
 - Test fixture format takes priority and overrides both team kit colors with whites. Limited overs still uses the matched fixture kit/palettes. This is not a complete catalog of official sponsor art or every league's one-off kit.
 - The test server exercised the lock, ID-only lookup, a namesake conflict and unlock. The embedded 3D browser exercise used abstract test textures; it verified delayed old responses cannot replace the current face and that both teams in a Test wear white. It does not establish any real player's likeness or a live deployment.
+
+## Isolated Render run
+The review includes the SH-07 sample and motion video at ../../review-assets/avatars/sh07-cricket-kit. This SH-branded sample is not the default jersey in a match. To run the review on an isolated service, set `SH_READONLY_REVIEW=1`, `TRACKER=0`, and use disposable local storage. The score relay only reads the existing public fixture/score routes from Scoring Heroes; it never forwards credentials or requests a real face. No production credentials or database are configured.

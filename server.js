@@ -1,4 +1,5 @@
-import {lockFace, lookupFace, playerKey} from './public/vendor/sh-live-face-id.mjs';
+import { reviewFeedUrl, reviewScoreFeed } from './scripts/review-live-feed.mjs';
+import {lockFace, lookupFace, playerKey} from './public/vendor/sh-live-face-id.js';
 import {externalCatalogue} from './external-watch.mjs';
 import {resolveLanguage, languageCatalog} from './media-studio/languages.mjs';
 import {prepareMedia, publishDecision, normalizeLanguage} from './media-studio/media-engine.mjs';
@@ -2914,6 +2915,19 @@ http.createServer(async (req, res) => {
     res.end(code === 204 ? '' : typeof obj === 'string' ? obj : JSON.stringify(obj));
   };
   if (req.method === 'OPTIONS') return out(204);
+  if (E.SH_READONLY_REVIEW === '1') {
+    res.setHeader('X-Robots-Tag','noindex, nofollow, noarchive');
+    if (req.method !== 'GET' && req.method !== 'HEAD') return out(405,{ok:false,error:'Read-only 3D review'});
+    if (req.method === 'GET' && (path==='/api/live'||path==='/api/cric')) {
+      const u=new URL(req.url,'http://x'), target=reviewFeedUrl(path,u.searchParams);
+      if(!target)return out(400,{ok:false,error:'Unsupported public score request'});
+      const data=await reviewScoreFeed(target);
+      if(!data)return out(503,{ok:false,error:'Public match feed unavailable'});
+      res.setHeader('X-SH-Review-Feed',data.stale?'public-score-cache':'public-score-live');
+      return out(200,data.json);
+    }
+  }
+
   if (req.method === 'GET' && path === '/api/shared-stream') {   // live push: viewers hear about a saved match the moment the scorer's save lands
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform', connection: 'keep-alive', 'x-accel-buffering': 'no', 'access-control-allow-origin': allow(origin), vary: 'origin' });
     res.write('retry: 2000\n\n'); sseClients.add(res); req.on('close', () => sseClients.delete(res)); return;
@@ -3054,7 +3068,7 @@ http.createServer(async (req, res) => {
         url: f.url, type: f.type === 'mp4' ? 'video/mp4' : 'application/vnd.apple.mpegurl' }));
     return out(200, { ok: true, matchId, territory, feeds, reason: feeds.length ? null : 'No authorized stream configured for this match and territory' });
   }
-  if (req.method === 'GET' && (/^\/vendor\/(three\.core\.js|three\.module\.js|GLTFLoader\.js|SkeletonUtils\.js|BufferGeometryUtils\.js|shdress\.js|shfixturekits\.js|sh-live-face-id\.mjs|shnative-look\.js|shbowlact\.js|shface\.js|shface3d\.js|sh-helmet\.js|sh-pads\.js|sh-pad-front\.webp|sh-pad-back\.webp|sh-pad-strap\.webp|shstadium\.js|shbody\.js|shbat\.js|shbatplay\.js|shplay3d\.js|batting-master\.js|shglyph\.js|shfx3d\.js|shea\.js|shout\.js|Xbot\.glb|sh_(?:p[1-9]|f[1-3]|anim)\.glb)$/.test(path) ||
+  if (req.method === 'GET' && (/^\/vendor\/(three\.core\.js|three\.module\.js|GLTFLoader\.js|SkeletonUtils\.js|BufferGeometryUtils\.js|shdress\.js|shfixturekits\.js|sh-live-face-id\.js|shnative-look\.js|shbowlact\.js|shface\.js|shface3d\.js|sh-helmet\.js|sh-pads\.js|sh-pad-front\.webp|sh-pad-back\.webp|sh-pad-strap\.webp|shstadium\.js|shbody\.js|shbat\.js|shbatplay\.js|shplay3d\.js|batting-master\.js|shglyph\.js|shfx3d\.js|shea\.js|shout\.js|Xbot\.glb|sh_(?:p[1-9]|f[1-3]|anim)\.glb)$/.test(path) ||
       (/^\/vendor\/sh_(?:r[1-9]|rf[1-3])m?\.glb$/.test(path) &&
        new URL(req.url, 'http://x').searchParams.get('native-look') === '1'))) {   // 3D engine and the animated human model used by the game streams
     try {
