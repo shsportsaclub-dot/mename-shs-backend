@@ -3,7 +3,7 @@ name: Daily reels (YouTube Shorts)
 # checks them, and puts the videos on the reels-output branch (replaced every day).
 on:
   push:
-    branches: [main, reels-daily-shorts, 'reels-day-*']
+    branches: [main, reels-daily-shorts, 'reels-day-*', 'reels-preview-*', 'reels-3d-*']
     paths: ['reels/**', '.github/workflows/daily-reels.yml']
   workflow_dispatch:
     inputs:
@@ -38,19 +38,51 @@ jobs:
         id: day
         run: |
           D="${{ github.event.inputs.day }}"
-          if [ -z "$D" ]; then D=$(ls reels/days/*.json | sort | tail -1); else D="reels/days/$(basename "$D")"; fi
+          PREVIEW=false
+          case "${GITHUB_REF_NAME}" in reels-preview-*|reels-3d-*) PREVIEW=true ;; esac
+          if [ "$PREVIEW" = true ]; then D=$(ls reels/previews/*.json | sort | tail -1)
+          elif [ -z "$D" ]; then D=$(ls reels/days/*.json | sort | tail -1); else D="reels/days/$(basename "$D")"; fi
           echo "file=$D" >> "$GITHUB_OUTPUT"
           echo "date=$(basename "$D" .json)" >> "$GITHUB_OUTPUT"
+          echo "preview=$PREVIEW" >> "$GITHUB_OUTPUT"
+      - name: 3D scenes to record
+        id: s3d
+        run: |
+          python reels/render_reels.py "${{ steps.day.outputs.file }}" --list-3d "$RUNNER_TEMP/scenes3d.json"
+          echo "count=$(python -c "import json,sys;print(len(json.load(open(sys.argv[1]))))" "$RUNNER_TEMP/scenes3d.json")" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        if: steps.s3d.outputs.count != '0'
+        with:
+          node-version: '20'
+      - name: Record 3D clips from the app's 3D View
+        if: steps.s3d.outputs.count != '0'
+        run: |
+          npm install --no-save --package-lock=false playwright@1.61.1
+          npx playwright install --with-deps chromium
+          node reels/capture3d.cjs "$RUNNER_TEMP/scenes3d.json" "$RUNNER_TEMP/3d"
       - name: Render
+        env:
+          SH_REELS_3D: ${{ runner.temp }}/3d
         run: python reels/render_reels.py "${{ steps.day.outputs.file }}" --out "out/${{ steps.day.outputs.date }}"
       - name: Check
         run: python reels/check_reels.py "out/${{ steps.day.outputs.date }}" --need-voice
-      - name: Publish to reels-output branch
+      - name: Preview files
+        if: steps.day.outputs.preview == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: reels-preview-${{ steps.day.outputs.date }}
+          path: out/${{ steps.day.outputs.date }}
+          retention-days: 7
+      - name: Publish to reels-output branch (keeps the last 10 days)
+        if: steps.day.outputs.preview != 'true'
         run: |
-          cd out
-          git init -q -b reels-output
+          URL="https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git"
+          if git clone -q --depth 1 -b reels-output "$URL" pub 2>/dev/null; then :; else mkdir pub && git -C pub init -q -b reels-output; fi
+          rm -rf "pub/${{ steps.day.outputs.date }}" && cp -r "out/${{ steps.day.outputs.date }}" pub/
+          cd pub
+          ls -d 20*/ 2>/dev/null | sort | head -n -10 | xargs -r rm -rf
           git config user.name "sh-reels-bot"
           git config user.email "sh-reels-bot@users.noreply.github.com"
           git add -A
           git commit -q -m "Reels for ${{ steps.day.outputs.date }}"
-          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" reels-output
+          git push -q "$URL" HEAD:reels-output

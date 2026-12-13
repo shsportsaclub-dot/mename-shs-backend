@@ -1,0 +1,41 @@
+{
+ "date": "preview-story-3d",
+ "date_label": "13 DEC 2017",
+ "handle": "@shsportsclub.",
+ "reels": [
+  {
+   "id": "story-rohit-208",
+   "type": "story",
+   "voice": "en_story",
+   "kicker": "ON THIS DAY",
+   "date_label": "13 DEC 2017",
+   "name": "Rohit Sharma",
+   "team": "India v Sri Lanka, Mohali",
+   "colors": ["#1f4fd1", "#f5b301"],
+   "stat": {"value": 208, "suffix": "*", "label": "NOT OUT"},
+   "facts": ["His third ODI double hundred", "12 sixes in one innings", "Leading India as captain"],
+   "hero": {
+    "start": 0.2,
+    "scene3d": {
+     "bowler": "Right-arm fast", "delivery": "full", "shot": "straight", "lofted": true, "runs": 6,
+     "mood": "night", "seed": 11,
+     "bat": {"name": "India", "col": "#1f4fd1"}, "bowl": {"name": "Sri Lanka", "col": "#16337a"},
+     "takes": [{"cam": "auto", "speed": 1, "after": 0.3, "max": 9}, {"cam": "batter_front", "speed": 0.4, "after": 0.2, "max": 9}, {"cam": "wide", "speed": 1, "after": 1.0, "max": 7}]
+    }
+   },
+   "lines": [
+    {"text": "Thirteenth December, twenty seventeen. Mohali.", "beat": "name", "pause": 0.4},
+    {"text": "India's captain that day? Rohit Sharma.", "pause": 0.35},
+    {"text": "And he just... kept going.", "beat": "stat", "pause": 0.5},
+    {"text": "Two hundred and eight. Not out.", "pause": 0.5},
+    {"text": "His third double hundred in one-day cricket.", "beat": "fact0", "pause": 0.4},
+    {"text": "Twelve sixes. Twelve!", "beat": "fact1", "pause": 0.4},
+    {"text": "The first man ever to make three.", "beat": "fact2", "pause": 0.6}
+   ],
+   "youtube": {
+    "title": "Rohit Sharma 208* on this day | SH Sports Club",
+    "description": "On 13 December 2017 Rohit Sharma, captaining India against Sri Lanka in Mohali, scored 208 not out: his third double hundred in ODI cricket, with 12 sixes.\n\nAnimation made with the Scoring Heroes 3D View (generic 3D players, not real likenesses)."
+   }
+  }
+ ]
+}
