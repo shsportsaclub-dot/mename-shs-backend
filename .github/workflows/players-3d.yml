@@ -1,7 +1,7 @@
 name: 3D players (bodies, kit, bowling actions)
 on:
   push:
-    paths: [server.js, public/shb/game.html, public/vendor/shdress.js, public/vendor/shbowlact.js, tests/players3d-shots.cjs, .github/workflows/players-3d.yml]
+    paths: [server.js, public/shb/game.html, public/vendor/shdress.js, public/vendor/shbowlact.js, tests/players3d-shots.cjs, tests/players3d-sheet.py, .github/workflows/players-3d.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -32,6 +32,9 @@ jobs:
         run: node tests/players3d-shots.cjs http://localhost:8091 before phone
       - name: Kit close-ups, every bowling action, phone memory on this branch
         run: node tests/players3d-shots.cjs http://localhost:8092 after
+      - name: Contact sheets into the log
+        if: always()
+        run: pip install --quiet pillow && python3 tests/players3d-sheet.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
