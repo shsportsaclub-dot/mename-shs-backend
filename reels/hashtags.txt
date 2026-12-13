@@ -1,0 +1,5 @@
+// Hashtags added unchanged to every reel's YouTube description, one per line.
+// Replace these with the channel's own hashtags (the owner's list stays as given).
+#Shorts
+#SHSportsClub
+#ScoringHeroes
