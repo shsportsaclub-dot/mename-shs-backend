@@ -35,7 +35,7 @@ function clothMaps(T,tex){const img=tex&&tex.image;if(!img||!img.width||typeof d
   const sm=box(Lm,Math.max(1,Math.round(w/512))),sm2=box(Lm,Math.max(1,Math.round(3*w/512))),q=[];for(let i=0;i<n;i+=7)if(A[i])q.push(sm[i]);q.sort((a,b)=>a-b);
   const hi=q.length?q[Math.floor(q.length*.985)]:1;   /* the brightest cloth = full team colour; folds and seams darken from there */
   const col=x.createImageData(w,h),cp=col.data,nm=x.createImageData(w,h),np=nm.data,str=w/45,at=(xx,y)=>{xx=Math.min(w-1,Math.max(0,xx));y=Math.min(h-1,Math.max(0,y));const j=y*w+xx;return A[j]?sm2[j]:null};
-  for(let y=0;y<h;y++)for(let xx=0;xx<w;xx++){const i=y*w+xx,g=Math.round(255*Math.min(1,Math.max(.55,1-5*(hi-sm[i]))));
+  for(let y=0;y<h;y++)for(let xx=0;xx<w;xx++){const i=y*w+xx,g=Math.round(255*.92*Math.min(1,Math.max(.55,1-5*(hi-sm[i]))));
    cp[i*4]=cp[i*4+1]=cp[i*4+2]=g;cp[i*4+3]=p[i*4+3];
    const l=at(xx-1,y),rr=at(xx+1,y),up=at(xx,y-1),dn=at(xx,y+1),dx=(l==null||rr==null)?0:(rr-l)*str,dy=(up==null||dn==null)?0:(dn-up)*str,inv=1/Math.hypot(dx,dy,1);
    np[i*4]=Math.round((-dx*inv*.5+.5)*255);np[i*4+1]=Math.round((dy*inv*.5+.5)*255);np[i*4+2]=Math.round((inv*.5+.5)*255);np[i*4+3]=255}

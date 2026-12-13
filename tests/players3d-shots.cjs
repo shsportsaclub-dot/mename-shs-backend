@@ -35,8 +35,8 @@ const out = n => `runtime-evidence/p3d-${label}-${n}.png`;
   const shot = async n => { const d = await p.evaluate(() => window.__shbShot('image/png')); fs.writeFileSync(out(n), Buffer.from(d.split(',')[1], 'base64')); };
   const kit = async tag => {   // close-ups of the batter in the stance and the bowler at the mark
     await p.evaluate(() => { CRK.manual = true; for (let i = 0; i < 30; i++) CRK.tick(1 / 60) });
-    await p.evaluate(() => { const h = CRK.batPos(); CRK.aim([h[0] - 2.4, h[1] + 0.35, h[2] - 3.9], [h[0], h[1] - 0.05, h[2]]) }); await shot(tag + '-batter');
-    await p.evaluate(() => { const q = CRK.bowler.pos; CRK.aim([q.x + 3.0, 1.35, q.z + 3.6], [q.x, 0.95, q.z]) }); await shot(tag + '-bowler');
+    await p.evaluate(() => { const h = CRK.batPos(); CRK.aim([h[0] - 4.6, h[1] + 0.3, h[2] - 7.4], [h[0], h[1] - 0.05, h[2]]) }); await shot(tag + '-batter');
+    await p.evaluate(() => { const q = CRK.bowler.pos; CRK.aim([q.x + 5.6, 1.3, q.z + 6.8], [q.x, 0.95, q.z]) }); await shot(tag + '-bowler');
     await p.evaluate(() => { CRK.manual = false });
   };
   await p.waitForTimeout(1500);
