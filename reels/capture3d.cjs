@@ -64,7 +64,21 @@ const FPS = 30;
       }, scene);
       if (!ok) throw Error(id + ': the human players did not load');
       const meta = { id, fps: FPS, takes: [] };
-      let hitT = null; // game seconds from the bowl to bat on ball, learned from the first take
+      // dry run: same seed, nothing recorded, to learn when bat meets ball (game seconds after the bowl)
+      let hitT = await page.evaluate((s) => {
+        const c = window.CRK;
+        let seed = s.seed || 7;
+        Math.random = () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296);
+        c.setDelivery(s.delivery || 'full'); c.setShot(s.shot || 'straight'); c.setLofted(!!s.lofted);
+        if (s.runs != null) c.target(s.runs);
+        c.bowl();
+        let t = 0, hit = null;
+        for (; t < 20; t += 1 / 120) { c.tick(1 / 120); if (t > 1 && c.ball.hit) { hit = t; break; } }
+        for (let i = 0; i < 2400 && c.sim.phase !== 'idle'; i++) c.tick(1 / 60);
+        for (let i = 0; i < 120; i++) c.tick(1 / 60);
+        return hit;
+      }, scene);
+      console.log(`[3d] ${id}: bat meets ball ${hitT == null ? 'never' : hitT.toFixed(2) + ' s'} after the bowl`);
       const takes = scene.takes || [{ cam: 'auto', speed: 1 }];
       for (let ti = 0; ti < takes.length; ti++) {
         const take = takes[ti], dir = path.join(outDir, id, String(ti));
@@ -106,12 +120,13 @@ const FPS = 30;
           }, sub);
           writeFileSync(path.join(dir, String(n).padStart(4, '0') + '.jpg'), Buffer.from(r.shot.split(',')[1], 'base64'));
           gameT += sub / 120;
-          if (r.hit && hit == null && gameT > 1) { hit = n; if (hitT == null) hitT = gameT; }
+          if (r.hit && hit == null && gameT > 1) hit = n;
           if (r.phase === 'idle' && n > FPS) idle++;
           n++;
           if (idle > FPS * (take.after ?? 0.6)) break;
+          if (take.until != null && hitT != null && gameT >= hitT + take.until) break;
         }
-        meta.takes.push({ cam: take.cam, speed: take.speed || 1, frames: n, hit });
+        meta.takes.push({ cam: take.cam, speed: take.speed || 1, frames: n, hit, hitT });
         console.log(`[3d] ${id} take ${ti} (${take.cam}): ${n} frames, ball hit at ${hit}`);
         // let the scene settle to the next ball before the next take
         await page.evaluate(() => { for (let i = 0; i < 600 && window.CRK.sim.phase !== 'idle'; i++) window.CRK.tick(1 / 60); for (let i = 0; i < 120; i++) window.CRK.tick(1 / 60); });
