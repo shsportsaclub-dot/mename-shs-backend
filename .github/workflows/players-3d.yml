@@ -1,7 +1,7 @@
 name: 3D players (bodies, kit, bowling actions)
 on:
   push:
-    paths: [server.js, public/vendor/shnative-look.js, tests/natural-cricket-motion-browser.cjs, tests/cricket-visual-profile-browser.cjs, public/shb/game.html, public/vendor/shdress.js, public/vendor/shbowlact.js, tests/players3d-shots.cjs, tests/players3d-sheet.py, .github/workflows/players-3d.yml]
+    paths: [server.js, public/virtual-live.html, public/vendor/shnative-look.js, tests/natural-cricket-motion-browser.cjs, tests/cricket-visual-profile-browser.cjs, public/shb/game.html, public/vendor/shdress.js, public/vendor/shbowlact.js, tests/players3d-shots.cjs, tests/players3d-sheet.py, .github/workflows/players-3d.yml]
   workflow_dispatch:
 permissions:
   contents: read
@@ -27,7 +27,7 @@ jobs:
           PORT=8092 nohup node server.js > after.log 2>&1 &
           for p in 8091 8092; do for i in $(seq 1 60); do curl -fs localhost:$p/health >/dev/null && break; sleep 1; done; done
       - name: Which body files each server sends
-        run: for p in 8091 8092; do for f in sh_r1.glb sh_r1m.glb sh_rf1.glb shbowlact.js; do echo "$p $f $(curl -s -o /dev/null -w '%{http_code}' localhost:$p/vendor/$f)"; done; done
+        run: for p in 8091 8092; do for f in sh_r1.glb sh_r1m.glb sh_rf1.glb shbowlact.js; do echo "$p $f $(curl -s -o /dev/null -w '%{http_code}' localhost:$p/vendor/$f?native-look=1)"; done; done
       - name: Main's natural motion and native look checks, on this branch
         run: node tests/natural-cricket-motion-browser.cjs && node tests/cricket-visual-profile-browser.cjs && node --test tests/cricket-native-look.test.mjs
       - name: Phone memory on main

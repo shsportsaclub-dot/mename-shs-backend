@@ -1,0 +1,921 @@
+{
+ "date": "2026-12-14",
+ "date_label": "APP TOUR",
+ "handle": "@shsportsclub.",
+ "reels": [
+  {
+   "id": "tour-01-live-scores",
+   "type": "tour",
+   "voice": "en",
+   "accent": "#d7192d",
+   "part": "1/6",
+   "title": "LIVE SCORES IN 5 SECONDS",
+   "steps": [
+    {
+     "screen": "00_splash.jpg",
+     "zoom": [
+      0.5,
+      0.5,
+      1.0
+     ],
+     "tap": [
+      0.5,
+      0.8
+     ]
+    },
+    {
+     "screen": "01_login.png",
+     "zoom": [
+      0.5,
+      0.45,
+      1.0
+     ],
+     "hl": [
+      0.33,
+      0.535,
+      0.67,
+      0.6
+     ],
+     "tap": [
+      0.5,
+      0.569
+     ]
+    },
+    {
+     "screen": "02_home.jpg",
+     "zoom": [
+      0.5,
+      0.4,
+      1.0
+     ],
+     "hl": [
+      0.01,
+      0.31,
+      0.66,
+      0.53
+     ],
+     "tap": [
+      0.212,
+      0.967
+     ]
+    },
+    {
+     "screen": "03_matches.jpg",
+     "zoom": [
+      0.5,
+      0.55,
+      1.0
+     ],
+     "hl": [
+      0.36,
+      0.53,
+      0.98,
+      0.57
+     ],
+     "tap": [
+      0.48,
+      0.667
+     ]
+    },
+    {
+     "screen": "04_match_live.jpg",
+     "zoom": [
+      0.5,
+      0.3,
+      1.0
+     ],
+     "hl": [
+      0.01,
+      0.19,
+      0.99,
+      0.42
+     ]
+    }
+   ],
+   "lines": [
+    {
+     "text": "Okay. Let me show you something.",
+     "step": 0,
+     "pause": 0.35
+    },
+    {
+     "text": "You open Scoring Heroes...",
+     "step": 0,
+     "pause": 0.45
+    },
+    {
+     "text": "No sign-up. No OTP. Just tap... continue as guest.",
+     "step": 1,
+     "pause": 0.5
+    },
+    {
+     "text": "And look at that. Every live match, right on your home screen.",
+     "step": 2,
+     "pause": 0.35
+    },
+    {
+     "text": "Want more? Tap Matches.",
+     "step": 2,
+     "pause": 0.5
+    },
+    {
+     "text": "Live, upcoming, results. All in one place.",
+     "step": 3,
+     "pause": 0.3
+    },
+    {
+     "text": "Now tap any match...",
+     "step": 3,
+     "pause": 0.5
+    },
+    {
+     "text": "and boom. Live score, run rate, target... even who is likely to win.",
+     "step": 4,
+     "speed": 1.05,
+     "pause": 0.45
+    },
+    {
+     "text": "Five seconds. That's all it took.",
+     "step": 4,
+     "pause": 0.3
+    },
+    {
+     "text": "Scoring Heroes. Download it free.",
+     "step": 4,
+     "pause": 0.3
+    }
+   ],
+   "youtube": {
+    "title": "Live scores in 5 seconds | Scoring Heroes app tour 1/6",
+    "description": "A quick tour of the Scoring Heroes app: open it, continue as guest, and every live match is on your home screen. Tap a match for the live score, run rate, target and win chance.\n\nScreens are from the Scoring Heroes app (guest mode)."
+   }
+  },
+  {
+   "id": "tour-02-match-centre",
+   "type": "tour",
+   "voice": "en",
+   "accent": "#f5b301",
+   "part": "2/6",
+   "title": "EVERYTHING ABOUT THE MATCH",
+   "steps": [
+    {
+     "screen": "04_match_live.jpg",
+     "zoom": [
+      0.5,
+      0.26,
+      1.0
+     ],
+     "hl": [
+      0.2,
+      0.19,
+      0.8,
+      0.28
+     ]
+    },
+    {
+     "screen": "04_match_live.jpg",
+     "zoom": [
+      0.5,
+      0.4,
+      1.0
+     ],
+     "hl": [
+      0.0,
+      0.405,
+      1.0,
+      0.44
+     ]
+    },
+    {
+     "screen": "06_broadcast.jpg",
+     "zoom": [
+      0.5,
+      0.2,
+      1.0
+     ],
+     "hl": [
+      0.0,
+      0.02,
+      1.0,
+      0.19
+     ]
+    },
+    {
+     "screen": "06_broadcast.jpg",
+     "zoom": [
+      0.5,
+      0.12,
+      1.0
+     ],
+     "hl": [
+      0.64,
+      0.065,
+      0.74,
+      0.115
+     ]
+    },
+    {
+     "screen": "05_scorecard.jpg",
+     "zoom": [
+      0.5,
+      0.7,
+      1.0
+     ],
+     "hl": [
+      0.0,
+      0.51,
+      1.0,
+      0.79
+     ]
+    }
+   ],
+   "lines": [
+    {
+     "text": "So you're following a match. What do you actually get?",
+     "step": 0,
+     "pause": 0.4
+    },
+    {
+     "text": "The score, of course. Run rate. Target. Overs left.",
+     "step": 0,
+     "pause": 0.45
+    },
+    {
+     "text": "See this bar? That's the win chance. Live. It moves with every single ball.",
+     "step": 1,
+     "pause": 0.5
+    },
+    {
+     "text": "Open the live window, turn the sound on...",
+     "step": 2,
+     "pause": 0.35
+    },
+    {
+     "text": "and pick your commentary language. There are eighteen of them.",
+     "step": 3,
+     "pause": 0.5
+    },
+    {
+     "text": "Then the scorecard. Over by over, both teams side by side.",
+     "step": 4,
+     "pause": 0.4
+    },
+    {
+     "text": "Everything about the match. One app.",
+     "step": 4,
+     "pause": 0.3
+    }
+   ],
+   "youtube": {
+    "title": "Everything about the match, one screen | Scoring Heroes app tour 2/6",
+    "description": "Inside the Scoring Heroes match centre: live score, run rate, target, a live win chance bar, the live window with sound, commentary in 18 languages and an over-by-over scorecard.\n\nScreens are from the Scoring Heroes app (guest mode)."
+   }
+  },
+  {
+   "id": "tour-03-twelve-sports",
+   "type": "tour",
+   "voice": "en",
+   "accent": "#14b8a6",
+   "part": "3/6",
+   "title": "12 SPORTS. ONE APP.",
+   "steps": [
+    {
+     "screen": "02_home.jpg",
+     "zoom": [
+      0.5,
+      0.2,
+      1.0
+     ],
+     "hl": [
+      0.44,
+      0.01,
+      0.64,
+      0.06
+     ],
+     "tap": [
+      0.54,
+      0.034
+     ]
+    },
+    {
+     "screen": "07_sports.jpg",
+     "zoom": [
+      0.5,
+      0.42,
+      1.0
+     ],
+     "hl": [
+      0.37,
+      0.12,
+      0.97,
+      0.76
+     ],
+     "tap": [
+      0.52,
+      0.207
+     ]
+    },
+    {
+     "screen": "08_football.jpg",
+     "zoom": [
+      0.5,
+      0.62,
+      1.0
+     ],
+     "blur": [
+      [
+       0.0,
+       0.28,
+       1.0,
+       0.57
+      ]
+     ],
+     "hl": [
+      0.0,
+      0.235,
+      1.0,
+      0.27
+     ]
+    },
+    {
+     "screen": "07_sports.jpg",
+     "zoom": [
+      0.5,
+      0.42,
+      1.0
+     ],
+     "hl": [
+      0.37,
+      0.45,
+      0.97,
+      0.5
+     ],
+     "tap": [
+      0.52,
+      0.473
+     ]
+    },
+    {
+     "screen": "09_kabaddi.jpg",
+     "zoom": [
+      0.5,
+      0.62,
+      1.0
+     ],
+     "blur": [
+      [
+       0.0,
+       0.07,
+       1.0,
+       0.43
+      ]
+     ],
+     "hl": [
+      0.0,
+      0.48,
+      1.0,
+      0.6
+     ]
+    },
+    {
+     "screen": "11_volleyball.jpg",
+     "zoom": [
+      0.5,
+      0.62,
+      1.0
+     ],
+     "blur": [
+      [
+       0.0,
+       0.28,
+       1.0,
+       0.57
+      ]
+     ],
+     "hl": [
+      0.0,
+      0.68,
+      0.78,
+      0.92
+     ]
+    }
+   ],
+   "lines": [
+    {
+     "text": "Think Scoring Heroes is only cricket? Watch this.",
+     "step": 0,
+     "pause": 0.35
+    },
+    {
+     "text": "Tap Select game.",
+     "step": 0,
+     "pause": 0.5
+    },
+    {
+     "text": "Twelve sports. Cricket, football, kabaddi, volleyball... and plenty more.",
+     "step": 1,
+     "pause": 0.35
+    },
+    {
+     "text": "Let's try football.",
+     "step": 1,
+     "pause": 0.5
+    },
+    {
+     "text": "Leagues, live games, results. Same app, a whole new dashboard.",
+     "step": 2,
+     "pause": 0.45
+    },
+    {
+     "text": "Now kabaddi.",
+     "step": 3,
+     "pause": 0.5
+    },
+    {
+     "text": "And here, you can even score your own kabaddi match.",
+     "step": 4,
+     "pause": 0.45
+    },
+    {
+     "text": "Volleyball? Yep. That too.",
+     "step": 5,
+     "pause": 0.35
+    },
+    {
+     "text": "Whatever you play... it's in here.",
+     "step": 5,
+     "pause": 0.3
+    }
+   ],
+   "youtube": {
+    "title": "12 sports in one app | Scoring Heroes app tour 3/6",
+    "description": "Scoring Heroes is not only cricket. Pick from 12 sports: cricket, football, tennis, hockey, badminton, volleyball, kabaddi, basketball, baseball, rugby, handball and American football. The sport you pick becomes your dashboard.\n\nScreens are from the Scoring Heroes app (guest mode)."
+   }
+  },
+  {
+   "id": "tour-04-score-your-match",
+   "type": "tour",
+   "voice": "en",
+   "accent": "#2f6bff",
+   "part": "4/6",
+   "title": "SCORE YOUR OWN MATCH LIVE",
+   "steps": [
+    {
+     "screen": "03_matches.jpg",
+     "zoom": [
+      0.5,
+      0.75,
+      1.0
+     ],
+     "tap": [
+      0.485,
+      0.89
+     ]
+    },
+    {
+     "screen": "12_score_menu.jpg",
+     "zoom": [
+      0.5,
+      0.72,
+      1.0
+     ],
+     "hl": [
+      0.38,
+      0.57,
+      0.6,
+      0.67
+     ],
+     "tap": [
+      0.485,
+      0.62
+     ]
+    },
+    {
+     "screen": "13_start_match.jpg",
+     "zoom": [
+      0.5,
+      0.4,
+      1.0
+     ],
+     "hl": [
+      0.05,
+      0.115,
+      0.92,
+      0.155
+     ],
+     "tap": [
+      0.85,
+      0.905
+     ]
+    },
+    {
+     "screen": "15_scorer.jpg",
+     "zoom": [
+      0.5,
+      0.68,
+      1.0
+     ],
+     "hl": [
+      0.07,
+      0.62,
+      0.9,
+      0.92
+     ]
+    },
+    {
+     "screen": "16_ballflow.jpg",
+     "zoom": [
+      0.5,
+      0.42,
+      1.0
+     ],
+     "hl": [
+      0.07,
+      0.29,
+      0.95,
+      0.44
+     ],
+     "tap": [
+      0.15,
+      0.32
+     ]
+    },
+    {
+     "screen": "17_drive.jpg",
+     "enter": "fade",
+     "zoom": [
+      0.5,
+      0.52,
+      1.0
+     ],
+     "hl": [
+      0.17,
+      0.52,
+      0.8,
+      0.88
+     ],
+     "tap": [
+      0.74,
+      0.6
+     ]
+    },
+    {
+     "screen": "18_runs.jpg",
+     "zoom": [
+      0.5,
+      0.5,
+      1.0
+     ],
+     "hl": [
+      0.07,
+      0.4,
+      0.9,
+      0.53
+     ],
+     "tap": [
+      0.17,
+      0.495
+     ]
+    },
+    {
+     "screen": "18_runs.jpg",
+     "zoom": [
+      0.5,
+      0.32,
+      1.0
+     ],
+     "hl": [
+      0.07,
+      0.25,
+      0.93,
+      0.33
+     ]
+    },
+    {
+     "screen": "14_demo_noball.jpg",
+     "zoom": [
+      0.5,
+      0.3,
+      1.0
+     ],
+     "blur": [
+      [
+       0.0,
+       0.78,
+       1.0,
+       0.95
+      ]
+     ],
+     "hl": [
+      0.27,
+      0.175,
+      0.7,
+      0.285
+     ]
+    }
+   ],
+   "lines": [
+    {
+     "text": "Playing a match this Sunday? Score it yourself, right from your phone.",
+     "step": 0,
+     "pause": 0.35
+    },
+    {
+     "text": "Tap the Score button.",
+     "step": 0,
+     "pause": 0.5
+    },
+    {
+     "text": "Start match.",
+     "step": 1,
+     "pause": 0.5
+    },
+    {
+     "text": "Pick your teams, players, match details, and the toss. Four quick steps.",
+     "step": 2,
+     "pause": 0.5
+    },
+    {
+     "text": "And now... you're the scorer.",
+     "step": 3,
+     "pause": 0.6
+    },
+    {
+     "text": "Batter plays a drive? Tap Drive.",
+     "step": 4,
+     "pause": 0.45
+    },
+    {
+     "text": "Tap where the ball went.",
+     "step": 5,
+     "pause": 0.45
+    },
+    {
+     "text": "Four runs. Done.",
+     "step": 6,
+     "speed": 1.05,
+     "pause": 0.5
+    },
+    {
+     "text": "Wide, no ball, bye. Each one is a single tap.",
+     "step": 7,
+     "pause": 0.45
+    },
+    {
+     "text": "And look. The umpire signal pops up on screen.",
+     "step": 8,
+     "pause": 0.4
+    },
+    {
+     "text": "Log in, and your friends can follow every ball live.",
+     "step": 8,
+     "pause": 0.3
+    }
+   ],
+   "youtube": {
+    "title": "Score your own cricket match live | Scoring Heroes app tour 4/6",
+    "description": "Score your local cricket match on your phone with Scoring Heroes: tap Score, start a match in four steps (teams, players, match, toss), then score every ball: pick the shot, tap where it went, tap the runs. Extras are one tap, and the umpire signal shows on screen. Log in to share your match live.\n\nScreens are from the Scoring Heroes app (guest mode, built-in demo match)."
+   }
+  },
+  {
+   "id": "tour-05-go-live",
+   "type": "tour",
+   "voice": "en",
+   "accent": "#8b5cf6",
+   "part": "5/6",
+   "title": "STREAM YOUR MATCH LIKE TV",
+   "steps": [
+    {
+     "screen": "15_scorer.jpg",
+     "zoom": [
+      0.5,
+      0.45,
+      1.0
+     ],
+     "hl": [
+      0.04,
+      0.47,
+      0.96,
+      0.53
+     ]
+    },
+    {
+     "screen": "19_stream.jpg",
+     "zoom": [
+      0.5,
+      0.68,
+      1.0
+     ],
+     "hl": [
+      0.04,
+      0.55,
+      0.96,
+      0.87
+     ]
+    },
+    {
+     "screen": "19_stream.jpg",
+     "zoom": [
+      0.5,
+      0.68,
+      1.0
+     ],
+     "hl": [
+      0.04,
+      0.625,
+      0.93,
+      0.68
+     ],
+     "tap": [
+      0.33,
+      0.79
+     ]
+    },
+    {
+     "screen": "19_stream.jpg",
+     "zoom": [
+      0.5,
+      0.78,
+      1.0
+     ],
+     "hl": [
+      0.04,
+      0.82,
+      0.93,
+      0.865
+     ]
+    }
+   ],
+   "lines": [
+    {
+     "text": "Want to stream your local match, like the pros do?",
+     "step": 0,
+     "pause": 0.4
+    },
+    {
+     "text": "Open the scorer, and scroll down to Live streaming.",
+     "step": 0,
+     "pause": 0.5
+    },
+    {
+     "text": "Go live with your phone camera, OBS, or the YouTube or Facebook app.",
+     "step": 1,
+     "pause": 0.45
+    },
+    {
+     "text": "Paste your live link right here...",
+     "step": 2,
+     "pause": 0.35
+    },
+    {
+     "text": "and your viewers watch it inside the match centre.",
+     "step": 2,
+     "pause": 0.5
+    },
+    {
+     "text": "Put the score overlay on top. Just like real TV.",
+     "step": 3,
+     "pause": 0.4
+    },
+    {
+     "text": "Your local match. Broadcast style.",
+     "step": 3,
+     "pause": 0.3
+    }
+   ],
+   "youtube": {
+    "title": "Stream your local match like TV | Scoring Heroes app tour 5/6",
+    "description": "Go live from the Scoring Heroes scorer: stream with your phone camera, OBS, Larix or the YouTube/Facebook app, paste the live link, and viewers watch inside the match centre. Add the score overlay for a TV look.\n\nScreens are from the Scoring Heroes app (guest mode)."
+   }
+  },
+  {
+   "id": "tour-06-kabaddi-scoring",
+   "type": "tour",
+   "voice": "en",
+   "accent": "#f97316",
+   "part": "6/6",
+   "title": "SCORE KABADDI LIVE",
+   "steps": [
+    {
+     "screen": "07_sports.jpg",
+     "zoom": [
+      0.5,
+      0.45,
+      1.0
+     ],
+     "hl": [
+      0.37,
+      0.45,
+      0.97,
+      0.5
+     ],
+     "tap": [
+      0.52,
+      0.473
+     ]
+    },
+    {
+     "screen": "09_kabaddi.jpg",
+     "zoom": [
+      0.5,
+      0.62,
+      1.0
+     ],
+     "blur": [
+      [
+       0.0,
+       0.07,
+       1.0,
+       0.43
+      ]
+     ],
+     "hl": [
+      0.0,
+      0.48,
+      1.0,
+      0.6
+     ],
+     "tap": [
+      0.15,
+      0.587
+     ]
+    },
+    {
+     "screen": "10_kabaddi_setup.jpg",
+     "zoom": [
+      0.5,
+      0.4,
+      1.0
+     ],
+     "hl": [
+      0.0,
+      0.33,
+      1.0,
+      0.48
+     ]
+    },
+    {
+     "screen": "10_kabaddi_setup.jpg",
+     "zoom": [
+      0.5,
+      0.45,
+      1.0
+     ],
+     "hl": [
+      0.33,
+      0.5,
+      0.67,
+      0.545
+     ],
+     "tap": [
+      0.5,
+      0.522
+     ],
+     "tap_before": 1.2
+    }
+   ],
+   "lines": [
+    {
+     "text": "Kabaddi fans... this one's for you.",
+     "step": 0,
+     "pause": 0.35
+    },
+    {
+     "text": "Pick Kabaddi.",
+     "step": 0,
+     "pause": 0.5
+    },
+    {
+     "text": "Tap Start scoring.",
+     "step": 1,
+     "pause": 0.5
+    },
+    {
+     "text": "Type your two teams. Set the half length, and who raids first.",
+     "step": 2,
+     "pause": 0.45
+    },
+    {
+     "text": "Hit Start match...",
+     "step": 3,
+     "pause": 0.35
+    },
+    {
+     "text": "and score every raid, live.",
+     "step": 3,
+     "speed": 1.04,
+     "pause": 0.4
+    },
+    {
+     "text": "Simple. Fast. Made for your local tournament.",
+     "step": 3,
+     "pause": 0.3
+    }
+   ],
+   "youtube": {
+    "title": "Score kabaddi live on your phone | Scoring Heroes app tour 6/6",
+    "description": "Score a kabaddi match on Scoring Heroes: pick Kabaddi, tap Start scoring, add your two teams, set the half length and the first raid, and score every raid live.\n\nScreens are from the Scoring Heroes app (guest mode)."
+   }
+  }
+ ]
+}

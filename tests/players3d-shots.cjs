@@ -1,5 +1,6 @@
 // 3D players check: opens the broadcast game the way the live page does (real people from /vendor/), then photographs
 // the kit close up and every bowling action family at its key moments (bound, coil, front-foot contact, release, follow-through).
+// Opens the page with look=natural&motion=natural, as the live 3D View does (virtual-live.html).
 // Usage: node tests/players3d-shots.cjs <base-url> <label>   -> runtime-evidence/p3d-<label>-*.png, one line "P3D {...}" per run.
 const fs = require('fs');
 const { chromium } = require('playwright');
@@ -11,7 +12,7 @@ const rss = t => { try { return Math.round(execSync(`ps -eo rss=,args= | grep --
 async function phone(b) {   // iPhone-size touch screen, so the page takes the half-size phone bodies (…m.glb) as on a real phone
   const ctx = await b.newContext({ viewport: { width: 430, height: 932 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1' });
   const p = await ctx.newPage(), errs = [];p.on('pageerror', e => errs.push(e.message));
-  await p.goto(base + '/shb/game.html', { waitUntil: 'load', timeout: 120000 });
+  await p.goto(base + '/shb/game.html?look=natural&motion=natural', { waitUntil: 'load', timeout: 120000 });
   await p.waitForFunction(() => window.CRK && !document.getElementById('load'), null, { timeout: 120000 });
   const real = await p.evaluate(async () => { try { await CRK.realPlayers({ base: '/vendor/' }); return 'ok' } catch (e) { return 'fail ' + e.message } });
   await p.evaluate(() => { try { CRK.bowl() } catch (e) {} }); await p.waitForTimeout(20000);
@@ -29,7 +30,7 @@ const out = n => `runtime-evidence/p3d-${label}-${n}.png`;
   const errs = [], miss = [];
   p.on('pageerror', e => errs.push(e.message));
   p.on('response', r => { if (/\/vendor\//.test(r.url()) && r.status() >= 400) miss.push(r.status() + ' ' + r.url().replace(base, '')); });
-  await p.goto(base + '/shb/game.html', { waitUntil: 'load', timeout: 120000 });
+  await p.goto(base + '/shb/game.html?look=natural&motion=natural', { waitUntil: 'load', timeout: 120000 });
   const cons = [];p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') cons.push(m.text().slice(0, 300)) });
   try { await p.waitForFunction(() => window.CRK && window.__shbShot && !document.getElementById('load'), null, { timeout: 120000 }) }
   catch (e) { console.log('P3D-LOAD', JSON.stringify({ errs, miss, cons: cons.slice(0, 20), st: await p.evaluate(() => ({ crk: !!window.CRK, shot: !!window.__shbShot, load: document.getElementById('load')?.textContent?.slice(0, 200) })) })); throw e }
