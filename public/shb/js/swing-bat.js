@@ -151,22 +151,23 @@ function boot() {
     // ---- HUD: a slim swing-speed meter on the right edge, its own look (not a copy of any score bar) ----
     const css = document.createElement('style');
     css.textContent = `
-#swHud{position:fixed;right:8px;top:calc(env(safe-area-inset-top) + 64px);z-index:7;width:132px;display:none;flex-direction:column;gap:6px;padding:8px;border-radius:10px;background:rgba(6,12,26,.84);border:1px solid rgba(148,163,184,.25);font:600 12px Barlow,system-ui,sans-serif;color:#e2e8f0;backdrop-filter:blur(6px)}
+#swHud{position:fixed;right:6px;top:44%;transform:translateY(-50%);z-index:7;width:98px;display:none;flex-direction:column;gap:5px;padding:6px;border-radius:10px;background:rgba(6,12,26,.84);border:1px solid rgba(148,163,184,.25);font:600 12px Barlow,system-ui,sans-serif;color:#e2e8f0;backdrop-filter:blur(6px)}
 #swHud.on{display:flex}
 #swHud .hd{display:flex;align-items:center;justify-content:space-between;font:800 13px "Barlow Condensed",sans-serif;letter-spacing:.06em;text-transform:uppercase}
 #swHud .hd i{width:8px;height:8px;border-radius:50%;background:#64748b}#swHud.live .hd i{background:#22c55e;box-shadow:0 0 8px #22c55e}
-#swMeter{position:relative;height:120px;border-radius:6px;background:linear-gradient(to top,#0f172a,#111c33);overflow:hidden}
+#swMeter{position:relative;height:84px;border-radius:6px;background:linear-gradient(to top,#0f172a,#111c33);overflow:hidden}
 #swMeter b{position:absolute;left:0;right:0;bottom:0;height:0;background:linear-gradient(to top,#22d3ee,#a3e635 55%,#facc15 80%,#f43f5e);transition:height .06s linear}
 #swMeter u{position:absolute;left:0;right:0;height:2px;background:#fff;opacity:.9;bottom:0}
 #swMeter s{position:absolute;left:0;right:0;border-top:1px dashed rgba(255,255,255,.35);text-decoration:none;font:600 9px Barlow,sans-serif;color:#94a3b8;padding-left:3px}
-#swRead{font:800 18px/1.05 "Barlow Condensed",sans-serif;min-height:38px}#swRead small{display:block;font:600 11px Barlow,sans-serif;color:#94a3b8}
-#swHud button{min-height:32px;border-radius:6px;border:1px solid rgba(148,163,184,.3);background:#111a2e;color:inherit;font:700 12px "Barlow Condensed",sans-serif;cursor:pointer}
+#swRead{font:800 15px/1.05 "Barlow Condensed",sans-serif;min-height:34px;overflow-wrap:anywhere}#swRead small{display:block;font:600 10.5px/1.25 Barlow,sans-serif;color:#94a3b8}
+#swHud button{display:none;min-height:30px;padding:0 4px;border-radius:6px;border:1px solid rgba(148,163,184,.3);background:#111a2e;color:inherit;font:700 12px "Barlow Condensed",sans-serif;cursor:pointer}
 #swTip{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);z-index:8;max-width:min(360px,88vw);padding:14px 16px;border-radius:12px;background:rgba(6,12,26,.92);border:1px solid rgba(250,204,21,.5);font:600 15px/1.35 Barlow,sans-serif;text-align:center;display:none}
+#swHud.live button{display:block}body.swingOn #shots{display:none}
 #swTip.on{display:block}#swTip b{color:#facc15}
 #swingBtn small{display:block;font:500 11px Barlow,sans-serif;opacity:.7;margin-top:-2px}`;
     document.head.appendChild(css);
     const hud = document.createElement('div'); hud.id = 'swHud'; hud.setAttribute('aria-live', 'polite');
-    hud.innerHTML = `<div class="hd"><span>Swing</span><i></i></div><div id="swMeter" aria-hidden="true"><s style="bottom:${380 / 13}%">attack</s><s style="bottom:${950 / 13}%">lofted</s><b></b><u></u></div><div id="swRead">Ready<small>Swing when the ball pitches</small></div><button id="swFlip" type="button">Pull / cut swapped? Flip</button>`;
+    hud.innerHTML = `<div class="hd"><span>Swing</span><i></i></div><div id="swMeter" aria-hidden="true"><s style="bottom:${380 / 13}%">attack</s><s style="bottom:${950 / 13}%">lofted</s><b></b><u></u></div><div id="swRead">Ready<small>Swing when the ball pitches</small></div><button id="swFlip" type="button" aria-label="Pull and cut the wrong way round? Swap them">Swap pull / cut</button>`;
     document.body.appendChild(hud);
     const tip = document.createElement('div'); tip.id = 'swTip'; tip.setAttribute('role', 'status'); document.body.appendChild(tip);
     const $ = id => document.getElementById(id);
@@ -269,13 +270,13 @@ function boot() {
         source = 'swipe'; hud.classList.remove('live');
         showTip(r === 'denied' ? 'Motion was not allowed, so <b>swipe the screen</b> to swing. To use the phone: allow Motion & Orientation for this site, then tap Swing again.' : 'No motion sensor here, so <b>swipe the screen</b> to swing: up = drive, sideways = pull or cut, faster = harder.', 5200);
       }
-      on = true; btn.setAttribute('aria-pressed', 'true'); startT = performance.now();
+      on = true; btn.setAttribute('aria-pressed', 'true'); startT = performance.now(); document.body.classList.add('swingOn');   // the swing picks the shot, so the shot buttons step aside
       CRK.auto = false; const at = document.getElementById('autoT'); if (at) at.setAttribute('aria-pressed', 'false');
       const an = document.getElementById('autoNext'); if (an) { autoNextWas = an.getAttribute('aria-pressed') === 'true'; if (!autoNextWas) an.click(); }   // next ball comes by itself, hands stay on the phone
       read('Ready', source === 'motion' ? 'Swing when the ball pitches' : 'Swipe when the ball pitches');
     }
     function disable() {
-      on = false; btn.setAttribute('aria-pressed', 'false'); hud.classList.remove('on', 'live'); tip.classList.remove('on');
+      on = false; btn.setAttribute('aria-pressed', 'false'); hud.classList.remove('on', 'live'); tip.classList.remove('on'); document.body.classList.remove('swingOn');
       if (source === 'motion') window.removeEventListener('devicemotion', onMotion);
       source = null; Object.assign(CRK.swing, { pow: 1, loft: false, src: null });
       const an = document.getElementById('autoNext'); if (an && autoNextWas === false && an.getAttribute('aria-pressed') === 'true') an.click();

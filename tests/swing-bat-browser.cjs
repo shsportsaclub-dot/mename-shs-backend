@@ -70,19 +70,20 @@ function installPhone() {
       const r = await page.evaluate(async o => {
         const C = window.CRK, P = window.__phone, dt = 1 / 60; C.setDelivery(o.delivery);
         for (let i = 0; i < 1500 && C.state().phase !== 'idle'; i++) { C.tick(dt); P.step(dt * 1000); }
-        C.bowl(); let started = false, key = null, info = '', hit = false, loftAtHit = null, powAtHit = null, frames = [], soonMsg = '';
+        C.bowl(); let deadAt = null, started = false, key = null, info = '', hit = false, loftAtHit = null, powAtHit = null, frames = [], soonMsg = '';
         for (let i = 0; i < 2400; i++) {
           const s = C.state();
           if (o.early && !started && s.phase === 'runup' && i > 30) { P.start(o.axis, o.peak, o.ms || 160); started = true; }
-          if (!started && s.phase === 'delivery' && C.ball.v.z > 0) { const tArr = (o.zc - C.ball.p.z) / C.ball.v.z; if (tArr <= o.lead) { P.start(o.axis, o.peak, o.ms || 160); started = true; } }
+          if (!started && s.phase === 'delivery' && C.ball.v.z > 0 && (o.zc < -1.5 || C.ball.bounces > 0)) {   // short balls: judge after the bounce, as a batter does
+            const tArr = (o.zc - C.ball.p.z) / C.ball.v.z; if (tArr <= o.lead) { P.start(o.axis, o.peak, o.ms || 160); started = true; } }
           C.tick(dt); P.step(dt * 1000);
           const s2 = C.state();
           if (o.early && started && !soonMsg && document.getElementById('swRead').textContent.startsWith('Too soon')) soonMsg = 'Too soon';
           if (s2.key && !key) key = s2.key;
           if (!hit && C.ball.hit) { hit = true; loftAtHit = C.swing.loft; powAtHit = C.swing.pow; info = s2.info; }
-          if (o.frames && i % 2 === 0 && s2.phase !== 'idle') { C.render(); frames.push(i); await new Promise(r => setTimeout(r, 0)); if (window.__grab) await window.__grab(frames.length); }
+          if (o.frames && i % 2 === 0 && s2.phase !== 'idle') { C.render(); frames.push(i); if (window.__grab) await window.__grab(frames.length); }
           if (s2.phase === 'dead' && !o.frames) break;
-          if (o.frames && s2.phase === 'dead' && frames.length > 150) break;
+          if (o.frames && (s2.phase === 'dead' || s2.phase === 'idle')) { deadAt = deadAt ?? frames.length; if (frames.length - deadAt > 75 || s2.phase === 'idle') break; }
         }
         const s = C.state();
         return { key, hit, info: info || s.info, loftAtHit, powAtHit, dead: s.dead, toast: s.toast, soonMsg, read: document.getElementById('swRead').textContent, frames: o.frames ? frames.length : 0 };
@@ -145,7 +146,7 @@ function installPhone() {
       assert.equal((await page.evaluate(() => window.SHSwing.state())).source, 'swipe');
       await page.evaluate(() => { const C = window.CRK; C.manual = true; for (const id of ['autoNext', 'autoRep']) { const b = document.getElementById(id); if (b.getAttribute('aria-pressed') === 'true') b.click(); } C.setVoice(false); C.setDelivery('bouncer'); for (let i = 0; i < 900 && C.state().phase !== 'idle'; i++) C.tick(1 / 60); C.bowl(); });
       // step until the ball is close, then swipe to the right (toward the leg side) fast
-      await page.evaluate(() => { const C = window.CRK; for (let i = 0; i < 900; i++) { C.tick(1 / 60); if (C.state().phase === 'delivery' && C.ball.v.z > 0 && (-1.1 - C.ball.p.z) / C.ball.v.z <= 0.1) break; } });
+      await page.evaluate(() => { const C = window.CRK; for (let i = 0; i < 900; i++) { C.tick(1 / 60); if (C.state().phase === 'delivery' && C.ball.v.z > 0 && C.ball.bounces > 0 && (-1.1 - C.ball.p.z) / C.ball.v.z <= 0.1) break; } });
       await page.mouse.move(120, 500); await page.mouse.down(); await page.mouse.move(200, 498, { steps: 2 }); await page.mouse.move(330, 494, { steps: 2 }); await page.mouse.up();
       const sw = await page.evaluate(() => { const C = window.CRK; let key = C.state().key; for (let i = 0; i < 400 && C.state().phase !== 'dead'; i++) { C.tick(1 / 60); key = key || C.state().key; } return { key, read: document.getElementById('swRead').textContent, info: C.state().info }; });
       assert.equal(sw.key, 'pull', 'sideways swipe toward the leg side = pull'); results.swipe = sw;
