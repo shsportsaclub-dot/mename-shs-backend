@@ -35,8 +35,8 @@ const out = n => `runtime-evidence/p3d-${label}-${n}.png`;
   const shot = async n => { const d = await p.evaluate(() => window.__shbShot('image/png')); fs.writeFileSync(out(n), Buffer.from(d.split(',')[1], 'base64')); };
   const kit = async tag => {   // close-ups of the batter in the stance and the bowler at the mark
     await p.evaluate(() => { CRK.manual = true; for (let i = 0; i < 30; i++) CRK.tick(1 / 60) });
-    await p.evaluate(() => { const h = CRK.batPos(); CRK.aim([h[0] - 1.5, h[1] + 0.45, h[2] - 2.4], [h[0], h[1] + 0.05, h[2]]) }); await shot(tag + '-batter');
-    await p.evaluate(() => { const q = CRK.bowler.pos; CRK.aim([q.x + 1.9, 1.5, q.z + 2.3], [q.x, 1.1, q.z]) }); await shot(tag + '-bowler');
+    await p.evaluate(() => { const h = CRK.batPos(); CRK.aim([h[0] - 2.4, h[1] + 0.35, h[2] - 3.9], [h[0], h[1] - 0.05, h[2]]) }); await shot(tag + '-batter');
+    await p.evaluate(() => { const q = CRK.bowler.pos; CRK.aim([q.x + 3.0, 1.35, q.z + 3.6], [q.x, 0.95, q.z]) }); await shot(tag + '-bowler');
     await p.evaluate(() => { CRK.manual = false });
   };
   await p.waitForTimeout(1500);
@@ -53,7 +53,7 @@ const out = n => `runtime-evidence/p3d-${label}-${n}.png`;
     const r = await p.evaluate(f => {
       CRK.setLook('bowl', null, null, f.name, { style: f.style });
       const prof = CRK.bowlerProfile(); if (prof.action !== f.id) return { id: f.id, skip: prof.action };
-      CRK.manual = true; CRK.bowl(); for (let i = 0; i < 1200 && !CRK.bw.go; i++) CRK.tick(1 / 60);
+      CRK.manual = true; CRK.replay.auto = false; for (let i = 0; i < 3600 && (CRK.state().phase !== 'idle' || CRK.replay.on); i++) CRK.tick(1 / 60); CRK.bowl(); for (let i = 0; i < 1200 && !CRK.bw.go; i++) CRK.tick(1 / 60);
       return { id: f.id, prof };
     }, f);
     if (r.skip !== undefined) { rows.push(r); continue; }
@@ -61,7 +61,7 @@ const out = n => `runtime-evidence/p3d-${label}-${n}.png`;
     if (!marks) { rows.push({ id: f.id, noplan: 1 }); continue; }
     const at = [['bound', marks.tBF * 0.45], ['coil', marks.tBF], ['ffc', marks.tFF], ['release', marks.tR], ['follow', marks.tR + (marks.tE - marks.tR) * 0.6]];
     for (const [k, ta] of at) {
-      await p.evaluate(t => { let g = 0; while (CRK.bw.t - CRK.bw.R.TA < t && g++ < 4000) CRK.tick(1 / 120); const q = CRK.bowler.pos; CRK.aim([q.x + 7.5, 1.2, q.z + 0.6], [q.x, 1.05, q.z + 0.6]) }, ta);
+      await p.evaluate(t => { let g = 0; while (CRK.bw.t - CRK.bw.R.TA < t && g++ < 4000) CRK.tick(1 / 120); const q = CRK.bowler.pos; CRK.aim([q.x + 8.5, 1.15, q.z + 0.6], [q.x, 1.0, q.z + 0.6]) }, ta);
       await shot(`act-${f.id}-${f.side}-${k}`);
     }
     for (let i = 0; i < 40; i++) { const ph = await p.evaluate(() => { for (let j = 0; j < 60; j++) CRK.tick(1 / 60); return CRK.state().phase }); if (ph === 'idle') break; }
