@@ -189,6 +189,64 @@ def draw_player(pose, kind, c1, c2, number='', bob=0.0):
     return im.resize((600, 900), Image.LANCZOS)
 
 
+class Clip3D:
+    """Frames recorded from the app's 3D View, played as the hero picture (takes one after another)."""
+    def __init__(self, folder, start):
+        self.start, self.frames, self.slow = start, [], []
+        meta = {}
+        try:
+            meta = json.load(open(os.path.join(folder, 'meta.json')))
+        except Exception:
+            return
+        self.fps = meta.get('fps', 30)
+        for i, tk in enumerate(meta.get('takes', [])):
+            d = os.path.join(folder, str(i))
+            files = sorted(f for f in os.listdir(d) if f.endswith('.jpg')) if os.path.isdir(d) else []
+            if files:
+                files = files[2:] if len(files) > 10 else files  # the first frames can still show the old camera
+                self.slow.append((len(self.frames), tk.get('speed', 1) < 0.9))
+                self.frames += [os.path.join(d, f) for f in files]
+        self._cache = (None, None)
+        self.mask = None
+
+    def picture(self, i):
+        if self._cache[0] != i:
+            im = Image.open(self.frames[i]).convert('RGB')
+            s = max(W / im.width, 1300 / im.height)
+            im = im.resize((int(im.width * s + .5), int(im.height * s + .5)), Image.BILINEAR)
+            x, y = (im.width - W) // 2, max(0, (im.height - 1300) // 3)
+            self._cache = (i, im.crop((x, y, x + W, y + 1300)))
+        return self._cache[1]
+
+    def draw(self, im, t, accent):
+        raw = max(0.0, t - self.start) * self.fps
+        i = min(int(raw), len(self.frames) - 1)
+        hold = max(0.0, raw - (len(self.frames) - 1)) / self.fps
+        if self.mask is None:
+            self.mask = Image.new('L', (W, 1300), 255)
+            md = ImageDraw.Draw(self.mask)
+            for k in range(300):
+                md.line([(0, 1000 + k), (W, 1000 + k)], fill=int(255 * (1 - k / 300) ** 1.4))
+        pic = self.picture(i)
+        if hold > 0:  # past the last frame: a slow push-in instead of a frozen picture
+            z = 1 + min(0.12, hold * 0.025)
+            w2, h2 = int(W / z), int(1300 / z)
+            pic = pic.crop(((W - w2) // 2, (1300 - h2) // 3, (W - w2) // 2 + w2, (1300 - h2) // 3 + h2)).resize((W, 1300), Image.BILINEAR)
+        im.paste(pic, (0, 0), self.mask)
+        # a quick flash and a REPLAY tag on slow-motion takes
+        for first, slow in self.slow:
+            if not slow or i < first:
+                continue
+            ft = (i - first) / self.fps
+            if ft < 0.25:
+                im.alpha_composite(Image.new('RGBA', (W, H), (255, 255, 255, int(200 * (1 - ft / 0.25)))))
+            tag = text_img('SLOW MOTION REPLAY', 'oswald', 36, (10, 10, 14), max_w=0, weight='SemiBold')
+            box = rrect((tag.width + 40, 58), 10, accent)
+            box.alpha_composite(tag, (20, (58 - tag.height) // 2))
+            if i < first + int(self.fps * 3.5):
+                paste(im, box, 40, 1150, alpha=clamp(ft / 0.3))
+
+
 class Story(Base):
     style = 'onthisday'
 
@@ -214,7 +272,12 @@ class Story(Base):
                 print(f'[story] photo {hero["photo"]} not used: {info}', file=sys.stderr)
             else:
                 self.photo, self.credit = self._grade(ph), info
-        self.figure = hero.get('figure', 'batter' if self.photo is None else None)
+        self.clip = None
+        if hero.get('scene3d') is not None:
+            self.clip = Clip3D(os.path.join(os.environ.get('SH_REELS_3D', 'out/_3d'), spec['id']), hero.get('start', 0.3))
+            if not self.clip.frames:
+                raise SystemExit(f"[story] {spec['id']}: no 3D clip frames found; run reels/capture3d.cjs first")
+        self.figure = hero.get('figure', 'batter' if self.photo is None and self.clip is None else None)
         self.number = hero.get('number', '')
         kicker = spec.get('kicker', 'ON THIS DAY')
         kt = text_img(kicker, 'oswald', 40, (10, 10, 14), max_w=0, weight='SemiBold')
@@ -267,7 +330,9 @@ class Story(Base):
             sw = math.sin(t * 0.6 + i * 2) * 120
             bd.polygon([(bx, 0), (bx + 40, 0), (540 + sw + 260, 1300), (540 + sw - 260, 1300)], fill=(255, 255, 240, 18))
         im.alpha_composite(beams.filter(ImageFilter.GaussianBlur(20)))
-        if self.photo is not None:
+        if self.clip is not None:
+            self.clip.draw(im, t, self.c2)
+        elif self.photo is not None:
             p = t / max(1.0, self.total)
             ph = self.photo
             x = int((ph.width - W) * (0.5 + 0.3 * math.sin(p * 2.2)))

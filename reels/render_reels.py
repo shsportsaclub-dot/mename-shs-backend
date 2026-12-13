@@ -141,8 +141,14 @@ def main():
     ap.add_argument('--only', default=None, help='comma list of reel ids or types')
     ap.add_argument('--no-voice', action='store_true')
     ap.add_argument('--preview', action='store_true', help='contact sheet only, no video')
+    ap.add_argument('--list-3d', default=None, help='write the 3D scenes to record (reels/capture3d.cjs) to this file and stop')
     a = ap.parse_args()
     day = json.load(open(a.day, encoding='utf-8'))
+    if a.list_3d:
+        scenes = [{'id': r['id'], 'scene': r['hero']['scene3d']} for r in day['reels'] if (r.get('hero') or {}).get('scene3d')]
+        json.dump(scenes, open(a.list_3d, 'w', encoding='utf-8'), indent=1)
+        print(len(scenes), '3D scene(s)')
+        return
     out = a.out or os.path.join('reels-out', day['date'])
     only = set(a.only.split(',')) if a.only else None
     results = []
