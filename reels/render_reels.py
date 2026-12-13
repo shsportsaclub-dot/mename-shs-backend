@@ -6,7 +6,9 @@
 
 Each reel gets: <id>.mp4, <id>.txt (title, description, hashtags for YouTube) and
 <id>-check.png (a contact sheet of frames used for the visual check).
-Voice: Piper (free). If the voices can't be downloaded the reel is rendered silent
+Voice: Kokoro (natural, free for commercial use) or Piper (free). Lines can carry
+'speed' (1.0 normal, a bit faster on big moments) and 'pause' (seconds after the line)
+so the voice-over breathes like a person talking. If the voices can't be downloaded the reel is rendered silent
 with music only and the .txt says so.
 """
 import argparse
@@ -49,13 +51,14 @@ def build_voice(reel, tmp, with_voice):
             ln = {'text': ln}
         say = ln.get('say', ln['text'])
         if voiced:
-            clip = audio.speak(vkey, say, os.path.join(tmp, f'{reel["id"]}-{i}.wav'), rate=reel.get('rate', 0.92))
+            clip = audio.speak(vkey, say, os.path.join(tmp, f'{reel["id"]}-{i}.wav'), rate=reel.get('rate', 0.92),
+                               speed=ln.get('speed', reel.get('speed', 1.0)))
             dur = len(clip) / audio.SR
             clips.append((t, clip))
         else:
             dur = audio.estimate_seconds(say)
-        lines.append({'start': t, 'end': t + dur, 'text': ln['text'], 'beat': ln.get('beat')})
-        t += dur + GAP
+        lines.append({'start': t, 'end': t + dur, 'text': ln['text'], 'beat': ln.get('beat'), 'step': ln.get('step'), 'act': ln.get('act')})
+        t += dur + ln.get('pause', reel.get('pause', GAP))
     total = t + 0.4 + OUTRO
     return lines, clips, total, voiced
 

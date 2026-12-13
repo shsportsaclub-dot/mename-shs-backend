@@ -1,5 +1,5 @@
 name: Daily reels (YouTube Shorts)
-# Renders one day's reels with voice-over (Piper, free) and our own graphics/music,
+# Renders one day's reels with voice-over (Kokoro or Piper, free) and our own graphics/music,
 # checks them, and puts the videos on the reels-output branch (replaced every day).
 on:
   push:
@@ -19,7 +19,7 @@ concurrency:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -28,12 +28,12 @@ jobs:
       - name: Tools
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg libraqm0 libfribidi0 >/dev/null
-          pip install -q pillow numpy piper-tts
+          pip install -q pillow numpy piper-tts kokoro-onnx
           python -c "from PIL import features; assert features.check('raqm'), 'raqm missing'"
       - uses: actions/cache@v4
         with:
           path: ~/.cache/sh-reels
-          key: sh-reels-assets-v1
+          key: sh-reels-assets-v2
       - name: Pick day
         id: day
         run: |

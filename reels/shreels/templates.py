@@ -719,3 +719,10 @@ class OnThisDay(Base):
 
 
 TEMPLATES = {'onthisday': OnThisDay, 'news': News, 'record': Record, 'top3': Top3, 'module': Module, 'promo': Promo}
+
+
+from .tour import Tour  # noqa: E402  (imports Base from this module)
+
+TEMPLATES['tour'] = Tour
+from .story import Story  # noqa: E402
+TEMPLATES['story'] = Story

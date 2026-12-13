@@ -1,6 +1,8 @@
-"""Voice (Piper, open source) and original background music for the reels.
+"""Voice and original background music for the reels.
 
-Voice: Piper text-to-speech, the same free voices the server uses for match commentary.
+Voice: Kokoro-82M (Apache-2.0 weights, kokoro-onnx MIT) for the languages it speaks; it
+sounds much more like a person talking. Piper (free) stays as the fallback and for the
+languages Kokoro does not speak (Telugu, Tamil, Arabic, ...).
 Music: synthesised here from sine waves and noise, so it is our own and never matches
 anyone's song (no Content ID claims).
 """
@@ -43,6 +45,62 @@ VOICES = {
 }
 
 
+# ---------- Kokoro (natural voice) ----------
+KOKORO_URL = 'https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/'
+KCACHE = os.environ.get('SH_REELS_KOKORO', os.path.join(os.path.expanduser('~'), '.cache', 'sh-reels', 'kokoro'))
+# reel voice key -> (Kokoro voice, espeak language)
+KOKORO_VOICES = {
+    'en': ('am_fenrir', 'en-us'),        # lively male, app tours and news
+    'en_story': ('bm_george', 'en-gb'),  # warm storyteller, history and records
+    'en_f': ('af_heart', 'en-us'),
+    'es': ('em_alex', 'es'),
+    'fr': ('ff_siwis', 'fr-fr'),
+    'hi': ('hm_omega', 'hi'),
+    'it': ('im_nicola', 'it'),
+    'pt': ('pm_alex', 'pt-br'),
+}
+_kokoro = None
+
+
+def _kokoro_model():
+    global _kokoro
+    if _kokoro is None:
+        from kokoro_onnx import Kokoro
+        os.makedirs(KCACHE, exist_ok=True)
+        files = []
+        for name in ('kokoro-v1.0.onnx', 'voices-v1.0.bin'):
+            dst = os.path.join(KCACHE, name)
+            if not os.path.exists(dst):
+                urllib.request.urlretrieve(KOKORO_URL + name, dst + '.part')
+                os.replace(dst + '.part', dst)
+            files.append(dst)
+        _kokoro = Kokoro(*files)
+    return _kokoro
+
+
+def kokoro_ok(key):
+    if key not in KOKORO_VOICES or os.environ.get('SH_REELS_NO_KOKORO'):
+        return False
+    try:
+        _kokoro_model()
+        return True
+    except Exception as e:
+        print(f'[voice] kokoro unavailable ({e.__class__.__name__}: {e}); using Piper', file=sys.stderr)
+        return False
+
+
+def _tidy(a, sr):
+    if sr != SR:
+        x = np.linspace(0, len(a) - 1, int(len(a) * SR / sr))
+        a = np.interp(x, np.arange(len(a)), a)
+    a = np.asarray(a, np.float32)
+    nz = np.where(np.abs(a) > 0.01)[0]
+    if len(nz):
+        a = a[max(0, nz[0] - 800): nz[-1] + 2400]
+    peak = float(np.max(np.abs(a))) or 1.0
+    return (a / peak * 0.89).astype(np.float32)
+
+
 def _download_voice(key):
     vid = VOICES.get(key) or VOICES['en']
     name = vid.split('/')[-1]
@@ -57,6 +115,8 @@ def _download_voice(key):
 
 
 def voice_available(key):
+    if kokoro_ok(key):
+        return True
     try:
         _download_voice(key)
         return True
@@ -77,8 +137,14 @@ def read_wav(path):
     return a
 
 
-def speak(key, text, out_wav, rate=0.92):
-    """Synthesize one line with Piper; returns mono float32 at 44.1 kHz."""
+def speak(key, text, out_wav, rate=0.92, speed=1.0):
+    """Synthesize one line; returns mono float32 at 44.1 kHz. Kokoro where it can, else Piper."""
+    if kokoro_ok(key):
+        v, lang = KOKORO_VOICES[key]
+        a, sr = _kokoro_model().create(text, voice=v, speed=speed, lang=lang)
+        return _tidy(a, sr)
+    if key not in VOICES:
+        key = key.split('_')[0]
     model = _download_voice(key)
     cmd = [sys.executable, '-m', 'piper', '-m', model, '-f', out_wav, '--length-scale', str(rate), '--sentence-silence', '0.15']
     p = subprocess.run(cmd, input=text.encode('utf-8'), capture_output=True, timeout=180)
@@ -107,6 +173,7 @@ STYLES = {
     'top3': (124, 61.7, [0, 3, 10, 8], 1.0),
     'module': (100, 65.4, [0, 5, 9, 7], 0.8),
     'promo': (118, 58.3, [0, 7, 9, 5], 1.0),
+    'tour': (104, 58.3, [0, 5, 7, 3], 0.85),
 }
 
 
