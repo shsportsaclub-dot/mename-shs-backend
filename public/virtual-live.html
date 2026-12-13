@@ -883,7 +883,7 @@ async function tick(){
     if(balls)ingest(balls);
     scoreEvents();meters();tossCard();recordsAgent();
     localEnd();
-    {const lv=sc&&sc.ok&&sc.data&&sc.data.live;stateCard(lv||S.m&&S.m.status?{...(lv||{}),mstatus:String(S.m&&S.m.status||'')}:null)}
+    {const lv=FS_PREVIEW?fsPreview():sc&&sc.ok&&sc.data&&sc.data.live;stateCard(FS_PREVIEW?lv:lv||S.m&&S.m.status?{...(lv||{}),mstatus:String(S.m&&S.m.status||'')}:null)}
     {const st=String(S.m&&S.m.status||'');if(/\bDLS\b|D\/L|Duckworth/i.test(st)&&S.dlsShown!==st){S.dlsShown=st;holdBoard(`<div class="card"><div class="ch">DLS method<small>Duckworth-Lewis-Stern</small></div><div class="cb"><div class="msg">${esc(st)}</div></div></div>`,20000)}}
     if(S.m&&S.m.ended){if(!S.ended){S.ended=true;try{sh3dPost({shb3d:'end'})}catch(e){}S.switchAt=Date.now()+DELAY+90000;S.queue.push({t:Date.now()+DELAY,result:true})}}
     paint();paintAll();
@@ -975,6 +975,17 @@ function tuEnd(L){const r=S.rv;if(!r||r.dec||r.ending)return;r.ending=1;const wo
     setTimeout(()=>{if(S.rv===r){S.rv=null;if(FS.k==='rev')fsHide()}},8000)},6000)}
 
 const nm=x=>x&&typeof x==='object'?String(x.name||x.fullName||''):String(x||'');
+// ?fs=innings|walk|timeout|drinks|review-lbw|review-caught|review-run|review-stump (&fsdec=out|nout):
+// shows one break / third-umpire screen on the real match data, so the screens can be checked any time, not only when a match reaches that moment
+const FS_PREVIEW=String(Q.get('fs')||'').toLowerCase(),FS_T0=Date.now();
+function fsPreview(){const p=FS_PREVIEW,el=Date.now()-FS_T0;
+  if(p==='innings')return{code:'innings_break',text:'Innings Break',innings:1};
+  if(p==='walk')return{code:'players_in',text:'Players coming out',innings:2};
+  if(p==='timeout')return{code:'strategic_timeout',text:'Strategic Timeout'};
+  if(p==='drinks')return{code:'drinks',text:'Drinks break'};
+  const r=/^review-(lbw|caught|run|stump|catch)$/.exec(p);if(!r)return null;
+  const what={lbw:'LBW',caught:'caught behind',run:'run out',stump:'stumping',catch:'clean catch check'}[r[1]];
+  return el<22000?{code:'review',text:'Third umpire review for '+what}:{code:'play',text:Q.get('fsdec')==='out'?'Decision overturned, given out':'Not out, decision stays'}}
 const ovToB=o=>{const x=+o||0,w=Math.floor(x);return w*6+Math.round((x-w)*10)};
 function normSc(d){const sc=(d.scorecard||[]).filter(Boolean),rows=d.score||[];
   const out=sc.map((I,i)=>{const lab=String(I.inning||'');let t=I.totals;
@@ -1567,7 +1578,7 @@ const VENUE_YD=[[/zayed|abu dhabi/i,75],[/dubai international|dubai cricket/i,76
 const groundFor=v=>{v=String(v||'');for(const [re,y] of VENUE_YD)if(re.test(v))return y;return 70};
 const SH_LITE=(()=>{try{return Q.get('lite')==='1'||sessionStorage.getItem('shLite')==='1'}catch(e){return Q.get('lite')==='1'}})();   /* light mode (Android app after a 3D overload): stadium picture + graphics, no 3D players */
 function sh3dMake(){if(SH3D.f)return;if(CLEAR||SH_LITE||Q.get('sh3d')==='0'){only3dUnavailable();return}const yd=/^\d{2}$/.test(Q.get('ground')||'')?+Q.get('ground'):groundFor(S.m&&S.m.venue);
-  const f=document.createElement('iframe');f.id='sh3d';f.setAttribute('aria-hidden','true');f.tabIndex=-1;f.src='/shb/game.html?mode=embed&ground='+yd+(ONLY3D&&Q.get('motion')!=='legacy'?'&motion=natural':'');$('ph').after(f);SH3D.f=f;SH3D.yd=yd;SH3D.tries=(SH3D.tries||0)+1;
+  const f=document.createElement('iframe');f.id='sh3d';f.setAttribute('aria-hidden','true');f.tabIndex=-1;f.src='/shb/game.html?mode=embed&ground='+yd+(ONLY3D&&Q.get('motion')!=='legacy'?'&motion=natural':'')+(ONLY3D&&Q.get('look')!=='legacy'?'&look=natural':'');$('ph').after(f);SH3D.f=f;SH3D.yd=yd;SH3D.tries=(SH3D.tries||0)+1;
   /* a phone gets 45 s; the YouTube streamer (auto=1, a small server drawing 3D without a graphics card) gets 3 minutes, and if the 3D still
      has not started it is tried again a minute later, again and again: the stadium photo is only a stand-in, never the final picture */
   setTimeout(()=>{if(!SH3D.ok){f.remove();SH3D.f=null;only3dUnavailable();if(STREAMER)setTimeout(()=>{if(!SH3D.f&&!SH3D.ok)sh3dMake()},Math.min(180000,60000*SH3D.tries))}},STREAMER?180000:45000)}

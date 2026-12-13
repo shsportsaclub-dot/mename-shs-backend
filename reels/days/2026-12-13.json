@@ -1,0 +1,389 @@
+{
+  "date": "2026-12-13",
+  "date_label": "SUN 13 DEC 2026",
+  "handle": "@shsportsclub.",
+  "reels": [
+    {
+      "id": "01-highlight-ind-sl",
+      "type": "news",
+      "lang": "en",
+      "voice": "en",
+      "kicker": "CRICKET  |  1ST ODI TODAY",
+      "headline": "India vs Sri Lanka: the ODI series starts today",
+      "emblem": {
+        "kind": "versus",
+        "a": "IND",
+        "b": "SL",
+        "ca": "#1f5fe0",
+        "ca2": "#0b2a6b",
+        "cb": "#0b2f7a",
+        "cb2": "#e8a500"
+      },
+      "chips": [
+        [
+          "DATE",
+          "Sun, 13 Dec"
+        ],
+        [
+          "VENUE",
+          "Visakhapatnam"
+        ],
+        [
+          "START",
+          "2:00 PM IST"
+        ],
+        [
+          "SL CAPTAIN",
+          "Kusal Mendis"
+        ]
+      ],
+      "lines": [
+        {
+          "text": "Big day for cricket fans. India and Sri Lanka begin their white-ball series today.",
+          "beat": "chip0"
+        },
+        {
+          "text": "The first ODI is at the ACA-VDCA Stadium in Visakhapatnam.",
+          "say": "The first O D I is at the A C A, V D C A Stadium in Visakhapatnam.",
+          "beat": "chip1"
+        },
+        {
+          "text": "Play starts at 2:00 PM, India time.",
+          "say": "Play starts at two P M, India time.",
+          "beat": "chip2"
+        },
+        {
+          "text": "Kusal Mendis leads Sri Lanka in both the ODIs and the T20Is.",
+          "say": "Kusal Mendis leads Sri Lanka in both the O D Is and the T twenty Is.",
+          "beat": "chip3"
+        },
+        {
+          "text": "Three ODIs and three T20Is, all the way to 27 December.",
+          "say": "Three O D Is and three T twenty Is, all the way to the twenty seventh of December."
+        },
+        {
+          "text": "Follow every match live on Scoring Heroes.",
+          "say": "Follow every match live, on Scoring Heroes."
+        }
+      ],
+      "sources": [
+        "Outlook India, India vs Sri Lanka series schedule (Dec 2026)"
+      ],
+      "youtube": {
+        "title": "India vs Sri Lanka ODI series starts today | 1st ODI Visakhapatnam",
+        "description": "India and Sri Lanka start their ODI and T20I series on Sunday 13 December 2026. 1st ODI at ACA-VDCA Stadium, Visakhapatnam, 2:00 PM IST. Kusal Mendis captains Sri Lanka. Follow live scores on the Scoring Heroes app."
+      }
+    },
+    {
+      "id": "02-onthisday-rohit-208",
+      "type": "onthisday",
+      "lang": "en",
+      "voice": "en_alt",
+      "name": "ROHIT SHARMA  v  SRI LANKA, MOHALI",
+      "facts": [
+        "153 balls: 13 fours and 12 sixes",
+        "First batter with three ODI double hundreds",
+        "India 392/4, won by 141 runs",
+        "Earlier: 209 (2013) and 264 (2014)"
+      ],
+      "lines": [
+        {
+          "text": "On this day in 2017, Mohali saw something special."
+        },
+        {
+          "text": "A knock India fans still talk about."
+        },
+        {
+          "text": "Rohit Sharma, captaining India that day, smashed 208 not out against Sri Lanka.",
+          "say": "Rohit Sharma, captaining India that day, smashed two hundred and eight not out against Sri Lanka.",
+          "beat": "name"
+        },
+        {
+          "text": "153 balls, 13 fours and 12 sixes.",
+          "say": "One hundred and fifty three balls. Thirteen fours, and twelve sixes.",
+          "beat": "fact0"
+        },
+        {
+          "text": "It was his third ODI double hundred, the first batter ever to get three.",
+          "say": "It was his third O D I double hundred. He was the first batter ever to get three.",
+          "beat": "fact1"
+        },
+        {
+          "text": "India made 392 for 4 and won by 141 runs.",
+          "say": "India made three hundred and ninety two for four, and won by a hundred and forty one runs.",
+          "beat": "fact2"
+        },
+        {
+          "text": "Before that: 209 against Australia and 264 against Sri Lanka.",
+          "say": "Before that, he scored two hundred and nine against Australia, and two hundred and sixty four against Sri Lanka.",
+          "beat": "fact3"
+        },
+        {
+          "text": "Today India meet Sri Lanka again. Who will shine? Tell us below."
+        }
+      ],
+      "sources": [
+        "Sky Sports, Rohit Sharma hits third double hundred in ODI cricket with 208no against Sri Lanka (13 Dec 2017)",
+        "Geo TV, Rohit Sharma becomes first batsman to hit three double centuries (2017)"
+      ],
+      "youtube": {
+        "title": "On this day: Rohit Sharma 208* v Sri Lanka | 3rd ODI double hundred",
+        "description": "13 December 2017, Mohali: Rohit Sharma, captaining India, scored 208 not out off 153 balls (13 fours, 12 sixes) against Sri Lanka, becoming the first batter to score three ODI double hundreds. India made 392/4 and won by 141 runs."
+      },
+      "day_label": "13 DECEMBER",
+      "year": 2017,
+      "now_year": 2026,
+      "headline": "Rohit's third ODI double hundred",
+      "stamp": "208*"
+    },
+    {
+      "id": "03-record-murali-800",
+      "type": "record",
+      "lang": "en",
+      "voice": "en_alt",
+      "number": 800,
+      "label": "TEST WICKETS",
+      "name": "MUTTIAH MURALITHARAN",
+      "tag": "Sri Lanka  |  133 Tests  |  1992 to 2010",
+      "facts": [
+        "The only bowler ever to reach 800 Test wickets",
+        "He took number 800 in his final Test, against India, July 2010",
+        "Next best: Shane Warne 708, James Anderson 704"
+      ],
+      "lines": [
+        {
+          "text": "Here is a record many say will never be broken."
+        },
+        {
+          "text": "800 Test wickets.",
+          "say": "Eight hundred Test wickets."
+        },
+        {
+          "text": "Muttiah Muralitharan of Sri Lanka took them in just 133 Tests.",
+          "say": "Muttiah Muralitharan of Sri Lanka took them in just one hundred and thirty three Tests.",
+          "beat": "name"
+        },
+        {
+          "text": "He is still the only bowler in history to reach this mark.",
+          "beat": "fact0"
+        },
+        {
+          "text": "Wicket number 800 came in his very last Test, against India, in July 2010.",
+          "say": "Wicket number eight hundred came in his very last Test, against India, in July twenty ten.",
+          "beat": "fact1"
+        },
+        {
+          "text": "Next best: Shane Warne with 708 and James Anderson with 704.",
+          "say": "Next best: Shane Warne with seven hundred and eight, and James Anderson with seven hundred and four.",
+          "beat": "fact2"
+        },
+        {
+          "text": "Can anyone ever catch him? Tell us in the comments."
+        }
+      ],
+      "sources": [
+        "Guinness World Records, Most wickets taken in a Test match career (male)",
+        "Wikipedia, List of bowlers with 300 or more Test wickets"
+      ],
+      "youtube": {
+        "title": "800 Test wickets: the record nobody can touch | Muralitharan",
+        "description": "Muttiah Muralitharan took 800 Test wickets in 133 Tests (1992 to 2010), still the most in history. The next best are Shane Warne (708) and James Anderson (704)."
+      }
+    },
+    {
+      "id": "04-top3-stories",
+      "type": "top3",
+      "lang": "en",
+      "voice": "en",
+      "title": "3 BIG SPORTS STORIES",
+      "subtitle": "Sunday, 13 December",
+      "items": [
+        {
+          "tag": "Cricket",
+          "icon": "cricket",
+          "headline": "England's Test series in South Africa starts 17 December",
+          "sub": "Three Tests, and every one counts for the World Test Championship."
+        },
+        {
+          "tag": "Football",
+          "icon": "football",
+          "headline": "Mbappe breaks a Messi record",
+          "sub": "Two goals as Real Madrid win 4-2 at Arsenal. His 78th Champions League goal is the most by anyone before turning 28."
+        },
+        {
+          "tag": "Basketball",
+          "icon": "basketball",
+          "headline": "Jalen Brunson is TIME's Athlete of the Year",
+          "sub": "He led the Knicks to their first NBA title in 53 years and was Finals MVP."
+        }
+      ],
+      "lines": [
+        {
+          "text": "Three big sports stories you need to know today."
+        },
+        {
+          "text": "Number 3. England's Test series in South Africa starts on 17 December.",
+          "say": "Number three. England's Test series in South Africa starts on the seventeenth of December.",
+          "beat": "item0"
+        },
+        {
+          "text": "Three Tests, and every one counts for the World Test Championship."
+        },
+        {
+          "text": "Number 2. Kylian Mbappe scored twice as Real Madrid beat Arsenal 4-2 in London.",
+          "say": "Number two. Kylian Mbappay scored twice as Real Madrid beat Arsenal four, two, in London.",
+          "beat": "item1"
+        },
+        {
+          "text": "His 78th Champions League goal: the most by any player before turning 28.",
+          "say": "That was his seventy eighth Champions League goal, the most by any player before turning twenty eight."
+        },
+        {
+          "text": "Number 1. Jalen Brunson is TIME's Athlete of the Year.",
+          "say": "And number one. Jalen Brunson is Time magazine's Athlete of the Year.",
+          "beat": "item2"
+        },
+        {
+          "text": "He led the Knicks to their first NBA title in 53 years.",
+          "say": "He led the Knicks to their first N B A title in fifty three years."
+        },
+        {
+          "text": "Which story surprised you most? Comment below."
+        }
+      ],
+      "sources": [
+        "Wikipedia, English cricket team in South Africa in 2026-27",
+        "Al Jazeera, Real Madrid beat Arsenal (9 Dec 2026)",
+        "ABC7 New York, Brunson named TIME's 2026 Athlete of the Year (9 Dec 2026)"
+      ],
+      "youtube": {
+        "title": "3 big sports stories today | Mbappe record, Brunson, England in SA",
+        "description": "1) England's 3-Test series in South Africa starts 17 December (World Test Championship). 2) Mbappe scores twice as Real Madrid win 4-2 at Arsenal; his 78th Champions League goal breaks Messi's record for most before age 28. 3) Jalen Brunson named TIME's 2026 Athlete of the Year."
+      }
+    },
+    {
+      "id": "05-module-live-scoring",
+      "type": "module",
+      "lang": "en",
+      "voice": "en",
+      "module": "LIVE SCORING",
+      "tagline": "Score any match, ball by ball, for free",
+      "ui": "scoring",
+      "score": {
+        "team": "SH XI  vs  RIVERSIDE CC",
+        "runs": 128,
+        "wkts": 3,
+        "balls": 92,
+        "sequence": [
+          "1",
+          "4",
+          "0",
+          "6",
+          "W",
+          "2",
+          "1",
+          "4",
+          "6",
+          "0",
+          "1",
+          "1",
+          "4",
+          "2",
+          "6",
+          "1",
+          "0",
+          "4",
+          "1",
+          "6",
+          "2",
+          "1",
+          "W",
+          "4",
+          "1",
+          "0",
+          "6",
+          "1",
+          "2",
+          "4"
+        ],
+        "batters": [
+          [
+            "Ravi*",
+            "45 (31)"
+          ],
+          [
+            "Kiran",
+            "22 (18)"
+          ]
+        ]
+      },
+      "bullets": [
+        "One tap for every ball",
+        "Live score for everyone, anywhere",
+        "Commentary for every ball",
+        "Full scorecard and stats saved"
+      ],
+      "lines": [
+        {
+          "text": "Still scoring your local match on paper? There is a better way."
+        },
+        {
+          "text": "With Scoring Heroes, one tap scores each ball.",
+          "beat": "b0"
+        },
+        {
+          "text": "Friends and family follow the live score from anywhere.",
+          "beat": "b1"
+        },
+        {
+          "text": "Every ball gets its own commentary, automatically.",
+          "beat": "b2"
+        },
+        {
+          "text": "When the match ends, the full scorecard and player stats are saved.",
+          "beat": "b3"
+        },
+        {
+          "text": "Scoring Heroes. Free to join. Start your first match today."
+        }
+      ],
+      "youtube": {
+        "title": "Score your cricket match live on your phone | Scoring Heroes",
+        "description": "Live Scoring in the Scoring Heroes app: one tap per ball, live score for friends and family, automatic ball-by-ball commentary, and the full scorecard and player stats saved after the match. Free to join."
+      }
+    },
+    {
+      "id": "06-promo-hindi",
+      "type": "promo",
+      "lang": "hi",
+      "voice": "hi",
+      "lang_name": "हिन्दी",
+      "outro_line": "स्कोरिंग हीरोज़  |  मुफ़्त में जुड़ें",
+      "lines": [
+        {
+          "text": "स्कोरिंग हीरोज़: हर खिलाड़ी का अपना स्कोरिंग ऐप।"
+        },
+        {
+          "text": "अपने मैच की लाइव स्कोरिंग कीजिए, बॉल दर बॉल।"
+        },
+        {
+          "text": "हर खिलाड़ी की प्रोफ़ाइल, रिकॉर्ड और आंकड़े एक ही जगह।"
+        },
+        {
+          "text": "टूर्नामेंट बनाइए, ग्राउंड बुक कीजिए, और हीरोज़ इलेवन में अपनी टीम चुनिए।"
+        },
+        {
+          "text": "आगे आ रहा है: 3D लाइव ब्रॉडकास्ट और हर खेल के लिए स्कोरर।",
+          "say": "आगे आ रहा है: थ्री डी लाइव ब्रॉडकास्ट और हर खेल के लिए स्कोरर।"
+        },
+        {
+          "text": "आज ही जुड़िए। रजिस्ट्रेशन बिल्कुल मुफ़्त है।"
+        }
+      ],
+      "youtube": {
+        "title": "Scoring Heroes: हर खिलाड़ी का अपना स्कोरिंग ऐप",
+        "description": "Scoring Heroes ऐप: लाइव स्कोरिंग, खिलाड़ी प्रोफ़ाइल और रिकॉर्ड, टूर्नामेंट, ग्राउंड बुकिंग और Heroes 11. जल्द आ रहा है: 3D लाइव ब्रॉडकास्ट और हर खेल के लिए स्कोरर. रजिस्ट्रेशन मुफ़्त. (Scoring Heroes app promo in Hindi.)"
+      }
+    }
+  ]
+}
