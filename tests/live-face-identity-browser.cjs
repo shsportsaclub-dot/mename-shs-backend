@@ -1,0 +1,59 @@
+const assert=require('node:assert/strict');
+const {chromium}=require('playwright');
+const {createServer}=require('node:net');
+const {spawn}=require('node:child_process');
+const {once}=require('node:events');
+const fs=require('node:fs/promises');
+const path=require('node:path');
+const os=require('node:os');
+const sharp=require('sharp');
+(async()=>{
+ const sock=createServer().listen(0,'127.0.0.1');await once(sock,'listening');const port=sock.address().port;await new Promise(r=>sock.close(r));
+ const dir=await fs.mkdtemp(path.join(os.tmpdir(),'sh-face-web-')), base='http://127.0.0.1:'+port;
+ const child=spawn(process.execPath,[path.resolve(__dirname,'../server.js')],{cwd:dir,env:{PATH:process.env.PATH,HOME:dir,PORT:String(port),SESSION_SECRET:'qa',TRACKER:'0',DATA_FILE:path.join(dir,'db.json')},stdio:'ignore'});
+ const ended=once(child,'exit');let browser;
+ try{
+  for(let n=0;n<40;n++){if(await fetch(base+'/health').then(x=>x.ok,()=>false))break;await new Promise(r=>setTimeout(r,120))}
+  const tex=await sharp({create:{width:52,height:52,channels:3,background:'#ce958e'}}).jpeg().toBuffer();
+  browser=await chromium.launch({...(process.env.SH_CHROMIUM?{executablePath:process.env.SH_CHROMIUM}:{}),args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+  const page=await browser.newPage({viewport:{width:460,height:390}});
+  // Run one real frame on demand, instead of making software WebGL draw during every assertion.
+  await page.addInitScript(()=>{if(location.pathname.includes('/game.html')){window.requestAnimationFrame=()=>0;window.cancelAnimationFrame=()=>{}}});
+  const err=[];page.on('pageerror',e=>{err.push(e.message);console.error(e.message)});page.on('console',m=>{if(/THREE.*(?:Shader Error|VALIDATE_STATUS)/i.test(m.text()))err.push(m.text())});
+  await page.route('**/*',r=>{
+   const href=r.request().url(),u=new URL(href);
+   if(href===base+'/face-qa')return r.fulfill({contentType:'text/html',body:`<iframe width="440" height="380" src="/shb/game.html?mode=embed&faceid=1&look=natural"></iframe><script>
+     addEventListener('message',e=>{if(e.data?.shb3d==='ready')e.source.postMessage({shb3d:'teams',A:{name:'Test Team A',col:'#123abc'},B:{name:'Test Team B',col:'#bc3456'},fixture:{type:'test'}},location.origin)});
+     window.confirmRole=(id)=>document.querySelector('iframe').contentWindow.postMessage({shb3d:'look',who:'bat',name:'Same Test Name',playerId:id,strictFace:true},location.origin);
+     </script>`});
+   if(href.startsWith(base+'/api/avatar-face?')){
+    const id=u.searchParams.get('playerId');
+    if(!['ykfirst','ykslow','yknew'].includes(id))return r.fulfill({status:404,body:''});
+    const send=()=>r.fulfill({status:200,body:tex,contentType:'image/jpeg',headers:{'x-face-revision':id}});
+    return id==='ykslow'?new Promise(res=>setTimeout(()=>res(send()),1200)):send();
+   }
+   if(href.startsWith(base+'/'))return r.continue();
+   const pre='https://unpkg.com/three@0.169.0/';
+   if(!href.startsWith(pre)||!process.env.SH_THREE_DIST)return r.abort();
+   return fs.readFile(path.join(process.env.SH_THREE_DIST,href.slice(pre.length))).then(body=>r.fulfill({body,contentType:'application/javascript',headers:{'access-control-allow-origin':'*'}}),()=>r.abort());
+  });
+  await page.goto(base+'/face-qa',{waitUntil:'domcontentloaded'});
+  const handle=await page.locator('iframe').elementHandle({timeout:25000});
+  const f=await handle.contentFrame();
+  await f.waitForFunction(()=>window.CRK?.batterRig()?.bodyIx==='face-compatible',null,{timeout:30000,polling:90});
+  const pair=await f.evaluate(()=>[CRK.teams.A.col,CRK.teams.B.col]);
+  assert.deepEqual(pair,['#f8f7f0','#f8f7f0']);
+  const wait=async(id,applied)=>f.waitForFunction(({id,applied})=>{const a=CRK.matchFaceState().bat;return a?.id===id&&a?.applied===applied;},{id,applied},{timeout:10000,polling:50});
+  const set=id=>page.evaluate(i=>confirmRole(i),id);
+  await set('ykfirst');await wait('ykfirst',true);
+  await set('ykslow');await wait('ykslow',false);
+  assert.ok(!await f.evaluate(()=>Boolean(CRK.batterRig().root.userData.clearFacePatch)));
+  await set('yknew');await wait('yknew',true);
+  await page.waitForTimeout(1350);
+  assert.deepEqual(await f.evaluate(()=>CRK.matchFaceState().bat),{id:'yknew',applied:true});
+  await set('ykmissing');await wait('ykmissing',false);
+  assert.ok(!await f.evaluate(()=>Boolean(CRK.batterRig().root.userData.clearFacePatch)));
+  assert.deepEqual(err,[]);
+  console.log('Browser verified: actual embedded 3D actor, both Test teams white, late identity rejected, missing face cleared.');
+ }finally{if(browser)await browser.close();child.kill();await ended;await fs.rm(dir,{recursive:true,force:true})}
+})().catch(e=>{console.error(e);process.exitCode=1});

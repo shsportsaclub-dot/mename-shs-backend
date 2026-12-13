@@ -12,7 +12,9 @@ test('player face photos: only an admin can add, anyone can read for the names t
   const B = `http://127.0.0.1:${port}`, call = async (m, p, tk, body) => { const r = await fetch(B + p, { method: m, headers: { 'content-type': 'application/json', ...(tk ? { authorization: 'Bearer ' + tk } : {}) }, body: body ? JSON.stringify(body) : undefined }); return [r.status, await r.json().catch(() => ({}))]; };
   const img = 'data:image/jpeg;base64,' + Buffer.from('jpegbytes').toString('base64');
   try {
-    await new Promise(r => setTimeout(r, 1500));
+    let ready=false;
+    for(let n=0;n<80;n++){if(await fetch(B+'/health').then(r=>r.ok,()=>false)){ready=true;break}await new Promise(r=>setTimeout(r,100))}
+    assert.ok(ready,'test server started before photo requests');
     let st, j;
     [st] = await call('POST', '/api/faces', sign('+912'), { name: 'Mominul Haque', img }); assert.equal(st, 403);
     [st] = await call('POST', '/api/faces', null, { name: 'Mominul Haque', img }); assert.equal(st, 403);
