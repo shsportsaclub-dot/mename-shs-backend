@@ -3,7 +3,7 @@ name: Daily reels (YouTube Shorts)
 # checks them, and puts the videos on the reels-output branch (replaced every day).
 on:
   push:
-    branches: [main, reels-daily-shorts]
+    branches: [main, reels-daily-shorts, 'reels-day-*']
     paths: ['reels/**', '.github/workflows/daily-reels.yml']
   workflow_dispatch:
     inputs:

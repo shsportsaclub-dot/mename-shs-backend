@@ -18,7 +18,8 @@ Every template has its own look; one reel keeps one animation style and one set 
 ## Make a day
 1. Copy `days/2026-12-13.json` to `days/YYYY-MM-DD.json` and change the text. Every fact goes in our
    own words, with the source named in `source` (it is printed in the YouTube description).
-2. Push it. The **Daily reels** workflow renders it with voice, checks every video
+2. Push it, on `main` or on a branch named `reels-day-YYYY-MM-DD` (a daily job can use such a
+   branch so `main` stays untouched). The **Daily reels** workflow renders it with voice, checks every video
    (`check_reels.py`) and puts the videos and their YouTube text on the `reels-output` branch.
    It can also be run by hand from the Actions tab with a day file name.
 
