@@ -1622,6 +1622,9 @@ function setBowlType(spin){bowlSpin=!!spin;headGear(batter);for(const e of extra
 async function realPlayers(o={}){
   const base=o.base||'/vendor/';
   const [SU,D]=await Promise.all([import('three/addons/utils/SkeletonUtils.js'),import(base+'shdress.js?fixture-kits=1')]);
+  /* soft all-round studio light on the players only (skin and kit), the way kit-designer tools show a shirt: three.js's own RoomEnvironment, made once,
+     no download; the stadium keeps its own lighting */
+  if(!window.SH_PLAYER_ENV){try{const {RoomEnvironment}=await import('three/addons/environments/RoomEnvironment.js');const pm=new THREE.PMREMGenerator(renderer);window.SH_PLAYER_ENV=pm.fromScene(new RoomEnvironment(),0.04).texture;pm.dispose()}catch(e){console.warn('player light',e)}}
   // real-looking people from the Microsoft Rocketbox avatar library (MIT licence), dressed in cricket kit; phones get the half-size copies (…m.glb); the Xbot body stays the fallback
   const LITE=WV?'m':'';
   const load=pre=>Promise.allSettled([1,2,3].map(i=>loader.loadAsync(base+pre+i+LITE+'.glb'))).then(rs=>rs.filter(r=>r.status==='fulfilled').map(r=>r.value));

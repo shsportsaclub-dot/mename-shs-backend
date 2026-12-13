@@ -18,6 +18,11 @@ Those games are only a reference for how good the movement should look.
 
 Mixamo was not used.
 
+The kit look follows the idea of the open-source 3D-Shirt-Customizer (MIT, github.com/UtkarshPathrabe/3D-Shirt-Customizer):
+a shirt whose folds are baked into its texture, a fully matt cloth and soft all-round studio light. None of its code or its
+shirt model is copied; our kit uses the Rocketbox clothes above, with fold shading and a normal map made in code from their own
+cloth map, and three.js's built-in RoomEnvironment for the light.
+
 ## How the bowling actions are made
 `shbowlact.js` is plain maths, with no captured or copied data. Each action family is a set of
 keyframes for the phases every coaching manual describes (run-up, bound, back-foot contact,
