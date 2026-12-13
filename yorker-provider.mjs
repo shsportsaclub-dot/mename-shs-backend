@@ -127,7 +127,8 @@ export async function scorecard(id, fetchImpl) {
       partnerships: (i.partnerships || []).map(p => ({ wicket: num(p.wicket), runs: num(p.runs), balls: num(p.balls), batters: (p.batters || []).map(b => ({ name: b.player?.name || '', runs: num(b.runs), balls: num(b.balls) })) })),
       didNotBat: (i.did_not_bat || []).map(pn)
     })),
-    status: info ? row(info).status : ''
+    status: info ? row(info).status : '',
+    live: matchState(live)
   };
   // strike marks: striker = 'S', the other batter at the crease = 'N' (innings in progress only)
   try {
@@ -165,6 +166,23 @@ export async function playerInfo(id, fetchImpl) {
     stats: [...lines(p.career?.batting, c => ({ fn: 'batting', matchtype: c.format, competition: c.competition, matches: c.matches, innings: c.innings, runs: c.runs, hs: c.highest, avg: c.average, sr: c.strike_rate, hundreds: c['hundreds'], fifties: c['fifties'] })),
       ...lines(p.career?.bowling, c => ({ fn: 'bowling', matchtype: c.format, competition: c.competition, matches: c.matches, innings: c.innings, wickets: c.wickets, avg: c.average, econ: c.economy, best: c.best }))] };
 }
+// who took the catch / made the stumping or run out, from the provider's scorecard line when its fielder field is empty:
+// "c S Hetmyer b H Nawaz", "c †J Inglis b A Zampa", "c & b R Khan", "st †Q de Kock b K Maharaj", "run out (D Miller)"
+export function fielderOf(line, bowler) {
+  const t = String(line || '').trim();
+  if (/^c\s*&\s*b\b/i.test(t)) return String(bowler || t.replace(/^c\s*&\s*b\s*/i, '')).trim();
+  const m = t.match(/^(?:c|st)\s+†?\s*(.+?)\s+b\s+/i) || t.match(/^run\s*out\s*\(([^)/]+)/i);
+  return m ? m[1].replace(/^†/, '').trim() : '';
+}
+// what is happening in the match now, from the provider's /live: innings break, review, drinks, timeout, rain, lunch, tea, stumps...
+// (none of this is in the ball-by-ball, so the broadcast reads it from here). Same shape for every sport the app adds later.
+export function matchState(live) {
+  if (!live || typeof live !== 'object') return null;
+  const bs = live.ball_status && typeof live.ball_status === 'object' ? live.ball_status : {}, now = live.now && typeof live.now === 'object' ? live.now : {};
+  const clip = (v, n = 80) => String(v == null ? '' : v).slice(0, n);
+  return { state: clip(live.state, 30), code: clip(bs.code, 40), text: clip(bs.text), brk: !!bs.break, pause: clip(live.pause), event: clip(live.last_ball?.event, 40), status: clip(live.status, 120),
+    innings: num(now.innings) || null, team: clip(now.team?.name || now.team, 40), target: num(now.target) || null, need: now.runs_needed != null ? num(now.runs_needed) : null, ballsLeft: now.balls_left != null ? num(now.balls_left) : null };
+}
 export async function bbb(id, fetchImpl) {
   const d = await call(`/matches/${raw(id)}/commentary?limit=500`, 'commentary', fetchImpl);
   const rows = [];
@@ -173,7 +191,7 @@ export async function bbb(id, fetchImpl) {
     const [o, b] = String(l.over || '').split('.').map(Number); if (!isFinite(o) || !isFinite(b) || !l.innings) continue;
     const v = String(l.value || ''), wide = /wd/i.test(v) || l.extra === 'wide', nb = /nb/i.test(v) || l.extra === 'no_ball', xt = /lb/i.test(v) ? 'lb' : /^[0-9]*b$/i.test(v) ? 'b' : '';
     rows.push({ id: l.id, inning: l.innings, over: o, ball: b, runs: num(l.runs), ...(wide ? {} : { bruns: xt || nb ? 0 : num(l.runs) }), wide, noball: nb, ...(xt ? { xtype: xt } : {}),
-      wicket: !!l.wicket, ...(l.wicket ? { out: l.dismissal?.batter?.name || l.dismissal?.batter || l.batter || '', kind: l.dismissal?.kind || l.dismissal?.how || '', fielder: l.dismissal?.fielder?.name || l.dismissal?.fielder || '' } : {}),
+      wicket: !!l.wicket, ...(l.wicket ? { out: l.dismissal?.batter?.name || l.dismissal?.batter || l.batter || '', kind: l.dismissal?.kind || l.dismissal?.how || '', fielder: l.dismissal?.fielder?.name || l.dismissal?.fielder || fielderOf(l.dismissal?.scorecard, l.bowler), dtext: String(l.dismissal?.scorecard || '').slice(0, 80) } : {}),
       four: !!l.four, six: !!l.six, batsman: l.batter || '', bowler: l.bowler || '', commentary: '', event: l.text || '', score: l.score || '', ...(l.team ? { team: l.team } : {}) });
   }
   return rows.reverse();   // feed is newest first; the app wants oldest first

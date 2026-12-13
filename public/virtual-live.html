@@ -73,6 +73,7 @@ body.v #bar{height:190px;flex-wrap:wrap}
 #box.four .fx{background:linear-gradient(90deg,#0f8f5a,#27d17f);animation:fxp 2.6s both}
 #box.six .fx{background:linear-gradient(90deg,#5b21b6,#c026d3);animation:fxp 2.6s both}
 #box.wkt .fx{background:linear-gradient(90deg,#7f0d1c,#ff2943);animation:fxs 2.6s both}
+#box.rev .fx{background:linear-gradient(90deg,#0e7490,#22d3ee);animation:fxs 2.6s both}#take.rev .tk{background:linear-gradient(180deg,#022c36,#0e7490 60%,#22d3ee);animation:tkDrop 3.2s both}
 #box.ms .fx{background:linear-gradient(90deg,#a16207,#facc15);color:#1b1300;animation:fxp 2.6s both}
 @keyframes fxp{0%{transform:scale(.3);opacity:0}12%{transform:scale(1.15);opacity:1}22%{transform:scale(1)}50%{filter:brightness(1.5)}60%{filter:none}88%{opacity:1}100%{opacity:0}}
 @keyframes fxs{0%{transform:translateX(-100%)}10%{transform:translateX(6%)}16%{transform:translateX(-4%)}22%{transform:none}88%{opacity:1}100%{opacity:0}}
@@ -844,12 +845,33 @@ async function tick(){
     if(balls)ingest(balls);
     scoreEvents();meters();tossCard();recordsAgent();
     localEnd();
+    stateCard(sc&&sc.ok&&sc.data&&sc.data.live);
     {const st=String(S.m&&S.m.status||'');if(/\bDLS\b|D\/L|Duckworth/i.test(st)&&S.dlsShown!==st){S.dlsShown=st;holdBoard(`<div class="card"><div class="ch">DLS method<small>Duckworth-Lewis-Stern</small></div><div class="cb"><div class="msg">${esc(st)}</div></div></div>`,20000)}}
     if(S.m&&S.m.ended){if(!S.ended){S.ended=true;try{sh3dPost({shb3d:'end'})}catch(e){}S.switchAt=Date.now()+DELAY+90000;S.queue.push({t:Date.now()+DELAY,result:true})}}
     paint();paintAll();
     if(S.m&&!SH3D.f&&!SH3D.tried){SH3D.tried=1;sh3dMake()}   // build the 3D ground once the venue is known
   }catch(e){/* network blip: keep what is on screen */}
 }
+/* ---------- match state from the provider: innings break, DRS review, drinks, strategic timeout, rain / bad light, lunch, tea, stumps ----------
+   None of these come in the ball-by-ball; the provider's live status carries them. Each gets its own card (shown after the stream delay,
+   again every 90 s while it lasts) and one spoken line. The words are matched loosely, so any sport's break or review text shows too. */
+const ST_KIND=[['review',/review|\bdrs\b|third umpire|tv umpire|referr/],['innings',/innings.?break|end of (the )?innings|innings over/],['drinks',/drink/],['timeout',/time.?out/],
+  ['light',/bad light|light/],['rain',/rain|wet|weather|covers|delay/],['lunch',/lunch/],['tea',/\btea\b/],['dinner',/dinner/],['stumps',/stumps|close of play|day end/],['injury',/injur/],['half',/half.?time/]];
+const ST_TXT={en:{review:['DRS review','The third umpire is checking it'],innings:['Innings break','Second innings coming up'],drinks:['Drinks break','Players take a short break'],timeout:['Strategic timeout','Teams talk tactics'],
+    light:['Bad light','Play is stopped for now'],rain:['Rain stops play','Covers on, we wait'],lunch:['Lunch','Players are off the field'],tea:['Tea','Players are off the field'],dinner:['Dinner break','Players are off the field'],stumps:['Stumps','Play is over for the day'],injury:['Injury break','Play is held up'],half:['Half time','Second half coming up'],brk:['Break in play','Play is held up']},
+  hi:{review:['DRS रिव्यू','थर्ड अंपायर फ़ैसला देख रहे हैं'],innings:['पारी का ब्रेक','दूसरी पारी जल्द शुरू होगी'],drinks:['ड्रिंक्स ब्रेक','खिलाड़ी छोटा ब्रेक ले रहे हैं'],timeout:['स्ट्रेटेजिक टाइम-आउट','टीमें रणनीति बना रही हैं'],
+    light:['खराब रोशनी','खेल अभी रुका है'],rain:['बारिश से खेल रुका','कवर्स लगे हैं, इंतज़ार जारी'],lunch:['लंच','खिलाड़ी मैदान से बाहर'],tea:['टी ब्रेक','खिलाड़ी मैदान से बाहर'],dinner:['डिनर ब्रेक','खिलाड़ी मैदान से बाहर'],stumps:['स्टंप्स','आज का खेल ख़त्म'],injury:['चोट के कारण ब्रेक','खेल रुका है'],half:['हाफ़ टाइम','दूसरा हाफ़ जल्द'],brk:['खेल में ब्रेक','खेल रुका है']},
+  te:{review:['DRS రివ్యూ','థర్డ్ అంపైర్ చూస్తున్నారు'],innings:['ఇన్నింగ్స్ బ్రేక్','రెండో ఇన్నింగ్స్ త్వరలో'],drinks:['డ్రింక్స్ బ్రేక్','ఆటగాళ్లు చిన్న విరామం'],timeout:['స్ట్రాటజిక్ టైమ్ అవుట్','జట్లు వ్యూహం చర్చిస్తున్నాయి'],
+    light:['వెలుతురు తక్కువ','ఆట ప్రస్తుతం ఆగింది'],rain:['వర్షంతో ఆట ఆగింది','కవర్లు వేశారు'],lunch:['లంచ్','ఆటగాళ్లు మైదానం బయట'],tea:['టీ బ్రేక్','ఆటగాళ్లు మైదానం బయట'],dinner:['డిన్నర్ బ్రేక్','ఆటగాళ్లు మైదానం బయట'],stumps:['స్టంప్స్','నేటి ఆట ముగిసింది'],injury:['గాయంతో విరామం','ఆట ఆగింది'],half:['హాఫ్ టైమ్','రెండో భాగం త్వరలో'],brk:['ఆటలో విరామం','ఆట ఆగింది']}};
+const ST_TGT={en:(t,n)=>`Target ${t}`+(n?` · needs ${n}`:''),hi:(t,n)=>`लक्ष्य ${t}`+(n?` · ${n} रन चाहिए`:''),te:(t,n)=>`లక్ష్యం ${t}`+(n?` · ${n} పరుగులు కావాలి`:'')};
+function stateKind(L){if(!L||typeof L!=='object'||/finish|complete|result/i.test(String(L.state||'')))return '';const a=[L.code,L.text,L.pause,L.event].map(x=>String(x||'').toLowerCase().replace(/_/g,' ')).join(' | ');
+  for(const [k,rx] of ST_KIND)if(rx.test(a))return k;return L.brk?'brk':''}
+function stateCard(L){const k=stateKind(L),now=Date.now();if(!k){S.stKey='';return}
+  const key=k+'|'+(L.innings||'')+'|'+String(L.text||L.pause||'');if(S.stKey===key&&now-(S.stAt||0)<90000)return;const fresh=S.stKey!==key;S.stKey=key;S.stAt=now;
+  const W=(ST_TXT[LANG]||ST_TXT.en)[k]||ST_TXT.en[k],sub=k==='innings'&&L.target?(ST_TGT[LANG]||ST_TGT.en)(L.target,L.need):k==='brk'&&L.text?String(L.text):W[1];
+  const col=k==='review'?'#0e7490,#22d3ee':k==='innings'?'#1d4ed8,#60a5fa':/rain|light|injury/.test(k)?'#475569,#94a3b8':'#a16207,#facc15';
+  setTimeout(()=>{if(S.stKey!==key)return;holdBoard(`<div class="card st-${k}"><div class="ch" style="background:linear-gradient(90deg,${col})${/drinks|timeout|lunch|tea|dinner|stumps|half|brk/.test(k)?';color:#1b1300':''}">${esc(W[0])}<small>${esc(String(L.text||L.pause||'').slice(0,40))}</small></div><div class="cb"><div class="msg">${esc(W[0])}<small>${esc(sub)}</small></div></div></div>`,k==='review'?15000:25000);
+    if(fresh){if(k==='review')flash('rev','DRS');say(W[0]+'. '+sub+'.',1)}},fresh?DELAY:0)}
 const nm=x=>x&&typeof x==='object'?String(x.name||x.fullName||''):String(x||'');
 const ovToB=o=>{const x=+o||0,w=Math.floor(x);return w*6+Math.round((x-w)*10)};
 function normSc(d){const sc=(d.scorecard||[]).filter(Boolean),rows=d.score||[];
@@ -1101,8 +1123,9 @@ function ribTicker(I,at,bw,lb,batSide,T2){
 }
 // big takeover in the stadium window: each event has its own look
 function take(cls,text){if(!PRO)return;const el=$('take'),b=S.cur||{},I=inn();let who='',sub='';
-  if(cls==='wkt'){who=b.out||b.batsman||'';const r=I&&I.batting.find(x=>first(x.batsman.name)===first(who));sub=[r&&String(r['dismissal-text']).toLowerCase()!=='not out'?`${r.r} (${r.b})`:'',b.kind||'',b.bowler?'b '+b.bowler:''].filter(Boolean).join(' · ')}
+  if(cls==='wkt'){who=b.out||b.batsman||'';const r=I&&I.batting.find(x=>first(x.batsman.name)===first(who));sub=[r&&String(r['dismissal-text']).toLowerCase()!=='not out'?`${r.r} (${r.b})`:'',howLab(howOf(b))||b.kind||'',b.bowler?'b '+b.bowler:''].filter(Boolean).join(' · ')}
   else if(cls==='ms'){who=S.msName||'';sub=''}
+  else if(cls==='rev'){who=(ST_TXT[LANG]||ST_TXT.en).review[0];sub=(ST_TXT[LANG]||ST_TXT.en).review[1]}
   else{who=b.batsman||'';const r=I&&I.batting.find(x=>first(x.batsman.name)===first(who));sub=r?`${r.r} (${r.b})`:''}
   el.className='';void el.offsetWidth;el.innerHTML=`<div class="tk"><b>${esc(text)}${cls==='four'||cls==='six'?'!':''}</b><span>${esc(who)}</span>${sub?`<em>${esc(sub)}</em>`:''}</div>`;el.className='on '+cls;
   if(cls==='six'){const ph=$('ph');ph.classList.remove('punch');void ph.offsetWidth;ph.classList.add('punch')}
@@ -1128,8 +1151,22 @@ function fansUp(k){const f=$('fans');f.className=k>1?'up':'mid';clearTimeout(f._
 /* ---------- 3D ball-by-ball play in the stadium window (the app's 3D players: real strokes, fours along the grass, sixes into the stands) ---------- */
 let P3=null,P3ok=false;
 async function p3dInit(){if(P3||!PRO||Q.get('p3d')==='0'||CLEAR)return;P3=1;try{const M=await import('/vendor/shplay3d.js?v=20261206d');P3=await M.create($('p3d'),{c1:C1,c2:C2,w:VERT?696:700,h:VERT?440:452});P3.start();P3ok=true}catch(e){console.warn('3d play',e);P3=null}}
+/* how the batter is out, from the provider's kind ("caught", "lbw"...) and its scorecard line ("c †J Inglis b A Zampa", "st ...", "run out (X)"):
+   bowled | caught | caught-keeper | caught-bowler | lbw | stumped | run-out | hit-wicket | '' (not known) */
+function howOf(b){const k=String(b&&b.kind||'').toLowerCase(),d=b&&b.dismissal&&typeof b.dismissal==='object'?b.dismissal:{};let t=String(b&&b.dtext||d.scorecard||d.text||'').trim();
+  if(!t)try{const I=inn(),who=first(b.out||b.batsman),r=I&&I.batting.find(x=>first(x.batsman.name)===who);t=String(r&&r['dismissal-text']||'').trim();if(/^not out$/i.test(t))t=''}catch(e){}
+  const a=(k+' '+t).toLowerCase();
+  if(/run ?out/.test(a))return 'run-out';if(/stump|^st\s|\sst\s/.test(a))return 'stumped';if(/hit ?wicket|^hw\b/.test(a))return 'hit-wicket';if(/\blbw\b|leg before/.test(a))return 'lbw';
+  if(/caught (and|&) bowled|^c\s*&\s*b\b/.test(a)||/^c\s*&\s*b\b/i.test(t))return 'caught-bowler';
+  if(/caught behind|keeper/.test(a)||/^c\s+†/.test(t))return 'caught-keeper';if(/caught|^c\s/.test(a)||/^c\s/i.test(t))return 'caught';
+  if(/bowled|^b\s/.test(a)||/^b\s/i.test(t))return 'bowled';return ''}
+const HOW_LAB={en:{bowled:'Bowled','caught':'Caught','caught-keeper':'Caught behind','caught-bowler':'Caught & bowled',lbw:'LBW',stumped:'Stumped','run-out':'Run out','hit-wicket':'Hit wicket'},
+  hi:{bowled:'बोल्ड','caught':'कैच आउट','caught-keeper':'विकेट के पीछे कैच','caught-bowler':'कॉट एंड बोल्ड',lbw:'LBW',stumped:'स्टंप आउट','run-out':'रन आउट','hit-wicket':'हिट विकेट'},
+  te:{bowled:'బౌల్డ్','caught':'క్యాచ్ అవుట్','caught-keeper':'కీపర్ క్యాచ్','caught-bowler':'కాట్ అండ్ బౌల్డ్',lbw:'LBW',stumped:'స్టంప్డ్','run-out':'రనౌట్','hit-wicket':'హిట్ వికెట్'}};
+const HOW_FX={bowled:'BOWLED','caught':'CAUGHT','caught-keeper':'CAUGHT','caught-bowler':'C & B',lbw:'LBW',stumped:'STUMPED','run-out':'RUN OUT','hit-wicket':'HIT WICKET'};
+const howLab=h=>(HOW_LAB[LANG]||HOW_LAB.en)[h]||'';
 const outKind=b=>{const t=String(b.kind||b.dismissal||'').toLowerCase();return /run ?out/.test(t)?'RUN_OUT':/stump/.test(t)?'STUMPED':/lbw/.test(t)?'LBW':/caught|^c /.test(t)?'CAUGHT':'BOWLED'};
-function p3dPlay(b,replay){if(SH3D.ok){sh3dPost({shb3d:'ball',k:b.wicket?'W':b.wide?'wd':b.noball?'nb':b.six?'6':b.four?'4':String(Math.min(3,+b.runs||0))});return true}if(!P3ok||!document.body.classList.contains('photo'))return false;$('pwt').dataset.r=replay?'1':'';const lt=document.querySelector('#pw .tagl span');if(lt)lt.textContent=replay?'↺ REPLAY':'● LIVE';const k=b.wicket?'W':b.wide?'wd':b.noball?'nb':b.six?'6':b.four?'4':String(Math.min(3,+b.runs||0));
+function p3dPlay(b,replay){if(SH3D.ok){sh3dPost({shb3d:'ball',k:b.wicket?'W':b.wide?'wd':b.noball?'nb':b.six?'6':b.four?'4':String(Math.min(3,+b.runs||0)),...(b.wicket?{how:howOf(b)}:{})});return true}if(!P3ok||!document.body.classList.contains('photo'))return false;$('pwt').dataset.r=replay?'1':'';const lt=document.querySelector('#pw .tagl span');if(lt)lt.textContent=replay?'↺ REPLAY':'● LIVE';const k=b.wicket?'W':b.wide?'wd':b.noball?'nb':b.six?'6':b.four?'4':String(Math.min(3,+b.runs||0));
   const c=$('p3d');c.classList.add('on');document.body.classList.add('p3on');P3.play({k,ot:b.wicket?outKind(b):'',seed:String(b.inning)+'.'+b.over+'.'+b.ball}).then(()=>{if(!P3.busy())setTimeout(()=>{if(!P3.busy()){c.classList.remove('on');document.body.classList.remove('p3on')}},600)});return true}
 setTimeout(()=>{if(!SH3D.ok)p3dInit()},47000);
 // between balls the players never disappear: the last ball is shown again as a replay
@@ -1183,7 +1220,7 @@ function reconcile(){const sc=S.sc&&S.sc.scorecard,b=S.cur;if(!sc||!sc.length||!
 function ballScore(b){const m=/(\d{1,3})\s*[\/-]\s*(\d{1,2})/.exec(String(b&&b.score||''));return m?m[1]+'/'+m[2]:''}
 function play(b,quiet,now){if(!b)return;if(!quiet&&!now&&p3dPlay(b)){if(SH3D.ok)sh3dWait(()=>play(b,false,1));else setTimeout(()=>play(b,false,1),2050);return}S.cur=b;if(!quiet)S.lastBallAt=Date.now();const own=lineFor(b),bs=ballScore(b);if(bs){S.shown=bs;S.shownInn=+b.inning||0;reconcile()}if(quiet){caption(own);paint();paintAll();return}
   paintAll();if(SH3D.ok){document.body.classList.add('stats');clearTimeout(SH3D.st);SH3D.st=setTimeout(()=>document.body.classList.remove('stats'),7000)}const big=b.wicket||b.six||b.four;tvLine(b).then(t=>{const line=t||own;caption(line);say(line,big)});
-  if(b.wicket){flash('wkt','OUT');roar('wkt');tiger('wkt');const wc=wicketCard(b);setTimeout(()=>holdBoard(wc),PRO?3300:0)}
+  if(b.wicket){flash('wkt',HOW_FX[howOf(b)]||'OUT');roar('wkt');tiger('wkt');const wc=wicketCard(b);setTimeout(()=>holdBoard(wc),PRO?3300:0)}
   else if(b.six){flash('six','SIX');roar('six');tiger('six')}
   else if(b.four){flash('four','FOUR');roar('four');tiger('four')}
   else if(b.wide)tiger('wide');else if(b.noball)tiger('noball');
@@ -1195,7 +1232,8 @@ function play(b,quiet,now){if(!b)return;if(!quiet&&!now&&p3dPlay(b)){if(SH3D.ok)
 function holdBoard(h,ms){if(!h)return;S.holdUntil=Date.now()+(ms||9000);showBoard(h,'evt')}
 function wicketCard(b){const I=inn(),who=b.out||b.batsman,r=I&&I.batting.find(x=>first(x.batsman.name)===first(who)),sc=ballScore(b)||(I?`${I.totals.r}/${I.totals.w}`:'');
   const figs=r&&String(r['dismissal-text']).toLowerCase()!=='not out'?` ${r.r} (${r.b})`:'';
-  return `<div class="card"><div class="ch" style="background:linear-gradient(90deg,#7f0d1c,#ff2943)">Wicket<small>${esc(b.kind||'out')}</small></div><div class="cb"><div class="msg">${esc(who)}${figs}<small>${esc(b.kind?b.kind+(b.bowler?' · bowler '+b.bowler:''):'b '+(b.bowler||''))}${sc?' · '+esc(sc):''}</small></div></div></div>`}
+  const h=howOf(b),lab=howLab(h)||b.kind||'out',line=String(b.dtext||'').trim()||(b.fielder&&/^caught|stumped|run-out/.test(h)?h==='stumped'?'st '+b.fielder+' b '+(b.bowler||''):h==='run-out'?'run out ('+b.fielder+')':'c '+b.fielder+' b '+(b.bowler||''):(b.bowler&&h!=='run-out'?(h==='lbw'?'lbw ':'b ')+b.bowler:''));
+  return `<div class="card"><div class="ch" style="background:linear-gradient(90deg,#7f0d1c,#ff2943)">Wicket<small>${esc(lab)}</small></div><div class="cb"><div class="msg">${esc(who)}${figs}<small>${esc(line||lab)}${sc?' · '+esc(sc):''}</small></div></div></div>`}
 const said=new Set();
 function milestone(b){const I=inn();if(!I)return;
   for(const x of I.batting){for(const n of [50,100,150,200]){const k=I.inning+x.batsman.name+n;if(x.r>=n&&x.r-(+b.runs||0)<n&&!said.has(k)){said.add(k);setTimeout(()=>{S.msName=x.batsman.name;flash('ms',n===50?'FIFTY':n+'!');roar('six');tiger('six');fxGold();say(T(n===50?'fifty':'hundred',{a:first(x.batsman.name)}),1);holdBoard(`<div class="card"><div class="ch" style="background:linear-gradient(90deg,#a16207,#facc15);color:#1b1300">Milestone<small>${n}</small></div><div class="cb"><div class="msg">${esc(x.batsman.name)} ${x.r} (${x.b})<small>${x['4s']} fours · ${x['6s']} sixes · SR ${(+x.sr||0).toFixed(1)}</small></div></div></div>`)},3000)}}}

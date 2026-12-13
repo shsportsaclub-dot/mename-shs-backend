@@ -27,6 +27,8 @@ const LANG = {
   te: { name: 'Telugu', native: 'తెలుగు కామెంటరీ', code: 'te' },
   hi: { name: 'Hindi', native: 'हिंदी कमेंट्री', code: 'hi' },
 };
+// the one language every YouTube live is made in (one live per match, never an English / Telugu copy)
+export const STREAM_LANG = 'hi';
 const FMT = t => ({ t20: 'T20', t10: 'T10', odi: 'ODI', test: 'Test', t20i: 'T20I', odii: 'ODI' }[String(t || '').toLowerCase()] || String(t || 'Cricket').toUpperCase());
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const gmt = m => { const s = String(m.dateTimeGMT || ''); const t = Date.parse(s + (/Z|[+-]\d\d:?\d\d$/.test(s) ? '' : 'Z')); return isFinite(t) ? t : 0; };
@@ -258,11 +260,13 @@ ${tm ? `<text x="640" y="572" text-anchor="middle" font-family="Anton" font-size
   const isTest = m => isTestLike(m);
   // only list matches with real, decided teams (skip "TBC / TBD / Team 1" placeholders that never become a real broadcast)
   const named = m => (m.teams || []).length >= 2 && (m.teams || []).every(t => { const x = String(t && t.name || '').trim(); return x && !/\b(tbc|tbd|tba)\b|^team\s*\d|winner of|loser of|qualifier|^q\d|^tbd/i.test(x); });
-  const LANGS = ['hi', 'en', 'te'];
+  // ONE live per match on YouTube, always in Hindi (owner's rule, Dec 12): no English / Telugu copies of the same match,
+  // so a match never shows twice on the channel. Only this list decides which languages get a live.
+  const LANGS = [STREAM_LANG];
 
-  // Boxes ask the app what to stream. The ordered list of (match, language) jobs, best first:
-  // main-market T20/ODI matches (Big Bash, ILT20, SA20, IPL, India...) first: all of them in Hindi, then English, then
-  // Telugu; then one main Test in Hindi; only then the small matches (same language order); then one other Test.
+  // Boxes ask the app what to stream. The ordered list of (match, Hindi) jobs, best first:
+  // main-market T20/ODI matches (Big Bash, ILT20, SA20, IPL, India...) first; then one main Test; only then the small
+  // matches; then one other Test. Each match appears once.
   // So a main match always takes the first box, and a small match is stopped when a main match needs its box.
   function orderedPairs(list) {
     const ms = list.filter(m => m && m.id && !m.ended && m.started && named(m)).sort((a, b) => prio(a) - prio(b) || gmt(a) - gmt(b));
@@ -270,11 +274,10 @@ ${tm ? `<text x="640" y="572" text-anchor="middle" font-family="Anton" font-size
     const mainQ = quick.filter(isMain), minorQ = quick.filter(m => !isMain(m)), mainT = tests.find(isMain);
     const out = [];
     for (const l of LANGS) for (const m of mainQ) out.push([m, l]);
-    if (mainT) out.push([mainT, 'hi']);
+    if (mainT) out.push([mainT, STREAM_LANG]);
     for (const l of LANGS) for (const m of minorQ) out.push([m, l]);
     const t1 = mainT || tests[0];
-    if (t1 && !mainT) out.push([t1, 'hi']);                                    // only ONE Test box; more only if nothing else is live
-    if (t1 && quick.length === 0) out.push([t1, 'en'], [t1, 'te']);
+    if (t1 && !mainT) out.push([t1, STREAM_LANG]);                             // only ONE Test box; more only if nothing else is live
     return out;
   }
   const BOXES = () => { const d = db(); d.ytBoxes = d.ytBoxes || {}; return d.ytBoxes; };
@@ -305,7 +308,7 @@ ${tm ? `<text x="640" y="572" text-anchor="middle" font-family="Anton" font-size
     const byId = new Map(list.map(m => [String(m.id), m])), out = [];
     for (const k of assignedKeys(list)) { const [id, l] = k.split('|'); const m = byId.get(id); if (m) out.push([m, l]); }
     out.sort((a, b) => (isMain(a[0]) ? 0 : 1) - (isMain(b[0]) ? 0 : 1));   // main matches get their lives first
-    for (const m of upcomingMain(list)) if (!out.some(([x]) => x.id === m.id)) out.push([m, 'hi']);
+    for (const m of upcomingMain(list)) if (!out.some(([x]) => x.id === m.id)) out.push([m, STREAM_LANG]);
     return out;
   }
   // may a new live be made for this match now? Main matches: while quota lasts. Small matches: daily count + reserve kept.
@@ -334,15 +337,17 @@ ${tm ? `<text x="640" y="572" text-anchor="middle" font-family="Anton" font-size
       .sort((a, b) => (tracked.has(b.id) - tracked.has(a.id)) || String(a.snippet.publishedAt || '').localeCompare(String(b.snippet.publishedAt || '')));
     const seenId = new Set(), seenFp = new Set(), out = [];
     for (const b of ours) {
-      const r = readRef(b), kid = r.id + '|' + r.lang, kfp = r.fp + '|' + r.lang, m = byId.get(r.id);
+      const r = readRef(b), kid = r.id, kfp = r.fp, m = byId.get(r.id);   // one live per MATCH, whatever its language
       const sched = Date.parse(b.snippet.scheduledStartTime || '') || 0;
       let why = '';
+      const onNow = airId.has(kid + '|' + r.lang) || airFp.has(kfp + '|' + r.lang);
+      if (r.lang !== STREAM_LANG && !onNow) { out.push({ b, why: 'only one Hindi live per match now', key: kid + '|' + r.lang }); continue; }
       if (seenId.has(kid) || seenFp.has(kfp)) why = 'duplicate';
-      else if (airId.has(kid) || airFp.has(kfp)) why = '';
+      else if (onNow) why = '';
       else if (m && m.ended) why = 'match over, never on air';
       else if (sched && t > sched + GRACE) why = `not on air ${Math.round(GRACE / 60e3)} min after its start`;
       seenId.add(kid); seenFp.add(kfp);
-      if (why) out.push({ b, why, key: kid });
+      if (why) out.push({ b, why, key: kid + '|' + r.lang });
     }
     return out;
   }
@@ -435,7 +440,7 @@ ${tm ? `<text x="640" y="572" text-anchor="middle" font-family="Anton" font-size
 
   // the streamer asks for the live of one match + language: the planned one, a reused one, or a new one made now
   async function slot(id, lang) {
-    if (!LANG[lang]) lang = 'en';
+    lang = STREAM_LANG;   // every box streams the match's one Hindi live, whatever language it asked for
     const p = P(), k = id + '|' + lang;
     if (p.items[k] && p.items[k].ytDeleted) delete p.items[k];   // its YouTube live was tidied away earlier: make a new one
     if (live(p.items[k])) {

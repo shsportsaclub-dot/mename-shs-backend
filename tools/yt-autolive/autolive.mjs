@@ -9,7 +9,7 @@
 //
 // Two ways to reach YouTube:
 //  A) Channel connected once with "Allow" (recommended): YT_STREAMER_SECRET set. The streamer gets a token from
-//     the app (APP_URL/api/yt/token) and creates one YouTube live per match per language, with the match title.
+//     the app (APP_URL/api/yt/token) and creates one YouTube live per match (in Hindi), with the match title.
 //  B) Fixed stream keys: YT_KEY_EN / YT_KEY_TE / YT_KEY_HI (or YT_STREAM_KEY). Only the top match, one stream per key.
 //
 // Other settings: APP_URL (default the Render app), MAX_STREAMS (default 4), FORMAT h|v, FPS (default 30),
@@ -234,9 +234,9 @@ function plan(list) {
     for (const m of live) want.push([m, PRIMARY]);
     return want.slice(0, MAX);
   }
-  const langsTop = MODE === 'keys' ? ['en', 'te', 'hi'].filter(keyOf) : ['en', 'te', 'hi'];
-  if (live[0]) for (const l of langsTop) want.push([live[0], l]);
-  if (MODE !== 'keys') for (const m of live.slice(1)) want.push([m, 'en']);
+  // one live per match, in Hindi (the app's rule): never the same match twice in other languages
+  const l = MODE === 'keys' ? ['hi', 'en', 'te'].find(keyOf) : 'hi';
+  if (l) for (const m of (MODE === 'keys' ? live.slice(0, 1) : live)) want.push([m, l]);
   return want.slice(0, MAX);
 }
 

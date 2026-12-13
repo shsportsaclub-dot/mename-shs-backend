@@ -67,7 +67,9 @@ test('the first box streams the main match: ILT20 now, Big Bash ahead of the U19
   let { P } = planner({ list: LIVE });
   let pairs = P.orderedPairs(LIVE).map(([m, l]) => m.id + '|' + l);
   assert.equal(pairs[0], 'ilt20|hi');
-  assert.ok(pairs.indexOf('ilt20|en') < pairs.indexOf('oman|hi'), 'main match languages before small matches');
+  assert.ok(pairs.every(k => k.endsWith('|hi')), 'every live is Hindi: ' + pairs.join(' '));
+  assert.equal(new Set(pairs.map(k => k.split('|')[0])).size, pairs.length, 'each match only once');
+  assert.ok(pairs.indexOf('ilt20|hi') < pairs.indexOf('oman|hi'), 'main match before small matches');
   assert.ok(pairs.indexOf('ausnz|hi') < pairs.indexOf('oman|hi'), 'a main Test before small T20s');
   assert.equal((await P.assign('b1', 1))[0].id, 'ilt20');
   const day = [...LIVE.filter(m => m.id !== 'ilt20'), BBL];
@@ -91,6 +93,8 @@ test('quota: small matches stop at the reserve, a main match still gets its live
   await assert.rejects(P.slot('oman', 'hi'), /kept for main matches/);
   const it = await P.slot('ilt20', 'hi');
   assert.ok(it.broadcast && it.target);
+  const again = await P.slot('ilt20', 'en');   // an old box asking for English gets the same Hindi live, never a second one
+  assert.equal(again.broadcast, it.broadcast); assert.equal(again.lang, 'hi');
   // small-match daily count does not block a main match
   const q = planner({ list, made: 99 });
   assert.match(q.P.mayCreate(LIVE[2]), /small matches/);

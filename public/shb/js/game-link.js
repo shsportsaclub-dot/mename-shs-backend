@@ -98,7 +98,8 @@ wait().then(CRK => {
 //   {shb3d:'entry'}   innings start: umpires, fielding side and openers walk out
 //   {shb3d:'face', name}   that player's face was just saved: repaint his head
 //   {shb3d:'bowlType', spin:true|false}   batter: helmet against pace, cap or bare head against spin
-//   {shb3d:'ball', k:'4'|'6'|'W'|'wd'|'nb'|'0'|'1'|'2'|'3'}
+//   {shb3d:'ball', k:'4'|'6'|'W'|'wd'|'nb'|'0'|'1'|'2'|'3', how?:'bowled'|'caught'|'caught-keeper'|'caught-bowler'|'lbw'|'stumped'|'run-out'|'hit-wicket'}
+//     how = the provider's dismissal, so each kind of out is acted out its own way (a catch is taken, an lbw hits the pad, a stumping breaks the stumps)
 function embed(CRK) {
   document.body.classList.add('bc', 'embed');
   try { CRK.audio.set(false); } catch (e) {}
@@ -113,8 +114,13 @@ function embed(CRK) {
     '1': [['pads', 'flick', false], ['full', 'cover', false], ['shortwide', 'cut', false], ['good', 'straight', false]],
     '2': [['full', 'cover', false], ['bouncer', 'pull', false], ['pads', 'flick', false]],
     '3': [['full', 'straight', false], ['full', 'cover', false], ['pads', 'flick', false]] };
+  // the delivery and stroke for each kind of out: the 3D then steers a catch to a real fielder and calls the out the data gives
+  const WK = { bowled: [['yorker', 'leave', false], ['full', 'leave', false]], lbw: [['pads', 'leave', false]],
+    caught: [['full', 'straight', true], ['bouncer', 'pull', true], ['pads', 'flick', true], ['full', 'cover', true]],
+    'caught-keeper': [['shortwide', 'cut', false], ['good', 'defend', false]], 'caught-bowler': [['good', 'straight', false]],
+    stumped: [['good', 'leave', false]], 'run-out': [['pads', 'flick', false], ['full', 'cover', false]], 'hit-wicket': [['bouncer', 'pull', false]] };
   const lastPick = {};
-  const pick = k => { const L = K[k]; if (L.length < 2) return L[0]; let i; do { i = Math.floor(Math.random() * L.length); } while (i === lastPick[k]); lastPick[k] = i; return L[i]; };
+  const pick = (k, how) => { const L = (k === 'W' && WK[how]) || K[k]; k = k === 'W' && WK[how] ? 'W' + how : k; if (L.length < 2) return L[0]; let i; do { i = Math.floor(Math.random() * L.length); } while (i === lastPick[k]); lastPick[k] = i; return L[i]; };
   const queue = [];
   // tell the player the moment bat meets ball (or the ball is dead), so its FOUR / SIX / OUT graphic lands on time on any phone speed
   let lastPh = 'idle', told = true;
@@ -126,8 +132,8 @@ function embed(CRK) {
   }, 50);
   setInterval(() => {
     if (!queue.length || CRK.state().phase !== 'idle') return;
-    const k = queue.shift(); if (!K[k]) return; const m = pick(k);
-    CRK.setDelivery(m[0]); CRK.setShot(m[1]); CRK.setLofted(m[2]); CRK.auto = true; if (CRK.target) CRK.target(k); CRK.bowl();
+    const it = queue.shift(), k = typeof it === 'object' ? it.k : it, how = typeof it === 'object' ? it.how : ''; if (!K[k]) return; const m = pick(k, how);
+    CRK.setDelivery(m[0]); CRK.setShot(m[1]); CRK.setLofted(m[2]); CRK.auto = true; if (CRK.target) CRK.target(k); if (CRK.wantHow) CRK.wantHow(k === 'W' ? how : ''); CRK.bowl();
   }, 200);
   const col = c => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : null);
   addEventListener('message', e => {
@@ -146,7 +152,7 @@ function embed(CRK) {
       CRK.applyTeams();
       // first team colours known: swap the stick players for the app's SH athletes (skinned body + SH kit), when the app serves them
       if (!embed.real && CRK.realPlayers) { embed.real = 1; const women = ['A', 'B'].some(k => /\bwomen\b|\bwomens\b|\(w\)|\bw$/i.test((d[k] && d[k].name) || '')); CRK.realPlayers({ base: '/vendor/', women }).catch(e => console.warn('SH athletes not available', e)); }
-    } else if (d.shb3d === 'ball' && K[String(d.k)]) { queue.push(String(d.k)); if (queue.length > 2) queue.splice(0, queue.length - 2); }
+    } else if (d.shb3d === 'ball' && K[String(d.k)]) { queue.push({ k: String(d.k), how: WK[d.how] ? String(d.how) : '' }); if (queue.length > 2) queue.splice(0, queue.length - 2); }
     else if (d.shb3d === 'face' && CRK.faceNew) CRK.faceNew(String(d.name || '').slice(0, 80));   // a player's face was just saved: show it now
     else if (d.shb3d === 'sky' && CRK.setMood) CRK.setMood(String(d.sky));
     else if (d.shb3d === 'venue' && CRK.setVenue) CRK.setVenue(String(d.name || '').slice(0, 40));
