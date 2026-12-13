@@ -37,6 +37,10 @@ test('HTTP app loads Neon env, saves a match, and restores it after restart (SQL
   try {
     assert.deepEqual((await start()).database, { configured: true, connected: true });
     const page = await fetch(base + '/'); assert.equal(page.status, 200); assert.match(await page.text(), /Scoring Heroes/i);
+    const nativeLook = await fetch(base + '/vendor/shnative-look.js');
+    assert.equal(nativeLook.status, 200, 'native cricket look module is served through the real HTTP route');
+    assert.match(nativeLook.headers.get('content-type'), /javascript/);
+    assert.match(await nativeLook.text(), /export function fitRocketboxSleeves/);
     const body = Buffer.from(JSON.stringify({ p: phone, e: Date.now() + 60000 })).toString('base64url');
     const token = body + '.' + crypto.createHmac('sha256', secret).update(body).digest('base64url');
     const save = await fetch(base + '/api/shared/matches/neon-test-match', { method: 'PUT', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ data: { score: 42 } }) });
