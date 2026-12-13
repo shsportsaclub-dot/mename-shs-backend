@@ -73,7 +73,10 @@ ul.tips{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--mu)}
       <label class="f">Action name<input type="text" id="name" maxlength="60" placeholder="e.g. Ravi fast run-up"></label>
       <label class="f">Player (optional: his 3D player uses it)<input type="text" id="player" maxlength="60" placeholder="Player name as in the app"></label>
     </div>
-    <label class="row sm" style="margin-top:8px;gap:6px"><input type="checkbox" id="game" checked> Use in 3D matches</label>
+    <div class="row" style="margin-top:8px">
+      <label class="row sm" style="gap:6px;flex:1 1 150px"><input type="checkbox" id="game" checked> Use in 3D matches</label>
+      <label class="f" style="flex:0 1 220px">Body reading<select id="model"><option value="full">Normal</option><option value="heavy">Best (slower, ~30 MB first time)</option></select></label>
+    </div>
     <div class="row" style="margin-top:10px"><button class="btn" id="go" disabled>Make 3D action</button><span id="msg" class="sm mu"></span></div>
     <div class="bar"><div id="prog"></div></div>
   </section>
@@ -127,6 +130,7 @@ const kindsOf = s => KINDS[s] || (['volleyball', 'badminton', 'tennis', 'table-t
 for (const [k, v] of Object.entries(SPORTS)) { $('sport').add(new Option(v, k)); $('libSport').add(new Option(v, k)); }
 const fillKinds = () => { const s = $('kind'); s.innerHTML = ''; for (const [k, v] of kindsOf($('sport').value)) s.add(new Option(v, k)); };
 $('sport').onchange = () => { fillKinds(); if (S.cleaned) rebuild(); }; fillKinds();
+if (Q.get('model')) $('model').value = Q.get('model');
 if (Q.get('sport')) { $('sport').value = Q.get('sport'); fillKinds(); } if (Q.get('kind')) $('kind').value = Q.get('kind'); if (Q.get('arm')) $('arm').value = Q.get('arm');
 { const m = location.hash.match(/(?:^#|&)t=([^&]+)/); if (m) { try { sessionStorage.setItem('sh.ms.tok', decodeURIComponent(m[1])); } catch {} history.replaceState(null, '', location.pathname + location.search); } }   // the app on another address passes its login once
 const tok = () => { try { return sessionStorage.getItem('sh.ms.tok') || JSON.parse(localStorage.getItem('sh.sess.v1') || '{}').tok || ''; } catch { return ''; } };
@@ -167,15 +171,15 @@ ov.addEventListener('pointerup', () => { drag = null; });
 $('clearBox').onclick = () => { S.crop = null; drawOv(); };
 
 /* ---------- 2. reading the body in every frame (on this phone) ---------- */
-let LMK = null;
+let LMK = null, LMKm = '';
 async function landmarker() {
-  if (LMK) return LMK;
-  const tries = [['/vendor/mediapipe/vision_bundle.mjs', '/vendor/mediapipe/wasm', '/vendor/mediapipe/pose_landmarker_full.task'],
-    ['https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/vision_bundle.mjs', 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/wasm', 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task']];
+  const mdl = $('model').value; if (LMK && LMKm === mdl) return LMK; if (LMK) { try { LMK.close(); } catch {} LMK = null; }
+  const tries = [['/vendor/mediapipe/vision_bundle.mjs', '/vendor/mediapipe/wasm', '/vendor/mediapipe/pose_landmarker_' + mdl + '.task'],
+    ['https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/vision_bundle.mjs', 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/wasm', `https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_${mdl}/float16/latest/pose_landmarker_${mdl}.task`]];
   let err;
   for (const [mod, wasm, model] of tries) {
     try { const V = await import(mod); const files = await V.FilesetResolver.forVisionTasks(wasm);
-      for (const delegate of ['GPU', 'CPU']) { try { LMK = await V.PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: model, delegate }, runningMode: 'VIDEO', numPoses: 1, minPoseDetectionConfidence: 0.4, minPosePresenceConfidence: 0.4, minTrackingConfidence: 0.4 }); MS.delegate = delegate; return LMK; } catch (e) { err = e; } }
+      for (const delegate of ['GPU', 'CPU']) { try { LMK = await V.PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: model, delegate }, runningMode: 'VIDEO', numPoses: 1, minPoseDetectionConfidence: 0.4, minPosePresenceConfidence: 0.4, minTrackingConfidence: 0.4 }); LMKm = mdl; MS.delegate = delegate; MS.model = mdl; return LMK; } catch (e) { err = e; } }
     } catch (e) { err = e; }
   }
   throw err || new Error('pose engine not loaded');
@@ -185,7 +189,7 @@ const tick = () => new Promise(r => setTimeout(r, 0));
 async function convert() {
   if (MS.state === 'busy') return; MS.state = 'busy'; $('go').disabled = true; $('prog').style.width = '0%';
   try {
-    say('Loading the body reader (first time ~10 MB)…');
+    say($('model').value === 'heavy' ? 'Loading the best body reader (first time ~30 MB)…' : 'Loading the body reader (first time ~10 MB)…');
     const lm = await landmarker();
     try { await vid.play(); vid.pause(); } catch {}   // iPhones draw a frame only after the video has started once
     const a = trimA(), b = Math.max(a + 0.3, trimB()), vw = vid.videoWidth, vh = vid.videoHeight;
@@ -213,7 +217,7 @@ async function convert() {
     const found = raw.filter(Boolean).length; MS.found = found; MS.n = n;
     if (found < Math.max(8, n * 0.35)) { say(`The player was found in only ${found} of ${n} frames. Film closer, keep the whole body in the picture, or box the player.`, 'bad'); MS.state = 'failed'; return; }
     S.fps = fps; S.raw = raw; S.img = img; S.t0 = a; S.cleaned = SM.cleanFrames(raw, fps); S.root = rootTrack(raw, img, fps); S.marks = null; S.armSet = S.armSet || !!Q.get('arm');
-    guessArm(); rebuild(); $('s3').style.display = 'block'; if (!TEST) $('s3').scrollIntoView({ behavior: 'smooth' });
+    guessArm(); await rebuild(); $('s3').style.display = 'block'; if (!TEST) $('s3').scrollIntoView({ behavior: 'smooth' });
     say(`Done: player found in ${found} of ${n} frames (${Math.round(found / n * 100)}%).`, 'good'); MS.state = 'done';
   } catch (e) { console.error(e); say('Could not read the video: ' + (e.message || e), 'bad'); MS.state = 'failed'; MS.error = String(e.message || e); }
   finally { $('go').disabled = false; }
@@ -308,7 +312,7 @@ function loop() {
 loop();
 MS.render = async (i) => { playing = false; setT(i / S.fps); R.render(scene, cam); await showFrame(i); return true; };
 MS.cam = m => { camMode = m; orbit = 0; };
-MS.take = () => ({ fps: S.fps, frames: S.cleaned.map(f => Array.from(f)), yaw: S.yaw, marks: S.marks });
+MS.take = (raw) => ({ fps: S.fps, frames: (raw ? S.raw.map((f, i) => f || S.cleaned[i]) : S.cleaned).map(f => Array.from(f)), yaw: S.yaw, marks: S.marks });
 
 /* ---------- saving and the library ---------- */
 $('save').onclick = async () => {
