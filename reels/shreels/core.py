@@ -186,12 +186,16 @@ _scale_cache = {}
 
 
 def _scaled(key, im, q):
+    # The cache keeps the source image itself and checks it is the same object, because
+    # Python reuses id() values for new images drawn each frame (that showed old frames).
     k = (key, im.size, q)
-    if k not in _scale_cache:
+    hit = _scale_cache.get(k)
+    if hit is None or hit[0] is not im:
         if len(_scale_cache) > 300:
             _scale_cache.clear()
-        _scale_cache[k] = im.resize((max(1, int(im.width * q)), max(1, int(im.height * q))), Image.LANCZOS)
-    return _scale_cache[k]
+        hit = (im, im.resize((max(1, int(im.width * q)), max(1, int(im.height * q))), Image.LANCZOS))
+        _scale_cache[k] = hit
+    return hit[1]
 
 
 def _inside(base, im, x, y):

@@ -323,11 +323,11 @@ class Top3(Base):
         self.nums = []
         for k, it in enumerate(self.items):
             n = 3 - k
-            num = text_img(str(n), 'anton', 520, self.TEAL, max_w=0)
+            num = text_img(str(n), 'anton', 420, self.TEAL, max_w=0)
             self.nums.append(num)
             tag = text_img(it.get('tag', '').upper(), 'oswald', 40, INK, max_w=0, weight='SemiBold')
-            head = text_img(it['headline'], 'oswald', 74, WHITE, max_w=860, spacing=1.05)
-            sub = text_img(it.get('sub', ''), 'sans', 40, (190, 235, 230), max_w=860, weight='Medium', spacing=1.25)
+            head = text_img(it['headline'], 'oswald', 64, WHITE, max_w=860, spacing=1.05)
+            sub = text_img(it.get('sub', ''), 'sans', 36, (190, 235, 230), max_w=860, weight='Medium', spacing=1.25)
             ch = 60 + tag.height + 30 + head.height + 24 + sub.height + 60
             card = rrect((960, ch), 34, (18, 30, 36, 245), outline=self.TEAL, width=3)
             pill = rrect((tag.width + 44, tag.height + 18), 22, self.TEAL)
@@ -382,8 +382,8 @@ class Top3(Base):
             if leave >= 1:
                 continue
             num = self.nums[k]
-            paste(im, num, lerp(W + 50, 40, ent) - lerp(0, 600, leave), 230, alpha=.9 * (1 - leave))
-            cy = 700 + (1 - ent) * 500 - leave * 900
+            paste(im, num, lerp(W + 50, 40, ent) - lerp(0, 600, leave), 160, alpha=.9 * (1 - leave))
+            cy = 680 + (1 - ent) * 500 - leave * 900
             paste(im, self.cards[k], W // 2, int(cy), alpha=ent * (1 - leave), scale=1 - .1 * leave, anchor='ct')
         self.caption(im, t)
         self.outro(im, t, (3, 40, 46), (10, 12, 18), self.TEAL)
@@ -417,9 +417,9 @@ class Module(Base):
         self.tagline = text_img(spec.get('tagline', ''), 'oswald', 46, (255, 225, 140), max_w=960, weight='Medium')
         self.bullets = []
         for b in spec.get('bullets', []):
-            tx = text_img(b, 'sans', 38, INK, max_w=380, weight='Bold', spacing=1.15)
-            card = rrect((440, tx.height + 46), 24, (255, 255, 255, 245))
-            card.alpha_composite(tx, (40, 22))
+            tx = text_img(b, 'sans', 34, INK, max_w=380, weight='Bold', spacing=1.1)
+            card = rrect((440, tx.height + 36), 24, (255, 255, 255, 245))
+            card.alpha_composite(tx, (40, 18))
             ImageDraw.Draw(card).rounded_rectangle((0, 0, 14, card.height), 7, fill=RED)
             self.bullets.append(card)
         self.phone_w, self.phone_h = 470, 940
@@ -546,7 +546,7 @@ class Module(Base):
             s = s if s is not None else 1.5 + i * 1.2
             a = ease_back(prog(t, s, .5))
             paste(im, b, 590 + (1 - clamp(a)) * 200, y, alpha=clamp(a))
-            y += b.height + 26
+            y += b.height + 16
         self.caption(im, t)
         self.outro(im, t, (10, 31, 110), (150, 16, 34), GOLD)
         return im.convert('RGB')
