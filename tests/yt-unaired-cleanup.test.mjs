@@ -120,6 +120,15 @@ test('one live per match: never-aired English / Telugu copies go, the Hindi live
   assert.deepEqual(upcomingIds(yt), [hi]);
 });
 
+test('one live per match: with no Hindi live yet, the oldest English live stays as the match\'s one live', async () => {
+  let now = T0; const clock = () => now, yt = fakeYouTube(clock);
+  const m = match('m6b', 'West Indies Women', 'Pakistan Women', T0 + 8 * 36e5);
+  const add = (lang, i) => { const id = 'B' + String(++yt.n).padStart(9, '0'); yt.b.set(id, { id, snippet: { title: 't', description: refLine(m, lang), scheduledStartTime: new Date(T0 + 8 * 36e5).toISOString(), publishedAt: new Date(T0 - 1000 + i).toISOString() }, status: { lifeCycleStatus: 'ready', recordingStatus: 'notRecording' }, contentDetails: {} }); return id; };
+  const en = add('en', 0); add('te', 1);
+  await planner({ yt, clock, matches: () => [m], alive: () => false }).tick();
+  assert.deepEqual(upcomingIds(yt), [en]);
+});
+
 test('lives from older app versions are only listed, and deleted only on the owner\'s yes', async () => {
   let now = T0; const clock = () => now, yt = fakeYouTube(clock);
   const add = (desc, life = 'ready') => { const id = 'B' + String(++yt.n).padStart(9, '0'); yt.b.set(id, { id, snippet: { title: 'old', description: desc, scheduledStartTime: new Date(T0 - 864e5).toISOString() }, status: { lifeCycleStatus: life, recordingStatus: 'notRecording' }, contentDetails: { boundStreamId: 'S1' } }); return id; };

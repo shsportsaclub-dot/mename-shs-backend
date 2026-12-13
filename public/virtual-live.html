@@ -468,6 +468,43 @@ body.pro #rib .md .mds:has(img.mlogo) small{grid-area:sn}body.pro #rib .md .mds:
 /* close-ups use the player's real photo, so the picture on the card is big */
 #cu.bat img{width:128px;height:128px}#cu.bowl img{width:126px;height:140px}#cu.out img,#cu.in img{width:112px;height:112px}
 #cu .nm{font-size:40px}
+/* full-screen break and review package (innings break, timeout, drinks, third umpire): above the 3D ground, the live score bar stays at the bottom */
+#fs{position:absolute;left:0;right:0;top:0;bottom:112px;z-index:6;display:none;pointer-events:none;font-family:"Barlow Condensed","Segoe UI","Noto Sans Devanagari","Noto Sans Telugu",sans-serif}
+body.v #fs{bottom:190px}#fs.on{display:block}body.fson #board,body.fson #take{opacity:0!important;transition:opacity .3s}
+.fsi{position:absolute;inset:34px 60px 22px;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto 1fr auto;border-radius:18px;overflow:hidden;box-shadow:0 30px 80px #000c;animation:fsiIn .9s cubic-bezier(.2,1.1,.3,1) both}
+@keyframes fsiIn{from{clip-path:inset(0 50% 0 50%);opacity:.3}to{clip-path:inset(0 0 0 0);opacity:1}}
+.fsi .hd{grid-column:1/3;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:14px 26px;background:linear-gradient(90deg,var(--c1),var(--c2));font-weight:900;font-size:46px;line-height:1;color:#fff;letter-spacing:1px;text-transform:uppercase}
+.fsi .hd small{font-size:28px;font-weight:700;text-transform:none;opacity:.92}
+.fsi .col{background:rgba(6,14,34,.95);padding:16px 26px}.fsi .col+.col{background:rgba(20,8,30,.95);border-left:2px solid rgba(255,255,255,.12)}
+.fsi h5{margin:0 0 8px;font-size:24px;font-weight:800;color:#facc15;letter-spacing:2px;text-transform:uppercase}
+.fsi .row{display:flex;justify-content:space-between;gap:12px;font-size:32px;font-weight:700;line-height:1.55;color:#fff;border-bottom:1px solid rgba(255,255,255,.08);animation:fsRow .55s both}
+.fsi .row b{color:#7dd3fc;white-space:nowrap}@keyframes fsRow{from{transform:translateX(-40px);opacity:0}}
+.fsi .ft{grid-column:1/3;padding:12px 26px;background:#facc15;color:#1b1300;font-size:36px;font-weight:900;display:flex;gap:34px;justify-content:center;animation:fsUp .6s .5s both}
+@keyframes fsUp{from{transform:translateY(100%)}}
+.fsi.walk .col{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center}
+.fsi.walk .big{font-size:120px;font-weight:900;line-height:1;color:#fff}.fsi.walk .lbl{font-size:30px;font-weight:700;color:#facc15;letter-spacing:2px;text-transform:uppercase}
+.fst{position:absolute;right:40px;top:34px;bottom:22px;width:540px;background:rgba(8,8,8,.93);border-left:10px solid #facc15;border-radius:6px;padding:20px 26px;animation:fstIn .7s cubic-bezier(.2,1.1,.3,1) both;box-shadow:0 20px 60px #000c}
+@keyframes fstIn{from{transform:translateX(130%)}}
+.fst .tt{font-size:52px;font-weight:900;line-height:1;color:#facc15;text-transform:uppercase}.fst .st{font-size:26px;font-weight:600;color:#ddd;margin:6px 0 18px}
+.fst .tiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}.fst .ti{background:rgba(255,255,255,.07);border-radius:8px;padding:12px 14px;animation:fsTi .5s both}
+.fst .ti small{display:block;font-size:19px;font-weight:700;color:#aaa;letter-spacing:1px;text-transform:uppercase}.fst .ti b{font-size:48px;font-weight:900;line-height:1.1;color:#fff}
+@keyframes fsTi{from{transform:scale(.6);opacity:0}}
+.fsu{position:absolute;left:50%;top:26px;width:840px;margin-left:-420px;background:#020617;border:3px solid #22d3ee;border-radius:14px;box-shadow:0 0 0 6px rgba(34,211,238,.15),0 30px 80px #000d;overflow:hidden;animation:fsuIn .7s steps(7) both}
+@keyframes fsuIn{from{clip-path:inset(49% 0 49% 0)}to{clip-path:inset(0 0 0 0)}}
+.fsu:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.035) 0 2px,transparent 2px 4px);pointer-events:none}
+.fsu .hd{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:12px 22px;background:linear-gradient(90deg,#0e7490,#0891b2);font-size:42px;font-weight:900;color:#fff;text-transform:uppercase}
+.fsu .hd small{font-size:22px;font-weight:700;background:#000a;padding:4px 12px;border-radius:6px;text-transform:none}
+.fsu .sub{padding:10px 22px 0;font-size:28px;font-weight:700;color:#a5f3fc}
+.fsu ol{list-style:none;margin:0;padding:6px 22px 14px}.fsu li{display:flex;align-items:center;gap:14px;font-size:32px;font-weight:700;line-height:1.6;color:#475569}
+.fsu li i{width:22px;height:22px;border-radius:50%;border:3px solid currentColor;flex:none}
+.fsu li.go{color:#e0f2fe}.fsu li.go i{border-color:#22d3ee;border-top-color:transparent;animation:fsSpin .8s linear infinite}
+.fsu li.ok{color:#94a3b8}.fsu li.ok i{background:#22d3ee;border-color:#22d3ee}@keyframes fsSpin{to{transform:rotate(360deg)}}
+.fsu .dec{margin:0 22px 20px;padding:16px;text-align:center;font-size:96px;font-weight:900;line-height:1;letter-spacing:4px;border-radius:10px;animation:fsDec .5s cubic-bezier(.2,1.6,.4,1) both}
+.fsu .dec.out{background:#b91c1c;color:#fff}.fsu .dec.nout{background:#15803d;color:#fff}
+.fsu .dec.wait{background:#0f172a;color:#22d3ee;font-size:40px;letter-spacing:2px;animation:fsPulse 1.2s ease-in-out infinite}
+@keyframes fsDec{from{transform:scale(2.2);opacity:0}}@keyframes fsPulse{50%{opacity:.45}}
+body.v .fsi{inset:30px 24px 18px;grid-template-columns:1fr;grid-template-rows:auto auto auto auto}body.v .fsi .hd,body.v .fsi .ft{grid-column:1}body.v .fsi .col+.col{border-left:0;border-top:2px solid rgba(255,255,255,.12)}
+body.v .fst{left:24px;right:24px;width:auto}body.v .fsu{width:660px;margin-left:-330px}
 </style>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800;900&display=swap" rel="stylesheet"></head>
 <body>
@@ -495,6 +532,7 @@ body.pro #rib .md .mds:has(img.mlogo) small{grid-area:sn}body.pro #rib .md .mds:
   <img class="plogo" src="/logo-wide.png" alt="Scoring Heroes">
   <div class="tr"><span class="ser" id="ser">Scoring Heroes</span><span class="live" id="lv"><i></i>LIVE</span></div>
   <div id="board"></div>
+  <div id="fs"></div>
   <div id="meters"><div class="mt"><span id="mtl">MOMENTUM</span><div class="mbar"><i id="mom"></i></div></div><div class="mt"><span id="mpl">PRESSURE</span><div class="mbar p"><i id="prs"></i></div></div><div id="streak"></div></div>
   <div id="win"><b id="wa"></b><div class="wbar"><i id="wfa"></i><i id="wfb"></i></div><b id="wb"></b></div>
   <div id="tiger"></div>
@@ -686,19 +724,19 @@ function drum(t,n){for(let i=0;i<n;i++){const o=AC.createOscillator(),g=AC.creat
 const VQ=[];let speaking=false;   // queue items: {t:text, v:0 lead voice | 1 expert voice}
 function voicesFor(){const L=speechSynthesis.getVoices();if(LANG==='en'){const a=L.filter(v=>/en-IN/i.test(v.lang)),b=L.filter(v=>/en-GB|en-AU/i.test(v.lang)),c=L.filter(v=>/^en/i.test(v.lang));return [...a,...b,...c]}return L.filter(v=>new RegExp('^'+LANG+'([-_]|$)','i').test(v.lang)||new RegExp(LANG==='te'?'telugu':'hindi','i').test(v.name))}
 function pickVoice(who){const L=voicesFor();if(!L.length)return null;if(!who)return L[0];return L.find(v=>v.name!==L[0].name)||L[0]}
-function say(text,prio,who){if(!WANT_VOICE||!started||MUTED||!text)return;const it={t:text,v:who?1:0};if(prio)VQ.unshift(it);else VQ.push(it);if(VQ.length>4)VQ.length=4;if(!speaking)nextSay()}
+function say(text,prio,who){if(!WANT_VOICE||!started||MUTED||!text)return;S.lastSaid=text;const it={t:text,v:who?1:0,m:/[!！]/.test(text)?'big':''};if(prio)VQ.unshift(it);else VQ.push(it);if(VQ.length>4)VQ.length=4;if(!speaking)nextSay()}
 // natural commentator voices from the server (one voice per role and language); the device voice is the fallback
 async function ttsPlay(it){if(!AC||Q.get('tts')==='0')return false;
   if(Q.get('tts')==='local'&&!(S.locOff>Date.now())){const ok=await ttsFrom(`http://127.0.0.1:${+Q.get('ttsport')||5005}/tts`,it).catch(()=>false);if(ok)return true;S.locOff=Date.now()+60e3}
   if(S.ttsOff>Date.now())return false;return ttsFrom('/api/vl-tts',it)}
 async function ttsFrom(base,it){
-  try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),9000);const r=await fetch(`${base}?lang=${LANG}&role=${it.v?'expert':'lead'}&text=${encodeURIComponent(it.t)}`,{signal:ac.signal});clearTimeout(tm);
+  try{const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),9000);const r=await fetch(`${base}?lang=${LANG}&role=${it.v?'expert':'lead'}${it.m?'&mood='+it.m:''}&text=${encodeURIComponent(it.t)}`,{signal:ac.signal});clearTimeout(tm);
     if(!r.ok||!/audio/.test(r.headers.get('content-type')||'')){const j=await r.json().catch(()=>null);if(base[0]==='/'&&j&&/off|daily-cap|model/.test(j.reason||''))S.ttsOff=Date.now()+(j.reason==='model'?3:10)*60e3;return false}
     const buf=await AC.decodeAudioData(await r.arrayBuffer());if(MUTED)return true;
     return await new Promise(res=>{const src=AC.createBufferSource(),g=AC.createGain();src.buffer=buf;g.gain.value=1.2;src.connect(g);g.connect(OUT);src.onended=()=>{S.ttsSrc=null;res(true)};S.ttsSrc=src;src.start();S.tts=(S.tts||0)+1})}catch(e){return false}}
 function nextSay(){const it=VQ.shift();if(!it){speaking=false;if(duck&&AC)duck.gain.setTargetAtTime(1,AC.currentTime,.4);return}
   speaking=true;if(duck&&AC)duck.gain.setTargetAtTime(.22,AC.currentTime,.15);
-  const dev=('speechSynthesis'in window)&&voicesFor().length>0&&LANG!=='te'&&Q.get('tts')!=='local';
+  const dev=('speechSynthesis'in window)&&voicesFor().length>0&&LANG!=='te'&&Q.get('tts')!=='local'&&Q.get('auto')!=='1';   // the YouTube streamer always uses the natural commentator voice; the device voice only as a fallback
   if(dev){devSay(it);return}
   ttsPlay(it).then(ok=>{if(ok){lastSpoke=Date.now();setTimeout(nextSay,250);return}if(!('speechSynthesis'in window)){setTimeout(nextSay,0);return}devSay(it)})}
 function devSay(it){const u=new SpeechSynthesisUtterance(it.t),v=pickVoice(it.v);if(v)u.voice=v;S.voice=v?v.name+' '+v.lang:'default';S.said=(S.said||0)+1;u.lang=LANG==='te'?'te-IN':LANG==='hi'?'hi-IN':'en-IN';u.rate=(LANG==='en'?1.02:.95)*(it.v?.96:1);u.pitch=it.v?(v&&pickVoice(0)&&v.name===pickVoice(0).name?.82:1):1;u.volume=1;
@@ -845,7 +883,7 @@ async function tick(){
     if(balls)ingest(balls);
     scoreEvents();meters();tossCard();recordsAgent();
     localEnd();
-    stateCard(sc&&sc.ok&&sc.data&&sc.data.live);
+    {const lv=sc&&sc.ok&&sc.data&&sc.data.live;stateCard(lv||S.m&&S.m.status?{...(lv||{}),mstatus:String(S.m&&S.m.status||'')}:null)}
     {const st=String(S.m&&S.m.status||'');if(/\bDLS\b|D\/L|Duckworth/i.test(st)&&S.dlsShown!==st){S.dlsShown=st;holdBoard(`<div class="card"><div class="ch">DLS method<small>Duckworth-Lewis-Stern</small></div><div class="cb"><div class="msg">${esc(st)}</div></div></div>`,20000)}}
     if(S.m&&S.m.ended){if(!S.ended){S.ended=true;try{sh3dPost({shb3d:'end'})}catch(e){}S.switchAt=Date.now()+DELAY+90000;S.queue.push({t:Date.now()+DELAY,result:true})}}
     paint();paintAll();
@@ -855,23 +893,87 @@ async function tick(){
 /* ---------- match state from the provider: innings break, DRS review, drinks, strategic timeout, rain / bad light, lunch, tea, stumps ----------
    None of these come in the ball-by-ball; the provider's live status carries them. Each gets its own card (shown after the stream delay,
    again every 90 s while it lasts) and one spoken line. The words are matched loosely, so any sport's break or review text shows too. */
-const ST_KIND=[['review',/review|\bdrs\b|third umpire|tv umpire|referr/],['innings',/innings.?break|end of (the )?innings|innings over/],['drinks',/drink/],['timeout',/time.?out/],
+const ST_KIND=[['review',/review|\bdrs\b|third umpire|tv umpire|referr/],['players',/players? (in\b|coming out|walking out|are out)|players in/],['innings',/innings.?break|end of (the )?innings|innings over/],['drinks',/drink/],['timeout',/time.?out/],
   ['light',/bad light|light/],['rain',/rain|wet|weather|covers|delay/],['lunch',/lunch/],['tea',/\btea\b/],['dinner',/dinner/],['stumps',/stumps|close of play|day end/],['injury',/injur/],['half',/half.?time/]];
-const ST_TXT={en:{review:['DRS review','The third umpire is checking it'],innings:['Innings break','Second innings coming up'],drinks:['Drinks break','Players take a short break'],timeout:['Strategic timeout','Teams talk tactics'],
+const ST_TXT={en:{review:['DRS review','The third umpire is checking it'],players:['Players walking out','The chase is about to begin'],innings:['Innings break','Second innings coming up'],drinks:['Drinks break','Players take a short break'],timeout:['Strategic timeout','Teams talk tactics'],
     light:['Bad light','Play is stopped for now'],rain:['Rain stops play','Covers on, we wait'],lunch:['Lunch','Players are off the field'],tea:['Tea','Players are off the field'],dinner:['Dinner break','Players are off the field'],stumps:['Stumps','Play is over for the day'],injury:['Injury break','Play is held up'],half:['Half time','Second half coming up'],brk:['Break in play','Play is held up']},
-  hi:{review:['DRS रिव्यू','थर्ड अंपायर फ़ैसला देख रहे हैं'],innings:['पारी का ब्रेक','दूसरी पारी जल्द शुरू होगी'],drinks:['ड्रिंक्स ब्रेक','खिलाड़ी छोटा ब्रेक ले रहे हैं'],timeout:['स्ट्रेटेजिक टाइम-आउट','टीमें रणनीति बना रही हैं'],
+  hi:{review:['DRS रिव्यू','थर्ड अंपायर फ़ैसला देख रहे हैं'],players:['खिलाड़ी मैदान पर आ रहे हैं','अब शुरू होगा चेज़'],innings:['पारी का ब्रेक','दूसरी पारी जल्द शुरू होगी'],drinks:['ड्रिंक्स ब्रेक','खिलाड़ी छोटा ब्रेक ले रहे हैं'],timeout:['स्ट्रेटेजिक टाइम-आउट','टीमें रणनीति बना रही हैं'],
     light:['खराब रोशनी','खेल अभी रुका है'],rain:['बारिश से खेल रुका','कवर्स लगे हैं, इंतज़ार जारी'],lunch:['लंच','खिलाड़ी मैदान से बाहर'],tea:['टी ब्रेक','खिलाड़ी मैदान से बाहर'],dinner:['डिनर ब्रेक','खिलाड़ी मैदान से बाहर'],stumps:['स्टंप्स','आज का खेल ख़त्म'],injury:['चोट के कारण ब्रेक','खेल रुका है'],half:['हाफ़ टाइम','दूसरा हाफ़ जल्द'],brk:['खेल में ब्रेक','खेल रुका है']},
-  te:{review:['DRS రివ్యూ','థర్డ్ అంపైర్ చూస్తున్నారు'],innings:['ఇన్నింగ్స్ బ్రేక్','రెండో ఇన్నింగ్స్ త్వరలో'],drinks:['డ్రింక్స్ బ్రేక్','ఆటగాళ్లు చిన్న విరామం'],timeout:['స్ట్రాటజిక్ టైమ్ అవుట్','జట్లు వ్యూహం చర్చిస్తున్నాయి'],
+  te:{review:['DRS రివ్యూ','థర్డ్ అంపైర్ చూస్తున్నారు'],players:['ఆటగాళ్లు మైదానంలోకి వస్తున్నారు','ఛేజింగ్ మొదలవబోతోంది'],innings:['ఇన్నింగ్స్ బ్రేక్','రెండో ఇన్నింగ్స్ త్వరలో'],drinks:['డ్రింక్స్ బ్రేక్','ఆటగాళ్లు చిన్న విరామం'],timeout:['స్ట్రాటజిక్ టైమ్ అవుట్','జట్లు వ్యూహం చర్చిస్తున్నాయి'],
     light:['వెలుతురు తక్కువ','ఆట ప్రస్తుతం ఆగింది'],rain:['వర్షంతో ఆట ఆగింది','కవర్లు వేశారు'],lunch:['లంచ్','ఆటగాళ్లు మైదానం బయట'],tea:['టీ బ్రేక్','ఆటగాళ్లు మైదానం బయట'],dinner:['డిన్నర్ బ్రేక్','ఆటగాళ్లు మైదానం బయట'],stumps:['స్టంప్స్','నేటి ఆట ముగిసింది'],injury:['గాయంతో విరామం','ఆట ఆగింది'],half:['హాఫ్ టైమ్','రెండో భాగం త్వరలో'],brk:['ఆటలో విరామం','ఆట ఆగింది']}};
 const ST_TGT={en:(t,n)=>`Target ${t}`+(n?` · needs ${n}`:''),hi:(t,n)=>`लक्ष्य ${t}`+(n?` · ${n} रन चाहिए`:''),te:(t,n)=>`లక్ష్యం ${t}`+(n?` · ${n} పరుగులు కావాలి`:'')};
-function stateKind(L){if(!L||typeof L!=='object'||/finish|complete|result/i.test(String(L.state||'')))return '';const a=[L.code,L.text,L.pause,L.event].map(x=>String(x||'').toLowerCase().replace(/_/g,' ')).join(' | ');
+function stateKind(L){if(!L||typeof L!=='object'||/finish|complete|result/i.test(String(L.state||'')))return '';const a=[L.code,L.text,L.pause,L.event,L.mstatus].map(x=>String(x||'').toLowerCase().replace(/_/g,' ')).join(' | ');
   for(const [k,rx] of ST_KIND)if(rx.test(a))return k;return L.brk?'brk':''}
-function stateCard(L){const k=stateKind(L),now=Date.now();if(!k){S.stKey='';return}
+function stateCard(L){const k=stateKind(L),now=Date.now(),old=S.stKind||'';S.stKind=k;
+  if(old==='review'&&k!=='review'&&S.rv)setTimeout(()=>tuEnd(L),DELAY);          // the review is over: show the verdict
+  if(!k){S.stKey='';if(FS.k&&FS.k!=='rev')setTimeout(()=>{if(!S.stKind&&FS.k!=='rev')fsHide()},DELAY);return}
   const key=k+'|'+(L.innings||'')+'|'+String(L.text||L.pause||'');if(S.stKey===key&&now-(S.stAt||0)<90000)return;const fresh=S.stKey!==key;S.stKey=key;S.stAt=now;
-  const W=(ST_TXT[LANG]||ST_TXT.en)[k]||ST_TXT.en[k],sub=k==='innings'&&L.target?(ST_TGT[LANG]||ST_TGT.en)(L.target,L.need):k==='brk'&&L.text?String(L.text):W[1];
-  const col=k==='review'?'#0e7490,#22d3ee':k==='innings'?'#1d4ed8,#60a5fa':/rain|light|injury/.test(k)?'#475569,#94a3b8':'#a16207,#facc15';
-  setTimeout(()=>{if(S.stKey!==key)return;holdBoard(`<div class="card st-${k}"><div class="ch" style="background:linear-gradient(90deg,${col})${/drinks|timeout|lunch|tea|dinner|stumps|half|brk/.test(k)?';color:#1b1300':''}">${esc(W[0])}<small>${esc(String(L.text||L.pause||'').slice(0,40))}</small></div><div class="cb"><div class="msg">${esc(W[0])}<small>${esc(sub)}</small></div></div></div>`,k==='review'?15000:25000);
-    if(fresh){if(k==='review')flash('rev','DRS');say(W[0]+'. '+sub+'.',1)}},fresh?DELAY:0)}
+  const W=(ST_TXT[LANG]||ST_TXT.en)[k]||ST_TXT.en[k],X=FSX();
+  if(k==='review'){if(fresh&&!S.rv)setTimeout(()=>{if(S.stKind==='review'&&!S.rv)tuStart(L)},DELAY);return}
+  if(k==='innings'||k==='players'||k==='timeout'||k==='drinks'){
+    setTimeout(()=>{if(S.stKey!==key)return;const h=k==='timeout'||k==='drinks'?fsTimeout(k,L):fsInnings(L,k==='players');if(!h)return;fsShow(k,h);
+      if(!fresh)return;const I=lastInn(),tgt=+L.target||(I?+I.totals.r+1:0);
+      if(k==='innings'&&I)say(X.sayInn(innTeam(I),+I.totals.r,+I.totals.w,tgt),1);else if(k==='players'&&L.team)say(X.sayWalk(L.team,+L.need||tgt),1);else say(W[0]+'. '+W[1]+'.',1)},fresh?DELAY:0);
+    return}
+  const sub=k==='brk'&&L.text?String(L.text):W[1];
+  const col=/rain|light|injury/.test(k)?'#475569,#94a3b8':'#a16207,#facc15';
+  setTimeout(()=>{if(S.stKey!==key)return;holdBoard(`<div class="card st-${k}"><div class="ch" style="background:linear-gradient(90deg,${col})${/lunch|tea|dinner|stumps|half|brk/.test(k)?';color:#1b1300':''}">${esc(W[0])}<small>${esc(String(L.text||L.pause||'').slice(0,40))}</small></div><div class="cb"><div class="msg">${esc(W[0])}<small>${esc(sub)}</small></div></div></div>`,25000);
+    if(fresh)say(W[0]+'. '+sub+'.',1)},fresh?DELAY:0)}
+/* ---------- full-screen break and review package ----------
+   Innings break: first-innings summary (top batters, top bowlers, target, required rate), then "players walking out".
+   Strategic timeout / drinks: a side panel with the run rate, partnership, last 5 overs, required rate and wickets in hand.
+   Review / third umpire (ICC DRS and third-umpire protocol): the check steps for that kind of decision, then OUT or NOT OUT
+   from the match data (a new wicket = out). The steps only show what is being looked at; the verdict comes from the data alone.
+   The live score bar stays at the bottom the whole time. Any sport's break or review text from the provider is matched loosely. */
+const FS_TXT={
+ en:{brk:'Innings break',walk:'Players walking out',bat:'Top batters',bowl:'Top bowlers',target:'Target',rrr:'Required rate',need:'Runs needed',balls:'Balls left',ov:'ov',
+  crr:'Run rate',part:'Partnership',last5:'Last 5 overs',inHand:'Wickets in hand',tu:'Third umpire',urev:'Umpire review',prev:'Player review',wait:'Decision pending',out:'OUT',nout:'NOT OUT',
+  kind:{lbw:'LBW review',caught:'Caught review',run:'Run out check',stump:'Stumping check',catch:'Catch check',gen:'Decision review'},
+  step:{nb:'No-ball check',edge:'Edge check (UltraEdge)',pitch:'Ball tracking: pitching',impact:'Ball tracking: impact',wkts:'Ball tracking: hitting the stumps',carry:'Did the ball carry?',clean:'Clean catch?',frames:'Frame by frame',line:'Bat or foot behind the line?',bails:'Bails off: when exactly?',foot:'Back foot grounded?',replay:'Replays from every angle',angles:'Checking the evidence'},
+  sayInn:(t,r,w,g)=>`${t} finish on ${r} for ${w}. The target is ${g}.`,sayWalk:(t,g)=>`The players are walking out. ${t} need ${g} to win.`,sayOut:'And it is out! The decision goes up on the big screen.',sayNout:'Not out! The decision stays with the batter.'},
+ hi:{brk:'पारी का ब्रेक',walk:'खिलाड़ी मैदान पर आ रहे हैं',bat:'टॉप बल्लेबाज़',bowl:'टॉप गेंदबाज़',target:'लक्ष्य',rrr:'ज़रूरी रन रेट',need:'चाहिए रन',balls:'गेंदें बाकी',ov:'ओवर',
+  crr:'रन रेट',part:'साझेदारी',last5:'पिछले 5 ओवर',inHand:'विकेट बाकी',tu:'थर्ड अंपायर',urev:'अंपायर रिव्यू',prev:'प्लेयर रिव्यू',wait:'फ़ैसले का इंतज़ार',out:'आउट',nout:'नॉट आउट',
+  kind:{lbw:'LBW रिव्यू',caught:'कैच रिव्यू',run:'रन आउट चेक',stump:'स्टंपिंग चेक',catch:'कैच चेक',gen:'फ़ैसले का रिव्यू'},
+  step:{nb:'नो-बॉल चेक',edge:'एज चेक (अल्ट्राएज)',pitch:'बॉल ट्रैकिंग: पिचिंग',impact:'बॉल ट्रैकिंग: इम्पैक्ट',wkts:'बॉल ट्रैकिंग: स्टंप्स',carry:'क्या गेंद हवा में पहुँची?',clean:'साफ़ कैच?',frames:'फ़्रेम दर फ़्रेम',line:'बल्ला या पैर लाइन के पीछे?',bails:'बेल्स कब गिरीं?',foot:'पिछला पैर ज़मीन पर?',replay:'हर एंगल से रीप्ले',angles:'सबूत देखे जा रहे हैं'},
+  sayInn:(t,r,w,g)=>`${t} ने ${w} विकेट पर ${r} रन बनाए. अब लक्ष्य है ${g} रन.`,sayWalk:(t,g)=>`खिलाड़ी मैदान पर आ रहे हैं. ${t} को जीत के लिए ${g} रन चाहिए.`,sayOut:'और ये आउट है! बड़ी स्क्रीन पर फ़ैसला आ गया.',sayNout:'नॉट आउट! फ़ैसला बल्लेबाज़ के हक़ में.'},
+ te:{brk:'ఇన్నింగ్స్ బ్రేక్',walk:'ఆటగాళ్లు మైదానంలోకి వస్తున్నారు',bat:'టాప్ బ్యాటర్లు',bowl:'టాప్ బౌలర్లు',target:'లక్ష్యం',rrr:'కావాల్సిన రన్ రేట్',need:'కావాల్సిన పరుగులు',balls:'మిగిలిన బంతులు',ov:'ఓవర్లు',
+  crr:'రన్ రేట్',part:'పార్ట్‌నర్‌షిప్',last5:'చివరి 5 ఓవర్లు',inHand:'మిగిలిన వికెట్లు',tu:'థర్డ్ అంపైర్',urev:'అంపైర్ రివ్యూ',prev:'ప్లేయర్ రివ్యూ',wait:'నిర్ణయం కోసం ఎదురుచూపు',out:'అవుట్',nout:'నాటౌట్',
+  kind:{lbw:'LBW రివ్యూ',caught:'క్యాచ్ రివ్యూ',run:'రనౌట్ చెక్',stump:'స్టంపింగ్ చెక్',catch:'క్యాచ్ చెక్',gen:'నిర్ణయం రివ్యూ'},
+  step:{nb:'నో-బాల్ చెక్',edge:'ఎడ్జ్ చెక్ (అల్ట్రాఎడ్జ్)',pitch:'బాల్ ట్రాకింగ్: పిచింగ్',impact:'బాల్ ట్రాకింగ్: ఇంపాక్ట్',wkts:'బాల్ ట్రాకింగ్: స్టంప్స్',carry:'బంతి నేలకు తాకకుండా అందిందా?',clean:'క్లీన్ క్యాచ్?',frames:'ఫ్రేమ్ బై ఫ్రేమ్',line:'బ్యాట్ లేదా కాలు లైన్ వెనుక?',bails:'బెయిల్స్ ఎప్పుడు పడ్డాయి?',foot:'వెనుక కాలు నేలపై?',replay:'అన్ని కోణాల్లో రీప్లే',angles:'ఆధారాలు చూస్తున్నారు'},
+  sayInn:(t,r,w,g)=>`${t} ${w} వికెట్లకు ${r} పరుగులు చేసింది. ఇప్పుడు లక్ష్యం ${g} పరుగులు.`,sayWalk:(t,g)=>`ఆటగాళ్లు మైదానంలోకి వస్తున్నారు. ${t} గెలవాలంటే ${g} పరుగులు కావాలి.`,sayOut:'ఇది అవుట్! పెద్ద స్క్రీన్‌పై నిర్ణయం వచ్చేసింది.',sayNout:'నాటౌట్! నిర్ణయం బ్యాటర్‌కు అనుకూలం.'}};
+const TU_STEPS={lbw:['nb','edge','pitch','impact','wkts'],caught:['nb','edge','carry'],run:['frames','line','bails'],stump:['nb','foot','bails'],catch:['carry','clean'],gen:['nb','replay','angles']};
+function tuKind(t){t=String(t||'').toLowerCase();return /lbw|leg.?before/.test(t)?'lbw':/run.?out/.test(t)?'run':/stump/.test(t)?'stump':/soft signal|bump|carr|clean catch|catch check/.test(t)?'catch':/caught|catch|edge|nick|behind/.test(t)?'caught':'gen'}
+const FSX=()=>FS_TXT[LANG]||FS_TXT.en;
+function fsShow(k,html){const el=$('fs');if(!el||!html)return;el.className='on fs-'+k;el.innerHTML=html;FS.k=k;document.body.classList.add('fson')}
+function fsHide(){const el=$('fs');FS.k='';if(!el)return;el.className='';el.innerHTML='';document.body.classList.remove('fson')}
+const FS={k:''};
+// the innings that has runs or overs on it last (during a break: the one just finished; the chase shows 0 overs until it starts)
+function lastInn(){const s=((S.sc&&S.sc.scorecard)||[]).filter(x=>x&&x.totals&&(+x.totals.o>0||+x.totals.r>0));return s.length?s[s.length-1]:null}
+const innTeam=I=>String(I&&I.inning||'').replace(/\s+inn(ing)?s?\b.*$/i,'').trim();
+function fsInnings(L,walk){const I=lastInn(),X=FSX();if(!I)return '';const t=I.totals,team=innTeam(I),tgt=+L.target||(+t.r+1),need=+L.need||tgt,bl=+L.ballsLeft||0,rrr=bl?(need*6/bl).toFixed(2):'',chase=String(L.team||'');
+  if(walk)return `<div class="fsi walk"><div class="hd">${esc(X.walk)}<small>${esc(chase)}</small></div><div class="col"><div class="lbl">${esc(X.need)}</div><div class="big">${need}</div></div><div class="col"><div class="lbl">${esc(X.balls)}</div><div class="big">${bl||'-'}</div></div><div class="ft"><span>${esc(X.target)} ${tgt}</span>${rrr?`<span>${esc(X.rrr)} ${rrr}</span>`:''}</div></div>`;
+  const bat=[...(I.batting||[])].sort((a,b)=>b.r-a.r||a.b-b.b).slice(0,3),bow=[...(I.bowling||[])].sort((a,b)=>b.w-a.w||a.r-b.r).slice(0,3);
+  return `<div class="fsi"><div class="hd">${esc(X.brk)}<small>${esc(team)} ${+t.r}/${+t.w} (${+t.o} ${esc(X.ov)})</small></div>
+<div class="col"><h5>${esc(X.bat)}</h5>${bat.map((x,i)=>`<div class="row" style="animation-delay:${(.25+i*.15).toFixed(2)}s"><span>${esc(x.batsman.name)}</span><b>${x.r} (${x.b})</b></div>`).join('')}</div>
+<div class="col"><h5>${esc(X.bowl)}</h5>${bow.map((x,i)=>`<div class="row" style="animation-delay:${(.4+i*.15).toFixed(2)}s"><span>${esc(x.bowler.name)}</span><b>${x.w}-${x.r} (${x.o})</b></div>`).join('')}</div>
+<div class="ft"><span>${esc(X.target)} ${tgt}</span>${rrr?`<span>${esc(X.rrr)} ${rrr}</span>`:''}${chase?`<span>${esc(chase)}</span>`:''}</div></div>`}
+function fsTimeout(k,L){const I=inn(),X=FSX(),W=(ST_TXT[LANG]||ST_TXT.en)[k]||ST_TXT.en[k];if(!I||!I.totals)return '';const t=I.totals,b6=ovToB(t.o),crr=b6?(t.r*6/b6).toFixed(2):'-';
+  const cb=(S.balls||[]).filter(b=>b.inning===curInn()),lo=cb.length?cb[cb.length-1].over:0,l5=cb.filter(b=>b.over>lo-5).reduce((s,b)=>s+(+b.runs||0),0);
+  let pr=0,pb=0;for(let i=cb.length-1;i>=0&&!cb[i].wicket;i--){pr+=+cb[i].runs||0;pb++}
+  const tiles=[[X.crr,crr],[X.part,cb.length?`${pr} (${pb})`:'-'],[X.last5,cb.length?l5:'-'],L.need&&L.ballsLeft?[X.rrr,(L.need*6/L.ballsLeft).toFixed(2)]:[X.inHand,Math.max(0,10-(+t.w||0))]];
+  return `<div class="fst"><div class="tt">${esc(W[0])}</div><div class="st">${esc(innTeam(I))} ${+t.r}/${+t.w} (${+t.o} ${esc(X.ov)}) · ${esc(W[1])}</div><div class="tiles">${tiles.map(([a,v],i)=>`<div class="ti" style="animation-delay:${(.3+i*.12).toFixed(2)}s"><small>${esc(a)}</small><b>${esc(v)}</b></div>`).join('')}</div></div>`}
+const wkNow=()=>{const I=inn();return I&&I.totals?+I.totals.w||0:0};
+function tuPaint(){const r=S.rv;if(!r)return;const X=FSX(),st=TU_STEPS[r.k]||TU_STEPS.gen;
+  fsShow('rev',`<div class="fsu"><div class="hd">${esc(X.tu)}<small>${esc(r.ump?X.urev:X.prev)}</small></div><div class="sub">${esc(X.kind[r.k]||X.kind.gen)}</div><ol>${st.map((s,i)=>`<li class="${i<r.step?'ok':i===r.step&&!r.dec?'go':r.dec?'ok':''}"><i></i>${esc(X.step[s])}</li>`).join('')}</ol><div class="dec ${r.dec||'wait'}">${esc(r.dec==='out'?X.out:r.dec==='nout'?X.nout:X.wait)}</div></div>`)}
+function tuStart(L){const txt=[L.code,L.text,L.event,L.pause].join(' ');S.rv={k:tuKind(txt),t:Date.now(),w0:wkNow(),step:0,dec:'',ump:/umpire/i.test(txt)&&!/player|drs|team review/i.test(txt)};
+  tuPaint();flash('rev','DRS');const X=FSX();say((X.kind[S.rv.k]||X.kind.gen)+'. '+X.tu+'.',1);
+  const r=S.rv,n=(TU_STEPS[r.k]||TU_STEPS.gen).length;r.iv=setInterval(()=>{if(S.rv!==r||r.dec){clearInterval(r.iv);return}if(r.step<n-1){r.step++;tuPaint()}},3200)}
+// the review is over: the verdict comes from the data (a new wicket, or the provider's words), checked again a few seconds later
+function tuEnd(L){const r=S.rv;if(!r||r.dec||r.ending)return;r.ending=1;const words=String([L&&L.text,L&&L.event].join(' ')).toLowerCase();
+  setTimeout(()=>{if(S.rv!==r)return;clearInterval(r.iv);r.dec=/not.?out|overturned to not|stays not/.test(words)?'nout':(wkNow()>r.w0||/\bout\b|overturned|given out/.test(words))?'out':'nout';r.step=99;tuPaint();
+    const X=FSX();if(r.dec==='out'){flash('wkt',X.out);say(X.sayOut,1)}else{flash('rev',X.nout);say(X.sayNout,1)}
+    setTimeout(()=>{if(S.rv===r){S.rv=null;if(FS.k==='rev')fsHide()}},8000)},6000)}
+
 const nm=x=>x&&typeof x==='object'?String(x.name||x.fullName||''):String(x||'');
 const ovToB=o=>{const x=+o||0,w=Math.floor(x);return w*6+Math.round((x-w)*10)};
 function normSc(d){const sc=(d.scorecard||[]).filter(Boolean),rows=d.score||[];
@@ -1281,6 +1383,7 @@ function facts(b){const I=inn(),q=quota(),S1=S.sc&&S.sc.scorecard,lg=legal(b);co
     const ob=I.batting.find(x=>String(x['dismissal-text']).toLowerCase()==='not out'&&first(x.batsman.name)!==first(b.batsman));if(ob)f.otherBatter=`${ob.batsman.name} ${ob.r} (${ob.b})`;
     const nm=I.batting.find(x=>String(x['dismissal-text']).toLowerCase()==='not out'&&((x.r>=40&&x.r<50)||(x.r>=90&&x.r<100)));if(nm)f.nearMilestone=`${nm.batsman.name} on ${nm.r}`}
   if(S.m&&S.m.ended)f.result=String(S.m.status||'');
+  if(S.lastSaid)f.prev=String(S.lastSaid).slice(0,160);   // the line just spoken: the next call reacts to it, never repeats it
   const rb=recOf(b.batsman),rw=recOf(b.bowler);if(rb&&rb.bat)f.rec.batter={format:rb.bat.f,matches:rb.bat.m,runs:rb.bat.r,avg:rb.bat.avg,sr:rb.bat.sr,hundreds:rb.bat.h100,fifties:rb.bat.h50};if(rw&&rw.bowl)f.rec.bowler={format:rw.bowl.f,matches:rw.bowl.m,wickets:rw.bowl.k,econ:rw.bowl.econ};
   return f}
 async function tvLine(b){if(Q.get('ai')==='0'||S.aiOff>Date.now())return '';const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),3500);
@@ -1464,7 +1567,7 @@ const VENUE_YD=[[/zayed|abu dhabi/i,75],[/dubai international|dubai cricket/i,76
 const groundFor=v=>{v=String(v||'');for(const [re,y] of VENUE_YD)if(re.test(v))return y;return 70};
 const SH_LITE=(()=>{try{return Q.get('lite')==='1'||sessionStorage.getItem('shLite')==='1'}catch(e){return Q.get('lite')==='1'}})();   /* light mode (Android app after a 3D overload): stadium picture + graphics, no 3D players */
 function sh3dMake(){if(SH3D.f)return;if(CLEAR||SH_LITE||Q.get('sh3d')==='0'){only3dUnavailable();return}const yd=/^\d{2}$/.test(Q.get('ground')||'')?+Q.get('ground'):groundFor(S.m&&S.m.venue);
-  const f=document.createElement('iframe');f.id='sh3d';f.setAttribute('aria-hidden','true');f.tabIndex=-1;f.src='/shb/game.html?mode=embed&ground='+yd;$('ph').after(f);SH3D.f=f;SH3D.yd=yd;SH3D.tries=(SH3D.tries||0)+1;
+  const f=document.createElement('iframe');f.id='sh3d';f.setAttribute('aria-hidden','true');f.tabIndex=-1;f.src='/shb/game.html?mode=embed&ground='+yd+(ONLY3D&&Q.get('motion')!=='legacy'?'&motion=natural':'')+(ONLY3D&&Q.get('look')!=='legacy'?'&look=natural':'');$('ph').after(f);SH3D.f=f;SH3D.yd=yd;SH3D.tries=(SH3D.tries||0)+1;
   /* a phone gets 45 s; the YouTube streamer (auto=1, a small server drawing 3D without a graphics card) gets 3 minutes, and if the 3D still
      has not started it is tried again a minute later, again and again: the stadium photo is only a stand-in, never the final picture */
   setTimeout(()=>{if(!SH3D.ok){f.remove();SH3D.f=null;only3dUnavailable();if(STREAMER)setTimeout(()=>{if(!SH3D.f&&!SH3D.ok)sh3dMake()},Math.min(180000,60000*SH3D.tries))}},STREAMER?180000:45000)}

@@ -47,7 +47,9 @@ const PIPER_DIR = E.PIPER_DIR || '/opt/piper', TTS_PORT = +E.TTS_PORT || 5005;
 const PV = { en: { lead: 'en_US-ryan-high', expert: 'en_GB-alan-medium' }, hi: { lead: 'hi_IN-rohan-medium', expert: 'hi_IN-pratham-medium' }, te: { lead: 'te_IN-venkatesh-medium', expert: 'te_IN-padmavathi-medium' } };
 const LOCAL_TTS = fs.existsSync(PIPER_DIR + '/piper') && Object.values(PV).some(v => fs.existsSync(`${PIPER_DIR}/${v.lead}.onnx`));
 const tcache = new Map(); let tq = Promise.resolve();
-const piper = (model, text) => new Promise((res, rej) => { const out = `/tmp/tts-${crypto.randomUUID()}.wav`, p = spawn(PIPER_DIR + '/piper', ['--model', `${PIPER_DIR}/${model}.onnx`, '--output_file', out, '--length_scale', '0.9', '--sentence_silence', '0.15'], { stdio: ['pipe', 'ignore', 'ignore'] });
+// livelier delivery for big moments (four, six, wicket), calmer otherwise: same settings as the app's own voice
+const pArgs = (role, mood) => mood === 'big' ? ['--length_scale', '0.8', '--noise_scale', '0.8', '--noise_w', '1.0', '--sentence_silence', '0.08'] : ['--length_scale', role === 'lead' ? '0.9' : '0.97', '--noise_scale', '0.72', '--noise_w', '0.9', '--sentence_silence', '0.18'];
+const piper = (model, text, role, mood) => new Promise((res, rej) => { const out = `/tmp/tts-${crypto.randomUUID()}.wav`, p = spawn(PIPER_DIR + '/piper', ['--model', `${PIPER_DIR}/${model}.onnx`, '--output_file', out, ...pArgs(role, mood)], { stdio: ['pipe', 'ignore', 'ignore'] });
   p.on('error', rej); p.on('exit', c => { try { const b = fs.readFileSync(out); fs.unlinkSync(out); c === 0 && b.length > 1000 ? res(b) : rej(new Error('piper ' + c)); } catch (e) { rej(e); } }); p.stdin.end(text); });
 if (LOCAL_TTS) http.createServer(async (q, r) => {
   const h = { 'access-control-allow-origin': '*', 'access-control-allow-private-network': 'true' };
@@ -56,7 +58,7 @@ if (LOCAL_TTS) http.createServer(async (q, r) => {
   let m = PV[lang][role]; if (!fs.existsSync(`${PIPER_DIR}/${m}.onnx`)) m = PV[lang][role === 'lead' ? 'expert' : 'lead'];
   const text = String(u.searchParams.get('text') || '').replace(/\s+/g, ' ').trim().slice(0, 320);
   if (!text || !fs.existsSync(`${PIPER_DIR}/${m}.onnx`)) { r.writeHead(404, { ...h, 'content-type': 'application/json' }); return r.end('{"ok":false}'); }
-  try { const k = m + '|' + text; let b = tcache.get(k); if (!b) { const job = tq.then(() => piper(m, text)); tq = job.catch(() => {}); b = await job; tcache.set(k, b); if (tcache.size > 500) tcache.delete(tcache.keys().next().value); }
+  try { const mood = u.searchParams.get('mood') === 'big' ? 'big' : '', k = m + '|' + mood + '|' + text; let b = tcache.get(k); if (!b) { const job = tq.then(() => piper(m, text, role, mood)); tq = job.catch(() => {}); b = await job; tcache.set(k, b); if (tcache.size > 500) tcache.delete(tcache.keys().next().value); }
     r.writeHead(200, { ...h, 'content-type': 'audio/wav' }); r.end(b); } catch (e) { r.writeHead(500, h); r.end(); }
 }).listen(TTS_PORT, '127.0.0.1');
 const SECRET = String(E.YT_STREAMER_SECRET || '').trim();
