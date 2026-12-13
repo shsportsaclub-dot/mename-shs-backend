@@ -37,6 +37,17 @@ test('HTTP app loads Neon env, saves a match, and restores it after restart (SQL
   try {
     assert.deepEqual((await start()).database, { configured: true, connected: true });
     const page = await fetch(base + '/'); assert.equal(page.status, 200); assert.match(await page.text(), /Scoring Heroes/i);
+    const nativeLook = await fetch(base + '/vendor/shnative-look.js');
+    assert.equal(nativeLook.status, 200, 'native cricket look module is served through the real HTTP route');
+    assert.match(nativeLook.headers.get('content-type'), /javascript/);
+    assert.match(await nativeLook.text(), /export function fitRocketboxSleeves/);
+    for (const f of ['sh_r1.glb','sh_r9m.glb','sh_rf1m.glb']) {
+      const asset = await fetch(base+'/vendor/'+f+'?native-look=1');
+      assert.equal(asset.status,200,'serve the 3D View body '+f);
+      assert.match(asset.headers.get('content-type'), /gltf-binary/);
+      assert.equal(Buffer.from(await asset.arrayBuffer()).subarray(0,4).toString(),'glTF');
+    }
+    assert.equal((await fetch(base+'/vendor/sh_r1.glb')).status,404,'legacy and server stream keep their current body selection');
     const body = Buffer.from(JSON.stringify({ p: phone, e: Date.now() + 60000 })).toString('base64url');
     const token = body + '.' + crypto.createHmac('sha256', secret).update(body).digest('base64url');
     const save = await fetch(base + '/api/shared/matches/neon-test-match', { method: 'PUT', headers: { authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: JSON.stringify({ data: { score: 42 } }) });

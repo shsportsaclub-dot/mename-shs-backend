@@ -73,7 +73,7 @@ test('provider live status becomes the right card', () => {
 test('the broadcast sends the kind of out to the 3D, flashes it and shows it on the wicket card', () => {
   assert.match(html, /shb3d:'ball',k:b\.wicket\?'W'[^\n]*how:howOf\(b\)/);
   assert.match(html, /flash\('wkt',HOW_FX\[howOf\(b\)\]\|\|'OUT'\)/);
-  assert.match(html, /const lv=sc&&sc\.ok&&sc\.data&&sc\.data\.live;stateCard\(/);
+  assert.match(html, /const lv=FS_PREVIEW\?fsPreview\(\):sc&&sc\.ok&&sc\.data&&sc\.data\.live;stateCard\(/);
 });
 
 // the 3D frame (game-link.js embed mode): each kind of out picks its own delivery/stroke and tells the 3D how he is out
@@ -155,7 +155,22 @@ test('innings break fills the screen with the summary, then "players walking out
   assert.match(t.els.fs.className, /fs-players/); assert.match(t.els.fs.innerHTML, /खिलाड़ी मैदान पर आ रहे हैं/); assert.match(t.els.fs.innerHTML, /class="big">129</);
   t.ctx.stateCard({ state: 'live', code: 'in_play', innings: 2 }); t.flush();
   assert.equal(t.els.fs.className, ''); assert.ok(!t.body.cls.has('fson'), 'play resumes: the full screen goes');
-  assert.match(html, /#fs\{position:absolute;left:0;right:0;top:0;bottom:112px;z-index:6/, 'the package sits above the score bar (z-index 7), never over it');
+  assert.match(html, /#fs\{position:absolute;left:0;right:0;top:0;bottom:112px;z-index:9;background:/, 'the package sits above the player cards, ribbon and match poster, on a dark backdrop, and stops above the score bar');
+  for (const id of ['pcs', 'poster', 'meters', 'lr', 'rr', 'cap', 'cu', 'win']) assert.match(html, new RegExp('body\\.fson #' + id + '[,{]'), '#' + id + ' is hidden while a full screen is up');
+  assert.ok(!/body\.fson #bar/.test(html), 'the score bar is never hidden');
+});
+test('a full screen that stays up refreshes its numbers (the first score read can be old), and the walk-out works without balls left from the provider', () => {
+  const t = stage('en'); vm.runInContext('this.quota=()=>20;this.S.m={teams:[{name:"Pakistan Women"},{name:"West Indies Women"}]}', t.ctx);
+  t.ctx.S.sc.scorecard[1].totals = { r: 39, w: 0, o: 6 };
+  t.ctx.stateCard({ state: 'live', code: 'strategic_timeout', brk: true, innings: 2 }); t.flush();
+  assert.match(t.els.fs.innerHTML, /39\/0/);
+  t.ctx.S.sc.scorecard[1].totals = { r: 89, w: 1, o: 12 };
+  t.ctx.stateCard({ state: 'live', code: 'strategic_timeout', brk: true, innings: 2 }); t.flush();
+  assert.match(t.els.fs.innerHTML, /89\/1/, 'new score shows at once, not after 90 seconds'); assert.match(t.els.fs.className, /still/, 'a refresh does not replay the entry');
+  const w = stage('en'); vm.runInContext('this.quota=()=>20;this.S.m={teams:[{name:"Pakistan Women"},{name:"West Indies Women"}]}', w.ctx);
+  w.ctx.stateCard({ state: 'live', code: 'players_in', text: 'Players coming out', innings: 2, at: 1 }); w.flush();
+  const h = w.els.fs.innerHTML;
+  assert.match(h, /West Indies Women/, 'the chasing side comes from the teams'); assert.match(h, /class="big">129</); assert.match(h, />120</, 'balls left = the format\'s overs x 6'); assert.ok(!/>-</.test(h));
 });
 test('strategic timeout shows the side panel with run rate, partnership, last 5 overs and the required rate', () => {
   const t = stage('en');
@@ -181,4 +196,22 @@ test('third umpire: the check steps for the kind of review, then OUT or NOT OUT 
   t.ctx.stateCard({ state: 'live', code: 'in_play', innings: 2 }); t.flush();   // no new wicket
   assert.match(t.els.fs.innerHTML, /dec nout/); assert.match(t.els.fs.innerHTML, /నాటౌట్/);
   for (const l of ['hi', 'te']) { const X = stage(l).ctx; vm.runInContext('this.T=FS_TXT', X); for (const k of Object.keys(X.T.en.step)) assert.ok(X.T[l].step[k], l + ' step ' + k); }
+});
+
+test('?fs= preview shows each break and third-umpire screen on real match data, so it can be checked any time', () => {
+  const src = grab('// ?fs=innings|walk', "decision stays'}}") + "decision stays'}}";
+  assert.ok(src.includes('function fsPreview'), 'preview code is on the page');
+  const run = (fs, dec, ago) => { const c = { Q: new URLSearchParams('fs=' + fs + (dec ? '&fsdec=' + dec : '')), Date: { now: () => 1e6 + (ago || 0) }, String };
+    vm.createContext(c); vm.runInContext(src.replace('Date.now()-FS_T0', '(Date.now()-FS_T0)').replace('FS_T0=Date.now()', 'FS_T0=1e6') + ';this.f=fsPreview;', c); return c.f(); };
+  const t = stage('en');
+  assert.equal(run('innings').code, 'innings_break');
+  assert.equal(run('walk').code, 'players_in');
+  assert.equal(run('timeout').code, 'strategic_timeout');
+  assert.match(run('review-lbw').text, /DRS player review for LBW/);
+  assert.equal(run('innings').at, 1); assert.equal(run('walk').at, 1);
+  assert.equal(t.ctx.tuKind(run('review-run').text), 'run');
+  assert.equal(t.ctx.tuKind(run('review-stump').text), 'stump');
+  assert.match(run('review-lbw', 'out', 30000).text, /given out/);
+  assert.match(run('review-lbw', '', 30000).text, /Not out/);
+  assert.equal(run('nothing'), null);
 });
