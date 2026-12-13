@@ -28,11 +28,6 @@ jobs:
             ffmpeg -y -loglevel error -framerate 30 -i runtime-evidence/swing-bat/frames/%04d.jpg -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -c:v libx264 -pix_fmt yuv420p -movflags +faststart runtime-evidence/swing-bat/swing-drive.mp4
             rm -rf runtime-evidence/swing-bat/frames
           fi
-      - name: Evidence dump (temporary)
-        if: always()
-        run: |
-          cd runtime-evidence/swing-bat
-          for f in *.png *.mp4 results.json; do [ -f "$f" ] || continue; echo "@@BEGIN $f"; base64 -w 60000 "$f"; echo "@@END $f"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
