@@ -1,0 +1,41 @@
+{
+  "date": "2026-12-14",
+  "reels": [
+    {
+      "id": "tour-01-live-scores",
+      "file": "tour-01-live-scores.mp4",
+      "seconds": 29.3,
+      "voiced": true
+    },
+    {
+      "id": "tour-02-match-centre",
+      "file": "tour-02-match-centre.mp4",
+      "seconds": 26.9,
+      "voiced": true
+    },
+    {
+      "id": "tour-03-twelve-sports",
+      "file": "tour-03-twelve-sports.mp4",
+      "seconds": 26.6,
+      "voiced": true
+    },
+    {
+      "id": "tour-04-score-your-match",
+      "file": "tour-04-score-your-match.mp4",
+      "seconds": 31.5,
+      "voiced": true
+    },
+    {
+      "id": "tour-05-go-live",
+      "file": "tour-05-go-live.mp4",
+      "seconds": 24.8,
+      "voiced": true
+    },
+    {
+      "id": "tour-06-kabaddi-scoring",
+      "file": "tour-06-kabaddi-scoring.mp4",
+      "seconds": 18.5,
+      "voiced": true
+    }
+  ]
+}
