@@ -20,7 +20,7 @@
      "bowler": "Right-arm fast", "delivery": "full", "shot": "straight", "lofted": true, "runs": 6,
      "mood": "night", "seed": 11,
      "bat": {"name": "India", "col": "#1f4fd1"}, "bowl": {"name": "Sri Lanka", "col": "#16337a"},
-     "takes": [{"cam": "auto", "speed": 1, "after": 0.3, "max": 9}, {"cam": "batter_front", "speed": 0.4, "after": 0.2, "max": 9}, {"cam": "wide", "speed": 1, "after": 1.0, "max": 7}]
+     "takes": [{"cam": "auto", "speed": 1, "after": 0.3, "max": 9}, {"cam": "batter_front", "speed": 0.35, "lead": 1.4, "after": 0.2, "max": 8}, {"cam": "wide", "speed": 1, "lead": 0.5, "after": 1.0, "max": 6}]
     }
    },
    "lines": [

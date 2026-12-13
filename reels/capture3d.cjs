@@ -64,6 +64,7 @@ const FPS = 30;
       }, scene);
       if (!ok) throw Error(id + ': the human players did not load');
       const meta = { id, fps: FPS, takes: [] };
+      let hitT = null; // game seconds from the bowl to bat on ball, learned from the first take
       const takes = scene.takes || [{ cam: 'auto', speed: 1 }];
       for (let ti = 0; ti < takes.length; ti++) {
         const take = takes[ti], dir = path.join(outDir, id, String(ti));
@@ -80,6 +81,13 @@ const FPS = 30;
           if (s.runs != null) c.target(s.runs);
           c.bowl();
         }, [scene, take]);
+        // later takes can skip the run-up and start a little before the shot
+        let gameT = 0;
+        if (take.lead != null && hitT != null) {
+          const skip = Math.max(0, hitT - take.lead);
+          await page.evaluate((skip) => { for (let t = 0; t < skip; t += 1 / 120) window.CRK.tick(1 / 120); }, skip);
+          gameT = skip;
+        }
         const sub = Math.max(1, Math.round(4 * (take.speed || 1)));
         let n = 0, hit = null, idle = 0;
         const maxFrames = Math.round((take.max || 14) * FPS);
@@ -97,7 +105,8 @@ const FPS = 30;
             return { shot, hit: !!c.ball.hit, phase: c.sim.phase };
           }, sub);
           writeFileSync(path.join(dir, String(n).padStart(4, '0') + '.jpg'), Buffer.from(r.shot.split(',')[1], 'base64'));
-          if (r.hit && hit == null) hit = n;
+          gameT += sub / 120;
+          if (r.hit && hit == null && gameT > 1) { hit = n; if (hitT == null) hitT = gameT; }
           if (r.phase === 'idle' && n > FPS) idle++;
           n++;
           if (idle > FPS * (take.after ?? 0.6)) break;
