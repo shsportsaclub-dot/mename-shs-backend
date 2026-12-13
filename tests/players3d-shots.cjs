@@ -6,7 +6,7 @@ const fs = require('fs');
 const { chromium } = require('playwright');
 const base = (process.argv[2] || 'http://localhost:8092').replace(/\/$/, '');
 const label = process.argv[3] || 'run';
-const mode = process.argv[4] || 'full';   // 'phone' = only the phone memory pass
+const mode = process.argv[4] || 'full';   // 'phone' = only the phone memory pass; 'kit' = only the kit close-ups of a bare-headed fielder
 const { execSync } = require('node:child_process');
 const rss = t => { try { return Math.round(execSync(`ps -eo rss=,args= | grep -- '--type=${t}' | grep -v grep || true`, { encoding: 'utf8' }).split('\n').filter(Boolean).reduce((a, l) => a + (+l.trim().split(/\s+/)[0] || 0), 0) / 1024) } catch { return null } };
 async function phone(b) {   // iPhone-size touch screen, so the page takes the half-size phone bodies (…m.glb) as on a real phone
@@ -20,12 +20,38 @@ async function phone(b) {   // iPhone-size touch screen, so the page takes the h
   try { const d = await p.evaluate(() => window.__shbShot('image/jpeg', 0.85)); fs.writeFileSync(out('phone').replace('.png', '.jpg'), Buffer.from(d.split(',')[1], 'base64')) } catch (e) { r.shot = e.message }
   await ctx.close(); return r;
 }
+// kit close-ups like the user's own check (front, back, side, collar, hair, whole body) on a bare-headed fielder, so the hair shows
+async function kitClose(b) {
+  const p = await b.newPage({ viewport: { width: 960, height: 600 } }), errs = [];p.on('pageerror', e => errs.push(e.message));
+  await p.goto(base + '/shb/game.html?look=natural&motion=natural', { waitUntil: 'load', timeout: 120000 });
+  await p.waitForFunction(() => window.CRK && window.__shbShot && !document.getElementById('load'), null, { timeout: 120000 });
+  const real = await p.evaluate(async () => { try { await CRK.realPlayers({ base: '/vendor/' }); return 'ok' } catch (e) { return 'fail ' + e.message } });
+  await p.waitForTimeout(3000);
+  const at = await p.evaluate(() => { CRK.manual = true; for (let i = 0; i < 30; i++) CRK.tick(1 / 60);
+    let o = Object.values(CRK.bowler.rig || {}).find(x => x && x.isObject3D); while (o && o.parent) o = o.parent; if (!o) return null;
+    const shown = m => { for (let q = m; q; q = q.parent) if (!q.visible) return false; return true };
+    let pick = null, cloth = 0, collar = 0; o.updateMatrixWorld(true);
+    o.traverse(m => { if (!m.isSkinnedMesh || !m.material) return; if (/^sh-(shirt|trousers)-cloth$/.test(m.name)) cloth++; if (m.name === 'sh-collar') collar++;
+      if (!pick && m.material.name === 'Hair' && shown(m)) pick = m });
+    if (!pick) return { cloth, collar };
+    const B = n => pick.skeleton.bones.find(x => x.name === n), V = pick.position.constructor;
+    const h = B('Head').getWorldPosition(new V()), c = B('Spine2').getWorldPosition(new V()), hp = B('Hips').getWorldPosition(new V());
+    const f = new V(0, -1, 0).transformDirection(pick.matrixWorld); f.y = 0; f.normalize(); const r = new V().crossVectors(f, new V(0, 1, 0)).normalize();
+    const P = (v, ...k) => { const w = v.clone(); for (let i = 0; i < k.length; i += 2) w.addScaledVector(k[i], k[i + 1]); return w.toArray() }, up = new V(0, 1, 0);
+    const mid = c.clone().lerp(hp, .5);
+    return { cloth, collar, soft: !!pick.material.userData.shSoftHair, views: [
+      ['front', P(c, f, 1.5, up, .05), c.toArray()], ['back', P(c, f, -1.5, up, .05), c.toArray()], ['side', P(mid, r, 1.7, f, .3, up, .1), mid.toArray()],
+      ['collar', P(c, f, .75, up, .3, r, .15), P(c, up, .17)], ['hair', P(h, f, .55, r, .3, up, .08), h.toArray()], ['full', P(hp, f, 3.2, r, .6, up, .2), P(hp, up, .05)]] } });
+  if (at && at.views) for (const [n, cam, tgt] of at.views) { await p.evaluate(([c, t]) => CRK.aim(c, t), [cam, tgt]); const d = await p.evaluate(() => window.__shbShot('image/png')); fs.writeFileSync(out('close-' + n), Buffer.from(d.split(',')[1], 'base64')) }
+  await p.close(); return { real, errs, cloth: at && at.cloth, collar: at && at.collar, softHair: at && at.soft, views: at && at.views ? at.views.length : 0 };
+}
 fs.mkdirSync('runtime-evidence', { recursive: true });
 const out = n => `runtime-evidence/p3d-${label}-${n}.png`;
 
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--enable-precise-memory-info'] });
   if (mode === 'phone') { console.log('P3D', JSON.stringify({ label, phone: await phone(b) })); await b.close(); return; }
+  if (mode === 'kit') { console.log('P3D-KIT', JSON.stringify({ label, kit: await kitClose(b) })); await b.close(); return; }
   const p = await b.newPage({ viewport: { width: 960, height: 600 } });
   const errs = [], miss = [];
   p.on('pageerror', e => errs.push(e.message));
