@@ -144,9 +144,9 @@ function installPhone() {
       const { ctx, page } = await open();
       await page.click('#swingBtn'); await page.waitForFunction(() => window.SHSwing.state().on, null, { timeout: 10000 });
       assert.equal((await page.evaluate(() => window.SHSwing.state())).source, 'swipe');
-      await page.evaluate(() => { const C = window.CRK; C.manual = true; for (const id of ['autoNext', 'autoRep']) { const b = document.getElementById(id); if (b.getAttribute('aria-pressed') === 'true') b.click(); } C.setVoice(false); C.setDelivery('bouncer'); for (let i = 0; i < 900 && C.state().phase !== 'idle'; i++) C.tick(1 / 60); C.bowl(); });
+      await page.evaluate(() => { const C = window.CRK; C.manual = true; for (const id of ['autoNext', 'autoRep']) { const b = document.getElementById(id); if (b.getAttribute('aria-pressed') === 'true') b.click(); } C.setVoice(false); C.setDelivery('bouncer'); for (let i = 0; i < 900 && C.state().phase !== 'idle'; i++) C.tick(1 / 60); for (let i = 0; i < 600 && C.state().phase === 'idle'; i++) { C.bowl(); C.tick(1 / 60); } });
       // step until the ball is close, then swipe to the right (toward the leg side) fast
-      await page.evaluate(() => { const C = window.CRK; for (let i = 0; i < 900; i++) { C.tick(1 / 60); if (C.state().phase === 'delivery' && C.ball.v.z > 0 && -1.1 - C.ball.p.z < 4.2) break; } });   // about a tenth of a second out, measured by distance (a bouncer slows after it pitches)
+      await page.evaluate(() => { const C = window.CRK; for (let i = 0; i < 900; i++) { C.tick(1 / 60); if (C.state().phase === 'delivery' && !C.ball.held && C.ball.v.z > 0 && C.ball.p.z < -1.1 && -1.1 - C.ball.p.z < 4.2) break; } });   // about a tenth of a second out, measured by distance (a bouncer slows after it pitches)
       await page.mouse.move(120, 500); await page.mouse.down(); await page.mouse.move(200, 498, { steps: 2 }); await page.mouse.move(330, 494, { steps: 2 }); await page.mouse.up();
       const sw = await page.evaluate(() => { const C = window.CRK; let key = C.state().key; for (let i = 0; i < 400 && C.state().phase !== 'dead'; i++) { C.tick(1 / 60); key = key || C.state().key; } return { key, read: document.getElementById('swRead').textContent, tip: document.getElementById('swTip').textContent, info: C.state().info }; });
       console.log('swipe', JSON.stringify(sw));
