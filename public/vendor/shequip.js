@@ -44,12 +44,12 @@ export function makeBat(T, o = {}) {
   const L = .56, HW = .054, label = o.label || 'SH', accent = o.accent || '#c8102e';
   const mats = once('bat-mats|' + label + accent, () => {
     const W = woodCanvases(256, 1024, '#e9d3a3', 'rgba(176,128,72,A)', 11);
-    /* stickers on the back (u 0.5..1 is the back) and a small one high on the face */
+    /* stickers: a big one on the back (u 0..0.5 of the canvas lands on the back) and a small one high on the face */
     const g = W.col.getContext('2d');
-    const back = (y0, h0) => { g.save(); g.translate(192, y0); g.fillStyle = '#111'; g.fillRect(-56, 0, 112, h0); g.fillStyle = accent; g.fillRect(-56, h0 * .12, 112, h0 * .1); g.fillRect(-56, h0 * .78, 112, h0 * .1);
-      g.fillStyle = '#f5f1e6'; g.font = `900 ${h0 * .34}px Arial Black, Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(label, 0, h0 * .5); g.restore(); };
+    const back = (y0, h0) => { g.save(); g.translate(64, y0); g.fillStyle = '#111'; g.fillRect(-56, 0, 112, h0); g.fillStyle = accent; g.fillRect(-56, h0 * .12, 112, h0 * .1); g.fillRect(-56, h0 * .78, 112, h0 * .1);
+      g.fillStyle = '#f5f1e6'; g.font = `900 ${h0 * .26}px Arial Black, Arial, sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(label, 0, h0 * .5); g.restore(); };
     back(380, 210);
-    g.save(); g.translate(64, 120); g.fillStyle = '#111'; g.fillRect(-40, 0, 80, 70); g.fillStyle = accent; g.fillRect(-40, 52, 80, 8); g.fillStyle = '#f5f1e6'; g.font = '900 30px Arial Black, Arial, sans-serif'; g.textAlign = 'center'; g.fillText(label, 0, 40); g.restore();
+    g.save(); g.translate(192, 120); g.fillStyle = '#111'; g.fillRect(-40, 0, 80, 70); g.fillStyle = accent; g.fillRect(-40, 52, 80, 8); g.fillStyle = '#f5f1e6'; g.font = '900 30px Arial Black, Arial, sans-serif'; g.textAlign = 'center'; g.fillText(label, 0, 40); g.restore();
     g.fillStyle = 'rgba(30,30,30,.85)'; g.fillRect(0, 1004, 256, 20);   /* toe guard */
     const wood = new T.MeshPhysicalMaterial({ map: tex(T, W.col, true, null, false), normalMap: normalFrom(T, W.ht, 1.6, null, false), normalScale: new T.Vector2(.5, .5), roughness: .42, clearcoat: .35, clearcoatRoughness: .45, metalness: 0 });
     const gripC = canvas(64, 256, g => { g.fillStyle = '#1b1b1d'; g.fillRect(0, 0, 64, 256); for (let y = 0; y < 256; y += 8) { g.fillStyle = 'rgba(255,255,255,.07)'; g.fillRect(0, y, 64, 2); } g.fillStyle = accent; for (let y = 24; y < 256; y += 64) g.fillRect(0, y, 64, 3); });
@@ -216,7 +216,7 @@ export function makeShuttlecock(T) {
   for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, piv = new T.Group(); piv.rotation.y = -a; piv.position.y = .006; g.add(piv);
     const f = new T.Mesh(fg, m.feather); f.position.set(0, (H + .004) / 2, R0 + Math.sin(splay) * (H / 2)); f.rotation.x = splay; f.rotation.y = .32; piv.add(f);   /* each feather overlaps the next, like a real skirt */
     const q = new T.Mesh(qg, m.quill); q.position.set(0, H * .46, R0 + Math.sin(splay) * H * .46 - .0012); q.rotation.x = splay; piv.add(q); }
-  for (const [y, w] of [[.021, .0012], [.036, .0012]]) { const r = R0 + (y / H) * (R1 - R0) - .0006, t = new T.Mesh(new T.TorusGeometry(r, w, 6, 64), m.thread); t.rotation.x = Math.PI / 2; t.position.y = y + .006; g.add(t); }
+  for (const [y, w] of [[.021, .0007], [.036, .0007]]) { const r = R0 + (y / H) * (R1 - R0) - .0006, t = new T.Mesh(new T.TorusGeometry(r, w, 6, 64), m.thread); t.rotation.x = Math.PI / 2; t.position.y = y + .006; g.add(t); }
   g.traverse(x => { if (x.isMesh) x.castShadow = true; });
   return g;
 }
