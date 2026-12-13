@@ -233,8 +233,8 @@ function rbxCollar(T,mesh,others){
   if(ring.length<8)throw 0;let cx=0,cy=0;for(const v of ring){cx+=P.getX(v);cy+=P.getY(v)}cx/=ring.length;cy/=ring.length;
   ring.sort((a,b)=>Math.atan2(P.getY(a)-cy,P.getX(a)-cx)-Math.atan2(P.getY(b)-cy,P.getX(b)-cx));
   const R=4,n=ring.length,pa=[],ia=[],wa=[];
-  for(const v of ring){const x=P.getX(v),y=P.getY(v),z=P.getZ(v);let rx=x-cx,ry=y-cy;const l=Math.hypot(rx,ry)||1;rx/=l;ry/=l;const fr=Math.max(0,-ry)**2,h=(.03-.017*fr)*U;   /* the model faces -y */
-   const rows=[[.0015*U,-.006*U],[-.001*U,h],[.011*U,h-.003*U],[(.021+.006*fr)*U,h*.2-.004*U]];
+  for(const v of ring){const x=P.getX(v),y=P.getY(v),z=P.getZ(v);let rx=x-cx,ry=y-cy;const l=Math.hypot(rx,ry)||1;rx/=l;ry/=l;const fr=Math.max(0,-ry)**2,h=(.026-.013*fr)*U;   /* the model faces -y */
+   const rows=[[.002*U,-.006*U],[.0005*U,h],[.0065*U,h-.0015*U],[(.015+.004*fr)*U,h*.3-.003*U]];   /* thin stand, crisp fold, a fall that lies close over the shirt */
    for(const [o,dz] of rows){pa.push(x+rx*o,y+ry*o,z+dz);for(let c=0;c<4;c++){ia.push(SI.getComponent(v,c));wa.push(SW.getComponent(v,c))}}}
   const idx=[];for(let i=0;i<n;i++){const j=(i+1)%n;for(let r=0;r<R-1;r++){const a=i*R+r,b=j*R+r,c=j*R+r+1,d=i*R+r+1;idx.push(a,b,c,a,c,d)}}
   G=new T.BufferGeometry();G.setAttribute('position',new T.Float32BufferAttribute(pa,3));G.setAttribute('skinIndex',new T.Uint16BufferAttribute(ia,4));G.setAttribute('skinWeight',new T.Float32BufferAttribute(wa,4));G.setIndex(idx);G.computeVertexNormals();G.computeBoundingSphere();G.name='sh-collar';

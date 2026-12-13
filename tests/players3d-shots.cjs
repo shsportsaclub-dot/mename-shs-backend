@@ -42,7 +42,7 @@ async function kitClose(b) {
     const mid = c.clone().lerp(hp, .5);
     const res = { dbg: { h: h.toArray().map(x => +x.toFixed(2)), c: c.toArray().map(x => +x.toFixed(2)), hp: hp.toArray().map(x => +x.toFixed(2)), f: f.toArray().map(x => +x.toFixed(2)) }, K, cloth, collar, soft: !!pick.material.userData.shSoftHair, views: [
       ['front', P(c, f, 1.9, up, .05), P(c, up, -.12)], ['back', P(c, f, -1.9, up, .05), P(c, up, -.12)], ['side', P(mid, r, 1.7, f, .3, up, .1), mid.toArray()],
-      ['collar', P(c, f, .8, up, .25, r, .2), P(c, up, .2)], ['hair', P(h, f, .55, r, .3, up, .08), h.toArray()], ['full', P(hp, f, 3.2, r, .6, up, .2), P(hp, up, .05)]] };
+      ['collar', P(c, f, .8, up, .25, r, .2), P(c, up, .2)], ['hair', P(h, f, .3, r, .5, up, .22), P(h, up, .1)], ['full', P(hp, f, 3.2, r, .6, up, .2), P(hp, up, .05)]] };
     res.shots = res.views.map(([n, cam, tgt]) => { CRK.aim(cam, tgt); return [n, window.__shbShot('image/png')] });   /* same instant: fielders keep walking between calls */
     return res });
   if (at && at.views) for (const [n, d] of at.shots) fs.writeFileSync(out('close-' + n), Buffer.from(d.split(',')[1], 'base64'));
