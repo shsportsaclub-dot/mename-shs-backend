@@ -1,0 +1,35 @@
+# "Swing phone" play mode: the swing reader's unit tests, then the real 3D game page in a real browser with simulated phone sensors.
+# Screenshots, a short preview video and the results JSON are kept as the "swing-bat-evidence" artifact.
+name: Swing phone play mode
+on:
+  push:
+    paths: ['public/shb/**', 'tests/swing-bat*', '.github/workflows/swing-bat.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  swing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/swing-bat.test.mjs
+      - run: npm install --no-save --no-package-lock --ignore-scripts playwright@1.61.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/swing-bat-browser.cjs
+      - name: Preview video from the frame strip
+        if: always()
+        run: |
+          if ls runtime-evidence/swing-bat/frames/*.jpg >/dev/null 2>&1; then
+            sudo apt-get install -y -qq ffmpeg >/dev/null
+            ffmpeg -y -loglevel error -framerate 30 -i runtime-evidence/swing-bat/frames/%04d.jpg -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -c:v libx264 -pix_fmt yuv420p -movflags +faststart runtime-evidence/swing-bat/swing-drive.mp4
+            rm -rf runtime-evidence/swing-bat/frames
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: swing-bat-evidence
+          path: runtime-evidence/swing-bat/
