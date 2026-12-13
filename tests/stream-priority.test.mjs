@@ -136,3 +136,20 @@ test('a league match sent with only team names (no series) still counts as a mai
   assert.equal(baseRank(ilt), 16); assert.ok(isMain(ilt));
   assert.equal(baseRank(club), 40); assert.ok(!isMain(club));
 });
+
+test('quota used up: a match that already has an English live streams on it (in Hindi), no new live is needed', async () => {
+  const { P, db, calls } = planner({ list: LIVE, units: 10000 });
+  db.ytPlan.qBlocked = true;   // YouTube quota used up for the day (13 Dec 2026, West Indies Women v Pakistan Women)
+  db.ytPlan.items['oman|en'] = { id: 'oman', lang: 'en', broadcast: 'enlive', target: 'rtmp://a/en', start: new Date().toISOString() };
+  const it = await P.slot('oman', 'hi');
+  assert.equal(it.broadcast, 'enlive', 'the planned English live is reused');
+  assert.equal(it.aired, true);
+  assert.ok(!calls.some(([m, u]) => m === 'POST' && /liveBroadcasts\?/.test(u)), 'no new live made');
+  // the planner never makes a second (Hindi) live for that match, and never sweeps the reused one away
+  db.ytPlan.qBlocked = false; db.ytPlan.units = 0; calls.length = 0;
+  db.ytPlan.items['ilt20|en'] = { id: 'ilt20', lang: 'en', broadcast: 'ilt-en', target: 'rtmp://a/ilt', start: new Date().toISOString() };
+  await P.tick();
+  assert.ok(!db.ytPlan.items['ilt20|hi'], 'no Hindi copy made for a match that has its one live');
+  assert.ok(!calls.some(([m, u]) => m === 'DELETE' && /id=ilt-en/.test(u)), 'the English live of a wanted match stays');
+  assert.equal((await P.slot('ilt20', 'hi')).broadcast, 'ilt-en');
+});

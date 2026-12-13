@@ -319,6 +319,14 @@ ${tm ? `<text x="640" y="572" text-anchor="middle" font-family="Anton" font-size
     return '';
   }
 
+  // a live this match already has in another language (planned before the Hindi-only rule): it is the match's ONE live.
+  // Reused as is (the stream itself runs in Hindi), so no second live is made and no quota is spent on it.
+  function otherLive(id, lang) {
+    const p = P();
+    for (const [k, it] of Object.entries(p.items)) if (it && String(it.id) === String(id) && it.lang !== lang && live(it) && !it.ytDeleted && !it.removed && k === it.id + '|' + it.lang) return k;
+    return '';
+  }
+
   let lock = Promise.resolve();
   const serial = fn => { const r = lock.then(fn); lock = r.catch(() => {}); return r; };
 
@@ -335,13 +343,16 @@ ${tm ? `<text x="640" y="572" text-anchor="middle" font-family="Anton" font-size
     for (const k of onAir) { const [id, l] = k.split('|'); const m = byId.get(id); if (m) airFp.add(matchFp(m) + '|' + l); }
     const ours = upList.filter(b => readRef(b) && neverAired(b))
       .sort((a, b) => (tracked.has(b.id) - tracked.has(a.id)) || String(a.snippet.publishedAt || '').localeCompare(String(b.snippet.publishedAt || '')));
-    const seenId = new Set(), seenFp = new Set(), out = [];
+    const seenId = new Set(), seenFp = new Set(), out = [], hasHi = new Set();
+    for (const b of ours) { const r = readRef(b); if (r.lang === STREAM_LANG) { hasHi.add(String(r.id)); hasHi.add('fp:' + r.fp); } }
+    for (const it of Object.values(p.items)) if (live(it) && !it.ytDeleted && it.lang === STREAM_LANG) hasHi.add(String(it.id));
     for (const b of ours) {
       const r = readRef(b), kid = r.id, kfp = r.fp, m = byId.get(r.id);   // one live per MATCH, whatever its language
       const sched = Date.parse(b.snippet.scheduledStartTime || '') || 0;
       let why = '';
-      const onNow = airId.has(kid + '|' + r.lang) || airFp.has(kfp + '|' + r.lang);
-      if (r.lang !== STREAM_LANG && !onNow) { out.push({ b, why: 'only one Hindi live per match now', key: kid + '|' + r.lang }); continue; }
+      const onNow = airId.has(kid + '|' + r.lang) || airFp.has(kfp + '|' + r.lang) || airId.has(kid + '|' + STREAM_LANG) || airFp.has(kfp + '|' + STREAM_LANG);
+      // an English / Telugu live goes only when the match has its Hindi one; otherwise it IS the match's one live (reused in Hindi)
+      if (r.lang !== STREAM_LANG && (hasHi.has(String(kid)) || hasHi.has('fp:' + kfp))) { out.push({ b, why: 'only one Hindi live per match now', key: kid + '|' + r.lang }); continue; }
       if (seenId.has(kid) || seenFp.has(kfp)) why = 'duplicate';
       else if (onNow) why = '';
       else if (m && m.ended) why = 'match over, never on air';
@@ -403,11 +414,12 @@ ${tm ? `<text x="640" y="572" text-anchor="middle" font-family="Anton" font-size
       st.lastError = '';
       if (!Q().qBlocked) await clean(list, onAir).catch(e => { st.lastError = 'cleanup: ' + e.message; });   // runs even while no streamer is up, so unaired lives never pile up
       if (!streaming) { st.lastError = 'waiting for the streamer server (no lives listed until it runs)'; save(); return; }
-      const want = wanted(list), wantSet = new Set(want.map(([m, l]) => m.id + '|' + l));
+      const want = wanted(list), wantSet = new Set(want.map(([m, l]) => m.id + '|' + l)), wantId = new Set(want.map(([m]) => String(m.id)));
       let n = 0;
       for (const [m, l] of want) {
         const k = m.id + '|' + l;
         if (live(p.items[k])) continue;
+        if (otherLive(m.id, l)) continue;   // the match already has its one live (older language): reuse it, make none
         if (p.gone[k] && !onAir.has(k)) continue;   // listed once and never aired: comes back only when a streamer takes it
         const why = mayCreate(m); if (why) { st.lastError = why; continue; }
         if (n >= 4) break;   // a few per round
@@ -426,6 +438,7 @@ ${tm ? `<text x="640" y="572" text-anchor="middle" font-family="Anton" font-size
       let swept = 0;
       for (const [k, it] of Object.entries(p.items)) {
         if (it.ytDeleted || it.removed || !it.broadcast || wantSet.has(k)) continue;
+        if (wantId.has(String(it.id)) && otherLive(it.id, STREAM_LANG) === k) continue;   // the wanted match's one (older-language) live
         const mm = byId.get(it.id); if (mm && isMain(mm) && !mm.ended) continue;   // a main match's live stays listed (the grace rule in clean() removes it if it never airs)
         if (it.aired) continue;   // handed to a streamer: never deleted here
         if (swept >= 8 || !quotaOk(60, false)) break;   // a few per tick, and never out of the quota kept for main matches
@@ -448,6 +461,12 @@ ${tm ? `<text x="640" y="572" text-anchor="middle" font-family="Anton" font-size
         try { const r = await yt('GET', `liveBroadcasts?part=status&id=${p.items[k].broadcast}`); const s = r.items?.[0]?.status?.lifeCycleStatus; if (!s || /complete|revoked/.test(s)) delete p.items[k]; } catch {}
       }
       if (p.items[k]) { p.items[k].aired = true; save(); return p.items[k]; }
+    }
+    const ok = otherLive(id, lang);   // no Hindi live yet, but the match already has one in another language: stream on that one
+    if (ok && p.items[ok]) {
+      const it = p.items[ok];
+      if (it.aired) { try { const r = await yt('GET', `liveBroadcasts?part=status&id=${it.broadcast}`); const s = r.items?.[0]?.status?.lifeCycleStatus; if (!s || /complete|revoked/.test(s)) it.ytDeleted = true; } catch {} }
+      if (!it.ytDeleted) { it.aired = true; save(); return it; }
     }
     const d = await liveMatches(), m = ((d && d.matches) || []).find(x => String(x.id) === String(id));
     if (!m) throw new Error('match not found');
