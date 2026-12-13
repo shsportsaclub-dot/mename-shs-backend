@@ -101,10 +101,11 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 
 /* The plan for one ball. g = {S side (+1 right-arm, -1 left-arm), LX lane x, zg pelvis z when the run-up ends, zFF front-foot z,
    act seconds from the end of the run-up to release, vm run-up speed at the end, H standing pelvis height}.
-   Returns times in seconds from the end of the run-up: tBF back-foot contact, tFF front-foot contact, tR release, tE end of follow-through. */
+   Returns times in seconds from the end of the run-up: tBF back-foot contact, tFF front-foot contact, tR release, tE end of follow-through.
+   The front foot is down at least 0.15 s before release, so it is planted (not still landing) through the last part of the delivery stride. */
 export function plan(P, g) {
   const act = g.act, zFF = g.zFF, zBF = zFF - P.stride, zRel = zFF + 0.05;
-  const sBF = clamp((zBF + 0.12 - g.zg) / Math.max(0.5, g.vm * act), 0.28, 0.72), tBF = sBF * act, tFF = tBF + (act - tBF) * 0.62, tR = act, tE = act + P.ft;
+  const sBF = clamp((zBF + 0.12 - g.zg) / Math.max(0.5, g.vm * act), 0.28, 0.72), tBF = sBF * act, tFF = Math.max(tBF + 0.08, Math.min(tBF + (act - tBF) * 0.62, act - 0.15)), tR = act, tE = act + P.ft;
   const H = g.H || 0.92, S = g.S, k = P.ft / 0.55, ft2 = 0.62 * k + (P.ft - 0.3 * k) * Math.max(1.2, Math.min(4.2, (g.ftv || 3) * 0.75));
   /* follow-through: carried on by the momentum, two strides (back leg through, then front), slowing down */
   const keys = {

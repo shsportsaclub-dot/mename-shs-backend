@@ -30,7 +30,9 @@ const out = n => `runtime-evidence/p3d-${label}-${n}.png`;
   p.on('pageerror', e => errs.push(e.message));
   p.on('response', r => { if (/\/vendor\//.test(r.url()) && r.status() >= 400) miss.push(r.status() + ' ' + r.url().replace(base, '')); });
   await p.goto(base + '/shb/game.html', { waitUntil: 'load', timeout: 120000 });
-  await p.waitForFunction(() => window.CRK && window.__shbShot && !document.getElementById('load'), null, { timeout: 120000 });
+  const cons = [];p.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') cons.push(m.text().slice(0, 300)) });
+  try { await p.waitForFunction(() => window.CRK && window.__shbShot && !document.getElementById('load'), null, { timeout: 120000 }) }
+  catch (e) { console.log('P3D-LOAD', JSON.stringify({ errs, miss, cons: cons.slice(0, 20), st: await p.evaluate(() => ({ crk: !!window.CRK, shot: !!window.__shbShot, load: document.getElementById('load')?.textContent?.slice(0, 200) })) })); throw e }
   // the live page asks for the real people the same way (game-link.js)
   const shot = async n => { const d = await p.evaluate(() => window.__shbShot('image/png')); fs.writeFileSync(out(n), Buffer.from(d.split(',')[1], 'base64')); };
   const kit = async tag => {   // close-ups of the batter in the stance and the bowler at the mark
