@@ -36,5 +36,5 @@ jobs:
         if: always()
         with:
           name: players-3d
-          path: runtime-evidence/p3d-*.png
+          path: runtime-evidence/p3d-*
           retention-days: 7

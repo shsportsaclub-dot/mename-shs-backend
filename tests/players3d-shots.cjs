@@ -16,7 +16,8 @@ async function phone(b) {   // iPhone-size touch screen, so the page takes the h
   const real = await p.evaluate(async () => { try { await CRK.realPlayers({ base: '/vendor/' }); return 'ok' } catch (e) { return 'fail ' + e.message } });
   await p.evaluate(() => { try { CRK.bowl() } catch (e) {} }); await p.waitForTimeout(20000);
   const r = { real, heapMB: await p.evaluate(() => performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null), rendererMB: rss('renderer'), gpuMB: rss('gpu-process'), errs };
-  await p.screenshot({ path: out('phone') }); await ctx.close(); return r;
+  try { const d = await p.evaluate(() => window.__shbShot('image/jpeg', 0.85)); fs.writeFileSync(out('phone').replace('.png', '.jpg'), Buffer.from(d.split(',')[1], 'base64')) } catch (e) { r.shot = e.message }
+  await ctx.close(); return r;
 }
 fs.mkdirSync('runtime-evidence', { recursive: true });
 const out = n => `runtime-evidence/p3d-${label}-${n}.png`;
