@@ -36,7 +36,11 @@ const VBIT = Math.min(W, H) <= 480 ? '1400k' : '2500k';   // bitrate to match th
 const FPS = Math.max(15, Math.min(60, +E.FPS || (CORES <= 1 ? 20 : 30)));
 const CHECK = Math.max(15, +E.CHECK_SECONDS || 30) * 1000;
 const DELAY = Math.max(0, Math.min(30, +E.DELAY || 0));
-const MAX = Math.max(1, Math.min(12, +E.MAX_STREAMS || 4));
+// how many matches this box can stream at once: each stream draws the 3D ground in Chromium and encodes video, about
+// 1.5 cores and 1.5 GB each. A 1-2 core box streams one match, the free Oracle Ampere box (4 cores, 24 GB) two. MAX_STREAMS
+// stays the upper limit; FORCE_STREAMS=1 uses MAX_STREAMS as it is (for a box known to handle more).
+const FIT = Math.max(1, Math.min(CORES <= 2 ? 1 : Math.floor(CORES / 1.5), Math.floor(os.totalmem() / 1.5e9) || 1));
+const MAX = Math.max(1, Math.min(12, +E.MAX_STREAMS || 4, E.FORCE_STREAMS ? 12 : FIT));
 const CHROME = E.CHROME_PATH || 'chromium';
 // ---- local commentator voices (Piper, open source, free): the broadcast page asks http://127.0.0.1:TTS_PORT/tts for each line ----
 const PIPER_DIR = E.PIPER_DIR || '/opt/piper', TTS_PORT = +E.TTS_PORT || 5005;
