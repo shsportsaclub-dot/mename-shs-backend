@@ -224,7 +224,7 @@ async function convert() {
     const found = raw.filter(Boolean).length; MS.found = found; MS.n = n;
     if (found < Math.max(8, n * 0.35)) { say(`The player was found in only ${found} of ${n} frames. Film closer, keep the whole body in the picture, or box the player.`, 'bad'); MS.state = 'failed'; return; }
     S.fps = fps; S.raw = raw; S.img = img; S.t0 = a; S.cleaned = SM.cleanFrames(raw, fps); S.root = rootTrack(raw, img, fps); S.marks = null; S.armSet = S.armSet || !!Q.get('arm');
-    guessArm(); await rebuild(); $('s3').style.display = 'block'; if (!TEST) $('s3').scrollIntoView({ behavior: 'smooth' });
+    guessArm(); await rebuild(); await showFrame(S.marks.key || 0); $('s3').style.display = 'block'; if (!TEST) $('s3').scrollIntoView({ behavior: 'smooth' });
     say(`Done: player found in ${found} of ${n} frames (${Math.round(found / n * 100)}%).`, 'good'); MS.state = 'done';
   } catch (e) { console.error(e); say('Could not read the video: ' + (e.message || e), 'bad'); MS.state = 'failed'; MS.error = String(e.message || e); }
   finally { $('go').disabled = false; }
