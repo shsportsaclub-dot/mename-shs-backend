@@ -73,7 +73,7 @@ test('provider live status becomes the right card', () => {
 test('the broadcast sends the kind of out to the 3D, flashes it and shows it on the wicket card', () => {
   assert.match(html, /shb3d:'ball',k:b\.wicket\?'W'[^\n]*how:howOf\(b\)/);
   assert.match(html, /flash\('wkt',HOW_FX\[howOf\(b\)\]\|\|'OUT'\)/);
-  assert.match(html, /const lv=sc&&sc\.ok&&sc\.data&&sc\.data\.live;stateCard\(/);
+  assert.match(html, /const lv=FS_PREVIEW\?fsPreview\(\):sc&&sc\.ok&&sc\.data&&sc\.data\.live;stateCard\(/);
 });
 
 // the 3D frame (game-link.js embed mode): each kind of out picks its own delivery/stroke and tells the 3D how he is out
@@ -181,4 +181,21 @@ test('third umpire: the check steps for the kind of review, then OUT or NOT OUT 
   t.ctx.stateCard({ state: 'live', code: 'in_play', innings: 2 }); t.flush();   // no new wicket
   assert.match(t.els.fs.innerHTML, /dec nout/); assert.match(t.els.fs.innerHTML, /నాటౌట్/);
   for (const l of ['hi', 'te']) { const X = stage(l).ctx; vm.runInContext('this.T=FS_TXT', X); for (const k of Object.keys(X.T.en.step)) assert.ok(X.T[l].step[k], l + ' step ' + k); }
+});
+
+test('?fs= preview shows each break and third-umpire screen on real match data, so it can be checked any time', () => {
+  const src = grab('// ?fs=innings|walk', "decision stays'}}") + "decision stays'}}";
+  assert.ok(src.includes('function fsPreview'), 'preview code is on the page');
+  const run = (fs, dec, ago) => { const c = { Q: new URLSearchParams('fs=' + fs + (dec ? '&fsdec=' + dec : '')), Date: { now: () => 1e6 + (ago || 0) }, String };
+    vm.createContext(c); vm.runInContext(src.replace('Date.now()-FS_T0', '(Date.now()-FS_T0)').replace('FS_T0=Date.now()', 'FS_T0=1e6') + ';this.f=fsPreview;', c); return c.f(); };
+  const t = stage('en');
+  assert.equal(run('innings').code, 'innings_break');
+  assert.equal(run('walk').code, 'players_in');
+  assert.equal(run('timeout').code, 'strategic_timeout');
+  assert.match(run('review-lbw').text, /Third umpire review for LBW/);
+  assert.equal(t.ctx.tuKind(run('review-run').text), 'run');
+  assert.equal(t.ctx.tuKind(run('review-stump').text), 'stump');
+  assert.match(run('review-lbw', 'out', 30000).text, /given out/);
+  assert.match(run('review-lbw', '', 30000).text, /Not out/);
+  assert.equal(run('nothing'), null);
 });
