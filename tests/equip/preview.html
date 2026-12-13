@@ -1,0 +1,36 @@
+<!doctype html><html><head><meta charset="utf-8"><title>SH equipment preview</title>
+<style>html,body{margin:0;background:#1b2230}canvas{display:block}</style>
+<script type="importmap">{"imports":{"three":"https://unpkg.com/three@0.169.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.169.0/examples/jsm/"}}</script></head>
+<body><script type="module">
+// Close-up studio for public/vendor/shequip.js: each item under the same lights as the ground (sun, sky, soft room reflections).
+import * as T from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import * as E from '../../public/vendor/shequip.js';
+const W = 960, H = 600, r = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H); r.setPixelRatio(1); r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap;
+r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = 1.0; document.body.appendChild(r.domElement);
+const sc = new T.Scene(); sc.background = new T.Color('#2a3446'); const pm = new T.PMREMGenerator(r); sc.environment = pm.fromScene(new RoomEnvironment(), .04).texture; sc.environmentIntensity = .55;
+const sun = new T.DirectionalLight('#fff4e0', 2.6); sun.position.set(2, 4, 3); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.camera.near = .1; sun.shadow.camera.far = 12; for (const k of ['left', 'bottom']) sun.shadow.camera[k] = -1.5; for (const k of ['right', 'top']) sun.shadow.camera[k] = 1.5; sun.shadow.bias = -.0004; sc.add(sun);
+sc.add(new T.HemisphereLight('#bcd4ff', '#3d5a2a', .6));
+const turf = new T.Mesh(new T.PlaneGeometry(20, 20), new T.MeshStandardMaterial({ color: '#4f7a36', roughness: .95 })); turf.rotation.x = -Math.PI / 2; turf.receiveShadow = true; sc.add(turf);
+const cam = new T.PerspectiveCamera(30, W / H, .005, 50);
+const items = {
+  bat: () => { const b = E.makeBat(T); b.position.y = .58; return b; },
+  wicket: () => E.makeWicket(T),
+  ballRed: () => { const b = E.makeCricketBall(T); b.position.y = .036; b.rotation.set(.35, .6, .5); return b; },
+  ballWhite: () => { const b = E.makeCricketBall(T, { color: 'white' }); b.position.y = .036; b.rotation.set(-.2, 1.2, .3); return b; },
+  football: () => { const b = E.makeFootball(T); b.position.y = .11; b.rotation.set(.3, .4, 0); return b; },
+  volleyball: () => { const b = E.makeVolleyball(T); b.position.y = .105; b.rotation.set(.5, .7, .2); return b; },
+  shuttle: () => { const s = E.makeShuttlecock(T); s.rotation.z = Math.PI * .5; s.position.y = .03; return s; },
+};
+const views = [
+  ['bat-back', 'bat', [-.45, .55, -.7], [0, .35, 0]], ['bat-face', 'bat', [.55, .62, .75], [0, .32, 0]], ['bat-toe', 'bat', [.18, .1, .22], [0, .04, 0]],
+  ['wicket', 'wicket', [.9, .55, 1.4], [0, .4, 0]], ['bails', 'wicket', [.18, .82, .3], [0, .715, 0]],
+  ['ball-red', 'ballRed', [.11, .08, .15], [0, .036, 0]], ['ball-white', 'ballWhite', [.11, .08, .15], [0, .036, 0]],
+  ['football', 'football', [.3, .2, .42], [0, .11, 0]], ['volleyball', 'volleyball', [.3, .2, .42], [0, .105, 0]], ['shuttle', 'shuttle', [.06, .1, .2], [.03, .03, 0]],
+];
+window.shots = () => { const out = []; let cur = null, ck = '';
+  for (const [n, k, p, t] of views) { if (ck !== k) { if (cur) sc.remove(cur); cur = items[k](); sc.add(cur); ck = k; }
+    cam.position.set(...p); cam.lookAt(...t); r.render(sc, cam); out.push([n, r.domElement.toDataURL('image/png')]); }
+  return out; };
+window.ready = true;
+</script></body></html>
