@@ -203,6 +203,7 @@ class Clip3D:
             d = os.path.join(folder, str(i))
             files = sorted(f for f in os.listdir(d) if f.endswith('.jpg')) if os.path.isdir(d) else []
             if files:
+                files = files[2:] if len(files) > 10 else files  # the first frames can still show the old camera
                 self.slow.append((len(self.frames), tk.get('speed', 1) < 0.9))
                 self.frames += [os.path.join(d, f) for f in files]
         self._cache = (None, None)
@@ -218,14 +219,20 @@ class Clip3D:
         return self._cache[1]
 
     def draw(self, im, t, accent):
-        i = int(max(0.0, t - self.start) * self.fps)
-        i = min(i, len(self.frames) - 1)
+        raw = max(0.0, t - self.start) * self.fps
+        i = min(int(raw), len(self.frames) - 1)
+        hold = max(0.0, raw - (len(self.frames) - 1)) / self.fps
         if self.mask is None:
             self.mask = Image.new('L', (W, 1300), 255)
             md = ImageDraw.Draw(self.mask)
             for k in range(300):
                 md.line([(0, 1000 + k), (W, 1000 + k)], fill=int(255 * (1 - k / 300) ** 1.4))
-        im.paste(self.picture(i), (0, 0), self.mask)
+        pic = self.picture(i)
+        if hold > 0:  # past the last frame: a slow push-in instead of a frozen picture
+            z = 1 + min(0.12, hold * 0.025)
+            w2, h2 = int(W / z), int(1300 / z)
+            pic = pic.crop(((W - w2) // 2, (1300 - h2) // 3, (W - w2) // 2 + w2, (1300 - h2) // 3 + h2)).resize((W, 1300), Image.BILINEAR)
+        im.paste(pic, (0, 0), self.mask)
         # a quick flash and a REPLAY tag on slow-motion takes
         for first, slow in self.slow:
             if not slow or i < first:
