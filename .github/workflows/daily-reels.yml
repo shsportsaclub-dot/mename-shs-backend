@@ -66,13 +66,16 @@ jobs:
         run: python reels/render_reels.py "${{ steps.day.outputs.file }}" --out "out/${{ steps.day.outputs.date }}"
       - name: Check
         run: python reels/check_reels.py "out/${{ steps.day.outputs.date }}" --need-voice
-      - name: Preview files
+      - name: Preview files (reels-preview-output branch)
         if: steps.day.outputs.preview == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: reels-preview-${{ steps.day.outputs.date }}
-          path: out/${{ steps.day.outputs.date }}
-          retention-days: 7
+        run: |
+          cd "out/${{ steps.day.outputs.date }}"
+          git init -q -b reels-preview-output
+          git config user.name "sh-reels-bot"
+          git config user.email "sh-reels-bot@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Preview ${{ steps.day.outputs.date }}"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" reels-preview-output
       - name: Publish to reels-output branch (keeps the last 10 days)
         if: steps.day.outputs.preview != 'true'
         run: |
