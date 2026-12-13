@@ -43,6 +43,14 @@ const sharp=require('sharp');
   await f.waitForFunction(()=>window.CRK?.batterRig()?.bodyIx==='face-compatible',null,{timeout:30000,polling:90});
   const pair=await f.evaluate(()=>[CRK.teams.A.col,CRK.teams.B.col]);
   assert.deepEqual(pair,['#f8f7f0','#f8f7f0']);
+  const fit=await f.evaluate(()=>{
+     const roles=[CRK.batterRig(),CRK.bowler.rig];
+     return roles.map(r=>{let skirt=false,pants=null;r.root.traverse(o=>{
+       if(o.material?.name==='Football shirt')skirt ||= o.geometry?.userData?.shMatchDrape===true;
+       if(o.material?.name==='Trousers')pants='#'+o.material.color.getHexString();
+     });return {skirt,pants}});
+  });
+  assert.deepEqual(fit,[{skirt:true,pants:'#f1f0e9'},{skirt:true,pants:'#f1f0e9'}]);
   const wait=async(id,applied)=>f.waitForFunction(({id,applied})=>{const a=CRK.matchFaceState().bat;return a?.id===id&&a?.applied===applied;},{id,applied},{timeout:10000,polling:50});
   const set=id=>page.evaluate(i=>confirmRole(i),id);
   await set('ykfirst');await wait('ykfirst',true);
