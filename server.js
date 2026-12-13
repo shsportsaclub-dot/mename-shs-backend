@@ -1,3 +1,5 @@
+import { reviewFeedUrl, reviewScoreFeed } from './scripts/review-live-feed.mjs';
+import {lockFace, lookupFace, playerKey} from './public/vendor/sh-live-face-id.js';
 import {externalCatalogue} from './external-watch.mjs';
 import {resolveLanguage, languageCatalog} from './media-studio/languages.mjs';
 import {prepareMedia, publishDecision, normalizeLanguage} from './media-studio/media-engine.mjs';
@@ -1468,8 +1470,23 @@ routes['GET /api/avatar-face/has'] = async (req, body) => {
 // face check: the admin looks at the face on the 3D player; if it is right he locks it (kept for ever), if not he scans again
 routes['POST /api/avatar-face/lock'] = async (req, body) => {
   const s = grUser(req); if (!s || s.u.role !== 'admin') return [403, { ok: false, error: 'Admins only' }];
-  const f = db.faceTex && db.faceTex[faceKey(String(body.name || '').trim().slice(0, 80))]; if (!f) return [404, { ok: false, error: 'No face saved for this player yet' }];
-  if (body.lock === false) delete f.locked; else { f.locked = 1; f.lockedAt = Date.now(); f.lockedBy = s.phone; } saveDb(); return [200, { ok: true, locked: !!f.locked }];
+  const k = faceKey(String(body.name || '').trim().slice(0, 80)), f = db.faceTex && db.faceTex[k];
+  if (!f) return [404, { ok: false, error: 'No face saved for this player yet' }];
+  const id = playerKey(body.playerId), binding = Boolean(body.playerId);
+  if (binding && !id) return [400, { ok:false, error:'A stable provider player ID is required' }];
+  if (body.lock === false) {
+    delete f.locked;
+    for (const [id, ref] of Object.entries(db.faceByPlayerId || {})) if (ref.record === k) delete db.faceByPlayerId[id];
+  } else {
+    const old={locked:f.locked,lockedAt:f.lockedAt,lockedBy:f.lockedBy};
+    f.locked = 1; f.lockedAt = Date.now(); f.lockedBy = s.phone;
+    if (binding && !lockFace(db,id,k)) {
+      for (const [field,value] of Object.entries(old)) if (value === undefined) delete f[field]; else f[field]=value;
+      return [409, {ok:false,error:'This face already belongs to another player ID. Check the correct squad record.'}];
+    }
+  }
+  saveDb(); return [200, { ok:true, locked:!!f.locked, playerId:binding&&lookupFace(db,id)?id:null }];
+
 };
 // the finished avatar's portrait (arms crossed, in the kit) becomes his picture everywhere and locks the avatar
 routes['POST /api/my-avatar/dp'] = async (req, body) => {
@@ -2898,6 +2915,19 @@ http.createServer(async (req, res) => {
     res.end(code === 204 ? '' : typeof obj === 'string' ? obj : JSON.stringify(obj));
   };
   if (req.method === 'OPTIONS') return out(204);
+  if (E.SH_READONLY_REVIEW === '1') {
+    res.setHeader('X-Robots-Tag','noindex, nofollow, noarchive');
+    if (req.method !== 'GET' && req.method !== 'HEAD') return out(405,{ok:false,error:'Read-only 3D review'});
+    if (req.method === 'GET' && (path==='/api/live'||path==='/api/cric')) {
+      const u=new URL(req.url,'http://x'), target=reviewFeedUrl(path,u.searchParams);
+      if(!target)return out(400,{ok:false,error:'Unsupported public score request'});
+      const data=await reviewScoreFeed(target);
+      if(!data)return out(503,{ok:false,error:'Public match feed unavailable'});
+      res.setHeader('X-SH-Review-Feed',data.stale?'public-score-cache':'public-score-live');
+      return out(200,data.json);
+    }
+  }
+
   if (req.method === 'GET' && path === '/api/shared-stream') {   // live push: viewers hear about a saved match the moment the scorer's save lands
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform', connection: 'keep-alive', 'x-accel-buffering': 'no', 'access-control-allow-origin': allow(origin), vary: 'origin' });
     res.write('retry: 2000\n\n'); sseClients.add(res); req.on('close', () => sseClients.delete(res)); return;
@@ -2965,9 +2995,11 @@ http.createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': 'model/gltf-binary', 'cache-control': 'public, max-age=2592000', 'access-control-allow-origin': '*' }); return res.end(fs.readFileSync(file));
   }
   if (req.method === 'GET' && path === '/api/avatar-face') {   // the user's own face for his 3D avatar (only users who uploaded one)
-    const fk = faceKey(String(new URL(req.url, 'http://x').searchParams.get('name') || '').trim().slice(0, 80)), f = db.faceTex && db.faceTex[fk];
+    const q = new URL(req.url, 'http://x').searchParams;
+    const fk = faceKey(String(q.get('name') || '').trim().slice(0, 80));
+    const f = q.has('playerId') ? lookupFace(db, q.get('playerId')) : db.faceTex && db.faceTex[fk];
     const m = f && /^data:image\/jpeg;base64,(.+)$/.exec(f.img); if (!m) return out(404, { ok: false });
-    res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*', 'access-control-expose-headers': 'x-face-fit', ...(f.fit ? { 'x-face-fit': JSON.stringify(f.fit) } : {}) }); return res.end(Buffer.from(m[1], 'base64'));
+    res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*', 'access-control-expose-headers': 'x-face-fit, x-face-revision', 'x-face-revision': String(f.t||0)+':'+String(f.lockedAt||0), ...(f.fit ? { 'x-face-fit': JSON.stringify(f.fit) } : {}) }); return res.end(Buffer.from(m[1], 'base64'));
   }
   if (req.method === 'GET' && path === '/api/player-pic') {   // player picture agent for the broadcast: admin photo -> AI avatar -> licensed Wikimedia photo; 404 = the page draws its own figure
     const name = String(new URL(req.url, 'http://x').searchParams.get('name') || '').trim().slice(0, 80), fk = faceKey(name);
@@ -3036,7 +3068,7 @@ http.createServer(async (req, res) => {
         url: f.url, type: f.type === 'mp4' ? 'video/mp4' : 'application/vnd.apple.mpegurl' }));
     return out(200, { ok: true, matchId, territory, feeds, reason: feeds.length ? null : 'No authorized stream configured for this match and territory' });
   }
-  if (req.method === 'GET' && (/^\/vendor\/(three\.core\.js|three\.module\.js|GLTFLoader\.js|SkeletonUtils\.js|BufferGeometryUtils\.js|shdress\.js|shfixturekits\.js|shnative-look\.js|shbowlact\.js|shface\.js|shface3d\.js|sh-helmet\.js|sh-pads\.js|sh-pad-front\.webp|sh-pad-back\.webp|sh-pad-strap\.webp|shstadium\.js|shbody\.js|shbat\.js|shbatplay\.js|shplay3d\.js|batting-master\.js|shglyph\.js|shfx3d\.js|shea\.js|shout\.js|Xbot\.glb|sh_(?:p[1-9]|f[1-3]|anim)\.glb)$/.test(path) ||
+  if (req.method === 'GET' && (/^\/vendor\/(three\.core\.js|three\.module\.js|GLTFLoader\.js|SkeletonUtils\.js|BufferGeometryUtils\.js|shdress\.js|shfixturekits\.js|sh-live-face-id\.js|shnative-look\.js|shbowlact\.js|shface\.js|shface3d\.js|sh-helmet\.js|sh-pads\.js|sh-pad-front\.webp|sh-pad-back\.webp|sh-pad-strap\.webp|shstadium\.js|shbody\.js|shbat\.js|shbatplay\.js|shplay3d\.js|batting-master\.js|shglyph\.js|shfx3d\.js|shea\.js|shout\.js|Xbot\.glb|sh_(?:p[1-9]|f[1-3]|anim)\.glb)$/.test(path) ||
       (/^\/vendor\/sh_(?:r[1-9]|rf[1-3])m?\.glb$/.test(path) &&
        new URL(req.url, 'http://x').searchParams.get('native-look') === '1'))) {   // 3D engine and the animated human model used by the game streams
     try {

@@ -14,7 +14,9 @@ test('player photos from provider hosts are downloaded once, kept, and served; o
   const srv = spawn('node', ['server.js'], { env: { ...process.env, PORT: String(port), DATA_FILE: file, SESSION_SECRET: 'x', TRACKER: '0', FACE_HOSTS: '^127\\.0\\.0\\.1$' }, stdio: 'ignore' });
   const B = `http://127.0.0.1:${port}`, get = u => fetch(B + '/api/face?u=' + encodeURIComponent(u));
   try {
-    await new Promise(r => setTimeout(r, 1500));
+    let ready=false;
+    for(let n=0;n<80;n++){if(await fetch(B+'/health').then(r=>r.ok,()=>false)){ready=true;break}await new Promise(r=>setTimeout(r,100))}
+    assert.ok(ready,'test server started before photo requests');
     let r = await get('http://127.0.0.1:8281/img/players/1.png'); assert.equal(r.status, 200); assert.equal(r.headers.get('content-type'), 'image/png'); assert.equal((await r.arrayBuffer()).byteLength, png.length);
     r = await get('http://127.0.0.1:8281/img/players/1.png'); assert.equal(r.status, 200); assert.equal(hits, 1, 'second request served from disk');
     assert.ok(fs.readdirSync(path.join(dir, 'faces')).length >= 2, 'kept on disk');

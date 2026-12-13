@@ -6,7 +6,7 @@
 import { Bridge, getRoom } from './bridge.js';
 import { createOverlay } from './overlay-view.js';
 import { cleanState, applyFeed } from './store.js';
-import { chennaiTeamKits } from '/vendor/shfixturekits.js';
+import { matchTeamKits } from '/vendor/shfixturekits.js';
 
 const q = new URLSearchParams(location.search);
 const BC = q.get('mode') === 'broadcast';
@@ -140,7 +140,7 @@ function embed(CRK) {
     if (e.source !== window.parent) return;
     const d = e.data; if (!d || typeof d !== 'object') return;
     if (d.shb3d === 'teams') {
-      const fixtureKits = e.origin === location.origin ? chennaiTeamKits(d.fixture, d.A, d.B) : null;
+      const fixtureKits = e.origin === location.origin ? matchTeamKits(d.fixture, d.A, d.B) : null;
       for (const k of ['A', 'B']) {
         const t = d[k]; if (!t) continue;
         if (typeof t.name === 'string' && t.name.trim()) CRK.teams[k].name = t.name.trim().slice(0, 18);
@@ -156,7 +156,7 @@ function embed(CRK) {
     else if (d.shb3d === 'face' && CRK.faceNew) CRK.faceNew(String(d.name || '').slice(0, 80));   // a player's face was just saved: show it now
     else if (d.shb3d === 'sky' && CRK.setMood) CRK.setMood(String(d.sky));
     else if (d.shb3d === 'venue' && CRK.setVenue) CRK.setVenue(String(d.name || '').slice(0, 40));
-    else if (d.shb3d === 'look' && CRK.setLook && /^(bat|ns|bowl)$/.test(d.who)) CRK.setLook(d.who, /^#[0-9a-f]{6}$/i.test(d.skin) ? d.skin : null, /^#[0-9a-f]{6}$/i.test(d.hair) ? d.hair : null, String(d.name || '').slice(0, 60), d.meta && typeof d.meta === 'object' ? Object.fromEntries(['country', 'team', 'role', 'style', 'born'].map(k => [k, String(d.meta[k] || '').slice(0, 60)])) : null);
+    else if (d.shb3d === 'look' && CRK.setLook && /^(bat|ns|bowl)$/.test(d.who)) { if(d.strictFace===true&&e.origin===location.origin) CRK.setMatchFace?.(d.who,d.playerId); CRK.setLook(d.who, /^#[0-9a-f]{6}$/i.test(d.skin) ? d.skin : null, /^#[0-9a-f]{6}$/i.test(d.hair) ? d.hair : null, String(d.name || '').slice(0, 60), d.meta && typeof d.meta === 'object' ? Object.fromEntries(['country', 'team', 'role', 'style', 'born'].map(k => [k, String(d.meta[k] || '').slice(0, 60)])) : null); }
     else if (d.shb3d === 'end' && CRK.matchEnd) CRK.matchEnd();
     else if (d.shb3d === 'entry' && CRK.entry) CRK.entry();
     else if (d.shb3d === 'bowlType' && CRK.setBowlType) CRK.setBowlType(!!d.spin);

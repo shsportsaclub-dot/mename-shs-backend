@@ -4,6 +4,7 @@
 // shop.cricket.com.au/products/renegades-2026-27-chennai-playing-tee-craumz0120
 // shop.cricket.com.au/products/scorchers-2026-27-chennai-playing-tee-craumz0121
 const kits = Object.freeze({
+  'test-whites': Object.freeze({ id:'test-whites', shirt:'#f8f7f0', shade:'#f8f7f0', collar:'#eeece4', piping:'#f8f7f0' }),
   'chennai-renegades': Object.freeze({ id: 'chennai-renegades', shirt: '#ce2028', shade: '#9f1621', collar: '#202020', piping: '#e3caca' }),
   'chennai-scorchers': Object.freeze({ id: 'chennai-scorchers', shirt: '#ed7027', shade: '#874724', collar: '#e46c24', piping: '#cca262' }),
 });
@@ -22,7 +23,14 @@ export function chennaiTeamKits(fixture, A, B) {
   return a && b && a !== b ? { A: kits[a], B: kits[b] } : null;
 }
 
+export function matchTeamKits(fixture, A, B) {
+  const format=String(fixture?.type||'').trim().toLowerCase();
+  if(/(?:^|[^a-z])tests?(?:[^a-z]|$)|^first[ -]?class$/.test(format))
+    return {A:kits['test-whites'], B:kits['test-whites']};
+  return chennaiTeamKits(fixture,A,B);
+}
 const jerseyMasks = {
+  'test-whites': 'float shTint = 0.0;',
   'chennai-renegades': `
     float band = fract((vSHRest.x + .36) * 15.6);
     float width = max(fwidth(band) * .55, .012);

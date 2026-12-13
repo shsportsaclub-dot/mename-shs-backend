@@ -122,8 +122,13 @@ const repository = path.resolve(__dirname, '..');
     format = 'test';
     frame = await load(fixture);
     mat = await materialState(frame);
-    assert.equal(mat.bat.id, null, 'no one-off T20 jersey on a non-T20 feed');
-    assert.equal(mat.bowl.id, null);
+    assert.equal(mat.bat.id, 'test-whites', 'both sides wear whites instead of the one-off T20 jersey');
+    assert.equal(mat.bowl.id, 'test-whites');
+    assert.equal(mat.bat.color, '#f8f7f0');
+    assert.equal(mat.bowl.color, '#f8f7f0');
+    assert.equal(mat.batCollar.color, '#eeece4');
+    assert.equal(mat.bowlCollar.color, '#eeece4');
+    await snap(frame, 'test-whites');
     assert.deepEqual(errors, []);
     console.log('Chennai 3D jerseys verified: both innings, normal fixture, format guard; no browser or shader errors.');
   } finally { if (browser) await browser.close(); server.kill(); await exited; await rm(temp, { recursive: true, force: true }); }
