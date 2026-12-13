@@ -60,7 +60,7 @@ const out = n => `runtime-evidence/p3d-${label}-${n}.png`;
     if (!marks) { rows.push({ id: f.id, noplan: 1 }); continue; }
     const at = [['bound', marks.tBF * 0.45], ['coil', marks.tBF], ['ffc', marks.tFF], ['release', marks.tR], ['follow', marks.tR + (marks.tE - marks.tR) * 0.6]];
     for (const [k, ta] of at) {
-      await p.evaluate(t => { let g = 0; while (CRK.bw.t - CRK.bw.R.TA < t && g++ < 4000) CRK.tick(1 / 120); const q = CRK.bowler.pos; window.__shAim([q.x + 7.5, 1.2, q.z + 0.6], [q.x, 1.05, q.z + 0.6]) }, ta);
+      await p.evaluate(t => { let g = 0; while (CRK.bw.t - CRK.bw.R.TA < t && g++ < 4000) CRK.tick(1 / 120); const q = CRK.bowler.pos; CRK.aim([q.x + 7.5, 1.2, q.z + 0.6], [q.x, 1.05, q.z + 0.6]) }, ta);
       await shot(`act-${f.id}-${f.side}-${k}`);
     }
     for (let i = 0; i < 40; i++) { const ph = await p.evaluate(() => { for (let j = 0; j < 60; j++) CRK.tick(1 / 60); return CRK.state().phase }); if (ph === 'idle') break; }
