@@ -37,13 +37,14 @@ async function kitClose(b) {
     const B = n => pick.skeleton.bones.find(x => x.name === n), V = pick.position.constructor;
     const h = B('Head').getWorldPosition(new V()), c = B('Spine2').getWorldPosition(new V()), hp = B('Hips').getWorldPosition(new V());
     const f = new V(0, -1, 0).transformDirection(pick.matrixWorld); f.y = 0; f.normalize(); const r = new V().crossVectors(f, new V(0, 1, 0)).normalize();
-    const P = (v, ...k) => { const w = v.clone(); for (let i = 0; i < k.length; i += 2) w.addScaledVector(k[i], k[i + 1]); return w.toArray() }, up = new V(0, 1, 0);
+    const K = Math.max(.2, (h.y - hp.y) / .72);   /* scene units per metre of this body (hips to head is about 0.72 m) */
+    const P = (v, ...k) => { const w = v.clone(); for (let i = 0; i < k.length; i += 2) w.addScaledVector(k[i], k[i + 1] * K); return w.toArray() }, up = new V(0, 1, 0);
     const mid = c.clone().lerp(hp, .5);
-    return { cloth, collar, soft: !!pick.material.userData.shSoftHair, views: [
-      ['front', P(c, f, 1.5, up, .05), c.toArray()], ['back', P(c, f, -1.5, up, .05), c.toArray()], ['side', P(mid, r, 1.7, f, .3, up, .1), mid.toArray()],
-      ['collar', P(c, f, .75, up, .3, r, .15), P(c, up, .17)], ['hair', P(h, f, .55, r, .3, up, .08), h.toArray()], ['full', P(hp, f, 3.2, r, .6, up, .2), P(hp, up, .05)]] } });
+    return { K, cloth, collar, soft: !!pick.material.userData.shSoftHair, views: [
+      ['front', P(c, f, 1.9, up, .05), P(c, up, -.12)], ['back', P(c, f, -1.9, up, .05), P(c, up, -.12)], ['side', P(mid, r, 1.7, f, .3, up, .1), mid.toArray()],
+      ['collar', P(c, f, .8, up, .25, r, .2), P(c, up, .2)], ['hair', P(h, f, .55, r, .3, up, .08), h.toArray()], ['full', P(hp, f, 3.2, r, .6, up, .2), P(hp, up, .05)]] } });
   if (at && at.views) for (const [n, cam, tgt] of at.views) { await p.evaluate(([c, t]) => CRK.aim(c, t), [cam, tgt]); const d = await p.evaluate(() => window.__shbShot('image/png')); fs.writeFileSync(out('close-' + n), Buffer.from(d.split(',')[1], 'base64')) }
-  await p.close(); return { real, errs, cloth: at && at.cloth, collar: at && at.collar, softHair: at && at.soft, views: at && at.views ? at.views.length : 0 };
+  await p.close(); return { real, errs, cloth: at && at.cloth, collar: at && at.collar, softHair: at && at.soft, K: at && at.K, views: at && at.views ? at.views.length : 0 };
 }
 fs.mkdirSync('runtime-evidence', { recursive: true });
 const out = n => `runtime-evidence/p3d-${label}-${n}.png`;
