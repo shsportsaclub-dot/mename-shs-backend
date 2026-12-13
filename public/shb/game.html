@@ -212,6 +212,7 @@ input[type=color]{width:44px;height:44px;border:0;background:none;padding:0}
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import {drawTurf,drawWornWicket,drawTerraces,spectatorColors} from '/vendor/shnative-look.js';
 {
 const $=id=>document.getElementById(id);
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
@@ -221,6 +222,7 @@ const clamp=THREE.MathUtils.clamp, lerp=THREE.MathUtils.lerp, rand=(a,b)=>a+Math
 const smooth=u=>u*u*(3-2*u);
 const D2R=Math.PI/180;
 const NATURAL_MOTION=new URLSearchParams(location.search).get('motion')==='natural';
+const NATURAL_LOOK=new URLSearchParams(location.search).get('look')==='natural';
 
 // ---- ICC dimensions (metres) ----
 const G=9.81, RB=0.036, KD=0.0042;
@@ -252,7 +254,7 @@ function canvasTex(w,h,draw,rep){const c=document.createElement('canvas');c.widt
 const mat=(c,r=0.75,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
 
 // outfield with mowing stripes
-const grass=canvasTex(WV?256:512,WV?256:512,(g,w,h)=>{const n=6;for(let i=0;i<n;i++){g.fillStyle=i%2?'#2e7a33':'#3d8f3f';g.fillRect(i*w/n,0,w/n,h)}   /* 6 bands a tile x 7 tiles: ~3.7 m mowing bands like a TV ground */
+const grass=canvasTex(WV?256:512,WV?256:512,(g,w,h)=>{if(NATURAL_LOOK)return drawTurf(g,w,h);const n=6;for(let i=0;i<n;i++){g.fillStyle=i%2?'#2e7a33':'#3d8f3f';g.fillRect(i*w/n,0,w/n,h)}   /* 6 bands a tile x 7 tiles: ~3.7 m mowing bands like a TV ground */
   for(let j=0;j<n;j++){g.fillStyle=j%2?'rgba(255,255,255,.012)':'rgba(0,0,0,.014)';g.fillRect(0,j*h/n,w,h/n)}
   for(let k=0;k<9000;k++){g.fillStyle=k&1?`rgba(0,32,0,${Math.random()*.09})`:`rgba(200,235,130,${Math.random()*.05})`;g.fillRect(Math.random()*w,Math.random()*h,1+Math.random()*2,1+Math.random()*2)}},[7,7]);
 const field=new THREE.Mesh(new THREE.CircleGeometry(BOUNDARY+16,96),new THREE.MeshStandardMaterial({map:grass,roughness:.95}));
@@ -272,7 +274,7 @@ function drawSky(m){const c=skyTex.image,g=c.getContext('2d'),w=c.width,h=c.heig
 drawSky('night');
 const skyDome=new THREE.Mesh(new THREE.SphereGeometry(420,32,16),new THREE.MeshBasicMaterial({map:skyTex,side:THREE.BackSide,fog:false,depthWrite:false,toneMapped:false}));skyDome.position.set(CENTER.x,-20,CENTER.z);skyDome.renderOrder=-10;scene.add(skyDome);
 // ---- stands: seated crowd on blue seats (rows, aisles), a lower tier, a concourse, a roofed upper tier and a pavilion behind each sightscreen ----
-const crowd=canvasTex(1024,256,(g,w,h)=>{const SEATS=64,ROWS=16,cw=w/SEATS,rh=h/ROWS;let q=11;const rnd=()=>(q=(q*16807)%2147483647)/2147483647;
+const crowd=canvasTex(1024,256,(g,w,h)=>{if(NATURAL_LOOK)return drawTerraces(g,w,h);const SEATS=64,ROWS=16,cw=w/SEATS,rh=h/ROWS;let q=11;const rnd=()=>(q=(q*16807)%2147483647)/2147483647;
   g.fillStyle='#59616d';g.fillRect(0,0,w,h);
   const SH=['#1d4ed8','#f8fafc','#facc15','#dc2626','#16a34a','#f97316','#0ea5e9','#7c3aed','#1f2937','#ec4899','#fde047','#2563eb','#f1f5f9'],SK=['#8d5524','#c68b59','#e0ac69','#5c3a21','#f1c27d','#a86b3c'];
   for(let r=0;r<ROWS;r++){const y=r*rh;g.fillStyle='rgba(0,0,0,.3)';g.fillRect(0,y+rh*.86,w,rh*.14);
@@ -318,7 +320,7 @@ const FANS=(()=>{const rows=5,sp=1.05,list=[];for(let r=0;r<rows;r++){const R=BO
   const arm=new THREE.BoxGeometry(0.09,0.5,0.09);arm.translate(0,0.25,0);
   const mk=(g,m)=>{const im=new THREE.InstancedMesh(g,m,list.length);im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);im.frustumCulled=false;scene.add(im);return im};
   const T=mk(torso,new THREE.MeshStandardMaterial({roughness:.85})),H=mk(head,new THREE.MeshStandardMaterial({roughness:.8})),AL=mk(arm,new THREE.MeshStandardMaterial({roughness:.85})),AR=mk(arm,AL.material);
-  const SH=['#1d4ed8','#dc2626','#f8fafc','#facc15','#16a34a','#7c3aed','#f97316','#0ea5e9','#111827','#ec4899'],SK=['#8d5524','#c68b59','#e0ac69','#5c3a21','#f1c27d'],c=new THREE.Color(),d=new THREE.Object3D();
+  const SH=NATURAL_LOOK?spectatorColors:['#1d4ed8','#dc2626','#f8fafc','#facc15','#16a34a','#7c3aed','#f97316','#0ea5e9','#111827','#ec4899'],SK=['#8d5524','#c68b59','#e0ac69','#5c3a21','#f1c27d'],c=new THREE.Color(),d=new THREE.Object3D();
   list.forEach((f,i)=>{c.set(SH[(i*7)%SH.length]);T.setColorAt(i,c);AL.setColorAt(i,c);AR.setColorAt(i,c);c.set(SK[(i*3)%SK.length]);H.setColorAt(i,c)});
   const place=(lift,t)=>{list.forEach((f,i)=>{const up=lift*f.k*Math.max(0,Math.sin(t*9+f.ph)),x=CENTER.x+Math.cos(f.a)*f.R,z=CENTER.z+Math.sin(f.a)*f.R,yaw=Math.atan2(CENTER.x-x,CENTER.z-z),y=f.y+0.05+up*0.35;
     d.position.set(x,y,z);d.rotation.set(0,yaw,0);d.scale.setScalar(1);d.updateMatrix();T.setMatrixAt(i,d.matrix);H.setMatrixAt(i,d.matrix);
@@ -371,7 +373,7 @@ for(const a of [0.62,2.52,3.76,5.66]){const r=BOUNDARY+60,x=CENTER.x+Math.sin(a)
   const lamp=new THREE.Mesh(new THREE.PlaneGeometry(11,6.5),new THREE.MeshBasicMaterial({color:0xfffbea}));lamps.push(lamp);lamp.position.copy(head.position);lamp.lookAt(CENTER.x,0,CENTER.z);lamp.translateZ(0.65);scene.add(lamp)}
 
 // pitch
-const pitchTex=canvasTex(64,512,(g,w,h)=>{g.fillStyle='#cdb98a';g.fillRect(0,0,w,h);for(let i=0;i<1500;i++){g.fillStyle=`rgba(90,70,40,${Math.random()*.12})`;g.fillRect(Math.random()*w,Math.random()*h,1+Math.random()*2,1)}});
+const pitchTex=canvasTex(NATURAL_LOOK?128:64,512,(g,w,h)=>{if(NATURAL_LOOK)return drawWornWicket(g,w,h);g.fillStyle='#cdb98a';g.fillRect(0,0,w,h);for(let i=0;i<1500;i++){g.fillStyle=`rgba(90,70,40,${Math.random()*.12})`;g.fillRect(Math.random()*w,Math.random()*h,1+Math.random()*2,1)}});
 const pitch=new THREE.Mesh(new THREE.BoxGeometry(3.05,0.02,23.4),new THREE.MeshStandardMaterial({map:pitchTex,roughness:.9}));pitch.position.set(0,0.0,CENTER.z);pitch.receiveShadow=true;scene.add(pitch);
 const creaseMat=new THREE.MeshBasicMaterial({color:0xffffff});
 function crease(x1,z1,x2,z2){const w=0.05,len=Math.hypot(x2-x1,z2-z1),m=new THREE.Mesh(new THREE.PlaneGeometry(x1===x2?w:len,x1===x2?len:w),creaseMat);m.rotation.x=-Math.PI/2;m.position.set((x1+x2)/2,0.012,(z1+z2)/2);scene.add(m)}
@@ -426,6 +428,18 @@ class Rig{
     const F=V(Math.sin(yw),0,Math.cos(yw)),Lf=V().crossVectors(UP,F);this.F=F;this.Lf=Lf;
     {const q=new THREE.Quaternion().setFromAxisAngle(Lf,(P.lean||0)*0.5).multiply(new THREE.Quaternion().setFromAxisAngle(F,-(P.side||0)*0.5));rotateWorld(this.b.spine,q);rotateWorld(this.b.chest,q)}
     if(P.twist)rotateWorld(this.b.chest,new THREE.Quaternion().setFromAxisAngle(UP,P.twist));
+    // Walking poses were authored around a fixed-height skeleton. A shorter
+    // avatar otherwise reaches its IK limit and floats even on the planted leg.
+    if(P.groundWalk){
+      let lower=0;
+      for(const [side,foot,lift] of [['L',P.footL,P.liftL],['R',P.footR,P.liftR]]){
+        if(lift>.002)continue;
+        const leg=this.b['leg'+side],hip=wp(leg[0]), reach=(leg.l1+leg.l2)*.997;
+        const reachY=Math.sqrt(Math.max(0,reach*reach-(foot.x-hip.x)**2-(foot.z-hip.z)**2));
+        lower=Math.max(lower,hip.y-(this['ank'+side]+(lift||0))-reachY);
+      }
+      if(lower>0){r.position.y-=Math.min(.16,lower);r.updateMatrixWorld(true)}
+    }
     for(const [k,f,lift,ah,fq,side] of [['legL',P.footL,P.liftL||0,this.ankL,this.fqL,1],['legR',P.footR,P.liftR||0,this.ankR,this.fqR,-1]]){
       const c=this.b[k],t=f.clone();t.y+=ah+lift;aimChain(c,t,F.clone().addScaledVector(Lf,side*0.2));setWorldQuat(c[2],r.quaternion.clone().multiply(fq));
     }
@@ -862,7 +876,7 @@ function runAt(p,t){if(t<p.ta)return {z:p.z0+p.v0*t+0.5*p.a*t*t,v:p.v0+p.a*t};re
 // between balls: walk (or jog, from far) back to the mark facing away from the batter, then turn round at the mark
 function bowlerToMark(R,dt){const m=markPos(),d=m.clone().sub(bowler.pos);d.y=0;const L=d.length();
   if(L>0.3){const sp=L>6?4.0:1.4;bowler.yaw=turnTo(bowler.yaw||0,Math.atan2(d.x,d.z),6*dt);bowler.pos.addScaledVector(d,Math.min(1,sp*dt/L));
-    if(!mocRun(R,bowler,sp,dt,bowler.pos,bowler.yaw)){bowler.ph=(bowler.ph||0)+sp*dt*1.9;const P=runPose(bowler.pos,bowler.yaw,bowler.ph,sp>3?1:0.5);R.body(P);hangArms(R,P,sp>3?1:0.45,bowler.ph)}return false}
+    if(!mocRun(R,bowler,sp,dt,bowler.pos,bowler.yaw)){bowler.ph=(bowler.ph||0)+sp*dt*1.9;const P=runPose(bowler.pos,bowler.yaw,bowler.ph,NATURAL_LOOK?(sp>3?.65:.35):(sp>3?1:.5));if(NATURAL_LOOK)P.groundWalk=true;R.body(P);hangArms(R,P,sp>3?1:0.45,bowler.ph)}return false}
   bowler.pos.copy(m);{const y=bowler.yaw||0;bowler.yaw=turnTo(Math.atan2(Math.sin(y),Math.cos(y)),0,4*dt)}
   if(!(MOC.ok&&R.anim('Idle_Loop',sim.t*0.9,bowler.pos,bowler.yaw))){const P=idlePose(bowler.pos,bowler.yaw);R.body(P);hangArms(R,P)}return Math.abs(bowler.yaw)<0.12}
 // ---- match mood by local time (same hours as the live player's sky): day 7-16, dusk 16-18, night otherwise ----
@@ -1613,7 +1627,7 @@ async function realPlayers(o={}){
   if(o.moc!==false)mocLoad(base+'sh_anim.glb');   /* motion-capture clips load alongside; everything falls back to the code poses until they arrive */
   const T=o.teams||teams,hex=c=>'#'+new THREE.Color(c).getHexString();
   const make=(col,kit,extra)=>{const pb=extra&&extra.gl?{gl:extra.gl,h:extra.h||1.8,ix:extra.key}:pickBody(kit,extra&&extra.bodyIx),gl=pb.gl,clone=SU.clone(gl.scene);clone.updateMatrixWorld(true);const rig=rigFromGLTF(clone,pb.h);let d=null;
-    try{d=D.dress(THREE,gl,clone,rig.root,Object.assign({shirt:hex(col),kit,fixtureKit:kit==='ump'?null:T[kit==='bat'?'A':'B'].fixtureKit},extra||{}))}catch(e){console.warn('kit',e)}
+    try{d=D.dress(THREE,gl,clone,rig.root,Object.assign({shirt:hex(col),kit,naturalLook:NATURAL_LOOK,fixtureKit:kit==='ump'?null:T[kit==='bat'?'A':'B'].fixtureKit},extra||{}))}catch(e){console.warn('kit',e)}
     if(d&&d.update){const ku=()=>{if(rig.root.parent)d.update({expr:rig.face&&rig.face.expr,t:sim.t})};rig.ku=ku;kitUpdates.push(ku)}   /* a replaced player stops updating (and is freed by freeRig) */rig.kitted=!!d;rig.dress=d;rig.bodyIx=pb.ix;rig.faceName=extra&&extra.face||'';if(extra&&extra.face)faceFor(extra.face).then(b=>b&&import(base+'shface3d.js').then(F=>F.paintFace(THREE,clone,b))).catch(e=>console.warn('face',e));if(kit==='bat'){rig.spinHead=Math.random()<0.55?'cap':'none';headGear(rig)}return rig};
   const swap=(holder,rig)=>{scene.remove(holder.rig.root);for(let i=backs.length-1;i>=0;i--)if(backs[i].rig===holder.rig)backs.splice(i,1);laterFree(holder.rig);holder.rig=rig;scene.add(rig.root)};
   const nums=[45,10,33,3,23,99,12,1,8,17];
@@ -1648,11 +1662,41 @@ addEventListener('resize',resize);resize();
 setBatter(procBatter());
 setMood(new URLSearchParams(location.search).get('sky')||'auto');
 let last=performance.now();
-window.CRK={bowlerProfile:()=>{const b=curBP();return {kind:b.kind,label:b.label,side:b.side,run:+(b.zg-b.z0).toFixed(1),vm:+b.vm.toFixed(2),bound:+b.bd.toFixed(2)}},batPos:()=>batter&&wp(batter.b.hips).toArray().map(v=>+v.toFixed(2)),stumpPos:()=>stumpsBat.st.map(m=>wp(m).toArray().map(v=>+v.toFixed(2))),faceNew:name=>{delete FACE[name];for(const [who,L] of Object.entries(LOOK)){if(L&&L[2]===name){const r=who==='bat'?batter:who==='bowl'?bowler.rig:(extras.find(e=>e.ns)||{}).rig;if(r)r.faceName='';rebody(who,name)}}},setCustBase:u=>{custBase=u},custState:()=>({ok:Object.keys(CUSTOK),req:Object.keys(CUST),rp:!!RP}),custFor,zingTest:()=>breakStumps(stumpsBat,V(0,0,6)),mocLoad,mocClips:()=>MOC.clips,mocS:(n,t)=>mocSample(n,t,true),mocA0:()=>MOC.A0,matchEnd:()=>{matchOver=true},entry:entStart,busy:()=>!!(ent||wkc),setLook,setBowlType,pushLive,teams,replay,audio,startReplay,score,bowler,fielders,bw,manual:false,tick,render:()=>{for(const u of kitUpdates)u();renderer.render(scene,camera)},realPlayers,setMood,setVenue,bowl,commit,setShot:k=>{selShot=k},set auto(v){autoTiming=v},state:()=>({phase:sim.phase,bs:bs.state,key:bs.committed,score:{...score},info:ui.info.textContent,toast:ui.toast.textContent,ball:ball.p.toArray().map(n=>+n.toFixed(2)),dead:deadInfo}),ball,sim,bs,setDelivery:v=>{$('delivery').value=v},loadSample,camModeSet:m=>{camMode=m;camShot=null},setLofted:v=>{lofted=!!v},setVoice:v=>{voiceOn=!!v},applyTeams,drawBoard,batterRig:()=>batter,extras,wicketShow:v=>{wkcOn=!!v},wkc:()=>wkc,target:v=>{want=v==null?null:String(v)},wantHow:v=>{wantHow=HOW_TXT[v]?String(v):''},batYaw:v=>{BAT_YAW_OFF=v;if(batter)batter.yawOff=v},bat};
-function loop(now){requestAnimationFrame(loop);const dt=(now-last)/1000;last=now;if(!window.CRK.manual){tick(dt);for(const u of kitUpdates)u();renderer.render(scene,camera)}}
+// The sun's shadow map covers the wicket square, not bowlers at their marks or deep fielders.
+// Ground each player with one soft contact stamp in a single draw call, without a larger shadow map.
+const playerContact=NATURAL_LOOK?(()=>{
+  const map=canvasTex(32,32,(g,w,h)=>{
+    const r=g.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);
+    r.addColorStop(0,'rgba(10,20,12,.66)');r.addColorStop(.45,'rgba(10,20,12,.34)');r.addColorStop(1,'rgba(10,20,12,0)');
+    g.fillStyle=r;g.fillRect(0,0,w,h);
+  });
+  const g=new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),
+    m=new THREE.MeshBasicMaterial({map,transparent:true,depthWrite:false,opacity:.65,toneMapped:false});
+  const mesh=new THREE.InstancedMesh(g,m,2*(fielders.length+extras.length+2)), a=V(), node=new THREE.Object3D();
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);mesh.frustumCulled=false;scene.add(mesh);
+  return ()=>{
+    let i=0;
+    for(const rig of [batter,bowler.rig,...fielders.map(f=>f.rig),...extras.map(e=>e.rig)]){
+      if(!rig?.root.visible)continue;
+      for(const side of ['L','R']){
+        a.setFromMatrixPosition(rig.b['leg'+side][2].matrixWorld);
+        const alt=Math.max(0,a.y-rig['ank'+side]);
+        const size=clamp(1-alt/.24,.01,1);
+        node.position.set(a.x,.013,a.z);
+        node.rotation.y=(rig.F?Math.atan2(rig.F.x,rig.F.z):0);
+        node.scale.set(.37*size,1,.54*size);node.updateMatrix();
+        mesh.setMatrixAt(i++,node.matrix);
+      }
+    }
+    mesh.count=i;mesh.instanceMatrix.needsUpdate=true;
+  }
+})():null;
+function renderGround(){for(const u of kitUpdates)u();playerContact?.();renderer.render(scene,camera)}
+window.CRK={bowlerProfile:()=>{const b=curBP();return {kind:b.kind,label:b.label,side:b.side,run:+(b.zg-b.z0).toFixed(1),vm:+b.vm.toFixed(2),bound:+b.bd.toFixed(2)}},batPos:()=>batter&&wp(batter.b.hips).toArray().map(v=>+v.toFixed(2)),stumpPos:()=>stumpsBat.st.map(m=>wp(m).toArray().map(v=>+v.toFixed(2))),faceNew:name=>{delete FACE[name];for(const [who,L] of Object.entries(LOOK)){if(L&&L[2]===name){const r=who==='bat'?batter:who==='bowl'?bowler.rig:(extras.find(e=>e.ns)||{}).rig;if(r)r.faceName='';rebody(who,name)}}},setCustBase:u=>{custBase=u},custState:()=>({ok:Object.keys(CUSTOK),req:Object.keys(CUST),rp:!!RP}),custFor,zingTest:()=>breakStumps(stumpsBat,V(0,0,6)),mocLoad,mocClips:()=>MOC.clips,mocS:(n,t)=>mocSample(n,t,true),mocA0:()=>MOC.A0,matchEnd:()=>{matchOver=true},entry:entStart,busy:()=>!!(ent||wkc),setLook,setBowlType,pushLive,teams,replay,audio,startReplay,score,bowler,fielders,bw,manual:false,tick,render:renderGround,realPlayers,setMood,setVenue,bowl,commit,setShot:k=>{selShot=k},set auto(v){autoTiming=v},state:()=>({phase:sim.phase,bs:bs.state,key:bs.committed,score:{...score},info:ui.info.textContent,toast:ui.toast.textContent,ball:ball.p.toArray().map(n=>+n.toFixed(2)),dead:deadInfo}),ball,sim,bs,setDelivery:v=>{$('delivery').value=v},loadSample,camModeSet:m=>{camMode=m;camShot=null},setLofted:v=>{lofted=!!v},setVoice:v=>{voiceOn=!!v},applyTeams,drawBoard,batterRig:()=>batter,extras,wicketShow:v=>{wkcOn=!!v},wkc:()=>wkc,target:v=>{want=v==null?null:String(v)},wantHow:v=>{wantHow=HOW_TXT[v]?String(v):''},batYaw:v=>{BAT_YAW_OFF=v;if(batter)batter.yawOff=v},bat};
+function loop(now){requestAnimationFrame(loop);const dt=(now-last)/1000;last=now;if(!window.CRK.manual){tick(dt);renderGround()}}
 drawBoard();applyTeams();requestAnimationFrame(loop);
 // photo of the current 3D frame (rendered and read in the same task, so no preserveDrawingBuffer cost)
-window.__shbShot=(type='image/jpeg',q=0.92)=>{for(const u of kitUpdates)u();renderer.render(scene,camera);return renderer.domElement.toDataURL(type,q)};
+window.__shbShot=(type='image/jpeg',q=0.92)=>{renderGround();return renderer.domElement.toDataURL(type,q)};
 {const l=$('load');l.style.opacity=0;setTimeout(()=>l.remove(),450);info('Tap <b>Bowl</b>. Pick a shot, or leave it on <b>Auto</b>.')}
 }
 </script>
