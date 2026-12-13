@@ -264,10 +264,10 @@ const rope=new THREE.Mesh(new THREE.TorusGeometry(BOUNDARY,0.09,6,200),mat(0xf8f
 {const dg=new THREE.CircleGeometry(0.18,12),dm=new THREE.MeshBasicMaterial({color:0xffffff});for(let i=0;i<64;i++){const a=i/64*Math.PI*2,d=new THREE.Mesh(dg,dm);d.rotation.x=-Math.PI/2;d.position.set(CENTER.x+Math.sin(a)*CIRCLE,0.02,CENTER.z+Math.cos(a)*CIRCLE);scene.add(d)}}
 // ---- sky: a painted dome (soft gradient, clouds by day, stars at night) instead of one flat colour ----
 const skyTex=canvasTex(WV?512:1024,WV?128:256,()=>{});
-function drawSky(m){const c=skyTex.image,g=c.getContext('2d'),w=c.width,h=c.height,S={day:['#2c6cc4','#6aa3e2','#cde2f4'],dusk:['#1c1736','#7a4a6e','#f0a46c'],night:['#02050d','#061024','#0c1a34']}[m]||['#2c6cc4','#6aa3e2','#cde2f4'];
+function drawSky(m){const c=skyTex.image,g=c.getContext('2d'),w=c.width,h=c.height,S={day:['#2c6cc4','#6aa3e2','#cde2f4'],dusk:['#1c1736','#7a4a6e','#f0a46c'],night:['#02050d','#061024','#0c1a34'],floodlit:['#000104','#02060f','#081224']}[m]||['#2c6cc4','#6aa3e2','#cde2f4'];
   const gr=g.createLinearGradient(0,0,0,h/2);gr.addColorStop(0,S[0]);gr.addColorStop(.62,S[1]);gr.addColorStop(1,S[2]);g.fillStyle=gr;g.fillRect(0,0,w,h/2);g.fillStyle=S[2];g.fillRect(0,h/2,w,h/2);
   let q=7;const rnd=()=>(q=(q*16807)%2147483647)/2147483647;
-  if(m==='night'){for(let i=0;i<320;i++){g.fillStyle=`rgba(255,255,255,${.15+rnd()*.45})`;g.fillRect(rnd()*w,rnd()*h*.4,1,1)}}
+  if(m==='night'||m==='floodlit'){for(let i=0;i<320;i++){g.fillStyle=`rgba(255,255,255,${.15+rnd()*.45})`;g.fillRect(rnd()*w,rnd()*h*.4,1,1)}}
   else{const a=m==='dusk'?.4:.85;for(let i=0;i<40;i++){const x=rnd()*w,y=h*(.16+rnd()*.3),r=w*(.008+rnd()*.018);
     for(let k=0;k<9;k++){const cx=x+(rnd()-.5)*r*3.4,cy=y+(rnd()-.5)*r*.45,rr=r*(.45+rnd()*.6),rg=g.createRadialGradient(cx,cy,0,cx,cy,rr);rg.addColorStop(0,`rgba(255,255,255,${a})`);rg.addColorStop(.55,`rgba(255,255,255,${a*.4})`);rg.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=rg;g.beginPath();g.arc(cx,cy,rr,0,Math.PI*2);g.fill()}}}
   skyTex.needsUpdate=true}
@@ -368,9 +368,11 @@ SHLOGO.src=(window.SH_LOGO||'/logo-wide.png');
 function adsEvent(kind){ADS.mode=kind;ADS.until=sim.t+5;redrawAds()}
 function adsTick(dt){ledTex.offset.x-=dt*0.06;ADS.tick+=dt;if(ADS.mode!=='loop'&&sim.t>ADS.until){ADS.mode='loop';redrawAds()}else if(ADS.mode==='loop'&&ADS.tick>6){ADS.tick=0;ADS.slide++;const b=scrTex.image.getContext('2d');drawScreen(b,768,432);scrTex.needsUpdate=true}}
 // floodlight towers: outside the roofs, tall enough to light over them
+const lampGlows=[],glowTex=canvasTex(128,128,(g,w,h)=>{const r=g.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.18,'rgba(255,250,230,.75)');r.addColorStop(.5,'rgba(255,240,200,.18)');r.addColorStop(1,'rgba(255,240,200,0)');g.fillStyle=r;g.fillRect(0,0,w,h)});
 for(const a of [0.62,2.52,3.76,5.66]){const r=BOUNDARY+60,x=CENTER.x+Math.sin(a)*r,z=CENTER.z+Math.cos(a)*r;const pole=new THREE.Mesh(new THREE.CylinderGeometry(.7,1.2,70,8),mat(0x64748b,.6,.3));pole.position.set(x,35,z);scene.add(pole);
   const head=new THREE.Mesh(new THREE.BoxGeometry(12,7.5,1.2),mat(0x1f2937,.7));head.position.set(x,71,z);head.lookAt(CENTER.x,0,CENTER.z);scene.add(head);
-  const lamp=new THREE.Mesh(new THREE.PlaneGeometry(11,6.5),new THREE.MeshBasicMaterial({color:0xfffbea}));lamps.push(lamp);lamp.position.copy(head.position);lamp.lookAt(CENTER.x,0,CENTER.z);lamp.translateZ(0.65);scene.add(lamp)}
+  const lamp=new THREE.Mesh(new THREE.PlaneGeometry(11,6.5),new THREE.MeshBasicMaterial({color:0xfffbea}));lamps.push(lamp);lamp.position.copy(head.position);lamp.lookAt(CENTER.x,0,CENTER.z);lamp.translateZ(0.65);scene.add(lamp);
+  const gl=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:0xfff6dc,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,toneMapped:false}));gl.scale.set(46,46,1);gl.position.copy(lamp.position);gl.visible=false;lampGlows.push(gl);scene.add(gl)}
 
 // pitch
 const pitchTex=canvasTex(NATURAL_LOOK?128:64,512,(g,w,h)=>{if(NATURAL_LOOK)return drawWornWicket(g,w,h);g.fillStyle='#cdb98a';g.fillRect(0,0,w,h);for(let i=0;i<1500;i++){g.fillStyle=`rgba(90,70,40,${Math.random()*.12})`;g.fillRect(Math.random()*w,Math.random()*h,1+Math.random()*2,1)}});
@@ -882,14 +884,16 @@ function bowlerToMark(R,dt){const m=markPos(),d=m.clone().sub(bowler.pos);d.y=0;
 // ---- match mood by local time (same hours as the live player's sky): day 7-16, dusk 16-18, night otherwise ----
 const MOODS={day:{bg:0x9cc8f0,fog:[160,300],hemi:[0xffffff,0x3a5a2a,1.35],sun:[0xfff4e0,2.9,[9,28,8]],lamp:0x8a94a3,crowd:.25,exp:1.0,city:0xffffff},
   dusk:{bg:0x4a3352,fog:[130,260],hemi:[0xffd6b0,0x2a2a20,1.0],sun:[0xff9d5c,1.7,[-24,12,-30]],lamp:0xfff1c2,crowd:.45,exp:1.05,city:0x9a8aa0},
-  night:{bg:0x071226,fog:[110,230],hemi:[0xdbe8ff,0x1d3a1a,1.0],sun:[0xfff6e5,2.1,[9,28,8]],lamp:0xfffbea,crowd:.6,exp:1.05,city:0x2e3a52}};
+  night:{bg:0x071226,fog:[110,230],hemi:[0xdbe8ff,0x1d3a1a,1.0],sun:[0xfff6e5,2.1,[9,28,8]],lamp:0xfffbea,crowd:.6,exp:1.05,city:0x2e3a52},
+  /* floodlit: a darker night for reels and night broadcasts: black sky, dark stands, the field lit from the four towers (lamps glow) */
+  floodlit:{bg:0x010309,fog:[85,200],hemi:[0xbfd2ff,0x0a1508,0.5],sun:[0xffffff,2.5,[4,40,6]],lamp:0xffffff,crowd:.32,exp:1.0,city:0x0a0f1c,glow:1}};
 let mood='night';
 function moodFor(h){return h>=7&&h<16?'day':h>=16&&h<18?'dusk':'night'}
 function setMood(m){if(m==='auto'||!MOODS[m])m=moodFor(new Date().getHours());const M=MOODS[m];mood=m;
   scene.background=new THREE.Color(M.bg);scene.fog.color.setHex(M.bg);scene.fog.near=M.fog[0];scene.fog.far=M.fog[1];
   hemi.color.setHex(M.hemi[0]);hemi.groundColor.setHex(M.hemi[1]);hemi.intensity=M.hemi[2];
   sun.color.setHex(M.sun[0]);sun.intensity=M.sun[1];sun.position.set(...M.sun[2]);
-  for(const l of lamps)l.material.color.setHex(M.lamp);stands.material.emissiveIntensity=M.crowd;drawSky(m);skyline.material.color.setHex(M.city);renderer.toneMappingExposure=M.exp;return m}
+  for(const l of lamps)l.material.color.setHex(M.lamp);stands.material.emissiveIntensity=M.crowd;drawSky(m);skyline.material.color.setHex(M.city);renderer.toneMappingExposure=M.exp;for(const g of lampGlows)g.visible=!!M.glow;return m}
 function bowlerUpdate(dt){
   const R=bowler.rig;let P;
   if(sim.phase==='idle'||(sim.phase!=='runup'&&!bw.rel)){bowlerToMark(R,dt);return}

@@ -120,6 +120,13 @@ const FPS = 30;
             if (cm === 'batter_front') window.DCAM = [[bat[0] + 1.7, 1.45, bat[2] - 5.2], [bat[0], 1.05, bat[2]], 30];
             else if (cm === 'bowler_front') window.DCAM = [[bow[0] + 2.2, 1.5, bow[2] + 6.0], [bow[0], 1.05, bow[2]], 32];
             else if (cm === 'wide') window.DCAM = [[bat[0] + 6.5, 2.4, bat[2] - 9], [bat[0] - .5, 1.0, bat[2] - 6], 40];
+            else if (cm === 'bowler_back') window.DCAM = [[bow[0] + 0.9, 2.4, Math.max(bow[2] + 5.5, bat[2] + 16)], [bat[0], 1.0, bat[2] + 2], 34];
+            else if (cm === 'sky_follow') {
+              // behind the batter, the camera follows the ball up into the sky
+              const g = window.__tg || (window.__tg = [ball[0], Math.max(1, ball[1]), ball[2]]);
+              for (let k = 0; k < 3; k++) g[k] += ([ball[0], Math.max(1.2, ball[1]), ball[2]][k] - g[k]) * 0.3;
+              window.DCAM = [[bat[0] + 1.4, 1.2, bat[2] - 6.5], g.slice(), 46];
+            }
             else window.DCAM = null;
             const shot = window.__shbShot('image/jpeg', 0.9);
             return { shot, hit: !!c.ball.hit, phase: c.sim.phase };
