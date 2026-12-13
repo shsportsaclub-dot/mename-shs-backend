@@ -615,6 +615,19 @@ const mk=(o)=>({pelvis:o.pelvis.clone(),yaw:o.yaw,lean:o.lean,twist:o.twist,side
 const STANCE=mk({pelvis:BASE,yaw:0.15,lean:0.38,twist:0,footL:V(-0.47,0,-1.55),footR:V(-0.48,0,-1.05),grip:BASE.clone().add(L(0.24,-0.21,0.05)),q:batQuat(L(0.12,-0.95,-0.30),L(0.3,0,1))});
 const BACKLIFT=mk({pelvis:BASE.clone().add(L(0.02,-0.02,0.04)),yaw:0.2,lean:0.34,twist:-0.15,footL:V(-0.46,0,-1.62),footR:V(-0.48,0,-1.05),grip:BASE.clone().add(L(0.06,0.40,-0.12)),q:batQuat(L(0.05,0.62,-0.78),L(0.85,0.35,0.1))});
 const DIMP=0.26;
+/* every batter has his own stance and trigger, kept all match (picked from his name), as on TV:
+   0 classic side-on  1 open stance, closes as the bowler arrives  2 low, wide crouch  3 tall, bat held up at the waist
+   4 back-and-across trigger  5 small front-foot press  6 taps the bat at the crease */
+function batKit(){let nm='';try{nm=(LOOK.bat&&LOOK.bat[2])||''}catch(e){}if(batKit.c&&batKit.c.nm===nm)return batKit.c;
+  const v=nm?hashN(nm+'#stance')%7:0,A=mk(STANCE),B=mk(BACKLIFT),T={fL:V(),fR:V(),pel:V()};let tap=0;
+  if(v===1){A.yaw+=0.28;A.footL.add(L(-0.13,0,0.02));A.twist+=0.08;T.fL=L(0.11,0,0.05)}
+  else if(v===2){A.pelvis.add(L(0,-0.06,0));A.footL.add(L(0,0,0.08));A.footR.add(L(0,0,-0.05));A.lean+=0.1;B.pelvis.add(L(0,-0.05,0));B.footL.add(L(0,0,0.08));B.lean+=0.08}
+  else if(v===3){A.pelvis.add(L(0,0.03,0));A.lean-=0.08;const H=lerpPose(STANCE,BACKLIFT,0.62);A.grip=H.grip;A.q=H.q}
+  else if(v===4){T.fR=L(0.13,0,-0.07);T.fL=L(0.06,0,0.02);T.pel=L(0.07,0,-0.03)}
+  else if(v===5){T.fL=L(0.02,0,0.1);T.pel=L(0,-0.01,0.04)}
+  else if(v===6)tap=1;
+  return batKit.c={nm,v,A,B,T,tap}}
+function batLift(){const K=batKit(),P=mk(K.B);P.footL.add(K.T.fL);P.footR.add(K.T.fR);P.pelvis.add(K.T.pel);return P}
 const SHOTS={
  auto:{label:'Auto',sub:'best shot'},
  defend:{label:'Defend',foot:'front',zc:-1.9,power:2.5,loft:-14,az:4,fx:-0.3,fz:0.36,imp:{yaw:0.28,lean:0.7,twist:0.05,dir:L(0.04,-1,-0.22),face:L(0.12,0,1)},fol:{dt:0.2,grip:L(0,-0.01,0.03),dir:L(0.04,-1,-0.26),face:L(0.12,0,1),yaw:0.28,lean:0.7,twist:0.05},fin:{dt:0.6,grip:L(0,0.0,0.02),dir:L(0.04,-1,-0.26),face:L(0.12,0,1),yaw:0.28,lean:0.6,twist:0.05}},
@@ -642,7 +655,7 @@ function buildKeys(key,C,P0){
   const sh=SHOTS[key],keys=[{t:0,P:P0}];
   if(key==='leave'){const P=mk(P0);P.grip=BASE.clone().add(L(-0.05,0.58,0));P.q=batQuat(L(-0.25,0.7,-0.65),L(0.3,0.2,0.9));P.yaw=0.1;P.lean=0.25;P.twist=-0.1;P.footL=V(-0.5,0,-1.7);keys.push({t:0.22,P},{t:0.9,P:mk(P)});return {keys}}
   const I=mk(P0);let FF,BF;
-  if(sh.foot==='front'){FF=V(clamp(C.x+sh.fx,-0.85,0.25),0,clamp(C.z+(C.y<0.25?0.2:(sh.fz||0.24)),-2.3,-1.45));BF=V(-0.48,0,-1.07);I.pelvis.set(lerp(BF.x,FF.x,0.6)-0.04,0.87,lerp(BF.z,FF.z,0.62))}
+  if(sh.foot==='front'){FF=V(clamp(C.x+sh.fx,-0.85,0.25),0,clamp(C.z+(C.y<0.25?0.2:(sh.fz||0.24)),-2.3,-1.45));BF=P0.footR.clone();I.pelvis.set(lerp(BF.x,FF.x,0.6)-0.04,0.87,lerp(BF.z,FF.z,0.62))}
   else{BF=V(clamp(C.x+sh.fx,-0.85,0.05),0,-0.8);FF=V(BF.x+0.04,0,-1.32);I.pelvis.set(lerp(FF.x,BF.x,0.62),0.9,lerp(FF.z,BF.z,0.62))}
   I.footL=FF;I.footR=BF;Object.assign(I,{yaw:sh.imp.yaw,lean:sh.imp.lean,twist:sh.imp.twist,side:sh.foot==='front'?0.45:-0.05});
   const dir=sh.imp.dir.clone().normalize();I.q=batQuat(dir,sh.imp.face);const face=V(0,0,1).applyQuaternion(I.q);
@@ -758,7 +771,7 @@ function spinDel(d,b){if(!b.spin){const [lo,hi]=b.k;if(b.kind!=='fast')d.k=Math.
 function bowl(){
   if(sim.phase!=='idle'||ent)return;
   let type=$('delivery').value;if(type==='random'){const ks=Object.keys(DELIV);type=ks[Math.floor(Math.random()*ks.length)]}
-  bw.P=curBP();bw.del=spinDel({...DELIV[type](),type,sw:rand(-0.7,0.7),seam:rand(-0.3,0.3)},bw.P);bw.t=0;bw.rel=false;bw.R=runPlan(bw.P);bw.mt=undefined;bw.go=false;bw.wt=0;bw.fd=false;sim.phase='runup';if(batter)batter.face=null;bowler.rig.face=null;for(const f of fielders)f.rig.face=null;replay.pending=null;recStart();$('comm').textContent='';nextLang();
+  bw.P=curBP();bw.del=spinDel({...DELIV[type](),type,sw:rand(-0.7,0.7),seam:rand(-0.3,0.3)},bw.P);bw.t=0;bw.rel=false;bw.R=runPlan(bw.P);bw.mt=undefined;bw.pl=null;bw.xf=null;bw.ft=null;bw.done=false;bw.go=false;bw.wt=0;bw.fd=false;sim.phase='runup';if(batter)batter.face=null;bowler.rig.face=null;for(const f of fielders)f.rig.face=null;replay.pending=null;recStart();$('comm').textContent='';nextLang();
   info('');$('bowl').disabled=true;
 }
 function resetBall(){
@@ -782,7 +795,7 @@ function commit(key,auto){
   document.querySelectorAll('#shots .btn').forEach(b=>b.classList.toggle('hint',b.dataset.k===key));
 }
 // between balls the striker steps away toward square leg, taps the bat and looks round the field, then walks back into his stance
-function settle(){const u=idleT-1.2;if(sim.phase!=='idle'||ent||wkc||!batter.kitted||u<0||u>3.8||matchOver){if(settle.on){settle.on=false;batter.yawOff=BAT_YAW_OFF;bs.state='stance';bs.from=mk(STANCE);bs.t0=sim.t}return false}
+function settle(){const u=idleT-1.2;if(sim.phase!=='idle'||ent||wkc||!batter.kitted||u<0||u>3.8||matchOver){if(settle.on){settle.on=false;batter.yawOff=BAT_YAW_OFF;bs.state='stance';bs.from=mk(batKit().A);bs.t0=sim.t}return false}
   settle.on=true;const H=BATTER_POS.clone().setY(0),A=H.clone().add(V(0.8,0,0.45));let pos,yaw=Math.PI,moving=false;
   if(u<0.8){pos=H.clone().lerp(A,smooth(u/0.8));moving=true;yaw=Math.atan2(A.x-H.x,A.z-H.z)}else if(u<3.0)pos=A;else{pos=A.clone().lerp(H,smooth(Math.min(1,(u-3.0)/0.8)));moving=true;yaw=Math.atan2(H.x-A.x,H.z-A.z)}
   batter.yawOff=0;const P=moving?runPose(pos,yaw,sim.t*6.5,0.28):idlePose(pos,yaw,0);batter.body(P);
@@ -796,8 +809,8 @@ function batterPose(){
   if(runs&&sim.phase!=='idle'&&sim.phase!=='runup'&&runBatter())return;
   if(settle())return;
   let P;const t=sim.t-bs.t0;
-  if(bs.state==='stance'){P=lerpPose(bs.from||STANCE,STANCE,smooth(clamp(t/0.5,0,1)));P.pelvis.y+=Math.sin(sim.t*2.2)*0.006}
-  else if(bs.state==='trigger')P=lerpPose(bs.from,BACKLIFT,smooth(clamp(t/0.24,0,1)));
+  if(bs.state==='stance'){const K=batKit();P=lerpPose(bs.from||K.A,K.A,smooth(clamp(t/0.5,0,1)));P.pelvis.y+=Math.sin(sim.t*2.2)*0.006;if(K.tap){const k=Math.max(0,Math.sin(sim.t*5.2))*Math.max(0,Math.sin(sim.t*0.9));P.grip=P.grip.clone().add(V(0,0.05*k,0))}}
+  else if(bs.state==='trigger')P=lerpPose(bs.from,batLift(),smooth(clamp(t/0.24,0,1)));
   else P=evalKeys(bs.plan,t);
   bs.P=P;batter.body(P);placeBat(P.grip,P.q);
   // keep both hands on the handle: pull the bat into reach if a pose over-stretches
@@ -834,8 +847,15 @@ function styleKind(st){const s=String(st||'').toLowerCase();if(!s.trim())return 
   return k?{k,L}:null}
 function lookOf(w){try{return [LOOK[w]&&LOOK[w][2]||'',LOOKM[w]&&LOOKM[w].style||'']}catch(e){return ['','']}}
 let bpCache=null;
+/* our own keyframed bowling actions (public/vendor/shbowlact.js): each bowler gets one action family that fits their style (side-on,
+   chest-on, slingy round-arm, mixed; finger spin and wrist spin each three of their own) and keeps it all match. If the file cannot load,
+   the older built-in action below is used, so the broadcast never stops. */
+let BA=null;import('../vendor/shbowlact.js').then(m=>{BA=m;bpCache=null}).catch(e=>console.warn('bowling actions',e));
+/* hold the body's last pose and fade from it, so a switch between motions (run-up -> delivery -> running off) never snaps */
+function snapRig(R){return {q:R.rest.map(([o])=>o.quaternion.clone()),rp:R.root.position.clone(),rq:R.root.quaternion.clone()}}
+function blendRig(R,S,w){if(!S||w<=0)return;w=Math.min(1,w);R.rest.forEach(([o],i)=>o.quaternion.slerp(S.q[i],w));R.root.position.lerp(S.rp,w);R.root.quaternion.slerp(S.rq,w);R.root.updateMatrixWorld(true)}
 // the profile of the bowler now on: his kind (from his style, or the spin/pace the page told us), his arm, and his own run-up and action
-function curBP(){const [name,style]=lookOf('bowl'),key=name+'|'+style+'|'+bowlSpin;if(bpCache&&bpCache.key===key)return bpCache;
+function curBP(){const [name,style]=lookOf('bowl'),key=name+'|'+style+'|'+bowlSpin+'|'+!!BA;if(bpCache&&bpCache.key===key)return bpCache;
   const h=hashN(name||'bowler'),r=i=>((hashN(h+'#'+i)%1000)/1000);let sk=styleKind(style);
   if(sk&&BKIND[sk.k].spin!==!!bowlSpin&&!style)sk=null;
   const k=sk?sk.k:bowlSpin?(r(1)<0.55?'off':'leg'):(r(1)<0.4?'fast':r(1)<0.85?'fastmed':'medium'),B=BKIND[k],side=sk&&sk.L?-1:1,mix=(a,i)=>a[0]+(a[1]-a[0])*r(i),j=(i,m)=>1+(r(i)*2-1)*m;
@@ -843,6 +863,8 @@ function curBP(){const [name,style]=lookOf('bowl'),key=name+'|'+style+'|'+bowlSp
   const p={key,name,kind:k,label:(side<0?'Left-arm ':'')+BKNAME[k],side,spin:B.spin,lane:0.45*side,xo:side*(r(6)*2-1)*B.dx,
     z0:zg-len,v0:B.v0,a:B.a,vm,zg,act,gt:B.gt*j(7,0.1),bd:mix(B.bd,8),yaw:(B.yaw+(r(9)*2-1)*0.12)*side,tw:B.tw*j(10,0.15)*side,tilt:Math.max(0,B.tilt+(r(11)*2-1)*0.06)*side,
     k:B.k,ftv:B.ftv*j(12,0.12),ftt:B.ftt,turn:B.turn*side,arm:side<0?'armL':'armR'};
+  if(BA){const ba=BA.pickAction(k,h),ru=ba.run;p.ba=ba;p.style=ba.name;p.v0*=ru.v0;p.a*=ru.a;p.vm*=ru.vm;p.curve=ru.curve*side;p.hold=ru.hold;
+    if(ru.walk)p.vm=Math.min(p.vm,lerp(p.vm,2.3,ru.walk));p.zg=BOWL_POP-0.3-p.vm*p.act*0.95;p.z0=p.zg-len}   /* their run-up: speed, a curved approach from wide, a walk-in for a spinner */
   return bpCache=p}
 function BPn(){return sim.phase==='idle'||!bw.P?curBP():bw.P}
 function runMark(){return BPn().z0}
@@ -867,6 +889,30 @@ function setMood(m){if(m==='auto'||!MOODS[m])m=moodFor(new Date().getHours());co
   hemi.color.setHex(M.hemi[0]);hemi.groundColor.setHex(M.hemi[1]);hemi.intensity=M.hemi[2];
   sun.color.setHex(M.sun[0]);sun.intensity=M.sun[1];sun.position.set(...M.sun[2]);
   for(const l of lamps)l.material.color.setHex(M.lamp);stands.material.emissiveIntensity=M.crowd;drawSky(m);skyline.material.color.setHex(M.city);renderer.toneMappingExposure=M.exp;return m}
+/* the delivery from the action file: bound, coil, front-foot landing, release with a straight arm, follow-through strides, then he runs off
+   to the side and slows down (never onto the protected area of the pitch, Law 41.14) */
+function bowlAct(R,RP,t,dt){const BP=RP,S=BP.side,ta=t-RP.TA;
+  if(!bw.pl)bw.pl=BA.plan(BP.ba,{S,LX:BP.lane,zg:RP.zg,zFF:BOWL_POP-0.35,act:RP.act,vm:RP.vm,H:clamp(R.hipY-0.03,0.8,1.02),ftv:BP.ftv});
+  const pl=bw.pl;
+  if(ta<pl.tE){if(!bw.xf)bw.xf={s:snapRig(R),t0:t};
+    const q=BA.pose(pl,ta),yaw=q.yaw,F=V(Math.sin(yaw),0,Math.cos(yaw)),P={pelvis:V(q.pelvis[0],q.pelvis[1],q.pelvis[2]),yaw,lean:q.lean,side:q.side,twist:q.twist,F,Lf:V().crossVectors(UP,F)};
+    const bk=V(q.back[0],0,q.back[1]),fr=V(q.front[0],0,q.front[1]);
+    if(S>0){P.footR=bk;P.footL=fr;P.liftR=q.back[2];P.liftL=q.front[2]}else{P.footL=bk;P.footR=fr;P.liftL=q.back[2];P.liftR=q.front[2]}
+    R.body(P);const [sL,sR]=R.shoulders(),Lr=(R.b.armR.l1+R.b.armR.l2)*0.999,bs=S>0?sR:sL,fs=S>0?sL:sR;
+    const hb=bs.clone().add(V(...BA.handVec(q.arm,Lr,S,true,q.slot))),hf=fs.clone().add(V(...BA.handVec(q.fa,Lr,S,false,0))),pb=V(-S,-0.3,-0.2),pf=V(0.6*S,-0.6,-0.3);
+    if(S>0)R.arms(hf,hb,pf,pb);else R.arms(hb,hf,pb,pf);
+    blendRig(R,bw.xf.s,1-smooth(clamp((t-bw.xf.t0)/0.12,0,1)));
+    bowler.pos.set(P.pelvis.x,0,P.pelvis.z);bowler.yaw=yaw;bw.end={x:P.pelvis.x,z:P.pelvis.z,yaw};
+    R.face={expr:ta>-0.15&&ta<pl.tR+0.45?'agg':'focus'};
+    if(!bw.rel&&t>=RP.TR)release();return}
+  if(!bw.ft)bw.ft={t0:t,s:snapRig(R),yaw:bw.end.yaw};
+  const t2=t-bw.ft.t0,tau=BP.ftt,v0=BP.ftv*0.42,dist=v0*tau*(1-Math.exp(-t2/tau)),v=v0*Math.exp(-t2/tau),fy=0.36*S;
+  bw.ft.yaw=turnTo(bw.ft.yaw,fy,3*dt);const fp=V(bw.end.x+dist*Math.sin(fy),0,bw.end.z+dist*Math.cos(fy));
+  const mo=v>0.35?mocRun(R,bw,v,dt,fp,bw.ft.yaw):(MOC.ok?(bowlReact(R,fp,bw.ft.yaw)||R.anim('Idle_Loop',sim.t*0.9,fp,bw.ft.yaw)):null);
+  if(!mo){const P=runPose(fp,bw.ft.yaw,t2*10,clamp(v/4,0,1));R.body(P);hangArms(R,P,clamp(v/4,0,1),t2*10)}
+  blendRig(R,bw.ft.s,1-smooth(clamp(t2/0.2,0,1)));
+  bowler.pos.copy(fp);bowler.yaw=bw.ft.yaw;if(t2>1.6&&!bw.done)bw.done=true;
+}
 function bowlerUpdate(dt){
   const R=bowler.rig;let P;
   if(sim.phase==='idle'||(sim.phase!=='runup'&&!bw.rel)){bowlerToMark(R,dt);return}
@@ -877,7 +923,11 @@ function bowlerUpdate(dt){
   let z,ph,amp=1;
   let mo=null;
   const BP=RP,LX=BP.lane,S=BP.side;
-  if(t<TA){const a=runAt(RP,t);z=a.z;ph=t*12.2;const u=clamp((z-BP.z0)/(BP.zg-BP.z0),0,1),x=LX+BP.xo*(1-u*u*(3-2*u)),hy=-Math.atan2(BP.xo*6*u*(1-u),Math.max(1,BP.zg-BP.z0));mo=mocRun(R,bw,a.v,dt,V(x,0,z),hy);P=mo||runPose(V(x,0,z),hy,ph,Math.min(1,a.v/5))}   /* walk -> jog -> sprint, clip played at the ground speed (no foot sliding) */
+  if(BP.ba&&BA&&t>=TA){bowlAct(R,RP,t,dt);return}
+  if(t<TA){const a=runAt(RP,t);z=a.z;ph=t*12.2;const u=clamp((z-BP.z0)/(BP.zg-BP.z0),0,1),cv=BP.curve||0,x=LX+BP.xo*(1-u*u*(3-2*u))+cv*1.2*(1-u)*(1-u),hy=Math.atan2(-BP.xo*6*u*(1-u)-2.4*cv*(1-u),Math.max(1,BP.zg-BP.z0));mo=mocRun(R,bw,a.v,dt,V(x,0,z),hy);P=mo||runPose(V(x,0,z),hy,ph,Math.min(1,a.v/5));
+    if(mo&&BP.hold&&t>TA-1.3){const [sL,sR]=R.shoulders(),c=sL.clone().lerp(sR,0.5).addScaledVector(mo.F,0.26).add(V(0,-0.26,0)),w=smooth(clamp((t-TA+1.3)/0.4,0,1)),S2=BP.side;   /* the last strides of a spinner's walk-in: ball held in both hands at the chest */
+      const hb=c.clone().addScaledVector(mo.Lf,-0.04*S2),hf=c.clone().addScaledVector(mo.Lf,0.07*S2).add(V(0,0.03,0));const cur=[R.hand('armL'),R.hand('armR')];
+      const tl=cur[0].lerp(S2>0?hf:hb,w),tr=cur[1].lerp(S2>0?hb:hf,w);R.arms(tl,tr,V(0.6,-0.7,-0.2).addScaledVector(mo.Lf,0.6),V(-0.6,-0.7,-0.2).addScaledVector(mo.Lf,-0.6))}}   /* walk -> jog -> sprint, clip played at the ground speed (no foot sliding) */
   else if(t<TR+0.35){const T_D=TA,T_R=TR,G=BP.gt,Y=BP.yaw,TW=BP.tw,ub=clamp((t-T_D)/G,0,1);z=lerp(RP.zg,BOWL_POP-0.3,clamp((t-T_D)/(T_R-T_D),0,1))+Math.max(0,t-T_R)*(BP.spin?1.4:2.5);
     const yaw=t<T_R?Y*smooth(ub):lerp(Y,0.5*S,smooth(clamp((t-T_R)/0.3,0,1)));
     P={pelvis:V(LX,0.9+BP.bd*Math.sin(Math.PI*ub),z),yaw,lean:t<T_R?(BP.spin?-0.05:-0.15):(BP.spin?0.45:0.6)*smooth(clamp((t-T_R)/0.3,0,1)),side:(t<T_R?-0.12*Math.sin(Math.PI*ub):0.08)*S,twist:t<T_R?-TW*smooth(clamp((t-T_D)/(T_R-T_D),0,1)):lerp(-TW,0.2*S,smooth(clamp((t-T_R)/0.25,0,1))),F:V(Math.sin(yaw),0,Math.cos(yaw))};P.Lf=V().crossVectors(UP,P.F);
@@ -1321,7 +1371,7 @@ function entTick(dt){const T=entT();
   const ns=extras.find(e=>e.ns);if(ns)walkRig(ns.rig,entAt('ns'),0.42,ns.yaw);
   {const w=entAt('bowl');walkRig(bowler.rig,w,0.6,0);bowler.pos.copy(w.pos)}
   const all=fielders.every(f=>f.state!=='walk')&&['u0','u1','bowl','bat','ns'].every(k=>entAt(k).done);
-  if(all||T>30){for(const f of fielders){f.pos.copy(f.home);f.state='set';f.jog=0}batter.yawOff=BAT_YAW_OFF;bs.state='stance';bs.from=mk(STANCE);bs.t0=sim.t;ent=null;postShot(null)}}
+  if(all||T>30){for(const f of fielders){f.pos.copy(f.home);f.state='set';f.jog=0}batter.yawOff=BAT_YAW_OFF;bs.state='stance';bs.from=mk(batKit().A);bs.t0=sim.t;ent=null;postShot(null)}}
 function entCam(dt){const T=entT();let pos,tgt,fov,i;
   if(T<3.5){i=0;pos=ent.gB.clone().add(V(9,2.2,-6));tgt=ent.gB.clone().add(V(3,1.4,0));fov=34}   /* umpires and the fielding side come out of the dugout */
   else if(T<9){i=1;const c=V();let n=0;for(const f of fielders)if(f.state==='walk'){c.add(f.pos);n++}if(n)c.multiplyScalar(1/n);else c.copy(CENTER);pos=c.clone().add(V(-6,5,9));tgt=c.clone().add(V(0,1,0));fov=40}
@@ -1616,7 +1666,11 @@ addEventListener('resize',resize);resize();
 setBatter(procBatter());
 setMood(new URLSearchParams(location.search).get('sky')||'auto');
 let last=performance.now();
-window.CRK={bowlerProfile:()=>{const b=curBP();return {kind:b.kind,label:b.label,side:b.side,run:+(b.zg-b.z0).toFixed(1),vm:+b.vm.toFixed(2),bound:+b.bd.toFixed(2)}},batPos:()=>batter&&wp(batter.b.hips).toArray().map(v=>+v.toFixed(2)),stumpPos:()=>stumpsBat.st.map(m=>wp(m).toArray().map(v=>+v.toFixed(2))),faceNew:name=>{delete FACE[name];for(const [who,L] of Object.entries(LOOK)){if(L&&L[2]===name){const r=who==='bat'?batter:who==='bowl'?bowler.rig:(extras.find(e=>e.ns)||{}).rig;if(r)r.faceName='';rebody(who,name)}}},setCustBase:u=>{custBase=u},custState:()=>({ok:Object.keys(CUSTOK),req:Object.keys(CUST),rp:!!RP}),custFor,zingTest:()=>breakStumps(stumpsBat,V(0,0,6)),mocLoad,mocClips:()=>MOC.clips,mocS:(n,t)=>mocSample(n,t,true),mocA0:()=>MOC.A0,matchEnd:()=>{matchOver=true},entry:entStart,busy:()=>!!(ent||wkc),setLook,setBowlType,pushLive,teams,replay,audio,startReplay,score,bowler,fielders,bw,manual:false,tick,render:()=>{for(const u of kitUpdates)u();renderer.render(scene,camera)},realPlayers,setMood,setVenue,bowl,commit,setShot:k=>{selShot=k},set auto(v){autoTiming=v},state:()=>({phase:sim.phase,bs:bs.state,key:bs.committed,score:{...score},info:ui.info.textContent,toast:ui.toast.textContent,ball:ball.p.toArray().map(n=>+n.toFixed(2)),dead:deadInfo}),ball,sim,bs,setDelivery:v=>{$('delivery').value=v},loadSample,camModeSet:m=>{camMode=m;camShot=null},setLofted:v=>{lofted=!!v},setVoice:v=>{voiceOn=!!v},applyTeams,drawBoard,batterRig:()=>batter,extras,wicketShow:v=>{wkcOn=!!v},wkc:()=>wkc,target:v=>{want=v==null?null:String(v)},wantHow:v=>{wantHow=HOW_TXT[v]?String(v):''},batYaw:v=>{BAT_YAW_OFF=v;if(batter)batter.yawOff=v},bat};
+window.CRK={bowlerProfile:()=>{const b=curBP();return {kind:b.kind,label:b.label,side:b.side,run:+(b.zg-b.z0).toFixed(1),vm:+b.vm.toFixed(2),bound:+b.bd.toFixed(2),action:b.ba?b.ba.id:null,style:b.style||null}},batPos:()=>batter&&wp(batter.b.hips).toArray().map(v=>+v.toFixed(2)),stumpPos:()=>stumpsBat.st.map(m=>wp(m).toArray().map(v=>+v.toFixed(2))),faceNew:name=>{delete FACE[name];for(const [who,L] of Object.entries(LOOK)){if(L&&L[2]===name){const r=who==='bat'?batter:who==='bowl'?bowler.rig:(extras.find(e=>e.ns)||{}).rig;if(r)r.faceName='';rebody(who,name)}}},setCustBase:u=>{custBase=u},custState:()=>({ok:Object.keys(CUSTOK),req:Object.keys(CUST),rp:!!RP}),custFor,zingTest:()=>breakStumps(stumpsBat,V(0,0,6)),mocLoad,mocClips:()=>MOC.clips,mocS:(n,t)=>mocSample(n,t,true),mocA0:()=>MOC.A0,matchEnd:()=>{matchOver=true},entry:entStart,busy:()=>!!(ent||wkc),setLook,setBowlType,pushLive,teams,replay,audio,startReplay,score,bowler,fielders,bw,manual:false,tick,render:()=>{for(const u of kitUpdates)u();renderer.render(scene,camera)},realPlayers,setMood,setVenue,bowl,commit,setShot:k=>{selShot=k},set auto(v){autoTiming=v},state:()=>({phase:sim.phase,bs:bs.state,key:bs.committed,score:{...score},info:ui.info.textContent,toast:ui.toast.textContent,ball:ball.p.toArray().map(n=>+n.toFixed(2)),dead:deadInfo}),ball,sim,bs,setDelivery:v=>{$('delivery').value=v},loadSample,camModeSet:m=>{camMode=m;camShot=null},setLofted:v=>{lofted=!!v},setVoice:v=>{voiceOn=!!v},applyTeams,drawBoard,batterRig:()=>batter,extras,wicketShow:v=>{wkcOn=!!v},wkc:()=>wkc,target:v=>{want=v==null?null:String(v)},wantHow:v=>{wantHow=HOW_TXT[v]?String(v):''},batYaw:v=>{BAT_YAW_OFF=v;if(batter)batter.yawOff=v},bat,
+  aim:(pos,tgt)=>{camMode='free';camShot=null;camera.position.set(...pos);controls.target.set(...tgt);camera.lookAt(...tgt);camera.updateMatrixWorld()},   /* fixed camera for checks and photos */
+  bowlFamilies:()=>{if(!BA)return [];const KS={fast:'Right-arm fast',fastmed:'Right-arm fast-medium',medium:'Right-arm medium',off:'Right-arm off break',leg:'Right-arm leg break'},out=[];   /* one bowler name for each of our action families, right-arm and left-arm */
+    for(const [k,ids] of Object.entries(BA.FAMILIES))for(const id of ids)for(const side of ['R','L']){for(let i=0;i<4000;i++){const nm='Bowler '+id+' '+i;if(BA.pickAction(k,hashN(nm||'bowler')).id===id){out.push({id,side,name:nm,style:(side==='L'?KS[k].replace('Right','Left'):KS[k])});break}}}
+    return out}};
 function loop(now){requestAnimationFrame(loop);const dt=(now-last)/1000;last=now;if(!window.CRK.manual){tick(dt);for(const u of kitUpdates)u();renderer.render(scene,camera)}}
 drawBoard();applyTeams();requestAnimationFrame(loop);
 // photo of the current 3D frame (rendered and read in the same task, so no preserveDrawingBuffer cost)
