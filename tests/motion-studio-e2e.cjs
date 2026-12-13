@@ -3,7 +3,7 @@
 // 2. Each video (the test video and any real clips given in MS_VIDEOS) goes through the studio exactly as a phone user does it.
 // 3. The known action is compared with what the studio read back (angle of every body segment).
 // 4. It is saved through the admin API and the game's bowler is checked to play it in a delivery.
-// Usage: node tests/motion-studio-e2e.cjs http://localhost:8095 <admin token>   (MS_VIDEOS="name|file|kind|arm,...")
+// Usage: node tests/motion-studio-e2e.cjs http://localhost:8095 <admin token>   (MS_VIDEOS="name|file|kind|arm|pickX;pickY,..." pick = where the player stands, as fractions of the frame)
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process'), { chromium } = require('playwright');
 const BASE = process.argv[2] || 'http://localhost:8095', TOK = process.argv[3] || '', OUT = path.resolve('runtime-evidence/motion');
 fs.mkdirSync(OUT, { recursive: true });
@@ -48,11 +48,11 @@ const save = () => fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringif
 
   /* ---- 2. every video through the studio, like a phone user ---- */
   const videos = [{ name: 'synthetic-' + CLIP, file: synthVideo, kind: 'field-throw', arm: 'right', gt: synth.gt }, { name: 'synthetic-' + CLIP + '-best', file: synthVideo, kind: 'field-throw', arm: 'right', gt: synth.gt, model: 'heavy', nosave: true }];
-  for (const v of String(process.env.MS_VIDEOS || '').split(',').filter(Boolean)) { const [name, file, kind, arm] = v.split('|'); if (fs.existsSync(file)) videos.push({ name, file, kind: kind || 'bowl-fast', arm }); }
+  for (const v of String(process.env.MS_VIDEOS || '').split(',').filter(Boolean)) { const [name, file, kind, arm, pick] = v.split('|'); if (fs.existsSync(file)) videos.push({ name, file, kind: kind || 'bowl-fast', arm, pick }); }
   for (const v of videos) {
     const r = { name: v.name, kind: v.kind };
     try {
-      await page.goto(BASE + `/motion-studio?test=1&auto=1&sport=cricket&kind=${v.kind}${v.arm ? '&arm=' + v.arm : ''}${v.model ? '&model=' + v.model : ''}`);
+      await page.goto(BASE + `/motion-studio?test=1&auto=1&sport=cricket&kind=${v.kind}${v.arm ? '&arm=' + v.arm : ''}${v.model ? '&model=' + v.model : ''}${v.pick ? '&pick=' + v.pick : ''}`);
       await page.setInputFiles('#file', v.file);
       const t0 = Date.now();
       await page.waitForFunction(() => window.__MS && (__MS.state === 'done' || __MS.state === 'failed'), null, { timeout: 15 * 60000 });
@@ -91,16 +91,25 @@ const save = () => fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringif
     }
     const gp = await ctx.newPage({}); await gp.setViewportSize({ width: 915, height: 412 });
     gp.on('pageerror', e => report.errors.push('game: ' + e.message));
-    await gp.goto(BASE + '/shb/game.html?umotest=1');
-    await gp.waitForFunction(() => window.__shUMO && __shUMO.UMO.done, null, { timeout: 180000 });
-    g.loaded = await gp.evaluate(() => ({ bowl: Object.fromEntries(Object.entries(__shUMO.UMO.bowl).map(([k, v]) => [k, v.length])), cel: __shUMO.UMO.cel.length, kind: __shUMO.bp().kind }));
-    await gp.waitForTimeout(3000);
-    await gp.evaluate(() => document.getElementById('bowl').click());
-    const modes = new Set(); let shot = 0;
-    for (let k = 0; k < 160; k++) { await gp.waitForTimeout(100); const m = await gp.evaluate(() => ({ mode: __shUMO.mode(), t: __shUMO.t(), p: __shUMO.plan() && { TA: __shUMO.plan().TA, TR: __shUMO.plan().TR } }));
-      modes.add(m.mode); if (m.p && m.t > m.p.TA && shot < 6 && /moc:U_/.test(m.mode || '')) { await gp.screenshot({ path: path.join(OUT, `game-delivery-${shot++}.png`) }); }
-      if (m.p && m.t > m.p.TR + 1.2) break; }
-    g.modes = [...modes]; g.ownActionPlayed = g.modes.some(m => /moc:U_/.test(m || '')); report.game = g; console.log('game', JSON.stringify(g));
+    await gp.goto(BASE + '/shb/game.html?umotest=1&sky=day');
+    await gp.waitForFunction(() => window.CRK && window.__shUMO, null, { timeout: 90000 });
+    await gp.evaluate(async () => { const c = window.CRK; c.manual = true; try { c.setVoice && c.setVoice(false); } catch {} await c.realPlayers({ base: '/vendor/' }); });   // real players + motion clips, as the 3D view loads them
+    await gp.waitForFunction(() => __shUMO.UMO.done, null, { timeout: 180000 });
+    g.loaded = await gp.evaluate(() => ({ bowl: Object.fromEntries(Object.entries(__shUMO.UMO.bowl).map(([k, v]) => [k, v.length])), cel: __shUMO.UMO.cel.length, kind: __shUMO.bp().kind, side: __shUMO.bp().side }));
+    for (const [round, style] of [[0, null], [1, 'Left-arm fast']]) {   // this bowler as he is, then a left-arm bowler (mirrored action)
+      const res = await gp.evaluate(async ([style]) => { const c = window.CRK; if (style) { c.setLook('bowl', null, null, 'CI ' + style, { style }); c.setBowlType(false); }
+        try { c.camModeSet('bowl'); } catch {} c.bowl(); const modes = {}, shots = [];
+        for (let i = 0; i < 1500; i++) { c.tick(1 / 60); const p = __shUMO.plan(), t = __shUMO.t(), m = __shUMO.mode() || '-'; modes[m] = (modes[m] || 0) + 1;
+          if (p && __shUMO.bp() && t > p.TA && t < p.TR + 0.4 && shots.length < 4 && (shots.length === 0 ? t > p.TA + 0.02 : t > p.TA + (p.TR + 0.35 - p.TA) * shots.length / 3)) { c.render(); shots.push(document.querySelector('canvas').toDataURL('image/jpeg', 0.85)); }
+          if (p && t > p.TR + 1) break; }
+        return { modes, shots, kind: __shUMO.bp().kind, side: __shUMO.bp().side }; }, [style]);
+      res.shots.forEach((d, k) => fs.writeFileSync(path.join(OUT, `game-delivery-${round}-${k}.png`), Buffer.from(d.split(',')[1], 'base64')));
+      g['ball' + round] = { kind: res.kind, side: res.side, modes: res.modes };
+      await gp.evaluate(() => { for (let i = 0; i < 4000 && window.CRK.sim.phase !== 'idle'; i++) window.CRK.tick(1 / 60); });   // let the ball finish
+    }
+    g.ownActionPlayed = [g.ball0, g.ball1].every(b => b && Object.keys(b.modes).some(m => /moc:U_/.test(m)));
+    g.mirroredUsed = !!(g.ball1 && Object.keys(g.ball1.modes).some(m => /moc:U_.*_m$/.test(m)));
+    report.game = g; console.log('game', JSON.stringify(g));
     await gp.screenshot({ path: path.join(OUT, 'game-after.png') });
   }
   save(); await browser.close();

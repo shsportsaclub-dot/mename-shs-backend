@@ -52,9 +52,9 @@ ul.tips{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--mu)}
     </ul>
     <div id="vidWrap"><video id="vid" playsinline muted preload="auto"></video><canvas id="ov"></canvas></div>
     <div id="cropRow" class="row sm mu" style="display:none;margin-top:8px">
-      <span>Drag on the video to box the player (optional).</span>
+      <span>Tap the player you want, or drag a box round him (needed when others are in the picture).</span>
       <label class="row" style="gap:4px"><input type="checkbox" id="follow" checked> Follow the player</label>
-      <button class="btn ghost sm" id="clearBox">Clear box</button>
+      <button class="btn ghost sm" id="clearBox">Clear</button>
     </div>
     <div id="trimRow" style="display:none;margin-top:8px">
       <div class="row sm"><span class="mu">Use from</span> <b id="tA">0.0 s</b> <span class="mu">to</span> <b id="tB">0.0 s</b></div>
@@ -131,6 +131,7 @@ for (const [k, v] of Object.entries(SPORTS)) { $('sport').add(new Option(v, k));
 const fillKinds = () => { const s = $('kind'); s.innerHTML = ''; for (const [k, v] of kindsOf($('sport').value)) s.add(new Option(v, k)); };
 $('sport').onchange = () => { fillKinds(); if (S.cleaned) rebuild(); }; fillKinds();
 if (Q.get('model')) $('model').value = Q.get('model');
+const QPICK = (Q.get('pick') || '').split(/[,;]/).map(Number);   // tests: the player to follow, as fractions of the picture
 if (Q.get('sport')) { $('sport').value = Q.get('sport'); fillKinds(); } if (Q.get('kind')) $('kind').value = Q.get('kind'); if (Q.get('arm')) $('arm').value = Q.get('arm');
 { const m = location.hash.match(/(?:^#|&)t=([^&]+)/); if (m) { try { sessionStorage.setItem('sh.ms.tok', decodeURIComponent(m[1])); } catch {} history.replaceState(null, '', location.pathname + location.search); } }   // the app on another address passes its login once
 const tok = () => { try { return sessionStorage.getItem('sh.ms.tok') || JSON.parse(localStorage.getItem('sh.sess.v1') || '{}').tok || ''; } catch { return ''; } };
@@ -140,7 +141,7 @@ const say = (t, cls) => { $('msg').textContent = t; $('msg').className = 'sm ' +
 const vid = $('vid'), ov = $('ov'), S = { crop: null, fps: 30, armSet: false };
 function loadVideo(url) {
   vid.src = url; vid.load(); $('vidWrap').style.display = 'block';
-  vid.onloadedmetadata = () => { $('cropRow').style.display = 'flex'; $('trimRow').style.display = 'block'; $('go').disabled = false; trimShow(); drawOv(); if (Q.get('auto') === '1') convert(); };
+  vid.onloadedmetadata = () => { if (QPICK.length === 2 && QPICK.every(isFinite)) S.pick = [QPICK[0] * vid.videoWidth, QPICK[1] * vid.videoHeight]; $('cropRow').style.display = 'flex'; $('trimRow').style.display = 'block'; $('go').disabled = false; trimShow(); drawOv(); if (Q.get('auto') === '1') convert(); };
   vid.onerror = () => say('This video could not be opened here. Try recording again (MP4).', 'bad');
 }
 $('file').onchange = () => { const f = $('file').files[0]; if (!f) return; S.crop = null; $('pickLbl').firstChild.nextSibling && 0; loadVideo(URL.createObjectURL(f)); if (!$('name').value) $('name').value = f.name.replace(/\.[^.]+$/, '').slice(0, 40); };
@@ -159,6 +160,7 @@ function drawPts(ctx, pts, map, colL, colR) {
 function drawOv(pts, crop) {
   const F = fit(), dpr = devicePixelRatio || 1; ov.width = F.w * dpr; ov.height = F.h * dpr; const c = ov.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, F.w, F.h);
   const m = p => [F.ox + p[0] * F.k, F.oy + p[1] * F.k];
+  if (S.pick && !crop) { const [x, y] = m(S.pick); c.strokeStyle = '#facc15'; c.lineWidth = 3; c.beginPath(); c.arc(x, y, 14, 0, 7); c.stroke(); c.beginPath(); c.moveTo(x, y - 22); c.lineTo(x, y + 22); c.moveTo(x - 22, y); c.lineTo(x + 22, y); c.stroke(); }
   const box = crop || S.crop; if (box) { c.strokeStyle = '#facc15'; c.lineWidth = 2; c.setLineDash([6, 4]); c.strokeRect(F.ox + box.x * F.k, F.oy + box.y * F.k, box.w * F.k, box.h * F.k); c.setLineDash([]); }
   drawPts(c, pts, m, '#38bdf8', '#f87171');
 }
@@ -166,9 +168,9 @@ let drag = null;
 ov.addEventListener('pointerdown', e => { if (MS.state === 'busy') return; const F = fit(), r = ov.getBoundingClientRect(); drag = { x: (e.clientX - r.left - F.ox) / F.k, y: (e.clientY - r.top - F.oy) / F.k }; ov.setPointerCapture(e.pointerId); });
 ov.addEventListener('pointermove', e => { if (!drag) return; const F = fit(), r = ov.getBoundingClientRect(), x = (e.clientX - r.left - F.ox) / F.k, y = (e.clientY - r.top - F.oy) / F.k;
   const vw = vid.videoWidth, vh = vid.videoHeight, x0 = Math.max(0, Math.min(drag.x, x)), y0 = Math.max(0, Math.min(drag.y, y)), x1 = Math.min(vw, Math.max(drag.x, x)), y1 = Math.min(vh, Math.max(drag.y, y));
-  if (x1 - x0 > 20 && y1 - y0 > 20) { S.crop = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; drawOv(); } });
-ov.addEventListener('pointerup', () => { drag = null; });
-$('clearBox').onclick = () => { S.crop = null; drawOv(); };
+  if (x1 - x0 > 20 && y1 - y0 > 20) { S.crop = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; S.pick = null; S.cropMoved = true; drawOv(); } });
+ov.addEventListener('pointerup', () => { if (drag && !S.cropMoved) { S.pick = [drag.x, drag.y]; S.crop = null; drawOv(); } drag = null; S.cropMoved = false; });   // a tap marks the player to follow
+$('clearBox').onclick = () => { S.crop = null; S.pick = null; drawOv(); };
 
 /* ---------- 2. reading the body in every frame (on this phone) ---------- */
 let LMK = null, LMKm = '';
@@ -179,7 +181,7 @@ async function landmarker() {
   let err;
   for (const [mod, wasm, model] of tries) {
     try { const V = await import(mod); const files = await V.FilesetResolver.forVisionTasks(wasm);
-      for (const delegate of ['GPU', 'CPU']) { try { LMK = await V.PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: model, delegate }, runningMode: 'VIDEO', numPoses: 1, minPoseDetectionConfidence: 0.4, minPosePresenceConfidence: 0.4, minTrackingConfidence: 0.4 }); LMKm = mdl; MS.delegate = delegate; MS.model = mdl; return LMK; } catch (e) { err = e; } }
+      for (const delegate of ['GPU', 'CPU']) { try { LMK = await V.PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: model, delegate }, runningMode: 'VIDEO', numPoses: 3, minPoseDetectionConfidence: 0.4, minPosePresenceConfidence: 0.4, minTrackingConfidence: 0.4 }); LMKm = mdl; MS.delegate = delegate; MS.model = mdl; return LMK; } catch (e) { err = e; } }
     } catch (e) { err = e; }
   }
   throw err || new Error('pose engine not loaded');
@@ -195,7 +197,12 @@ async function convert() {
     const a = trimA(), b = Math.max(a + 0.3, trimB()), vw = vid.videoWidth, vh = vid.videoHeight;
     let fps = 30; if ((b - a) * fps > 600) fps = Math.max(10, Math.floor(600 / (b - a)));   // at most 600 frames (20 s at 30 fps)
     const n = Math.floor((b - a) * fps) + 1, raw = new Array(n).fill(null), img = new Array(n).fill(null), crops = [];
-    const full = { x: 0, y: 0, w: vw, h: vh }; let crop = S.crop ? { ...S.crop } : { ...full }, miss = 0;
+    const full = { x: 0, y: 0, w: vw, h: vh }, around = (x, y, side) => { side = Math.min(vw, vh, side); return { x: Math.max(0, Math.min(vw - side, x - side / 2)), y: Math.max(0, Math.min(vh - side, y - side / 2)), w: side, h: side }; };
+    const start = () => S.crop ? { ...S.crop } : S.pick ? around(S.pick[0], S.pick[1], vh * 0.6) : { ...full };
+    let crop = start(), miss = 0, prev = S.pick ? { x: S.pick[0], y: S.pick[1] } : S.crop ? { x: S.crop.x + S.crop.w / 2, y: S.crop.y + S.crop.h / 2 } : null;
+    // with more than one person found, keep the one the user picked, then the one nearest where he was a frame ago (never jump to the umpire or the keeper)
+    const choose = (L) => { let best = -1, bd = 1e18; L.forEach((pts, k) => { const P = pts.map(p => [crop.x + p.x * crop.w, crop.y + p.y * crop.h]); const cx = (P[11][0] + P[12][0] + P[23][0] + P[24][0]) / 4, cy = (P[11][1] + P[12][1] + P[23][1] + P[24][1]) / 4;
+        const ys = P.map(q => q[1]), h = Math.max(...ys) - Math.min(...ys); const d = prev ? Math.hypot(cx - prev.x, cy - prev.y) : -h; if (d < bd) { bd = d; best = k; } }); return best; };
     const cv = document.createElement('canvas'), cx = cv.getContext('2d');
     say('Reading the body in each frame…');
     for (let i = 0; i < n; i++) {
@@ -203,14 +210,14 @@ async function convert() {
       const k = Math.max(0.5, Math.min(3, 640 / Math.max(crop.w, crop.h)));   // small players are blown up, big frames brought down
       cv.width = Math.round(crop.w * k); cv.height = Math.round(crop.h * k); cx.drawImage(vid, crop.x, crop.y, crop.w, crop.h, 0, 0, cv.width, cv.height);
       const r = lm.detectForVideo(cv, Math.round(i * 1000 / fps) + 1); crops.push({ ...crop });
-      const W = r && r.worldLandmarks && r.worldLandmarks[0], L = r && r.landmarks && r.landmarks[0];
-      if (W && L) { raw[i] = SM.fromMediaPipe(W); img[i] = L.map(p => [crop.x + p.x * crop.w, crop.y + p.y * crop.h, p.visibility ?? 1]); miss = 0;
+      const pick = r && r.landmarks && r.landmarks.length ? choose(r.landmarks) : -1, W = pick >= 0 && r.worldLandmarks[pick], L = pick >= 0 && r.landmarks[pick];
+      if (W && L) { raw[i] = SM.fromMediaPipe(W); img[i] = L.map(p => [crop.x + p.x * crop.w, crop.y + p.y * crop.h, p.visibility ?? 1]); miss = 0; { const q = img[i]; prev = { x: (q[11][0] + q[12][0] + q[23][0] + q[24][0]) / 4, y: (q[11][1] + q[12][1] + q[23][1] + q[24][1]) / 4 }; }
         if ($('follow').checked) {   // keep the box on the player as he runs
           const vis = img[i].filter(p => p[2] > 0.3); if (vis.length > 8) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of vis) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
             const side = Math.min(Math.max(vw, vh), Math.max(160, (y1 - y0) * 1.7, (x1 - x0) * 1.7)), w = Math.min(vw, side), h = Math.min(vh, side);
             const nx = Math.max(0, Math.min(vw - w, (x0 + x1) / 2 - w / 2)), ny = Math.max(0, Math.min(vh - h, (y0 + y1) / 2 - h / 2));
             crop = { x: crop.x + (nx - crop.x) * 0.6, y: crop.y + (ny - crop.y) * 0.6, w: crop.w + (w - crop.w) * 0.6, h: crop.h + (h - crop.h) * 0.6 }; } }
-      } else if (++miss > 4) crop = S.crop ? { ...S.crop } : { ...full };
+      } else if (++miss > 4) crop = prev ? around(prev.x, prev.y, vh * 0.6) : start();
       $('prog').style.width = ((i + 1) / n * 100).toFixed(1) + '%';
       if (i % 3 === 0) { drawOv(img[i], crops[i]); await tick(); }
     }
