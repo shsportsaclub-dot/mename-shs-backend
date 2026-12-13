@@ -95,7 +95,7 @@ function installPhone() {
     const early = await ball('swing during run-up', { delivery: 'good', axis: UPRIGHT, peak: 900, early: true, zc: -1.9, lead: 0.1 });
     assert.equal(early.key, null, 'no shot from a swing before the ball'); assert.equal(early.soonMsg, 'Too soon');
     // drive on a full ball outside off
-    let drive; for (const lead of [0.1, 0.12, 0.08]) { drive = await ball('upright swing, full ball', { delivery: 'full', axis: UPRIGHT, peak: 900, zc: -1.95, lead }); if (drive.hit) break; }
+    let drive; for (const lead of [0.1, 0.12, 0.08, 0.11, 0.09]) { drive = await ball('upright swing, full ball', { delivery: 'full', axis: UPRIGHT, peak: 900, zc: -1.95, lead }); if (drive.hit && !/edge/i.test(drive.info)) break; }
     assert.ok(['cover', 'straight', 'flick'].includes(drive.key), 'a drive: ' + drive.key); assert.ok(drive.hit, 'bat met ball'); assert.match(drive.info, /timing|Early|Late|edge/i);
     await page.evaluate(() => window.CRK.render()); await page.screenshot({ path: path.join(OUT, '02-drive-result.png') });
     // pull on a bouncer, cut on short and wide: flat swings turning opposite ways
@@ -105,7 +105,7 @@ function installPhone() {
     let cut; for (const lead of [0.1, 0.12, 0.08, 0.14]) { cut = await ball('flat swing (clockwise), short and wide', { delivery: 'shortwide', axis: CUT, peak: 850, zc: -1.0, lead }); if (cut.hit) break; }
     assert.equal(cut.key, 'cut');
     // gentle swing = defence
-    const def = await ball('gentle swing, good length', { delivery: 'good', axis: UPRIGHT, peak: 300, ms: 240, zc: -1.9, lead: 0.12 });
+    let def; for (const lead of [0.16, 0.19, 0.13]) { def = await ball('gentle swing, good length', { delivery: 'good', axis: UPRIGHT, peak: 300, ms: 240, zc: -1.9, lead }); if (def.hit) break; }
     assert.equal(def.key, 'defend');
     // very hard swing lifts the ball; power above normal
     let big, bigLead = 0.1; for (const lead of [0.1, 0.12, 0.08]) { bigLead = lead; big = await ball('very hard upright swing, full ball', { delivery: 'full', axis: UPRIGHT, peak: 1250, zc: -1.95, lead }); if (big.hit) break; }

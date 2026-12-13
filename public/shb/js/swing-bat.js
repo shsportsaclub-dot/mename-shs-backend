@@ -35,7 +35,7 @@ export const DEFAULTS = {
   onset: 200,      // deg/s: a swing starts here (normal hand movement stays well under it)
   attack: 380,     // deg/s: a swing this fast is an attacking shot; slower = soft push / defence
   big: 950,        // deg/s: a swing this hard lifts the ball
-  softAfter: 70,   // ms after the start: still slow -> it is a soft push
+  softAfter: 35,   // ms after the start: still slow -> it is a soft push (an attacking swing passes 'attack' well inside this)
   maxLen: 450,     // ms: no real swing lasts longer
   rest: 550,       // ms between swings
   attackLead: 60,  // ms from the commit moment to bat-on-ball (the hand reaches top speed about here)
@@ -191,6 +191,7 @@ function boot() {
       if (st.phase !== 'delivery' || st.bs !== 'trigger') {   // nothing to hit yet, or the shot is already on
         swingKey = null;
         if (st.phase === 'idle' || st.phase === 'runup') read('Too soon', 'Swing when the ball pitches');
+        else if (st.phase === 'hit' || st.phase === 'dead' || (st.phase === 'delivery' && st.bs !== 'trigger' && !st.key)) read('Too late', 'Swing a little earlier');
         return;
       }
       const key = v.kind === 'soft' ? 'defend' : cricketShot(v, CRK.pick(), flip);
