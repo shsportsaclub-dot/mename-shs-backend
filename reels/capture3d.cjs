@@ -39,30 +39,35 @@ const FPS = 30;
     for (const { id, scene } of scenes) {
       const page = await browser.newPage({ viewport: { width: 540, height: 960 }, deviceScaleFactor: Number(process.env.SH_3D_SCALE || 1.5) });
       page.on('pageerror', e => console.log('[page error]', e.message));
+      // the same random numbers on every load, so every take replays the very same delivery
+      await page.addInitScript((seed0) => { let seed = seed0; Math.random = () => ((seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296); }, (scene.seed || 7) * 7919);
       await page.route('**/*', route => {
         const u = route.request().url();
         if (u.startsWith(origin + '/api/')) return route.fulfill({ json: {} });
         if (u.startsWith(origin + '/') || u.startsWith('https://unpkg.com/')) return route.continue();
         return route.abort();
       });
+      const setup = async () => {
       const sky = scene.mood === 'day' ? 'day' : 'night';
-      await page.goto(origin + `/shb/game.html?mode=embed&ground=70&motion=natural&look=natural&sky=${sky}`, { waitUntil: 'commit', timeout: 120000 });
-      await page.waitForFunction(() => window.CRK, null, { timeout: 120000 });
-      const ok = await page.evaluate(async (s) => {
-        const c = window.CRK;
-        c.manual = true; c.setVoice(false); c.wicketShow(false);
-        try { c.setMood(s.mood || 'night'); } catch (e) {}
-        Object.assign(c.teams.A, { name: s.bat?.name || 'Batting XI', col: s.bat?.col || '#1f4fd1' });
-        Object.assign(c.teams.B, { name: s.bowl?.name || 'Bowling XI', col: s.bowl?.col || '#16337a' });
-        c.applyTeams();
-        await c.realPlayers({ base: '/vendor/' });
-        const style = s.bowler || 'Right-arm fast';
-        c.setLook('bowl', null, null, s.bowler_name || 'SH Bowler', { style });
-        c.setBowlType(/offbreak|legbreak|orthodox|spin|googly/i.test(style));
-        for (let i = 0; i < 60; i++) c.tick(1 / 60);
-        return !!(c.bowler.rig.kitted && c.batterRig().kitted);
-      }, scene);
-      if (!ok) throw Error(id + ': the human players did not load');
+        await page.goto(origin + `/shb/game.html?mode=embed&ground=70&motion=natural&look=natural&sky=${sky}`, { waitUntil: 'commit', timeout: 120000 });
+        await page.waitForFunction(() => window.CRK, null, { timeout: 120000 });
+        const ok = await page.evaluate(async (s) => {
+          const c = window.CRK;
+          c.manual = true; c.setVoice(false); c.wicketShow(false);
+          try { c.setMood(s.mood || 'night'); } catch (e) {}
+          Object.assign(c.teams.A, { name: s.bat?.name || 'Batting XI', col: s.bat?.col || '#1f4fd1' });
+          Object.assign(c.teams.B, { name: s.bowl?.name || 'Bowling XI', col: s.bowl?.col || '#16337a' });
+          c.applyTeams();
+          await c.realPlayers({ base: '/vendor/' });
+          const style = s.bowler || 'Right-arm fast';
+          c.setLook('bowl', null, null, s.bowler_name || 'SH Bowler', { style });
+          c.setBowlType(/offbreak|legbreak|orthodox|spin|googly/i.test(style));
+          for (let i = 0; i < 60; i++) c.tick(1 / 60);
+          return !!(c.bowler.rig.kitted && c.batterRig().kitted);
+        }, scene);
+        if (!ok) throw Error(id + ': the human players did not load');
+      };
+      await setup();
       const meta = { id, fps: FPS, takes: [] };
       // dry run: same seed, nothing recorded, to learn when bat meets ball (game seconds after the bowl)
       let hitT = await page.evaluate((s) => {
@@ -83,6 +88,7 @@ const FPS = 30;
       for (let ti = 0; ti < takes.length; ti++) {
         const take = takes[ti], dir = path.join(outDir, id, String(ti));
         mkdirSync(dir, { recursive: true });
+        await setup();
         await page.evaluate(([s, tk]) => {
           const c = window.CRK;
           let seed = s.seed || 7;
@@ -128,8 +134,6 @@ const FPS = 30;
         }
         meta.takes.push({ cam: take.cam, speed: take.speed || 1, frames: n, hit, hitT });
         console.log(`[3d] ${id} take ${ti} (${take.cam}): ${n} frames, ball hit at ${hit}`);
-        // let the scene settle to the next ball before the next take
-        await page.evaluate(() => { for (let i = 0; i < 600 && window.CRK.sim.phase !== 'idle'; i++) window.CRK.tick(1 / 60); for (let i = 0; i < 120; i++) window.CRK.tick(1 / 60); });
       }
       writeFileSync(path.join(outDir, id, 'meta.json'), JSON.stringify(meta, null, 1));
       await page.close();
