@@ -3182,7 +3182,7 @@ http.createServer(async (req, res) => {
   if (req.method === 'GET' && path === '/api/vl-tts') {   // commentator voice for one line (Gemini TTS, cached); {ok:false} = the page uses the device voice
     const q = new URL(req.url, 'http://x').searchParams;
     if (limited('vlt:' + (req.socket.remoteAddress || ''), 1500, 36e5)) return out(429, { ok: false });
-    const r = await (await import('./broadcast-commentary.mjs')).speech({ text: q.get('text'), lang: q.get('lang'), role: q.get('role') });
+    const r = await (await import('./broadcast-commentary.mjs')).speech({ text: q.get('text'), lang: q.get('lang'), role: q.get('role'), mood: q.get('mood') });
     if (!r.ok) return out(200, { ok: false, reason: r.reason });
     res.writeHead(200, { 'content-type': 'audio/wav', 'cache-control': 'public, max-age=86400', 'access-control-allow-origin': '*', 'x-content-type-options': 'nosniff' }); return res.end(r.bytes);
   }

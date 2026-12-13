@@ -18,7 +18,7 @@ export function cleanFacts(b) {
     batterScore: clip(f.batterScore, 20), bowlerFigures: clip(f.bowlerFigures, 24), team: clip(f.team, 40), score: clip(f.score, 20), overs: clip(f.overs, 10),
     format: clip(f.format, 10), target: num(f.target), need: num(f.need), ballsLeft: num(f.ballsLeft), rrr: clip(f.rrr, 8), crr: clip(f.crr, 8),
     dotsInRow: num(f.dotsInRow), boundariesInRow: num(f.boundariesInRow), partnership: clip(f.partnership, 30), phase: clip(f.phase, 20),
-    thisOver: clip(f.thisOver, 40), lastFiveOvers: num(f.lastFiveOvers), projected: num(f.projected), wicketsLeft: num(f.wicketsLeft), otherBatter: clip(f.otherBatter, 60), nearMilestone: clip(f.nearMilestone, 40), result: clip(f.result, 120),
+    thisOver: clip(f.thisOver, 40), lastFiveOvers: num(f.lastFiveOvers), projected: num(f.projected), wicketsLeft: num(f.wicketsLeft), otherBatter: clip(f.otherBatter, 60), nearMilestone: clip(f.nearMilestone, 40), result: clip(f.result, 120), prev: clip(f.prev, 160),
     batterRecord: rec(r.batter), bowlerRecord: rec(r.bowler), series: clip(f.series, 60), venue: clip(f.venue, 60)
   };
 }
@@ -26,9 +26,11 @@ export function cleanFacts(b) {
 const STYLE = {
   en: 'Sound like a seasoned, eloquent TV commentator on a big Indian broadcast: vivid imagery, warm storytelling, crisp phrasing, quick on the big moments.',
   te: 'Sound like a popular Telugu TV cricket commentator: natural spoken Telugu, energetic, with common cricket words as Telugu viewers say them (ఫోర్, సిక్స్, వికెట్, బౌండరీ, రన్ రేట్, పార్ట్‌నర్‌షిప్). Rhythmic, emotional phrases that lift on fours, sixes and wickets. Numbers in digits. Never a word-for-word translation of English.',
-  hi: 'Sound like a popular Hindi TV cricket commentator: natural spoken Hindi, energetic, with common cricket words as Hindi viewers say them (चौका, छक्का, विकेट, रन रेट, साझेदारी). Add flair: a witty desi one-liner or a rhyming flourish now and then, plus sharp analysis. Numbers in digits. Never a word-for-word translation of English.'
+  hi: 'Sound like a popular Hindi TV cricket commentator: natural spoken Hindi, energetic, with common cricket words as Hindi viewers say them (चौका, छक्का, विकेट, रन रेट, साझेदारी). Add flair: a witty desi one-liner or a rhyming flourish now and then, plus sharp analysis. Numbers in digits. Never a word-for-word translation of English. Everyday Hindi as heard on TV (Hinglish is fine: शॉट, बॉल, बाउंड्री, कैच), never stiff textbook words.'
 };
 // how scores and stats words must sound in each language (a viewer hears "134 for 4", never "134 slash 4"; strike rate, average and economy in the words TV commentators use)
+// what makes a call sound like a person on air and not a machine reading a card
+const HUMAN = 'Sound like a real person talking live, not reading: short spoken phrases, a natural reaction where it fits (Oh, what a shot! / Look at that! / Hmm, tight), commas where a speaker takes a breath, never a list or a report. Vary how you begin: do not open with the batter\'s name every time. If "prev" (the line just said on air) is in the facts, never repeat its words; you may pick up from it the way two commentators talk to each other.';
 const NUM = 'Spoken numbers: never use a slash or a decimal point. Say rates rounded, like "about 8 an over" or "a strike rate of about 140"; say overs as overs and balls, like "16 overs and 2 balls". Talk like a live voice reacting to the moment, not like someone reading a card.';
 const SAY = {
   en: 'Say a team score the way commentators do: "134 for 4" (never 134/4); with no wicket down say "134 without loss". Bowling figures like "2 for 31".',
@@ -41,6 +43,7 @@ export function prompt(lang, facts, role) {
     STYLE[lang] || STYLE.en,
     SAY[lang] || SAY.en,
     NUM,
+    HUMAN,
     'Between deliveries, give ONE sharp insight about the match situation: 1 or 2 sentences, at most 32 words.',
     'Pick the most interesting angle from the facts: the chase equation, the run rate, the partnership, a batter close to a milestone, the bowler\'s spell, the phase of the innings, or a career record. Do not just read the score out.',
     'Use ONLY the facts given. Never invent shots, injuries, weather, history or numbers that are not in the facts. Do not describe a ball.',
@@ -52,6 +55,7 @@ export function prompt(lang, facts, role) {
     STYLE[lang] || STYLE.en,
     SAY[lang] || SAY.en,
     NUM,
+    HUMAN,
     'Write ONE short commentary call for the ball below: 1 or 2 sentences, at most 28 words, the way a top TV commentator speaks live.',
     'Use ONLY the facts given. Never invent shots, field positions, speeds, distances, history or numbers that are not in the facts.',
     'When a career record is given and fits the moment, you may weave one figure in naturally; do not list several numbers.',
@@ -118,9 +122,11 @@ const piperBin = () => run1('bin', async () => { if (fs.existsSync(PDIR + '/pipe
 const piperVoice = path => run1(path, async () => { const n = path.split('/').pop(), f = `${PDIR}/${n}.onnx`; if (fs.existsSync(f) && fs.existsSync(f + '.json')) return f; fs.mkdirSync(PDIR, { recursive: true });
   await dl(PVOX + path + '.onnx.json', f + '.json'); await dl(PVOX + path + '.onnx', f + '.part'); fs.renameSync(f + '.part', f); return f; });
 let pq = Promise.resolve();
-async function piperSay(lang, role, text) {
+// how a line is spoken: 'big' (a four, six or wicket: quicker, more lift and variation) or normal; Piper's own controls
+export const piperArgs = (role, mood) => mood === 'big' ? ['--length_scale', '0.8', '--noise_scale', '0.8', '--noise_w', '1.0', '--sentence_silence', '0.08'] : ['--length_scale', role === 'lead' ? '0.9' : '0.97', '--noise_scale', '0.72', '--noise_w', '0.9', '--sentence_silence', '0.18'];
+async function piperSay(lang, role, text, mood) {
   await piperBin(); const model = await piperVoice(PV[lang][role]);
-  const job = pq.then(() => new Promise((res, rej) => { const out = `${PDIR}/t-${crypto.randomUUID()}.wav`, p = spawn(PDIR + '/piper/piper', ['--model', model, '--output_file', out, '--length_scale', role === 'lead' ? '0.88' : '0.95', '--sentence_silence', '0.12'], { stdio: ['pipe', 'ignore', 'ignore'] });
+  const job = pq.then(() => new Promise((res, rej) => { const out = `${PDIR}/t-${crypto.randomUUID()}.wav`, p = spawn(PDIR + '/piper/piper', ['--model', model, '--output_file', out, ...piperArgs(role, mood)], { stdio: ['pipe', 'ignore', 'ignore'] });
     const to = setTimeout(() => p.kill('SIGKILL'), 20000); p.on('error', rej); p.on('exit', c => { clearTimeout(to); try { const b = fs.readFileSync(out); fs.unlinkSync(out); c === 0 && b.length > 1000 ? res(b) : rej(new Error('piper ' + c)); } catch (e) { rej(e); } }); p.stdin.end(text); }));
   pq = job.catch(() => {}); return job;
 }
@@ -131,8 +137,8 @@ export async function speech(body, fetchImpl = fetch, env = process.env) {
     const lang = ['en', 'te', 'hi'].includes(body.lang) ? body.lang : 'en', role = body.role === 'expert' ? 'expert' : 'lead';
     const text = String(body.text || '').replace(/[\u0000-\u001f<>{}`*_#]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 320);
     if (text.length < 2) return { ok: false, reason: 'empty' };
-    const k = 'p|' + lang + '|' + role + '|' + text; if (tcache.has(k)) return { ok: true, bytes: tcache.get(k) };
-    try { const bytes = await piperSay(lang, role, text).catch(() => piperSay(lang, role === 'lead' ? 'expert' : 'lead', text)); tcache.set(k, bytes); if (tcache.size > 1500) tcache.delete(tcache.keys().next().value); return { ok: true, bytes }; }
+    const mood = body.mood === 'big' ? 'big' : '', k = 'p|' + lang + '|' + role + '|' + mood + '|' + text; if (tcache.has(k)) return { ok: true, bytes: tcache.get(k) };
+    try { const bytes = await piperSay(lang, role, text, mood).catch(() => piperSay(lang, role === 'lead' ? 'expert' : 'lead', text, mood)); tcache.set(k, bytes); if (tcache.size > 1500) tcache.delete(tcache.keys().next().value); return { ok: true, bytes }; }
     catch (e) { if (!key) return { ok: false, reason: 'piper' }; }
   }
   if (!key) return { ok: false, reason: 'off' };

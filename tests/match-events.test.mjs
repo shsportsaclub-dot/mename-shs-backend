@@ -65,12 +65,15 @@ test('provider live status becomes the right card', () => {
   assert.equal(k({ state: 'live', code: 'x_unknown', text: 'Play held up', brk: true }), 'brk');
   assert.equal(k({ state: 'live', code: 'in_play' }), '');
   assert.equal(k({ state: 'finished', code: 'stumps' }), '', 'a finished match shows its result, not a break');
+  // seen live on 13 Dec 2026 (Pakistan Women v West Indies Women): code players_in after the break, list status "Innings Break - ..."
+  assert.equal(k({ state: 'live', code: 'players_in', text: 'Players coming out' }), 'players');
+  assert.equal(k({ state: 'live', code: 'in_play', mstatus: 'Innings Break - West Indies Women need 129' }), 'innings');
   for (const key of Object.keys(v.ST_TXT.en)) for (const l of ['hi', 'te']) assert.ok(v.ST_TXT[l][key], l + ' ' + key);
 });
 test('the broadcast sends the kind of out to the 3D, flashes it and shows it on the wicket card', () => {
   assert.match(html, /shb3d:'ball',k:b\.wicket\?'W'[^\n]*how:howOf\(b\)/);
   assert.match(html, /flash\('wkt',HOW_FX\[howOf\(b\)\]\|\|'OUT'\)/);
-  assert.match(html, /stateCard\(sc&&sc\.ok&&sc\.data&&sc\.data\.live\)/);
+  assert.match(html, /const lv=sc&&sc\.ok&&sc\.data&&sc\.data\.live;stateCard\(/);
 });
 
 // the 3D frame (game-link.js embed mode): each kind of out picks its own delivery/stroke and tells the 3D how he is out
@@ -121,4 +124,61 @@ test('catch steering lands the ball, in the air, on the chosen fielder', () => {
     assert.ok(Math.hypot(p.x - f.pos.x, p.z - f.pos.z) < 1.2, how + ' lands ' + JSON.stringify([p.x.toFixed(1), p.z.toFixed(1)]) + ' fielder ' + JSON.stringify([f.pos.x, f.pos.z]));
     assert.ok(p.y > 0.4, how + ' still in the air');
   }
+});
+
+// full-screen packages: innings break, players walking out, timeout, and the third-umpire flow with its verdict from the data
+function stage(lang) {
+  const src = grab('const ST_KIND=', '\nconst nm=x=>');
+  const els = {}, said = [], flashes = [], timers = [];
+  const el = id => els[id] || (els[id] = { id, className: '', innerHTML: '', classList: { contains: c => (' ' + els[id].className + ' ').includes(' ' + c + ' ') } });
+  const body = { cls: new Set(), classList: { add: c => body.cls.add(c), remove: c => body.cls.delete(c) } };
+  const I1 = { inning: 'Pakistan Women Inning 1', totals: { r: 128, w: 9, o: 20 }, batting: [{ batsman: { name: 'Sidra Amin' }, r: 41, b: 38 }, { batsman: { name: 'Muneeba Ali' }, r: 22, b: 19 }, { batsman: { name: 'Aliya Riaz' }, r: 30, b: 25 }, { batsman: { name: 'Nida Dar' }, r: 3, b: 6 }],
+    bowling: [{ bowler: { name: 'Hayley Matthews' }, w: 3, r: 21, o: 4 }, { bowler: { name: 'Afy Fletcher' }, w: 2, r: 18, o: 4 }, { bowler: { name: 'Chinelle Henry' }, w: 2, r: 30, o: 4 }, { bowler: { name: 'Shamilia Connell' }, w: 1, r: 25, o: 4 }] };
+  const I2 = { inning: 'West Indies Women Inning 2', totals: { r: 0, w: 0, o: 0 }, batting: [], bowling: [] };
+  const ctx = { LANG: lang, DELAY: 0, Date, String, Number, Math, Object, JSON, isNaN, document: { body }, $: el, esc: x => String(x == null ? '' : x).replace(/[&<>"]/g, ''),
+    S: { sc: { scorecard: [I1, I2] }, balls: [] }, inn: () => ctx.S.sc.scorecard[ctx.S.sc.scorecard.length - 1], curInn: () => ctx.S.sc.scorecard.length,
+    ovToB: o => { const x = +o || 0, w = Math.floor(x); return w * 6 + Math.round((x - w) * 10); },
+    say: t => said.push(t), flash: (c, t) => flashes.push(c + ':' + t), holdBoard: () => {}, setTimeout: (f, ms) => { timers.push([f, ms || 0]); return timers.length; }, clearTimeout() {}, setInterval: () => 0, clearInterval() {} };
+  vm.createContext(ctx); vm.runInContext(src + ';this.stateCard=stateCard;this.FS=FS;this.tuKind=tuKind;', ctx);
+  const flush = () => { let n = 0; while (timers.length && n++ < 50) { const [f, ms] = timers.shift(); if (ms < 7000) f(); } };   // the 8 s clean-up after a verdict is left out so the verdict can be read
+  return { ctx, els, body, said, flashes, flush };
+}
+test('innings break fills the screen with the summary, then "players walking out" with the chase; the score bar stays', () => {
+  const t = stage('hi');
+  t.ctx.stateCard({ state: 'live', code: 'innings_break', text: 'Innings break', brk: true, innings: 2, team: 'West Indies Women', target: 129, need: 129, ballsLeft: 120 }); t.flush();
+  const h = t.els.fs.innerHTML;
+  assert.match(t.els.fs.className, /on fs-innings/); assert.ok(t.body.cls.has('fson'));
+  assert.match(h, /पारी का ब्रेक/); assert.match(h, /Pakistan Women 128\/9 \(20/); assert.match(h, /Sidra Amin<\/span><b>41 \(38\)/); assert.match(h, /Hayley Matthews<\/span><b>3-21 \(4\)/);
+  assert.ok(!/Nida Dar/.test(h), 'only the top three'); assert.match(h, /लक्ष्य 129/); assert.match(h, /6\.45/);
+  assert.match(t.said[0], /9 विकेट पर 128 रन/); assert.ok(!/\//.test(t.said[0]), 'no slash in the spoken line');
+  t.ctx.stateCard({ state: 'live', code: 'players_in', text: 'Players coming out', innings: 2, team: 'West Indies Women', target: 129, need: 129, ballsLeft: 120 }); t.flush();
+  assert.match(t.els.fs.className, /fs-players/); assert.match(t.els.fs.innerHTML, /खिलाड़ी मैदान पर आ रहे हैं/); assert.match(t.els.fs.innerHTML, /class="big">129</);
+  t.ctx.stateCard({ state: 'live', code: 'in_play', innings: 2 }); t.flush();
+  assert.equal(t.els.fs.className, ''); assert.ok(!t.body.cls.has('fson'), 'play resumes: the full screen goes');
+  assert.match(html, /#fs\{position:absolute;left:0;right:0;top:0;bottom:112px;z-index:6/, 'the package sits above the score bar (z-index 7), never over it');
+});
+test('strategic timeout shows the side panel with run rate, partnership, last 5 overs and the required rate', () => {
+  const t = stage('en');
+  t.ctx.S.sc.scorecard[1].totals = { r: 61, w: 2, o: 8 };
+  t.ctx.S.balls = [{ inning: 2, over: 5, runs: 4, wicket: true }, { inning: 2, over: 6, runs: 6 }, { inning: 2, over: 7, runs: 1 }, { inning: 2, over: 7, runs: 2 }];
+  t.ctx.stateCard({ state: 'live', code: 'strategic_timeout', brk: true, innings: 2, need: 68, ballsLeft: 72 }); t.flush();
+  const h = t.els.fs.innerHTML;
+  assert.match(h, /Strategic timeout/); assert.match(h, /7\.63/); assert.match(h, /9 \(3\)/); assert.match(h, /Required rate<\/small><b>5\.67/);
+});
+test('third umpire: the check steps for the kind of review, then OUT or NOT OUT from the data', () => {
+  assert.equal(stage('en').ctx.tuKind('Review: LBW'), 'lbw'); assert.equal(stage('en').ctx.tuKind('Third umpire: run out'), 'run');
+  assert.equal(stage('en').ctx.tuKind('stumping referred'), 'stump'); assert.equal(stage('en').ctx.tuKind('DRS caught behind'), 'caught'); assert.equal(stage('en').ctx.tuKind('DRS'), 'gen');
+  let t = stage('hi');
+  t.ctx.stateCard({ state: 'live', code: 'review', text: 'DRS: LBW review by West Indies Women', innings: 2 }); t.flush();
+  assert.match(t.els.fs.className, /fs-rev/); assert.match(t.els.fs.innerHTML, /थर्ड अंपायर/); assert.match(t.els.fs.innerHTML, /LBW रिव्यू/); assert.match(t.els.fs.innerHTML, /बॉल ट्रैकिंग: इम्पैक्ट/);
+  assert.match(t.els.fs.innerHTML, /dec wait/); assert.ok(t.flashes.includes('rev:DRS'));
+  t.ctx.S.sc.scorecard[1].totals.w = 1;   // the provider shows a new wicket: the decision was OUT
+  t.ctx.stateCard({ state: 'live', code: 'in_play', innings: 2 }); t.flush();
+  assert.match(t.els.fs.innerHTML, /dec out/); assert.match(t.els.fs.innerHTML, />आउट</); assert.ok(t.flashes.includes('wkt:आउट'));
+  t = stage('te');
+  t.ctx.stateCard({ state: 'live', code: 'review', text: 'Umpire review: run out', innings: 2 }); t.flush();
+  assert.match(t.els.fs.innerHTML, /అంపైర్ రివ్యూ/); assert.match(t.els.fs.innerHTML, /రనౌట్ చెక్/);
+  t.ctx.stateCard({ state: 'live', code: 'in_play', innings: 2 }); t.flush();   // no new wicket
+  assert.match(t.els.fs.innerHTML, /dec nout/); assert.match(t.els.fs.innerHTML, /నాటౌట్/);
+  for (const l of ['hi', 'te']) { const X = stage(l).ctx; vm.runInContext('this.T=FS_TXT', X); for (const k of Object.keys(X.T.en.step)) assert.ok(X.T[l].step[k], l + ' step ' + k); }
 });
