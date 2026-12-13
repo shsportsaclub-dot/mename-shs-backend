@@ -155,7 +155,22 @@ test('innings break fills the screen with the summary, then "players walking out
   assert.match(t.els.fs.className, /fs-players/); assert.match(t.els.fs.innerHTML, /खिलाड़ी मैदान पर आ रहे हैं/); assert.match(t.els.fs.innerHTML, /class="big">129</);
   t.ctx.stateCard({ state: 'live', code: 'in_play', innings: 2 }); t.flush();
   assert.equal(t.els.fs.className, ''); assert.ok(!t.body.cls.has('fson'), 'play resumes: the full screen goes');
-  assert.match(html, /#fs\{position:absolute;left:0;right:0;top:0;bottom:112px;z-index:6/, 'the package sits above the score bar (z-index 7), never over it');
+  assert.match(html, /#fs\{position:absolute;left:0;right:0;top:0;bottom:112px;z-index:9;background:/, 'the package sits above the player cards, ribbon and match poster, on a dark backdrop, and stops above the score bar');
+  for (const id of ['pcs', 'poster', 'meters', 'lr', 'rr', 'cap', 'cu', 'win']) assert.match(html, new RegExp('body\\.fson #' + id + '[,{]'), '#' + id + ' is hidden while a full screen is up');
+  assert.ok(!/body\.fson #bar/.test(html), 'the score bar is never hidden');
+});
+test('a full screen that stays up refreshes its numbers (the first score read can be old), and the walk-out works without balls left from the provider', () => {
+  const t = stage('en'); vm.runInContext('this.quota=()=>20;this.S.m={teams:[{name:"Pakistan Women"},{name:"West Indies Women"}]}', t.ctx);
+  t.ctx.S.sc.scorecard[1].totals = { r: 39, w: 0, o: 6 };
+  t.ctx.stateCard({ state: 'live', code: 'strategic_timeout', brk: true, innings: 2 }); t.flush();
+  assert.match(t.els.fs.innerHTML, /39\/0/);
+  t.ctx.S.sc.scorecard[1].totals = { r: 89, w: 1, o: 12 };
+  t.ctx.stateCard({ state: 'live', code: 'strategic_timeout', brk: true, innings: 2 }); t.flush();
+  assert.match(t.els.fs.innerHTML, /89\/1/, 'new score shows at once, not after 90 seconds'); assert.match(t.els.fs.className, /still/, 'a refresh does not replay the entry');
+  const w = stage('en'); vm.runInContext('this.quota=()=>20;this.S.m={teams:[{name:"Pakistan Women"},{name:"West Indies Women"}]}', w.ctx);
+  w.ctx.stateCard({ state: 'live', code: 'players_in', text: 'Players coming out', innings: 2, at: 1 }); w.flush();
+  const h = w.els.fs.innerHTML;
+  assert.match(h, /West Indies Women/, 'the chasing side comes from the teams'); assert.match(h, /class="big">129</); assert.match(h, />120</, 'balls left = the format\'s overs x 6'); assert.ok(!/>-</.test(h));
 });
 test('strategic timeout shows the side panel with run rate, partnership, last 5 overs and the required rate', () => {
   const t = stage('en');
@@ -192,7 +207,8 @@ test('?fs= preview shows each break and third-umpire screen on real match data, 
   assert.equal(run('innings').code, 'innings_break');
   assert.equal(run('walk').code, 'players_in');
   assert.equal(run('timeout').code, 'strategic_timeout');
-  assert.match(run('review-lbw').text, /Third umpire review for LBW/);
+  assert.match(run('review-lbw').text, /DRS player review for LBW/);
+  assert.equal(run('innings').at, 1); assert.equal(run('walk').at, 1);
   assert.equal(t.ctx.tuKind(run('review-run').text), 'run');
   assert.equal(t.ctx.tuKind(run('review-stump').text), 'stump');
   assert.match(run('review-lbw', 'out', 30000).text, /given out/);
