@@ -1556,6 +1556,37 @@ Rig.prototype.mocInit=function(){const r=this.root,R=this;for(const [o,p,q] of t
 // a short cross-fade (0.2 s) from the last pose whenever a player changes clip, so a fielder going from a run into a pick-up or a throw never snaps
 function mocMix(A,B,w){const q={},p={};for(const k in B.q)q[k]=A.q[k]?A.q[k].clone().slerp(B.q[k],w):B.q[k];for(const k in B.p)p[k]=A.p[k]?A.p[k].clone().lerp(B.p[k],w):B.p[k];return {q,p}}
 function mocOnce(R,name,t,pos,yaw){const c=MOC.clips[name];if(!c)return null;return R.anim(name,clamp(t,0,c.duration-0.02),pos,yaw)}   /* a clip played once and held on its last frame */
+/* players' own actions, recorded on a phone in Motion Studio (/motion-studio): baked onto the clip skeleton once, then played like the built-in clips.
+   Bowling: one action per bowler type (a fast bowler only ever uses a fast bowler's video), the player's own video when one is saved under his name; mirrored for the other arm.
+   Celebrations: a saved celebration sometimes replaces the stock one. */
+const UMO={bowl:{},cel:[],busy:false,done:false};
+async function umoLoad(){if(UMO.busy||UMO.done||!MOC.ok)return;UMO.busy=true;
+  try{const SM=await import('/vendor/shmotion.js');const L=await fetch('/api/motions?sport=cricket&game=1').then(r=>r.json());const list=(L.motions||[]).filter(m=>m.game&&(/^bowl-/.test(m.kind)||m.kind==='celebrate')).slice(0,16);
+    if(!list.length){UMO.done=true;return}
+    MOC.mixer.stopAllAction();const a=MOC.act.A_TPose;a.reset();a.play();a.time=0;MOC.mixer.update(0);MOC.src.updateMatrixWorld(true);
+    const solver=SM.makeSolver(THREE,MOC.src);
+    for(const m of list){try{const j=await fetch('/api/motions/one?id='+encodeURIComponent(m.id)).then(r=>r.json());if(!j.ok)continue;const rec=j.motion,take={fps:rec.fps,frames:SM.unpack(rec.frames),root:rec.root};
+        const n=take.frames.length,st=clamp(rec.start??0,0,n-1),key=clamp(rec.key??st,st,n-1),en=clamp(rec.end??n-1,key,n-1);
+        const mk=mir=>{const nm='U_'+rec.id+(mir?'_m':'');const clip=SM.bake(THREE,solver,SM.prepare(THREE,take,{yaw:rec.yaw,mirror:mir}),nm,{travel:false});MOC.clips[nm]=clip;MOC.act[nm]=MOC.mixer.clipAction(clip);return nm};
+        const e={id:rec.id,player:String(rec.player||'').trim().toLowerCase(),arm:rec.arm==='left'?-1:1,st:st/rec.fps,key:key/rec.fps,en:en/rec.fps,clip:mk(false)};
+        if(rec.kind==='celebrate')UMO.cel.push(e);else{e.mclip=mk(true);(UMO.bowl[rec.kind.slice(5)]||(UMO.bowl[rec.kind.slice(5)]=[])).push(e)}
+        await new Promise(r=>setTimeout(r,0))}catch(err){console.warn('own action not loaded',m.id,err)}}
+    MOC.mixer.stopAllAction();MOC.cache.clear();UMO.done=true}catch(err){console.warn('own actions not loaded',err);UMO.done=true}finally{UMO.busy=false}}
+const umoT=setInterval(()=>{if(UMO.done)clearInterval(umoT);else umoLoad()},1500);
+if(/[?&]umotest=1\b/.test(location.search))window.__shUMO={UMO,bp:()=>BPn(),mode:()=>bowler.rig.mode,t:()=>bw.t,plan:()=>bw.R,moc:()=>MOC.ok};   /* checks in CI only */
+function umoBowl(BP){const L=UMO.bowl[BP.kind];if(!L||!L.length)return null;const nm=String(BP.name||'').trim().toLowerCase();return L.find(e=>e.player&&e.player===nm)||L[hashN(nm||'bowler')%L.length]}
+const _umoBU=bowlerUpdate;
+bowlerUpdate=function(dt){const RP=bw.R;
+  if(!(MOC.ok&&RP&&bw.go&&!bw.fd&&sim.phase!=='idle'&&(sim.phase==='runup'||bw.rel)&&!['run','wait','tostumps','atstumps'].includes(bowler.state)&&!(hold&&hold.f===bowler)))return _umoBU(dt);
+  const t=bw.t+dt,TA=RP.TA,TR=RP.TR;const e=t>=TA&&t<TR+0.35?umoBowl(RP):null;if(!e)return _umoBU(dt);
+  bw.t=t;const R=bowler.rig,S=RP.side,clip=(e.arm===S)?e.clip:e.mclip,c=MOC.clips[clip];
+  const tc=t<TR?e.st+(e.key-e.st)*clamp((t-TA)/Math.max(0.05,TR-TA),0,1):e.key+(t-TR);   /* the player's action from its start to his release, timed to this ball's release */
+  const z=lerp(RP.zg,BOWL_POP-0.3,clamp((t-TA)/(TR-TA),0,1))+Math.max(0,t-TR)*(RP.spin?1.4:2.5);
+  const mo=R.anim(clip,clamp(tc,0,c.duration-0.02),V(RP.lane,0,z),0);if(!mo)return _umoBU(0);
+  bowler.pos.set(RP.lane,0,z);bowler.yaw=0;R.face={expr:'agg'};
+  if(!bw.rel&&t>=TR)release()};
+const _umoMO=mocOnce;
+mocOnce=function(R,name,t,pos,yaw){if(name==='Cel_Joy'&&UMO.cel.length){R.umoC=R.umoC??Math.random();if(R.umoC<0.6){const e=UMO.cel[Math.floor(R.umoC/0.6*UMO.cel.length)%UMO.cel.length];return _umoMO(R,e.clip,t+e.st,pos,yaw)}}return _umoMO(R,name,t,pos,yaw)};
 Rig.prototype.anim=function(name,t,pos,yaw){if(!MOC.ok)return null;if(!this.moc)this.mocInit();let S=mocSample(name,t);if(!S)return null;this.mode='moc:'+name;
   const fresh=this.mAt!=null&&sim.t-this.mAt<0.1&&sim.t>=this.mAt;this.mAt=sim.t;
   if(this.mName!==name){this.mB=fresh&&this.mS?{S:this.mS,t:sim.t}:null;this.mName=name}

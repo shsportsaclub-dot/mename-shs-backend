@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Motion Studio · Scoring Heroes</title>
+<meta name="theme-color" content="#0b1d4d">
+<style>
+:root{--navy:#0b1d4d;--red:#c8102e;--bg:#0a1230;--card:#111c44;--bd:#24326a;--tx:#eef2ff;--mu:#9fb0e0;--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:linear-gradient(90deg,var(--navy),var(--red));padding:12px 14px calc(12px);display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
+header img{width:30px;height:30px;border-radius:7px}header b{font-size:17px}header span{display:block;font-size:12px;opacity:.85}
+main{max-width:980px;margin:0 auto;padding:12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;margin:0 0 12px}
+.card h2{margin:0 0 8px;font-size:16px;display:flex;align-items:center;gap:8px}.card h2 i{font-style:normal;background:var(--red);border-radius:50%;width:22px;height:22px;display:inline-grid;place-items:center;font-size:12px}
+.mu{color:var(--mu)}.sm{font-size:12.5px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+label.f{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:var(--mu);flex:1 1 150px}
+select,input[type=text]{background:#0b1538;color:var(--tx);border:1px solid var(--bd);border-radius:9px;padding:9px;font-size:15px;width:100%}
+.btn{background:var(--red);color:#fff;border:0;border-radius:10px;padding:11px 14px;font-weight:600;font-size:15px;cursor:pointer}
+.btn.ghost{background:transparent;border:1px solid var(--bd);color:var(--tx)}.btn.sm{padding:7px 10px;font-size:13px}.btn:disabled{opacity:.45}
+.pick{display:block;border:2px dashed var(--bd);border-radius:12px;padding:16px;text-align:center;cursor:pointer}
+.pick input{display:none}
+#vidWrap{position:relative;margin-top:10px;display:none;background:#000;border-radius:10px;overflow:hidden;touch-action:none}
+#vid{display:block;width:100%;max-height:60vh;object-fit:contain}
+#ov{position:absolute;inset:0;width:100%;height:100%}
+.bar{height:8px;background:#0b1538;border-radius:6px;overflow:hidden;margin-top:8px}.bar>div{height:100%;width:0;background:linear-gradient(90deg,var(--red),#f97316);transition:width .2s}
+#view{width:100%;aspect-ratio:16/10;display:block;border-radius:10px;background:#7fb2e5;touch-action:none}
+input[type=range]{width:100%}
+.pill{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;border:1px solid var(--bd)}
+.good{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+ul.tips{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--mu)}
+.item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--bd)}
+.item:last-child{border:0}
+#msg{min-height:20px}
+.split{display:grid;grid-template-columns:1fr;gap:10px}@media(min-width:760px){.split{grid-template-columns:1fr 1fr}}
+#frameCv{width:100%;border-radius:10px;background:#000;display:block}
+</style>
+<script type="importmap">{"imports":{"three":"/vendor/three.module.js"}}</script>
+</head>
+<body>
+<header><img src="/sh-icon.png" alt=""><div><b>Motion Studio</b><span>Phone video → 3D player action</span></div></header>
+<main>
+  <section class="card" id="s1">
+    <h2><i>1</i>Video of the player</h2>
+    <label class="pick" id="pickLbl"><input type="file" id="file" accept="video/*">🎥 Record or choose a video</label>
+    <ul class="tips">
+      <li>Phone on a stand or held still, landscape. Whole body in the picture, head to feet.</li>
+      <li>Only one player in the picture, if you can. Good light.</li>
+      <li>Bowling: film side-on from square leg or point. Batting: side-on or from behind the bowler.</li>
+      <li>Closer is better (about 3–8 m). From far away, drag a box around the player below.</li>
+    </ul>
+    <div id="vidWrap"><video id="vid" playsinline muted preload="auto"></video><canvas id="ov"></canvas></div>
+    <div id="cropRow" class="row sm mu" style="display:none;margin-top:8px">
+      <span>Drag on the video to box the player (optional).</span>
+      <label class="row" style="gap:4px"><input type="checkbox" id="follow" checked> Follow the player</label>
+      <button class="btn ghost sm" id="clearBox">Clear box</button>
+    </div>
+    <div id="trimRow" style="display:none;margin-top:8px">
+      <div class="row sm"><span class="mu">Use from</span> <b id="tA">0.0 s</b> <span class="mu">to</span> <b id="tB">0.0 s</b></div>
+      <input type="range" id="trimA" min="0" max="1000" value="0"><input type="range" id="trimB" min="0" max="1000" value="1000">
+    </div>
+  </section>
+
+  <section class="card" id="s2">
+    <h2><i>2</i>What is the action?</h2>
+    <div class="row">
+      <label class="f">Sport<select id="sport"></select></label>
+      <label class="f">Action<select id="kind"></select></label>
+      <label class="f">Arm / side<select id="arm"><option value="right">Right-handed / right-arm</option><option value="left">Left-handed / left-arm</option></select></label>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <label class="f">Action name<input type="text" id="name" maxlength="60" placeholder="e.g. Ravi fast run-up"></label>
+      <label class="f">Player (optional: his 3D player uses it)<input type="text" id="player" maxlength="60" placeholder="Player name as in the app"></label>
+    </div>
+    <label class="row sm" style="margin-top:8px;gap:6px"><input type="checkbox" id="game" checked> Use in 3D matches</label>
+    <div class="row" style="margin-top:10px"><button class="btn" id="go" disabled>Make 3D action</button><span id="msg" class="sm mu"></span></div>
+    <div class="bar"><div id="prog"></div></div>
+  </section>
+
+  <section class="card" id="s3" style="display:none">
+    <h2><i>3</i>Check the 3D player</h2>
+    <div class="split">
+      <canvas id="view"></canvas>
+      <canvas id="frameCv"></canvas>
+    </div>
+    <input type="range" id="scrub" min="0" max="1" value="0" style="margin-top:8px">
+    <div class="row">
+      <button class="btn ghost sm" id="play">⏸ Pause</button>
+      <select id="speed" style="width:auto"><option value="1">1×</option><option value="0.5">½×</option><option value="0.25">¼×</option></select>
+      <button class="btn ghost sm" data-cam="side">Side</button><button class="btn ghost sm" data-cam="front">Front</button><button class="btn ghost sm" data-cam="back">Behind</button>
+      <label class="row sm" style="gap:4px"><input type="checkbox" id="travel"> Run across the ground</label>
+    </div>
+    <div class="row sm" style="margin-top:8px">
+      <button class="btn ghost sm" id="setStart">Set action start here</button>
+      <button class="btn ghost sm" id="setKey">Set release / contact here</button>
+      <button class="btn ghost sm" id="setEnd">Set end here</button>
+    </div>
+    <div id="marks" class="sm mu" style="margin-top:6px"></div>
+    <div id="info" class="sm" style="margin-top:6px"></div>
+    <div class="row" style="margin-top:10px"><button class="btn" id="save">Save action</button><span id="saveMsg" class="sm mu"></span></div>
+  </section>
+
+  <section class="card" id="s4">
+    <h2><i>4</i>Saved actions</h2>
+    <div class="row"><label class="f" style="flex:0 1 200px">Show<select id="libSport"><option value="">All sports</option></select></label></div>
+    <div id="lib" class="sm"></div>
+  </section>
+  <p class="mu sm">Body points are read on this phone with MediaPipe Pose (Apache-2.0, by Google); the video itself is never uploaded, only the body points of the action.</p>
+</main>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from '/vendor/GLTFLoader.js';
+import * as SM from '/vendor/shmotion.js';
+
+const $ = id => document.getElementById(id);
+const Q = new URLSearchParams(location.search), TEST = Q.get('test') === '1';
+const MS = window.__MS = { state: 'idle' };
+const SPORTS = { cricket: 'Cricket', football: 'Football', volleyball: 'Volleyball', badminton: 'Badminton', kabaddi: 'Kabaddi', tennis: 'Tennis', basketball: 'Basketball', hockey: 'Hockey', 'table-tennis': 'Table tennis', athletics: 'Athletics', 'kho-kho': 'Kho-kho', other: 'Other' };
+const KINDS = {
+  cricket: [['bowl-fast', 'Bowling: fast'], ['bowl-fastmed', 'Bowling: fast-medium'], ['bowl-medium', 'Bowling: medium'], ['bowl-off', 'Bowling: off-spin / finger spin'], ['bowl-leg', 'Bowling: leg-spin / wrist spin'],
+    ['bat-stance', 'Batting: stance'], ['bat-shot', 'Batting: shot'], ['field-throw', 'Fielding: throw'], ['field-pickup', 'Fielding: pick-up'], ['field-catch', 'Fielding: catch'], ['field-dive', 'Fielding: dive'], ['keep', 'Wicket-keeping'], ['celebrate', 'Celebration'], ['run', 'Running'], ['other', 'Other']],
+  football: [['kick', 'Kick / shot'], ['run', 'Running'], ['field-dive', 'Goalkeeper dive'], ['field-throw', 'Throw-in'], ['celebrate', 'Celebration'], ['other', 'Other']],
+  _racket: [['serve', 'Serve'], ['shot', 'Shot'], ['run', 'Footwork / running'], ['celebrate', 'Celebration'], ['other', 'Other']],
+  _other: [['shot', 'Shot / throw'], ['run', 'Running'], ['field-dive', 'Dive'], ['celebrate', 'Celebration'], ['other', 'Other']] };
+const kindsOf = s => KINDS[s] || (['volleyball', 'badminton', 'tennis', 'table-tennis'].includes(s) ? KINDS._racket : KINDS._other);
+for (const [k, v] of Object.entries(SPORTS)) { $('sport').add(new Option(v, k)); $('libSport').add(new Option(v, k)); }
+const fillKinds = () => { const s = $('kind'); s.innerHTML = ''; for (const [k, v] of kindsOf($('sport').value)) s.add(new Option(v, k)); };
+$('sport').onchange = () => { fillKinds(); if (S.cleaned) rebuild(); }; fillKinds();
+if (Q.get('sport')) { $('sport').value = Q.get('sport'); fillKinds(); } if (Q.get('kind')) $('kind').value = Q.get('kind'); if (Q.get('arm')) $('arm').value = Q.get('arm');
+{ const m = location.hash.match(/(?:^#|&)t=([^&]+)/); if (m) { try { sessionStorage.setItem('sh.ms.tok', decodeURIComponent(m[1])); } catch {} history.replaceState(null, '', location.pathname + location.search); } }   // the app on another address passes its login once
+const tok = () => { try { return sessionStorage.getItem('sh.ms.tok') || JSON.parse(localStorage.getItem('sh.sess.v1') || '{}').tok || ''; } catch { return ''; } };
+const say = (t, cls) => { $('msg').textContent = t; $('msg').className = 'sm ' + (cls || 'mu'); };
+
+/* ---------- 1. video, box, trim ---------- */
+const vid = $('vid'), ov = $('ov'), S = { crop: null, fps: 30, armSet: false };
+function loadVideo(url) {
+  vid.src = url; vid.load(); $('vidWrap').style.display = 'block';
+  vid.onloadedmetadata = () => { $('cropRow').style.display = 'flex'; $('trimRow').style.display = 'block'; $('go').disabled = false; trimShow(); drawOv(); if (Q.get('auto') === '1') convert(); };
+  vid.onerror = () => say('This video could not be opened here. Try recording again (MP4).', 'bad');
+}
+$('file').onchange = () => { const f = $('file').files[0]; if (!f) return; S.crop = null; $('pickLbl').firstChild.nextSibling && 0; loadVideo(URL.createObjectURL(f)); if (!$('name').value) $('name').value = f.name.replace(/\.[^.]+$/, '').slice(0, 40); };
+const trimA = () => vid.duration * $('trimA').value / 1000, trimB = () => vid.duration * $('trimB').value / 1000;
+function trimShow() { if (!vid.duration) return; if (+$('trimB').value <= +$('trimA').value) $('trimB').value = Math.min(1000, +$('trimA').value + 10); $('tA').textContent = trimA().toFixed(1) + ' s'; $('tB').textContent = trimB().toFixed(1) + ' s'; }
+for (const id of ['trimA', 'trimB']) $(id).oninput = () => { trimShow(); vid.currentTime = id === 'trimA' ? trimA() : trimB(); };
+vid.onseeked = () => drawOv();
+// map between the displayed video and the video's own pixels (object-fit: contain)
+function fit() { const r = vid.getBoundingClientRect(), vw = vid.videoWidth || 1, vh = vid.videoHeight || 1, k = Math.min(r.width / vw, r.height / vh); return { k, ox: (r.width - vw * k) / 2, oy: (r.height - vh * k) / 2, w: r.width, h: r.height }; }
+const BONES = [[11, 12], [11, 13], [13, 15], [12, 14], [14, 16], [11, 23], [12, 24], [23, 24], [23, 25], [25, 27], [24, 26], [26, 28], [27, 31], [28, 32], [27, 29], [28, 30], [15, 19], [16, 20], [0, 7], [0, 8]];
+function drawPts(ctx, pts, map, colL, colR) {
+  if (!pts) return; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  for (const [a, b] of BONES) { const A = pts[a], B = pts[b]; if (!A || !B) continue; ctx.strokeStyle = (a % 2 ? colL : colR); const [x1, y1] = map(A), [x2, y2] = map(B); ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
+  ctx.fillStyle = '#fff'; for (const p of pts) { const [x, y] = map(p); ctx.beginPath(); ctx.arc(x, y, 2.5, 0, 7); ctx.fill(); }
+}
+function drawOv(pts, crop) {
+  const F = fit(), dpr = devicePixelRatio || 1; ov.width = F.w * dpr; ov.height = F.h * dpr; const c = ov.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, F.w, F.h);
+  const m = p => [F.ox + p[0] * F.k, F.oy + p[1] * F.k];
+  const box = crop || S.crop; if (box) { c.strokeStyle = '#facc15'; c.lineWidth = 2; c.setLineDash([6, 4]); c.strokeRect(F.ox + box.x * F.k, F.oy + box.y * F.k, box.w * F.k, box.h * F.k); c.setLineDash([]); }
+  drawPts(c, pts, m, '#38bdf8', '#f87171');
+}
+let drag = null;
+ov.addEventListener('pointerdown', e => { if (MS.state === 'busy') return; const F = fit(), r = ov.getBoundingClientRect(); drag = { x: (e.clientX - r.left - F.ox) / F.k, y: (e.clientY - r.top - F.oy) / F.k }; ov.setPointerCapture(e.pointerId); });
+ov.addEventListener('pointermove', e => { if (!drag) return; const F = fit(), r = ov.getBoundingClientRect(), x = (e.clientX - r.left - F.ox) / F.k, y = (e.clientY - r.top - F.oy) / F.k;
+  const vw = vid.videoWidth, vh = vid.videoHeight, x0 = Math.max(0, Math.min(drag.x, x)), y0 = Math.max(0, Math.min(drag.y, y)), x1 = Math.min(vw, Math.max(drag.x, x)), y1 = Math.min(vh, Math.max(drag.y, y));
+  if (x1 - x0 > 20 && y1 - y0 > 20) { S.crop = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; drawOv(); } });
+ov.addEventListener('pointerup', () => { drag = null; });
+$('clearBox').onclick = () => { S.crop = null; drawOv(); };
+
+/* ---------- 2. reading the body in every frame (on this phone) ---------- */
+let LMK = null;
+async function landmarker() {
+  if (LMK) return LMK;
+  const tries = [['/vendor/mediapipe/vision_bundle.mjs', '/vendor/mediapipe/wasm', '/vendor/mediapipe/pose_landmarker_full.task'],
+    ['https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/vision_bundle.mjs', 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.4.0/wasm', 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/latest/pose_landmarker_full.task']];
+  let err;
+  for (const [mod, wasm, model] of tries) {
+    try { const V = await import(mod); const files = await V.FilesetResolver.forVisionTasks(wasm);
+      for (const delegate of ['GPU', 'CPU']) { try { LMK = await V.PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: model, delegate }, runningMode: 'VIDEO', numPoses: 1, minPoseDetectionConfidence: 0.4, minPosePresenceConfidence: 0.4, minTrackingConfidence: 0.4 }); MS.delegate = delegate; return LMK; } catch (e) { err = e; } }
+    } catch (e) { err = e; }
+  }
+  throw err || new Error('pose engine not loaded');
+}
+const seek = t => new Promise(res => { let done = false; const fin = () => { if (done) return; done = true; vid.removeEventListener('seeked', fin); res(); }; vid.addEventListener('seeked', fin); vid.currentTime = t; setTimeout(fin, 1500); });
+const tick = () => new Promise(r => setTimeout(r, 0));
+async function convert() {
+  if (MS.state === 'busy') return; MS.state = 'busy'; $('go').disabled = true; $('prog').style.width = '0%';
+  try {
+    say('Loading the body reader (first time ~10 MB)…');
+    const lm = await landmarker();
+    try { await vid.play(); vid.pause(); } catch {}   // iPhones draw a frame only after the video has started once
+    const a = trimA(), b = Math.max(a + 0.3, trimB()), vw = vid.videoWidth, vh = vid.videoHeight;
+    let fps = 30; if ((b - a) * fps > 600) fps = Math.max(10, Math.floor(600 / (b - a)));   // at most 600 frames (20 s at 30 fps)
+    const n = Math.floor((b - a) * fps) + 1, raw = new Array(n).fill(null), img = new Array(n).fill(null), crops = [];
+    const full = { x: 0, y: 0, w: vw, h: vh }; let crop = S.crop ? { ...S.crop } : { ...full }, miss = 0;
+    const cv = document.createElement('canvas'), cx = cv.getContext('2d');
+    say('Reading the body in each frame…');
+    for (let i = 0; i < n; i++) {
+      await seek(a + i / fps);
+      const k = Math.max(0.5, Math.min(3, 640 / Math.max(crop.w, crop.h)));   // small players are blown up, big frames brought down
+      cv.width = Math.round(crop.w * k); cv.height = Math.round(crop.h * k); cx.drawImage(vid, crop.x, crop.y, crop.w, crop.h, 0, 0, cv.width, cv.height);
+      const r = lm.detectForVideo(cv, Math.round(i * 1000 / fps) + 1); crops.push({ ...crop });
+      const W = r && r.worldLandmarks && r.worldLandmarks[0], L = r && r.landmarks && r.landmarks[0];
+      if (W && L) { raw[i] = SM.fromMediaPipe(W); img[i] = L.map(p => [crop.x + p.x * crop.w, crop.y + p.y * crop.h, p.visibility ?? 1]); miss = 0;
+        if ($('follow').checked) {   // keep the box on the player as he runs
+          const vis = img[i].filter(p => p[2] > 0.3); if (vis.length > 8) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of vis) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+            const side = Math.min(Math.max(vw, vh), Math.max(160, (y1 - y0) * 1.7, (x1 - x0) * 1.7)), w = Math.min(vw, side), h = Math.min(vh, side);
+            const nx = Math.max(0, Math.min(vw - w, (x0 + x1) / 2 - w / 2)), ny = Math.max(0, Math.min(vh - h, (y0 + y1) / 2 - h / 2));
+            crop = { x: crop.x + (nx - crop.x) * 0.6, y: crop.y + (ny - crop.y) * 0.6, w: crop.w + (w - crop.w) * 0.6, h: crop.h + (h - crop.h) * 0.6 }; } }
+      } else if (++miss > 4) crop = S.crop ? { ...S.crop } : { ...full };
+      $('prog').style.width = ((i + 1) / n * 100).toFixed(1) + '%';
+      if (i % 3 === 0) { drawOv(img[i], crops[i]); await tick(); }
+    }
+    const found = raw.filter(Boolean).length; MS.found = found; MS.n = n;
+    if (found < Math.max(8, n * 0.35)) { say(`The player was found in only ${found} of ${n} frames. Film closer, keep the whole body in the picture, or box the player.`, 'bad'); MS.state = 'failed'; return; }
+    S.fps = fps; S.raw = raw; S.img = img; S.t0 = a; S.cleaned = SM.cleanFrames(raw, fps); S.root = rootTrack(raw, img, fps); S.marks = null; S.armSet = S.armSet || !!Q.get('arm');
+    guessArm(); rebuild(); $('s3').style.display = 'block'; if (!TEST) $('s3').scrollIntoView({ behavior: 'smooth' });
+    say(`Done: player found in ${found} of ${n} frames (${Math.round(found / n * 100)}%).`, 'good'); MS.state = 'done';
+  } catch (e) { console.error(e); say('Could not read the video: ' + (e.message || e), 'bad'); MS.state = 'failed'; MS.error = String(e.message || e); }
+  finally { $('go').disabled = false; }
+}
+$('go').onclick = convert;
+// travel across the picture in metres (side-on camera): hip midpoint in pixels, scaled by the body's own size
+function rootTrack(raw, img, fps) {
+  const n = raw.length, ratios = [];
+  for (let i = 0; i < n; i++) if (raw[i] && img[i]) { const w = raw[i], p = img[i], mid = (f, a, b) => [(f[a * 3] + f[b * 3]) / 2, (f[a * 3 + 1] + f[b * 3 + 1]) / 2, (f[a * 3 + 2] + f[b * 3 + 2]) / 2];
+    const s = mid(w, 11, 12), an = mid(w, 27, 28), wd = Math.hypot(s[0] - an[0], s[1] - an[1]); const ps = [(p[11][0] + p[12][0]) / 2, (p[11][1] + p[12][1]) / 2], pa = [(p[27][0] + p[28][0]) / 2, (p[27][1] + p[28][1]) / 2], pd = Math.hypot(ps[0] - pa[0], ps[1] - pa[1]); if (pd > 20) ratios.push(wd / pd); }
+  ratios.sort((x, y) => x - y); const mpp = ratios[Math.floor(ratios.length / 2)] || 0.003;
+  let hip = img.map(p => p ? [(p[23][0] + p[24][0]) / 2, (p[23][1] + p[24][1]) / 2] : null);
+  for (let i = 0; i < n; i++) if (!hip[i]) { let j = i - 1; while (j >= 0 && !hip[j]) j--; let k = i + 1; while (k < n && !hip[k]) k++; hip[i] = j < 0 ? hip[k] : k >= n ? hip[j] : [hip[j][0] + (hip[k][0] - hip[j][0]) * (i - j) / (k - j), hip[j][1] + (hip[k][1] - hip[j][1]) * (i - j) / (k - j)]; }
+  const sm = hip.map((_, i) => { let x = 0, y = 0, c = 0; for (let j = Math.max(0, i - 2); j <= Math.min(n - 1, i + 2); j++) { x += hip[j][0]; y += hip[j][1]; c++; } return [x / c, y / c]; });
+  return sm.map(p => [+((p[0] - sm[0][0]) * mpp).toFixed(3), +(-(p[1] - sm[0][1]) * mpp).toFixed(3)]);
+}
+function guessArm() {   // for bowling: the hand that goes highest is the bowling hand
+  if (S.armSet || !/^bowl/.test($('kind').value)) return; let l = -9, r = -9;
+  for (const f of S.cleaned) { l = Math.max(l, f[15 * 3 + 1] - f[11 * 3 + 1]); r = Math.max(r, f[16 * 3 + 1] - f[12 * 3 + 1]); }
+  $('arm').value = l > r + 0.05 ? 'left' : 'right';
+}
+$('arm').onchange = () => { S.armSet = true; if (S.cleaned) rebuild(); };
+$('kind').onchange = () => { if (S.cleaned) { S.marks = null; rebuild(); } };
+
+/* ---------- 3. the 3D check ---------- */
+const view = $('view'), R = new THREE.WebGLRenderer({ canvas: view, antialias: true, preserveDrawingBuffer: TEST });
+R.setPixelRatio(Math.min(2, devicePixelRatio || 1)); R.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x8ec5f0); scene.fog = new THREE.Fog(0x8ec5f0, 30, 80);
+const cam = new THREE.PerspectiveCamera(38, 16 / 10, 0.1, 200);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x406030, 1.4)); const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(5, 10, 6); scene.add(sun);
+{ const g = new THREE.Mesh(new THREE.CircleGeometry(60, 64), new THREE.MeshLambertMaterial({ color: 0x3f8f3a })); g.rotation.x = -Math.PI / 2; scene.add(g);
+  const p = new THREE.Mesh(new THREE.PlaneGeometry(3.05, 22), new THREE.MeshLambertMaterial({ color: 0xcbb98a })); p.rotation.x = -Math.PI / 2; p.position.set(0, 0.005, 8); scene.add(p);
+  for (const z of [0, 1.22]) { const l = new THREE.Mesh(new THREE.PlaneGeometry(2.64, 0.05), new THREE.MeshBasicMaterial({ color: 0xffffff })); l.rotation.x = -Math.PI / 2; l.position.set(0, 0.01, z); scene.add(l); } }
+let body = null, solver = null, mixer = null, action = null, playing = true, camMode = 'side', orbit = 0;
+async function loadBody() {
+  if (body) return body; const L = new GLTFLoader(); let g;
+  for (const u of ['/motion-studio/body-1.glb', '/vendor/Xbot.glb']) { try { g = await L.loadAsync(u); break; } catch {} }
+  if (!g) throw new Error('3D body not loaded');
+  body = g.scene; body.traverse(o => { if (o.isMesh) { o.frustumCulled = false; } }); scene.add(body);
+  solver = SM.makeSolver(THREE, body); mixer = new THREE.AnimationMixer(body); return body;
+}
+function marksText() { const m = S.marks, f = i => (i / S.fps).toFixed(2) + ' s'; $('marks').textContent = `Action start ${f(m.start)} · release / contact ${f(m.key)} · end ${f(m.end)}`; }
+async function rebuild() {
+  await loadBody();
+  const kind = $('kind').value, arm = $('arm').value, n = S.cleaned.length;
+  const travelX = S.root ? S.root[n - 1][0] - S.root[0][0] : 0;
+  // which way is "forward": the way he runs when the camera sees him cross the picture, otherwise the way his body faces
+  S.yaw = Math.abs(travelX) > 1.2 ? (travelX > 0 ? Math.PI / 2 : -Math.PI / 2) : null;
+  if (S.travelAuto == null) { S.travelAuto = true; $('travel').checked = Math.abs(travelX) > 1.2; }
+  S.prep = SM.prepare(THREE, { fps: S.fps, frames: S.cleaned, root: S.root }, { yaw: S.yaw, travel: true });
+  if (S.yaw == null) S.yaw = S.prep.yaw;
+  const an = SM.analyse(S.prep, kind, arm); MS.analysis = an; S.an = an;
+  if (!S.marks) S.marks = { start: an.start, key: an.key, end: Math.min(n - 1, an.key + Math.round(S.fps * (/^bowl/.test(kind) ? 1.1 : 0.8))) };
+  marksText(); info();
+  makeClip(); $('scrub').max = n - 1;
+}
+function makeClip() {
+  if (action) { action.stop(); mixer.uncacheAction(action.getClip()); }
+  const clip = SM.bake(THREE, solver, S.prep, 'preview', { travel: $('travel').checked });
+  action = mixer.clipAction(clip); action.play(); MS.clipDur = clip.duration;
+}
+$('travel').onchange = () => S.prep && makeClip();
+function info() {
+  const an = S.an, kind = $('kind').value; let h = '';
+  if (/^bowl/.test(kind) && an.elbowExt != null) { const e = an.elbowExt, cls = e <= 12 ? 'good' : e <= 15 ? 'warn' : 'bad';
+    h += `<div>Elbow straightening in the ICC test window (arm horizontal → release): <b class="${cls}">${e.toFixed(0)}°</b> <span class="mu">(ICC allows up to 15°. A phone video is only a guide, not an official test.)</span></div>`; }
+  h += `<div class="mu">Fastest hand speed about ${an.peakHandSpeed} m/s · ${S.raw.length} frames at ${S.fps} fps · body reader on ${MS.delegate || '?'}</div>`;
+  $('info').innerHTML = h;
+}
+for (const b of document.querySelectorAll('[data-cam]')) b.onclick = () => { camMode = b.dataset.cam; orbit = 0; };
+let od = null; view.addEventListener('pointerdown', e => { od = e.clientX; view.setPointerCapture(e.pointerId); }); view.addEventListener('pointermove', e => { if (od != null) { orbit += (e.clientX - od) * 0.01; od = e.clientX; } }); view.addEventListener('pointerup', () => od = null);
+$('play').onclick = () => { playing = !playing; $('play').textContent = playing ? '⏸ Pause' : '▶ Play'; if (!playing) showFrame(+$('scrub').value); };
+$('scrub').oninput = () => { playing = false; $('play').textContent = '▶ Play'; setT(+$('scrub').value / S.fps); showFrame(+$('scrub').value); };
+for (const [id, k] of [['setStart', 'start'], ['setKey', 'key'], ['setEnd', 'end']]) $(id).onclick = () => { S.marks[k] = +$('scrub').value; if (S.marks.start >= S.marks.key) S.marks.start = Math.max(0, S.marks.key - 1); if (S.marks.end <= S.marks.key) S.marks.end = Math.min(S.raw.length - 1, S.marks.key + 1); marksText(); };
+function setT(t) { if (action) { action.time = t; mixer.update(0); } }
+// the video frame next to the 3D player, with the body points drawn on it
+async function showFrame(i) {
+  const c = $('frameCv'); if (!S.img) return; await seek(S.t0 + i / S.fps);
+  const vw = vid.videoWidth, vh = vid.videoHeight, k = Math.min(1, 720 / vw); c.width = vw * k; c.height = vh * k; const x = c.getContext('2d'); x.drawImage(vid, 0, 0, c.width, c.height);
+  drawPts(x, S.img[i], p => [p[0] * k, p[1] * k], '#38bdf8', '#f87171');
+}
+function resize() { const w = view.clientWidth || 600; R.setSize(w, w / 1.6, false); cam.aspect = 1.6; cam.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+const clock = new THREE.Clock(); let lastShown = -1;
+function loop() {
+  requestAnimationFrame(loop); const dt = Math.min(0.05, clock.getDelta());
+  if (action && playing) { mixer.update(dt * +$('speed').value); const i = Math.min(S.raw.length - 1, Math.floor(action.time * S.fps)); $('scrub').value = i; }
+  if (body && solver) { const hp = solver.bones.hips.getWorldPosition(new THREE.Vector3()); const a = { side: Math.PI / 2, front: 0, back: Math.PI }[camMode] + orbit, d = 5.2;
+    cam.position.set(hp.x + Math.sin(a) * d, 1.35, hp.z + Math.cos(a) * d); cam.lookAt(hp.x, 0.95, hp.z); }
+  if (view.clientWidth) R.render(scene, cam);
+}
+loop();
+MS.render = async (i) => { playing = false; setT(i / S.fps); R.render(scene, cam); await showFrame(i); return true; };
+MS.cam = m => { camMode = m; orbit = 0; };
+MS.take = () => ({ fps: S.fps, frames: S.cleaned.map(f => Array.from(f)), yaw: S.yaw, marks: S.marks });
+
+/* ---------- saving and the library ---------- */
+$('save').onclick = async () => {
+  const m = S.marks, body = { name: $('name').value.trim() || $('kind').selectedOptions[0].text, sport: $('sport').value, kind: $('kind').value, arm: $('arm').value, player: $('player').value.trim(), game: $('game').checked,
+    fps: S.fps, frames: SM.pack(S.cleaned), root: S.root, key: m.key, start: m.start, end: m.end, elbowExt: S.an.elbowExt, yaw: S.yaw };
+  MS.payload = body; $('saveMsg').textContent = 'Saving…';
+  try { const r = await fetch('/api/motions', { method: 'POST', headers: { 'content-type': 'application/json', Authorization: 'Bearer ' + tok() }, body: JSON.stringify(body) }); const j = await r.json();
+    if (r.status === 403 || r.status === 401) { $('saveMsg').textContent = 'Log in to the Scoring Heroes app as an admin on this phone, then save again.'; $('saveMsg').className = 'sm bad'; return; }
+    if (!j.ok) throw new Error(j.error || 'not saved'); $('saveMsg').textContent = 'Saved. ' + (body.game && body.sport === 'cricket' && /^(bowl|celebrate)/.test(body.kind) ? 'The 3D match uses it from the next ball.' : 'Kept in the library.'); $('saveMsg').className = 'sm good'; MS.saved = j.id; lib();
+  } catch (e) { $('saveMsg').textContent = 'Not saved: ' + e.message; $('saveMsg').className = 'sm bad'; }
+};
+const KNAME = Object.fromEntries(Object.values(KINDS).flat());
+async function lib() {
+  try { const sp = $('libSport').value, j = await fetch('/api/motions' + (sp ? '?sport=' + sp : '')).then(r => r.json()); const L = j.motions || [];
+    $('lib').innerHTML = L.length ? L.map(m => `<div class="item"><div><b>${esc(m.name)}</b><div class="mu">${esc(SPORTS[m.sport] || m.sport)} · ${esc(KNAME[m.kind] || m.kind)} · ${m.arm === 'left' ? 'left' : 'right'}${m.player ? ' · ' + esc(m.player) : ''}${m.elbowExt != null && /^bowl/.test(m.kind) ? ' · elbow ' + Math.round(m.elbowExt) + '°' : ''}</div></div>
+      <div class="row" style="flex-wrap:nowrap"><button class="btn ghost sm" data-play="${m.id}">▶</button><button class="btn ghost sm" data-use="${m.id}" data-on="${m.game ? 1 : 0}">${m.game ? 'In matches' : 'Library only'}</button><button class="btn ghost sm" data-del="${m.id}">🗑</button></div></div>`).join('') : '<div class="mu">No actions saved yet.</div>';
+  } catch { $('lib').innerHTML = '<div class="mu">Could not load the library.</div>'; }
+}
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+$('libSport').onchange = lib;
+$('lib').onclick = async e => {
+  const t = e.target.closest('button'); if (!t) return; const H = { 'content-type': 'application/json', Authorization: 'Bearer ' + tok() };
+  if (t.dataset.del) { if (!confirm('Delete this action?')) return; const r = await fetch('/api/motions/delete', { method: 'POST', headers: H, body: JSON.stringify({ id: t.dataset.del }) }); if (!r.ok) alert('Only an admin can delete.'); lib(); }
+  else if (t.dataset.use) { const r = await fetch('/api/motions/update', { method: 'POST', headers: H, body: JSON.stringify({ id: t.dataset.use, game: t.dataset.on !== '1' }) }); if (!r.ok) alert('Only an admin can change this.'); lib(); }
+  else if (t.dataset.play) { const j = await fetch('/api/motions/one?id=' + t.dataset.play).then(r => r.json()); if (!j.ok) return; const m = j.motion;
+    await loadBody(); S.fps = m.fps; S.cleaned = SM.unpack(m.frames); S.raw = S.cleaned; S.root = m.root; S.img = null; S.marks = { start: m.start ?? 0, key: m.key ?? 0, end: m.end ?? m.n - 1 };
+    $('sport').value = m.sport; fillKinds(); $('kind').value = m.kind; $('arm').value = m.arm; S.armSet = true; S.travelAuto = null; await rebuild(); $('s3').style.display = 'block'; $('s3').scrollIntoView({ behavior: 'smooth' }); playing = true; }
+};
+lib();
+if (Q.get('src')) loadVideo(Q.get('src'));
+</script>
+</body>
+</html>

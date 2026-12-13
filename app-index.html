@@ -9653,6 +9653,9 @@ window.shXIOf=(mine)=>{const c=mine.filter(p=>p.confirmed);if(c.length)return {x
 }
 /* admin: 3D player faces under the squads (see faceAdminCard) */
 {const cbpSquads0=cbpSquads;cbpSquads=function(W){const h=cbpSquads0.apply(this,arguments);try{return h+(isAdmin()&&W?faceAdminCard(W):'')}catch(e){return h}}}
+/* admin: players' own actions for the 3D match, made from a phone video in Motion Studio (bowling action per bowler type, celebrations; every sport) */
+function motionStudioUrl(){const b=(typeof apiBase==='function'&&apiBase())||'';let o=location.origin;try{o=new URL(b||location.origin,location.href).origin}catch(e){}return (b||'')+'/motion-studio'+(o!==location.origin&&S.tok?'#t='+encodeURIComponent(S.tok):'')}
+{const cbpSquads1=cbpSquads;cbpSquads=function(W){const h=cbpSquads1.apply(this,arguments);try{return h+(isAdmin()&&W?`<div class="cbp-cd" style="padding:12px"><b>3D player actions (admin)</b><div class="mu sm" style="margin:4px 0 8px">Film a player bowling, batting, fielding or celebrating on your phone. The video becomes his own action on the 3D player. A saved bowling action is used for bowlers of the same type in the 3D match.</div><a class="btn" href="${esc(motionStudioUrl())}" target="_blank" rel="noopener">Open Motion Studio</a></div>`:'')}catch(e){return h}}}
 /* ---------------- 65 No 'Ball-by-ball: not sent' chip in the score card (looked like an error); ON chip stays ---------------- */
 {const st=document.createElement('style');st.textContent='.bbbg.off{display:none!important}';document.head.appendChild(st)}
 /* ---------------- 66 Court uses the full width ---------------- */
