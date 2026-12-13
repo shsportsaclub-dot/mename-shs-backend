@@ -208,10 +208,10 @@ function rbxCloth(T,mesh,kind,others){
   for(let w=0;w<W;w++){const x=wp[w*3]/U,y=wp[w*3+1]/U,z=wp[w*3+2]/U;   /* metres, model rest space */
    const arm=bw(w,/(Arm|Shoulder|Hand)$/),shin=bw(w,/(Left|Right)(Leg|Foot|ToeBase)$/),thigh=bw(w,/UpLeg$/);
    let amt,fold;
-   if(S){amt=.013+.011*arm;
+   if(S){amt=.009+.005*arm;
     fold=arm>.4?.0055*Math.sin(z*52+x*9)*Math.sin(z*23+y*31+1.3)   /* sleeves: soft rings that gather toward the cuff */
      :.0042*(Math.sin(z*34+x*7+y*5)*.6+Math.sin(x*21-z*17+.7)*.4)}   /* torso: loose horizontal drape */
-   else{amt=.012+.014*thigh+.026*shin;const a=Math.atan2(y,x>0?x-.1:x+.1);
+   else{amt=.011+.011*thigh+.02*shin;const a=Math.atan2(y,x>0?x-.1:x+.1);
     fold=.0035*Math.sin(a*7+z*4)*ease(shin*1.5)+.006*Math.sin(z*70)*ease((.32-z)/.18)+.004*Math.sin(z*45+a*3)*ease(1-Math.abs(z-.5)/.08)}   /* straight drape lines down the shin, gathering above the shoe and at the knee */
    if(S&&near[w]===2&&hop[w]<=2)amt+=.004;   /* shirt hem hangs over the waistband */
    const floor=near[w]===1?(S?.35:.4):near[w]===2?(S?1:.2):near[w]===3?.1:1;
