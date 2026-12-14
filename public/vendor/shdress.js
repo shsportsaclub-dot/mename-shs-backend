@@ -2,6 +2,7 @@
 import * as THREE_NS from 'three';
 import { fixtureKitById, addFixtureShirtPattern } from './shfixturekits.js';
 import { setClothResponse, fitRocketboxSleeves } from './shnative-look.js';
+import {applyMatchClothFit,matchClothRelief,matchTrouserHex} from './shmatch-fit.js';
 /* the owner's own pro helmet module (sh-helmet.js, used exactly as he made it): it reads THREE from window and registers window.ScoringHeroesHelmet */
 try{if(!window.THREE)window.THREE=THREE_NS;if(!window.ScoringHeroesHelmet)await import(new URL('./sh-helmet.js',import.meta.url).href)}catch(e){console.warn('SH helmet module',e)}
 try{window.SH_VENDOR_BASE=window.SH_VENDOR_BASE||new URL('./',import.meta.url).href;if(!window.ScoringHeroesPads)await import(new URL('./sh-pads.js',import.meta.url).href)}catch(e){console.warn('SH pads module',e)}   /* the owner's pads module (same API as his helmet) */
@@ -263,7 +264,12 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
  let real=false,setFixtureKit=()=>{},backZ=-.135;root.traverse(m=>{if(m.isMesh&&m.material&&m.material.name==='Skin')real=true});
  if(real){   /* realistic CC0 body (Ara 3D Gen / MakeHuman): keep its skin, face, eyes and hair; colour its shirt and trousers as the team kit */
   const sc=new T.Color(o.shirt||'#2563eb'),dark=sc.clone().lerp(new T.Color('#141a26'),o.naturalLook?.55:.86),ump=kit==='ump',helm=kit==='bat'&&!o.nohelm;const mc=new Map(), clothes=[];
-  if(o.naturalLook&&!ump){let rocketbox=false;root.traverse(m=>{if(m.material?.userData?.rbx)rocketbox=true});if(rocketbox)fitRocketboxSleeves(T,root)}
+  if(o.naturalLook&&!ump){
+    let rocketbox=false;const shirts=[];
+    root.traverse(m=>{if(m.material?.userData?.rbx)rocketbox=true;if(m.isSkinnedMesh&&['Football shirt','Football shirt collar and cuffs'].includes(m.material?.name))shirts.push(m)});
+    if(rocketbox)fitRocketboxSleeves(T,root);
+    else applyMatchClothFit(T,root,shirts);
+  }
   root.updateMatrixWorld(true);
   /* real cricket kit hangs off the body: push the cloth out along its (skinned) normals so the shirt and trousers stand off the skin instead of looking painted on;
      the shirt stands further out than the trousers so its hem visibly overlaps the waistband. A fine knit weave breaks the flat plastic look. */
@@ -272,7 +278,7 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
     const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(24,24);t.colorSpace=T.SRGBColorSpace;matCache.set('weave',t);return t})();
   const tint=(m,c,mesh,loose,variant)=>{const rb=!!(m.userData&&m.userData.rbx),native=rb&&m.map&&o.naturalLook&&kit!=='ump'&&!variant;if(rb)loose=0;const sw=mesh?new T.Vector3().setFromMatrixScale(mesh.matrixWorld).x||1:1,inf=(loose||0)/sw,k=m.uuid+c.getHex()+'|'+inf.toFixed(4)+'|'+(variant?.id||'');
    if(!mc.has(k)){let n=m.clone();const cm=rb&&m.map?clothMaps(T,m.map):null;if(cm&&!SH_PHONE){const ph=new T.MeshPhysicalMaterial();T.MeshStandardMaterial.prototype.copy.call(ph,n);ph.defines={STANDARD:'',PHYSICAL:''};ph.sheen=.35;ph.sheenRoughness=.75;ph.sheenColor=c.clone().lerp(new T.Color('#ffffff'),.25);n=ph}   /* polyester sheen at the folds' edges (desktop; phones keep the lighter shader) */
-    n.map=rb?(cm&&!native?cm.color:m.map):loose?weave:null;if(rb&&typeof window!=='undefined'&&window.SH_PLAYER_ENV){n.envMap=window.SH_PLAYER_ENV;n.envMapIntensity=.35}if(cm){n.normalMap=cm.normal;n.normalScale=new T.Vector2(1,1)}   /* Rocketbox cloth is modelled with its own folds: keep its grey cloth map under the team colour, and no push (its seams would open) */n.color=c.clone();n.roughness=.86;n.metalness=0;if(rb&&m.userData.back){n.polygonOffset=true;n.polygonOffsetFactor=1;n.polygonOffsetUnits=2}   /* Rocketbox trousers sit just behind the shirt where the two share the hem triangles; the shirt's alpha draws the hem */
+    n.map=rb?(cm&&!native?cm.color:m.map):(loose||o.naturalLook)?weave:null;if(rb&&typeof window!=='undefined'&&window.SH_PLAYER_ENV){n.envMap=window.SH_PLAYER_ENV;n.envMapIntensity=.35}if(cm){n.normalMap=cm.normal;n.normalScale=new T.Vector2(1,1)}   /* Rocketbox cloth is modelled with its own folds: keep its grey cloth map under the team colour, and no push (its seams would open) */n.color=c.clone();n.roughness=.86;n.metalness=0;if(rb&&m.userData.back){n.polygonOffset=true;n.polygonOffsetFactor=1;n.polygonOffsetUnits=2}   /* Rocketbox trousers sit just behind the shirt where the two share the hem triangles; the shirt's alpha draws the hem */
     if(inf||variant||native){n.onBeforeCompile=sh=>{
       if(inf)sh.vertexShader=sh.vertexShader.replace('#include <skinning_vertex>','#include <skinning_vertex>\n transformed += normalize(objectNormal) * '+inf.toFixed(5)+';');
       if(variant)addFixtureShirtPattern(T,sh,variant);
@@ -287,11 +293,11 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
    if(collar&&trim)collar.material.color.copy(trim)};
   root.traverse(m=>{if(!m.isMesh||!m.material)return;m.frustumCulled=false;m.castShadow=true;const n=m.material.name||'';
    if(n==='Football shirt'||n==='Football shirt collar and cuffs'){
-     const shirt=n==='Football shirt', original=m.material, loose=shirt?.018:.019;
+     const shirt=n==='Football shirt', original=m.material, loose=matchClothRelief(n,o.naturalLook&&!ump);
      m.material=tint(original,ump?new T.Color(shirt?'#f4f4f2':'#1f2937'):shirt?sc:dark,m,loose);
      if(!ump)clothes.push({m,original,shirt,loose});
    }
-   else if(n==='Trousers')m.material=tint(m.material,ump?new T.Color('#2a2f3a'):dark,m,.019);
+   else if(n==='Trousers'){const original=m.material,loose=matchClothRelief(n,o.naturalLook&&!ump);m.material=tint(original,ump?new T.Color('#2a2f3a'):dark,m,loose);if(!ump)clothes.push({m,original,pants:true,loose})}
    else if(n==='Skin'||n==='Sneaker leather'){if(typeof window!=='undefined'&&window.SH_PLAYER_ENV&&!m.material.envMap){m.material.envMap=window.SH_PLAYER_ENV;m.material.envMapIntensity=n==='Skin'?.35:.5;m.material.needsUpdate=true}}
    else if(/^Jersey number/.test(n))m.visible=false;   /* our own name and number go on the back */
    else if(n==='Hair'){if(m.material.userData?.rbx||m.material.alphaTest)m.material=softHair(T,m.material);if(helm||kit==='ump')m.visible=false}   /* soft hair edges; hidden under the helmet / umpire hat */
@@ -311,12 +317,14 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
   let active=null;
   setFixtureKit=(id,fallback)=>{
     const v=fixtureKitById(id);
-    if(v===active)return;
-    active=v;
-    const base=new T.Color(v?.shirt||fallback||o.shirt||'#2563eb');
+    const jersey=v?.shirt||fallback||o.shirt||'#2563eb', sig=(v?.id||'regular')+'|'+jersey;
+    if(sig===active)return;
+    active=sig;
+    const base=new T.Color(jersey);
     const trim=v?new T.Color(v.collar):base.clone().lerp(new T.Color('#141a26'),.86);
-    for(const {m,original,shirt,loose} of clothes){
-      m.material=tint(original,shirt?base:trim,m,loose,shirt?v:null);
+    const whites=matchTrouserHex(v), trousers=whites?new T.Color(whites):base.clone().lerp(new T.Color('#141a26'),o.naturalLook?.55:.86);
+    for(const {m,original,shirt,pants,loose} of clothes){
+      m.material=tint(original,pants?trousers:shirt?base:trim,m,loose,shirt?v:null);
     }
     relayer(ump?null:trim);
   };
