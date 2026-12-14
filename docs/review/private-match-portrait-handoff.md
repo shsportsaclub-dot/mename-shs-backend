@@ -15,3 +15,11 @@ The adapter reads both confirmed elevens from the packet, applies the existing c
 Shared model asset revisions or private handles hold every affected identity. Sharing a rig under distinct approved player models is unaffected.
 
 Selection readiness is **not** proof of appearance, runtime rendering success, or publication approval. The existing independent proof/QC checks still apply after rendering. No storage connector, public route, default fallback, public asset locator, production registration, or real player assets are added by this adapter.
+
+## Private approval after rendering
+
+The server keeps the original `ready_to_render` object in the process that issued it. Give the trusted renderer its private job with the generated `renderRunId`. Its recorded result and the separate independent review must refer to that same run and exact fixture revision. A JSON/deserialized handoff is not accepted as a server job. After restart, issue a fresh handoff and render instead of restoring an approval from a cached handoff.
+
+Call `approvePrivateMatchRender(originalJob, readTrustedProof)` with a server-injected capability, not a proof payload from the browser. The reader uses `{matchId, packetRevision, renderRunId}` to assemble authenticated evidence from the private renderer and independent reviewer. Start with the existing two-team proof schema, but include all 22 actors and 22 independently reviewed likeness rows. Each observed actor adds the GLB actually drawn (`modelAssetId`, `modelRevision`, `modelFormat:'glb'`, `modelRendered:true`); its independent likeness row adds the model asset ID and revision it reviewed. Log and store evidence in the private workflow only. Evidence must come from an inspected render and independent review; echoing selection inputs does not establish either.
+
+The gate rechecks owner authorization and the current fixture revision before reading evidence and before returning approval. It returns only minimal private QC status, identifiers, counts and score or hold reasons, never private asset handles. This check does not persist approval, publish assets, or change any browser selector. The synthetic tests validate the ingress contract; the real authenticated evidence store and renderer are not wired here.

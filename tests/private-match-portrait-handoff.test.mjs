@@ -157,3 +157,101 @@ test('holds every affected player when model asset revisions or private handles 
     assert.equal(Object.hasOwn(result,'handoff'),false);
   }
 });
+
+const appearanceChecks=['build','hairstyle','kitFit','kitColors','logoSides','frontFace',
+  'threeQuarterFace','fullBodyFront','fullBodyBack','shirtNumber'];
+const syntheticRender = handoff => ({
+  scope,matchId:handoff.matchId,packetRevision:handoff.packetRevision,renderRunId:handoff.renderRunId,
+  webGL:true,frameCount:1,framing:'both-sides-visible',errors:[],
+  actors:handoff.handoff.map(({model,...actor})=>({...actor,
+    modelAssetId:model.assetId,modelRevision:model.assetRevision,modelFormat:'glb',modelRendered:true,
+    facePainted:true,kitApplied:true,genericFallback:false,
+    rigHeightCm:actor.heightCm,bodyScale:'neutral-head-to-ground-cm'})),
+  visualQc:{independent:true,decision:'pass',hardErrors:[],scores:{face:26,kit:22,motion:30,camera:9},
+    likeness:handoff.handoff.map(({playerId,faceAssetId,faceRevision,model})=>({playerId,faceAssetId,faceRevision,
+      modelAssetId:model.assetId,modelRevision:model.assetRevision,
+      identifiersHidden:true,recognizable:true,scores:{features:40,complexion:18,hair:14,build:18},
+      headToToe:Object.fromEntries(appearanceChecks.map(k=>[k,true]))
+    }))},
+});
+
+async function readySetup() {
+  const api=await loadAdapter();
+  const f=fixture('fixture-1',['abc','def']);
+  const db=new Map([[f.matchId,f]]);
+  const ports=bind(db);
+  const handoff=await api.preparePrivateMatchHandoff(request(),principal,ports);
+  return {api,f,db,ports,handoff};
+}
+test('private approval accepts one trusted synthetic all-player render and independent all-player review; emits no model data',async()=>{
+  const {api,handoff}=await readySetup();
+  const proof=syntheticRender(handoff);
+  proof.actors[0].privateHandle=handoff.handoff[0].model.privateHandle;
+  assert.equal(typeof api.approvePrivateMatchRender,'function');
+  assert.match(handoff.renderRunId,/^[a-f0-9-]{36}$/);
+  let reads=0;
+  const passed=await api.approvePrivateMatchRender(handoff,async pin=>{
+    reads++;
+    assert.deepEqual(pin,{matchId:'fixture-1',packetRevision:'r1',renderRunId:handoff.renderRunId});
+    return proof;
+  });
+  assert.equal(reads,1);
+  assert.deepEqual(passed,{status:'private_match_approved',matchId:'fixture-1',packetRevision:'r1',score:87,playerCount:22});
+  assert.doesNotMatch(JSON.stringify(passed),/handle-|model|asset/i);
+});
+
+test('rejects counterfeit and partial handoffs, and holds an all-XI render with incomplete or untrusted review',async()=>{
+  const {api,handoff,f,db}=await readySetup();
+  const partial=await api.preparePrivateMatchHandoff(request(),principal,bind(db,async p=>p.playerId===f.teams[0].xi[0].playerId
+    ? null : receipt(p)));
+  let reads=0;
+  for(const invalid of [partial,structuredClone(handoff)]) {
+    const result=await api.approvePrivateMatchRender(invalid,async ()=>{reads++;return syntheticRender(handoff);});
+    assert.equal(result.status,'hold');
+  }
+  assert.equal(reads,0);
+  for(const mutate of [
+    proof=>proof.actors.pop(),
+    proof=>{delete proof.actors[0];},
+    proof=>proof.visualQc.likeness.pop(),
+    proof=>{proof.visualQc.likeness[0].headToToe.fullBodyBack=false;},
+    proof=>{proof.visualQc.independent=false;},
+    proof=>{proof.actors[0].facePainted=false;},
+    proof=>{proof.actors[0].kitApplied=false;},
+    proof=>{proof.actors[0].modelRendered=false;},
+    proof=>{proof.actors[0].modelFormat='jpg';},
+  ]) {
+    const proof=syntheticRender(handoff);
+    mutate(proof);
+    assert.equal((await api.approvePrivateMatchRender(handoff,async()=>proof)).status,'hold');
+  }
+  assert.equal((await api.approvePrivateMatchRender(handoff,async()=>null)).status,'hold');
+  assert.equal((await api.approvePrivateMatchRender(handoff,async()=>{throw Error('sensitive-path');})).status,'hold');
+});
+test('rejects model swaps, stale models, wrong fixture/revision and proof from another render run',async()=>{
+  const {api,handoff}=await readySetup();
+  for(const mutate of [
+    proof=>{[proof.actors[0].modelAssetId,proof.actors[1].modelAssetId]=[proof.actors[1].modelAssetId,proof.actors[0].modelAssetId];},
+    proof=>{proof.actors[0].modelRevision='old';},
+    proof=>{proof.visualQc.likeness[0].modelRevision='old';},
+    proof=>{proof.visualQc.likeness[0].modelAssetId=proof.actors[1].modelAssetId;},
+    proof=>{proof.matchId='fixture-2';},
+    proof=>{proof.packetRevision='old';},
+    proof=>{proof.renderRunId='other-run';},
+  ]) {
+    const proof=syntheticRender(handoff);
+    mutate(proof);
+    assert.equal((await api.approvePrivateMatchRender(handoff,async()=>proof)).status,'hold');
+  }
+  const second=(await readySetup()).handoff;
+  assert.equal((await api.approvePrivateMatchRender(handoff,async()=>syntheticRender(second))).status,'hold');
+});
+test('rejects a once-valid proof after the underlying packet is replaced while the trusted read is pending',async()=>{
+  const {api,handoff,db}=await readySetup();
+  const result=await api.approvePrivateMatchRender(handoff,async()=>{
+    db.set('fixture-1',fixture('fixture-1',['abc','def'],'r2'));
+    return syntheticRender(handoff);
+  });
+  assert.equal(result.status,'hold');
+  assert.deepEqual(result.reasons,['fixture_revision_changed']);
+});

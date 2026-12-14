@@ -1,8 +1,10 @@
+import { randomUUID } from 'node:crypto';
 import {
-  approved, inspectConfirmedPortraitRoster, matchIdValid, revision, SCOPE, token,
+  approved, checkRenderedProof, inspectConfirmedPortraitRoster, matchIdValid, revision, SCOPE, token,
 } from './private-match-portrait-gate.mjs';
 
 const expected=22;
+const trustedHandoffs=new WeakMap();
 const hold=(reasons,rows=[])=>({status:'hold',coverage:{
   expected,ready:rows.filter(row=>row.status==='ready').length,
 },rows,reasons});
@@ -70,17 +72,9 @@ export async function preparePrivateMatchHandoff(request, principal, ports) {
     resolved.set(playerId,Object.freeze({...actor,model:binding}));
   }
 
-  // Reject the whole selection if authentication, approval, or the current
-  // fixture revision changes while storage resolves individual model handles.
-  try {
-    if (await ports.authorizeOwner(context)!==true) return hold(['private_owner_required']);
-    const current=await ports.readCurrentApprovedFixture(context);
-    if (current?.matchId!==matchId || current.revision!==packetRevision ||
-        current.dataQc?.revision!==packetRevision || current.dataQc.decision!=='pass')
-      return hold(['fixture_revision_changed']);
-  } catch {
-    return hold(['private_manifest_unavailable']);
-  }
+  // Reject a selection if the owner or packet changes during storage lookups.
+  const expired=await invalidSelection(ports,context,packetRevision);
+  if (expired) return hold([expired]);
   const repeatedHandles=repeatedKeysByPlayer(resolved,row=>row.model.privateHandle);
   for (const row of rows) {
     if (!repeatedHandles.has(row.playerId)) continue;
@@ -89,6 +83,69 @@ export async function preparePrivateMatchHandoff(request, principal, ports) {
     resolved.delete(row.playerId);
   }
   if (resolved.size!==expected) return hold(['complete_roster_handoff_required'],rows);
-  return {status:'ready_to_render',matchId,packetRevision,coverage:{expected,ready:expected},
-    rows,handoff:Object.freeze([...resolved.values()])};
+  const job=Object.freeze({status:'ready_to_render',matchId,packetRevision,renderRunId:randomUUID(),
+    coverage:Object.freeze({expected,ready:expected}),rows,handoff:Object.freeze([...resolved.values()])});
+  trustedHandoffs.set(job,{ports,context});
+  return job;
+}
+
+
+async function invalidSelection(ports, context, packetRevision) {
+  try {
+    if (await ports.authorizeOwner(context)!==true) return 'private_owner_required';
+    const current=await ports.readCurrentApprovedFixture(context);
+    if (current?.matchId!==context.matchId || current.revision!==packetRevision ||
+        current.dataQc?.revision!==packetRevision || current.dataQc.decision!=='pass') return 'fixture_revision_changed';
+    return null;
+  } catch {
+    return 'private_manifest_unavailable';
+  }
+}
+
+// Server only. The reader is a capability backed by authenticated render and
+// independent review records. Never forward a user-supplied evidence object or
+// install this as a public route. Keep the original job in the owning process.
+export async function approvePrivateMatchRender(job, readTrustedProof) {
+  const held=(...reasons)=>({status:'hold',reasons});
+  const trusted=trustedHandoffs.get(job);
+  if (!trusted || job.status!=='ready_to_render' || job.handoff.length!==expected)
+    return held('trusted_complete_roster_handoff_required');
+  const {ports,context}=trusted;
+  const {matchId,packetRevision,renderRunId}=job;
+  const expired=await invalidSelection(ports,context,packetRevision);
+  if (expired) return held(expired);
+
+  let proof;
+  try {
+    proof=await readTrustedProof(Object.freeze({matchId,packetRevision,renderRunId}));
+  } catch {
+    return held('private_render_proof_unavailable');
+  }
+  if (proof?.renderRunId!==renderRunId) return held('render_run_proof_required');
+  let qc;
+  try {
+    qc=checkRenderedProof({scope:SCOPE,matchId,packetRevision,actors:job.handoff},proof);
+  } catch {
+    return held('invalid_private_render_proof');
+  }
+  if (qc.status!=='private_frame_approved') return qc;
+
+  // The existing gate already validates complete, unique rows and their face,
+  // kit, anatomy, head-to-toe and likeness checks. Pin the GLB that was rendered
+  // and scored in those same rows, not a separate declared model manifest.
+  const renders=new Map(proof.actors.map(row=>[row.playerId,row]));
+  const reviews=new Map(proof.visualQc.likeness.map(row=>[row.playerId,row]));
+  const failures=[];
+  for (const {playerId,model} of job.handoff) {
+    const rendered=renders.get(playerId);
+    const review=reviews.get(playerId);
+    if (rendered.modelRendered!==true || rendered.modelFormat!=='glb' ||
+        rendered.modelAssetId!==model.assetId || rendered.modelRevision!==model.assetRevision ||
+        review.modelAssetId!==model.assetId || review.modelRevision!==model.assetRevision)
+      failures.push('player_model_not_proven:'+playerId);
+  }
+  if (failures.length) return held(...failures);
+  const stale=await invalidSelection(ports,context,packetRevision);
+  if (stale) return held(stale);
+  return {...qc,status:'private_match_approved'};
 }
