@@ -215,6 +215,7 @@ import {playerKey as matchFaceKey} from '/vendor/sh-live-face-id.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import {drawTurf,drawWornWicket,drawTerraces,spectatorColors} from '/vendor/shnative-look.js';
+import {tossPortraitFov,tossPortraitModels} from '/vendor/shtoss-closeup.js?v=1';
 {
 const $=id=>document.getElementById(id);
 const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z);
@@ -797,6 +798,7 @@ function spinDel(d,b){if(!b.spin){const [lo,hi]=b.k;if(b.kind!=='fast')d.k=Math.
   if(d.type==='bouncer'){d.z=rand(-8.2,-7.4);d.name='Short'}else if(d.type==='yorker'){d.z=rand(-2.5,-2.1);d.name='Full and straight'}else if(d.type==='shortwide'){d.z=rand(-7.4,-6.6);d.name='Short, outside off'}else if(d.type==='good')d.name='Flighted, good length';
   d.seam=want==='W'||d.type==='yorker'||(want!=null&&/^[1-6]$/.test(want))?0:b.turn*rand(0.55,1.1);return d}   /* it turns on balls that are left, defended or beaten; one the batter scores off, or that bowls him, goes straight on so the stroke and the stumps still meet it */
 function bowl(){
+  stopTossCloseup();
   if(sim.phase!=='idle'||ent)return;
   let type=$('delivery').value;if(type==='random'){const ks=Object.keys(DELIV);type=ks[Math.floor(Math.random()*ks.length)]}
   bw.P=curBP();bw.del=spinDel({...DELIV[type](),type,sw:rand(-0.7,0.7),seam:rand(-0.3,0.3)},bw.P);bw.t=0;bw.rel=false;bw.R=runPlan(bw.P);bw.mt=undefined;bw.pl=null;bw.xf=null;bw.ft=null;bw.done=false;bw.go=false;bw.wt=0;bw.fd=false;sim.phase='runup';if(batter)batter.face=null;bowler.rig.face=null;for(const f of fielders)f.rig.face=null;replay.pending=null;recStart();$('comm').textContent='';nextLang();
@@ -1235,7 +1237,76 @@ function umpSignal(){if(!umpSig)return;const u=sim.t-umpSig.t;if(u<0||u>2.6)retu
 // tell the live page which close-up is on screen, so it can show that player's name strap (batter and bowler straps look different)
 let lastShot=null;function postShot(w){if(w===lastShot)return;lastShot=w;try{if(window.parent!==window)window.parent.postMessage({shb3d:'shot',who:w},'*')}catch(e){}}
 const FACECAM=new URLSearchParams(location.search).get('facecam');   /* face check in the app: a slow turn round the player's head, close up */
+// Two real human meshes, in the existing stadium and team kit, with no extra model download.
+let tossUntil=0,tossCutAt=0,tossCast=null;
+function stopTossCloseup(){
+  tossUntil=tossCutAt=0;
+  if(tossCast?.some(r=>r.root.parent)){
+    for(const r of tossCast)scene.remove(r.root);
+    camShot=null;
+    postShot(null);
+  }
+}
+function tossCloseup(t){
+  if(!NATURAL_LOOK||FACECAM||matchOver||score.balls||sim.phase!=='idle'||ent)return false;
+  tossUntil=performance.now()+Math.max(0,Math.min(18000,Number(t)||0));
+  return true;
+}
+function tossCamera(){
+  const now=performance.now();
+  if(!tossUntil||now>=tossUntil||(tossCutAt&&now>=tossCutAt)||matchOver||sim.phase!=='idle'||ent){
+    if(tossUntil)stopTossCloseup();
+    return false;
+  }
+  if(!RP||camMode!=='auto')return false;
+  const pair=tossPortraitModels((RP.women.length||RP.men.length));
+  if(!pair)return false;
+  if(!tossCast){
+    const tossCrest=new THREE.TextureLoader().load('/vendor/sh-toss-crest.webp');
+    tossCrest.colorSpace=THREE.SRGBColorSpace;
+    const patchMat=new THREE.MeshStandardMaterial({map:tossCrest,roughness:.94,polygonOffset:true,polygonOffsetFactor:-2});
+    tossCast=pair.map((bodyIx,i)=>{
+      const team=teams[i?'B':'A'];
+      const rig=RP.make(team.col,'field',{bodyIx,head:'none',fixtureKit:team.fixtureKit,strictFace:true});
+      rig.tossCrest=new THREE.Mesh(new THREE.PlaneGeometry(.087,.042),patchMat);
+      rig.root.add(rig.tossCrest);
+      rig.tossFabric=[];rig.root.traverse(m=>{if(m.name==='sh-shirt-cloth'||m.material?.name==='Football shirt')rig.tossFabric.push(m)});
+      return rig;
+    });
+  }
+  if(!tossCutAt)tossCutAt=now+7200;
+  for(let i=0;i<tossCast.length;i++){
+    const r=tossCast[i],team=teams[i?'B':'A'];
+    if(!r.root.parent)scene.add(r.root);
+    r.dress?.setFixtureKit?.(team.fixtureKit,team.col);
+    const pos=V(i?.38:-.38,0,-9.7+(i?.06:0));
+    const P=idlePose(pos,i?-.59:.33,0);
+    r.body(P);hangArms(r,P);
+    r.look(V(i?-.24:.26,1.63,i?-7.75:-7.05));
+    r.endFrame?.(1/60);
+    const chest=wp(r.b.chest).addScaledVector(P.Lf,.086);
+    const [sL,sR]=r.shoulders();
+    chest.y=(sL.y+sR.y)*.5-.13;
+    if(r.tossCrestDepth==null){
+      const ray=new THREE.Raycaster(chest.clone().addScaledVector(P.F,.38),P.F.clone().negate(),0,.6);
+      const hit=ray.intersectObjects(r.tossFabric,false)[0];
+      r.tossCrestDepth=hit?.distance>0 ? .396-hit.distance : .17;
+    }
+    r.tossCrest.position.copy(r.root.worldToLocal(chest.addScaledVector(P.F,r.tossCrestDepth)));
+
+    r.tossCrest.rotation.y=-r.yaw0;
+
+  }
+  camera.position.set(.07,1.55,-6.7);
+  camera.lookAt(.0,1.36,-9.7);
+  camera.fov=tossPortraitFov(camera.aspect);
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+  postShot('toss');
+  return true;
+}
 function updateCam(dt){
+  if(tossCamera())return;
   if(FACECAM&&bowler&&bowler.rig){const h=wp(bowler.rig.b.head).add(V(0,0.06,0)),yw=(bowler.yaw||0)+Math.sin(sim.t*0.5)*0.75,pos=h.clone().add(V(Math.sin(yw)*1.35,0.02,Math.cos(yw)*1.35));camera.position.copy(pos);camera.lookAt(h.clone().add(V(0,-0.04,0)));camera.fov=22;camera.updateProjectionMatrix();return}
   if(window.DCAM){camera.position.fromArray(DCAM[0]);camera.lookAt(...DCAM[1]);camera.fov=DCAM[2];camera.updateProjectionMatrix();return}
   if(camMode==='free'){controls.update();return}
@@ -1801,7 +1872,7 @@ const playerContact=NATURAL_LOOK?(()=>{
   }
 })():null;
 function renderGround(){for(const u of kitUpdates)u();playerContact?.();renderer.render(scene,camera)}
-window.CRK={bowlerProfile:()=>{const b=curBP();return {kind:b.kind,label:b.label,side:b.side,run:+(b.zg-b.z0).toFixed(1),vm:+b.vm.toFixed(2),bound:+b.bd.toFixed(2),action:b.ba?b.ba.id:null,style:b.style||null}},batPos:()=>batter&&wp(batter.b.hips).toArray().map(v=>+v.toFixed(2)),stumpPos:()=>stumpsBat.st.map(m=>wp(m).toArray().map(v=>+v.toFixed(2))),faceNew:name=>{delete FACE[name];for(const [who,L] of Object.entries(LOOK)){if(L&&L[2]===name){const r=who==='bat'?batter:who==='bowl'?bowler.rig:(extras.find(e=>e.ns)||{}).rig;if(r)r.faceName='';rebody(who,name)}}},setMatchFace,matchFaceState:()=>Object.fromEntries([...MATCHFACE].map(([k,v])=>[k,{id:v.id,applied:typeof v.version==='string'}])),setCustBase:u=>{custBase=u},custState:()=>({ok:Object.keys(CUSTOK),req:Object.keys(CUST),rp:!!RP}),custFor,zingTest:()=>breakStumps(stumpsBat,V(0,0,6)),mocLoad,mocClips:()=>MOC.clips,mocS:(n,t)=>mocSample(n,t,true),mocA0:()=>MOC.A0,matchEnd:()=>{matchOver=true},entry:entStart,busy:()=>!!(ent||wkc),setLook,setBowlType,pushLive,teams,replay,audio,startReplay,score,bowler,fielders,bw,manual:false,tick,render:renderGround,realPlayers,setMood,setVenue,bowl,commit,swing:swingMod,pick:()=>chooseShot(predictCross(-1.6)),setShot:k=>{selShot=k},set auto(v){autoTiming=v},state:()=>({phase:sim.phase,bs:bs.state,key:bs.committed,score:{...score},info:ui.info.textContent,toast:ui.toast.textContent,ball:ball.p.toArray().map(n=>+n.toFixed(2)),dead:deadInfo}),ball,sim,bs,setDelivery:v=>{$('delivery').value=v},loadSample,camModeSet:m=>{camMode=m;camShot=null},setLofted:v=>{lofted=!!v},setVoice:v=>{voiceOn=!!v},applyTeams,drawBoard,batterRig:()=>batter,extras,wicketShow:v=>{wkcOn=!!v},wkc:()=>wkc,target:v=>{want=v==null?null:String(v)},wantHow:v=>{wantHow=HOW_TXT[v]?String(v):''},batYaw:v=>{BAT_YAW_OFF=v;if(batter)batter.yawOff=v},bat,
+window.CRK={tossCloseup,stopTossCloseup,tossCloseupState:()=>({active:lastShot==='toss',models:tossCast?.map(r=>r.bodyIx)||[]}),bowlerProfile:()=>{const b=curBP();return {kind:b.kind,label:b.label,side:b.side,run:+(b.zg-b.z0).toFixed(1),vm:+b.vm.toFixed(2),bound:+b.bd.toFixed(2),action:b.ba?b.ba.id:null,style:b.style||null}},batPos:()=>batter&&wp(batter.b.hips).toArray().map(v=>+v.toFixed(2)),stumpPos:()=>stumpsBat.st.map(m=>wp(m).toArray().map(v=>+v.toFixed(2))),faceNew:name=>{delete FACE[name];for(const [who,L] of Object.entries(LOOK)){if(L&&L[2]===name){const r=who==='bat'?batter:who==='bowl'?bowler.rig:(extras.find(e=>e.ns)||{}).rig;if(r)r.faceName='';rebody(who,name)}}},setMatchFace,matchFaceState:()=>Object.fromEntries([...MATCHFACE].map(([k,v])=>[k,{id:v.id,applied:typeof v.version==='string'}])),setCustBase:u=>{custBase=u},custState:()=>({ok:Object.keys(CUSTOK),req:Object.keys(CUST),rp:!!RP}),custFor,zingTest:()=>breakStumps(stumpsBat,V(0,0,6)),mocLoad,mocClips:()=>MOC.clips,mocS:(n,t)=>mocSample(n,t,true),mocA0:()=>MOC.A0,matchEnd:()=>{matchOver=true},entry:entStart,busy:()=>!!(ent||wkc),setLook,setBowlType,pushLive,teams,replay,audio,startReplay,score,bowler,fielders,bw,manual:false,tick,render:renderGround,realPlayers,setMood,setVenue,bowl,commit,swing:swingMod,pick:()=>chooseShot(predictCross(-1.6)),setShot:k=>{selShot=k},set auto(v){autoTiming=v},state:()=>({phase:sim.phase,bs:bs.state,key:bs.committed,score:{...score},info:ui.info.textContent,toast:ui.toast.textContent,ball:ball.p.toArray().map(n=>+n.toFixed(2)),dead:deadInfo}),ball,sim,bs,setDelivery:v=>{$('delivery').value=v},loadSample,camModeSet:m=>{camMode=m;camShot=null},setLofted:v=>{lofted=!!v},setVoice:v=>{voiceOn=!!v},applyTeams,drawBoard,batterRig:()=>batter,extras,wicketShow:v=>{wkcOn=!!v},wkc:()=>wkc,target:v=>{want=v==null?null:String(v)},wantHow:v=>{wantHow=HOW_TXT[v]?String(v):''},batYaw:v=>{BAT_YAW_OFF=v;if(batter)batter.yawOff=v},bat,
   aim:(pos,tgt)=>{camMode='free';camShot=null;camera.position.set(...pos);controls.target.set(...tgt);camera.lookAt(...tgt);camera.updateMatrixWorld()},   /* fixed camera for checks and photos */
   bowlFamilies:()=>{if(!BA)return [];const KS={fast:'Right-arm fast',fastmed:'Right-arm fast-medium',medium:'Right-arm medium',off:'Right-arm off break',leg:'Right-arm leg break'},out=[];   /* one bowler name for each of our action families, right-arm and left-arm */
     for(const [k,ids] of Object.entries(BA.FAMILIES))for(const id of ids)for(const side of ['R','L']){for(let i=0;i<4000;i++){const nm='Bowler '+id+' '+i;if(BA.pickAction(k,hashN(nm||'bowler')).id===id){out.push({id,side,name:nm,style:(side==='L'?KS[k].replace('Right','Left'):KS[k])});break}}}
@@ -1814,7 +1885,7 @@ window.__shbShot=(type='image/jpeg',q=0.92)=>{renderGround();return renderer.dom
 }
 </script>
 <div id="bcov"></div>
-<script type="module" src="js/game-link.js?kit=3"></script>
+<script type="module" src="js/game-link.js?kit=3&toss=1"></script>
 <script type="module" src="js/swing-bat.js"></script>
 </body>
 </html>
