@@ -1717,7 +1717,7 @@ function setBowlType(spin){bowlSpin=!!spin;headGear(batter);for(const e of extra
     if(sim.phase==='idle')for(const f of [K,S])if(f.pos.distanceTo(f.home)>0.3){f.state='walk';f.homing=true;f.target=f.home.clone();f.jog=3}}}
 async function realPlayers(o={}){
   const base=o.base||'/vendor/';
-  const [SU,D]=await Promise.all([import('three/addons/utils/SkeletonUtils.js'),import(base+'shdress.js?fixture-kits=2'+(NATURAL_LOOK?'&look-v1=1&cloth-fit=3':''))]);
+  const [SU,D]=await Promise.all([import('three/addons/utils/SkeletonUtils.js'),import(base+'shdress.js?fixture-kits=3'+(NATURAL_LOOK?'&look-v1=1&cloth-fit=3':''))]);
   /* soft all-round studio light on the players only (skin and kit), the way kit-designer tools show a shirt: three.js's own RoomEnvironment, made once,
      no download; the stadium keeps its own lighting */
   if(!window.SH_PLAYER_ENV){try{const {RoomEnvironment}=await import('three/addons/environments/RoomEnvironment.js');const pm=new THREE.PMREMGenerator(renderer);window.SH_PLAYER_ENV=pm.fromScene(new RoomEnvironment(),0.04).texture;pm.dispose()}catch(e){console.warn('player light',e)}}
@@ -1814,7 +1814,7 @@ window.__shbShot=(type='image/jpeg',q=0.92)=>{renderGround();return renderer.dom
 }
 </script>
 <div id="bcov"></div>
-<script type="module" src="js/game-link.js?kit=2"></script>
+<script type="module" src="js/game-link.js?kit=3"></script>
 <script type="module" src="js/swing-bat.js"></script>
 </body>
 </html>

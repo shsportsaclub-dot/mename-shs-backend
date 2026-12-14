@@ -10,6 +10,7 @@ test('verified WNCL strips follow the team across innings and do not leak to oth
  assert.equal(first?.A.id,'wncl-sa-1214');
  assert.equal(first?.B.id,'wncl-wa-1214');
  assert.equal(second.A,first.B); assert.equal(second.B,first.A);
+ assert.equal(matchTeamKits(fixture,{name:'SA Scorpions Women'},wa)?.A,first.A,'match-info fallback uses the short SA name');
  assert.equal(first.A.shirt,'#c72237'); assert.equal(matchTrouserHex(first.A),'#17243e');
  assert.equal(first.B.shirt,'#edbd29'); assert.equal(matchTrouserHex(first.B),'#19202a');
  assert.equal(first.B.shade,first.B.trousers);

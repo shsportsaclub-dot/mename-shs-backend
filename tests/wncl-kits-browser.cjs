@@ -7,7 +7,7 @@ const { mkdtemp, rm } = require('node:fs/promises');
 const path = require('node:path');
 const { once } = require('node:events');
 
-const fixture='ykme965c08864', wa='Western Australia Women', sa='South Australian Scorpions';
+const fixture='ykme965c08864', wa='Western Australia Women', sa='SA Scorpions Women';
 const repository = path.resolve(__dirname, '..');
 (async () => {
   let batting=wa;
@@ -24,14 +24,14 @@ const repository = path.resolve(__dirname, '..');
   const exited = once(server, 'exit');
   const fixtureApi = url => {
     const id = url.searchParams.get('id');
-    if (url.pathname === '/api/live') return { matches: [fixture, 'another-wncl-match'].map(id => ({
+    if (url.pathname === '/api/live') return { matches: ['another-wncl-match'].map(id => ({
       id, name: sa + ' vs ' + wa, type: 'odi', venue: 'Karen Rolton Oval', started: true, women:true,
       ended: false, teams: [{ name: sa, short:'SA-W' }, { name: wa, short:'WA-W' }],
     })) };
     if (url.searchParams.get('ep') === 'match_scorecard') return { ok: true, data: {
       scorecard: [{ inning: batting + ' Inning 1', totals: { r: 12, w: 0, o: 2, rr: 6 }, batting: [], bowling: [] }],
     }};
-    if (url.searchParams.get('ep') === 'match_info') return { ok: true, data: { id, teamInfo: [] }};
+    if (url.searchParams.get('ep') === 'match_info') return { ok: true, data: { id, name: sa + ' vs ' + wa, matchType: 'odi', venue: 'Karen Rolton Oval', score:[{inning:batting+' Inning 1',r:12,w:0,o:2}]}};
     return {};
   };
   let browser;

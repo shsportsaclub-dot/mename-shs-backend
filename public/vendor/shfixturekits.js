@@ -35,7 +35,7 @@ export function matchTeamKits(fixture, A, B) {
   if(fixture?.id==='ykme965c08864' && /^(?:odi|list[ -]?a|one[ -]?day|50[ -]?over)$/.test(format)){
     const id=t=>{
       const n=String(t?.name||'').toLowerCase().replace(/[’']/g,'').trim().replace(/\s+/g,' ');
-      if(/^south australia(?:n)?(?: scorpions)?(?: women(?:s)?| wom| w| \(w\))?$/.test(n))return 'wncl-sa-1214';
+      if(/^(?:south australia(?:n)?(?: scorpions)?|sa scorpions)(?: women(?:s)?| wom| w| \(w\))?$/.test(n))return 'wncl-sa-1214';
       if(/^western australia(?: women(?:s)?| wom| w| \(w\))?$/.test(n))return 'wncl-wa-1214';
       return '';
     };

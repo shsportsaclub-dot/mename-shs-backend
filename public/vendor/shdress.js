@@ -1,6 +1,6 @@
 /* Scoring Heroes: original kit for the animated human model. Everything here is generated in code (colours painted per body part from the skin weights, helmet, pads, gloves, caps, hats, name on the back). No bought or copied assets. */
 import * as THREE_NS from 'three';
-import { fixtureKitById, addFixtureShirtPattern } from './shfixturekits.js?v=2';
+import { fixtureKitById, addFixtureShirtPattern } from './shfixturekits.js?v=3';
 import { setClothResponse, fitRocketboxSleeves } from './shnative-look.js';
 import {applyMatchClothFit,matchClothRelief,matchTrouserHex} from './shmatch-fit.js?v=3';
 /* the owner's own pro helmet module (sh-helmet.js, used exactly as he made it): it reads THREE from window and registers window.ScoringHeroesHelmet */

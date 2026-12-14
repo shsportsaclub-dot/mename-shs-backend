@@ -6,7 +6,7 @@
 import { Bridge, getRoom } from './bridge.js';
 import { createOverlay } from './overlay-view.js';
 import { cleanState, applyFeed } from './store.js';
-import { matchTeamKits } from '/vendor/shfixturekits.js?v=2';
+import { matchTeamKits } from '/vendor/shfixturekits.js?v=3';
 
 const q = new URLSearchParams(location.search);
 const BC = q.get('mode') === 'broadcast';
