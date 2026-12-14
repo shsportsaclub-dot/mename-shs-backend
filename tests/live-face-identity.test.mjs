@@ -16,6 +16,22 @@ test('identity publishes immediately without waiting for photos; late results ca
  role.set('bat',null);
  assert.equal(out.at(-1)[1].id,'');
 });
+test('switching fixture cancels prior context enrichment even with the same provider player', async()=>{
+ const old=deferred(), next=deferred(), out=[];
+ let called=0;
+ const role=createRoles((who,value)=>out.push([who,value]),()=>called++===0?old.promise:next.promise);
+ const p={id:'yksameactor',name:'Same Player'};
+ const prior=role.set('bowl',p);
+ await Promise.resolve();
+ role.reset();
+ const current=role.set('bowl',p);
+ next.resolve({meta:{team:'New Team'}}); await current;
+ old.resolve({meta:{team:'Old Team'}}); await prior;
+ assert.equal(called,2,'enrichment must be obtained for the new context');
+ assert.deepEqual(out.map(([who,row])=>[who,row.id,row.meta?.team]),[
+   ['bowl',p.id,undefined],['bowl',p.id,undefined],['bowl',p.id,'New Team']
+ ]);
+});
 test('player face only resolves by exact approved provider ID and current locked revision',()=>{
  const db={faceTex:{p:{img:'approved',locked:1,t:7,lockedAt:11},draft:{img:'not approved',t:9}}};
  assert.equal(playerKey('   '),''); assert.equal(playerKey('42'),''); assert.equal(playerKey('ykab012'),'ykab012');
