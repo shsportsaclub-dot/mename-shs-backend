@@ -21,3 +21,12 @@ test('Test trousers use their own white material, no grey/colored tint',()=>{
  assert.equal(matchTrouserHex({id:'test-whites'}),'#f1f0e9');
  assert.equal(matchTrouserHex({id:'other'}),null);
 });
+
+test('athletic sleeve trims the mid sleeve without moving the cuff edge or collar',()=>{
+ const top=[.299,1.61,.035], regular=matchClothFit(top,ref,axes,false);
+ const athletic=matchClothFit(top,ref,axes,false,'standard',true);
+ assert.ok(regular[1]-athletic[1]>.003 && top[1]-athletic[1]<.013);
+ const cuff=[.399,1.601,.028], collar=[.095,1.623,.049];
+ assert.deepEqual(matchClothFit(cuff,ref,axes,false,'standard',true),cuff);
+ assert.deepEqual(matchClothFit(collar,ref,axes,true,'standard',true),collar);
+});
