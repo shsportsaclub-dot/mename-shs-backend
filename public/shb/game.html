@@ -213,6 +213,7 @@ input[type=color]{width:44px;height:44px;border:0;background:none;padding:0}
 import * as THREE from 'three';
 import {playerKey as matchFaceKey} from '/vendor/sh-live-face-id.js';
 import {verifiedBowlerStatureCm} from '/vendor/sh-live-stature.js';
+import {fitBatGrip} from '/vendor/sh-bat-grip.js?v=1';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import {drawTurf,drawWornWicket,drawTerraces,spectatorColors} from '/vendor/shnative-look.js';
@@ -835,6 +836,8 @@ function settle(){const u=idleT-1.2;if(sim.phase!=='idle'||ent||wkc||!batter.kit
   const q=new THREE.Quaternion().setFromAxisAngle(P.Lf,-0.3).multiply(new THREE.Quaternion().setFromAxisAngle(UP,yaw));placeBat(batter.hand('armR'),q);
   batter.look(pos.clone().add(V(Math.sin(u*0.9)*8,1.4,-10)));return true}
 function batterPose(){
+  // Drop the two-hand hold on running, walk-in and between-ball poses.
+  batter.dress?.setBatGripFrames?.();
   if(wkc&&wkc.bat){wkcBatter();return}
   if(ent){const w=entAt('bat');if(!w.done){wkcBatter(w);return}batter.yawOff=BAT_YAW_OFF}
   if(runs&&sim.phase!=='idle'&&sim.phase!=='runup'&&runBatter())return;
@@ -846,7 +849,32 @@ function batterPose(){
   bs.P=P;batter.body(P);placeBat(P.grip,P.q);
   // keep both hands on the handle: pull the bat into reach if a pose over-stretches
   const [sL,sR]=batter.shoulders();for(let i=0;i<2;i++){for(const [y,s,R] of [[BAT.top.y,sL,batter.reach+0.03],[BAT.bot.y,sR,batter.reach+0.14]]){const p=batPt(y),d=p.clone().sub(s),l=d.length();if(l>R){bat.position.addScaledVector(d,(R-l)/l);bat.updateMatrixWorld(true)}}}
-  const F=batter.F;batter.arms(batPt(BAT.top.y),batPt(BAT.bot.y),V(0.35,-0.35,-1).add(F.clone().multiplyScalar(0.2)),V(0.2,-1,0.5));
+  const F=batter.F,leftPole=V(0.35,-0.35,-1).add(F.clone().multiplyScalar(0.2)),rightPole=V(0.2,-1,0.5);
+  const top=batPt(BAT.top.y),bottom=batPt(BAT.bot.y);
+  batter.arms(top,bottom,leftPole,rightPole);
+  if(batter.dress?.setBatGripFrames){
+    const targets=()=>[
+      fitBatGrip(THREE,bat,top,wp(batter.b.armL[1]),'l'),
+      fitBatGrip(THREE,bat,bottom,wp(batter.b.armR[1]),'r')
+    ];
+    let hold=targets();
+    // Give the torso a small reach correction, then resolve both arms. This
+    // keeps the handle at its original position for the bat/ball contact test.
+    const shift=V();
+    for(let i=0;i<2;i++){
+      const chain=i===0?batter.b.armL:batter.b.armR;
+      const ray=hold[i].wristTarget.clone().sub(wp(chain[0])), distance=ray.length();
+      const reach=(chain.l1+chain.l2)*.991;
+      if(distance>reach)shift.addScaledVector(ray,(distance-reach)/distance);
+    }
+    if(shift.lengthSq()>1e-7){
+      const pose=mk(P);pose.liftL=P.liftL;pose.liftR=P.liftR;
+      pose.pelvis.add(shift.clampLength(0,.12));batter.body(pose);
+      batter.arms(top,bottom,leftPole,rightPole);hold=targets();
+    }
+    batter.arms(hold[0].wristTarget,hold[1].wristTarget,leftPole,rightPole);
+    batter.dress.setBatGripFrames(hold[0].rotation,hold[1].rotation);
+  }
   batter.look(ball.held?bowler.rig.hand(NATURAL_MOTION?BPn().arm:'armR'):ball.p);
 }
 
@@ -1727,7 +1755,15 @@ const CUSTLRU=[];function custTrim(){const live=new Set();const add=r=>{if(r&&ty
   for(let i=CUSTLRU.length-1-4;i>=0;i--){const n=CUSTLRU[i];if(live.has(n))continue;const g=CUSTOK[n];CUSTLRU.splice(i,1);delete CUSTOK[n];delete CUST[n];
     if(g)try{g.scene.traverse(o=>{if(o.geometry)o.geometry.dispose();for(const m of [].concat(o.material||[])){for(const k in m){const v=m[k];if(v&&v.isTexture)v.dispose()}m.dispose()}})}catch(e){}}}
 // head gear by the law of the game in practice: bowlers and most fielders bare-headed or in caps, never helmets; batters wear helmets against pace, and against spin a cap or nothing
-let bowlSpin=false;function headGear(r){if(r&&r.dress&&r.dress.setHead)r.dress.setHead(bowlSpin?(r.spinHead||'cap'):'helmet')}
+// Live spectator default is the SH protective kit; a bowling-style guess is
+// not an observation that the real batter removed a helmet.
+const LIVE_PROTECTIVE_GEAR=IDENTITY_FACES&&NATURAL_LOOK;
+let bowlSpin=false;
+function headGear(r,role='bat'){
+  if(!r?.dress?.setHead)return;
+  if(role==='wk'){if(LIVE_PROTECTIVE_GEAR)r.dress.setHead(bowlSpin?'helmet':'cap');return}
+  r.dress.setHead(LIVE_PROTECTIVE_GEAR||!bowlSpin?'helmet':(r.spinHead||'cap'));
+}
 // players' skin and hair tone read from their photos (sent by the page): who = bat | ns | bowl
 /* each striker, non-striker and bowler gets his own 3D body, built once on the server from his record (country, age, role) and kept;
    until it arrives (or if it cannot be built) he uses one of the shared bodies */
@@ -1787,11 +1823,11 @@ const LOOK={};function setLook(who,skin,hair,name,meta){LOOK[who]=[skin,hair,nam
   const r=who==='bowl'?bowler.rig:who==='ns'?(extras.find(e=>e.ns)||{}).rig:batter;if(!r||!r.dress)return;if(!IDENTITY_FACES&&!MATCHFACE.has(who)&&name&&r.dress.setFace&&r.faceOf!==name){r.faceOf=name;r.dress.setFace(name)}if(r.dress.setLook&&!r.custom)r.dress.setLook(skin,hair)}
 function reLook(){for(const w in LOOK){setLook(w,...LOOK[w]);if(MATCHFACE.has(w))refreshMatchFace(w)}}
 function setBowlType(spin){bowlSpin=!!spin;headGear(batter);for(const e of extras)if(e.ns)headGear(e.rig);
-  const K=fielders[0],S=fielders[1];if(K&&S){K.home.set(spin?0.35:0.4,0,spin?1.05:10.5);S.home.set(spin?1.25:1.6,0,spin?1.9:10.2);   /* keeper stands up to the stumps for a spinner, back for pace */
+  const K=fielders[0],S=fielders[1];if(K&&S){headGear(K.rig,'wk');K.home.set(spin?0.35:0.4,0,spin?1.05:10.5);S.home.set(spin?1.25:1.6,0,spin?1.9:10.2);   /* keeper stands up to the stumps for a spinner, back for pace */
     if(sim.phase==='idle')for(const f of [K,S])if(f.pos.distanceTo(f.home)>0.3){f.state='walk';f.homing=true;f.target=f.home.clone();f.jog=3}}}
 async function realPlayers(o={}){
   const base=o.base||'/vendor/';
-  const [SU,D]=await Promise.all([import('three/addons/utils/SkeletonUtils.js'),import(base+'shdress.js?fixture-kits=3'+(NATURAL_LOOK?'&look-v1=1&cloth-fit=3':''))]);
+  const [SU,D]=await Promise.all([import('three/addons/utils/SkeletonUtils.js'),import(base+'shdress.js?fixture-kits=3&protective-gear=2'+(NATURAL_LOOK?'&look-v1=1&cloth-fit=3':''))]);
   /* soft all-round studio light on the players only (skin and kit), the way kit-designer tools show a shirt: three.js's own RoomEnvironment, made once,
      no download; the stadium keeps its own lighting */
   if(!window.SH_PLAYER_ENV){try{const {RoomEnvironment}=await import('three/addons/environments/RoomEnvironment.js');const pm=new THREE.PMREMGenerator(renderer);window.SH_PLAYER_ENV=pm.fromScene(new RoomEnvironment(),0.04).texture;pm.dispose()}catch(e){console.warn('player light',e)}}
@@ -1810,8 +1846,8 @@ async function realPlayers(o={}){
   if(o.moc!==false)mocLoad(base+'sh_anim.glb');   /* motion-capture clips load alongside; everything falls back to the code poses until they arrive */
   const T=o.teams||teams,hex=c=>'#'+new THREE.Color(c).getHexString();
   const make=(col,kit,extra)=>{const pb=extra&&extra.gl?{gl:extra.gl,h:extra.h||1.8,ix:extra.key}:pickBody(kit,extra&&extra.bodyIx),gl=pb.gl,clone=SU.clone(gl.scene);clone.updateMatrixWorld(true);const rig=rigFromGLTF(clone,pb.h);let d=null;
-    try{d=D.dress(THREE,gl,clone,rig.root,Object.assign({shirt:hex(col),kit,naturalLook:NATURAL_LOOK,fixtureKit:kit==='ump'?null:T[kit==='bat'?'A':'B'].fixtureKit},extra||{}))}catch(e){console.warn('kit',e)}
-    if(d&&d.update){const ku=()=>{if(rig.root.parent)d.update({expr:rig.face&&rig.face.expr,t:sim.t})};rig.ku=ku;kitUpdates.push(ku)}   /* a replaced player stops updating (and is freed by freeRig) */rig.kitted=!!d;rig.dress=d;rig.bodyIx=pb.ix;rig.faceName=extra&&extra.face||'';if(extra&&extra.face&&!extra.strictFace)faceFor(extra.face).then(b=>b&&import(base+'shface3d.js').then(F=>F.paintFace(THREE,clone,b,null,()=>!rig.freed&&!rig.faceStrict))).catch(e=>console.warn('face',e));if(kit==='bat'){rig.spinHead=Math.random()<0.55?'cap':'none';headGear(rig)}return rig};
+    try{d=D.dress(THREE,gl,clone,rig.root,Object.assign({shirt:hex(col),kit,naturalLook:NATURAL_LOOK,protectiveKeeper:LIVE_PROTECTIVE_GEAR&&kit==='wk',athleticSleeve:LIVE_PROTECTIVE_GEAR&&kit==='bat',fixtureKit:kit==='ump'?null:T[kit==='bat'?'A':'B'].fixtureKit},extra||{}))}catch(e){console.warn('kit',e)}
+    if(d&&d.update){const ku=()=>{if(rig.root.parent)d.update({expr:rig.face&&rig.face.expr,t:sim.t})};rig.ku=ku;kitUpdates.push(ku)}   /* a replaced player stops updating (and is freed by freeRig) */rig.kitted=!!d;rig.dress=d;rig.bodyIx=pb.ix;rig.faceName=extra&&extra.face||'';if(extra&&extra.face&&!extra.strictFace)faceFor(extra.face).then(b=>b&&import(base+'shface3d.js').then(F=>F.paintFace(THREE,clone,b,null,()=>!rig.freed&&!rig.faceStrict))).catch(e=>console.warn('face',e));if(kit==='bat'){if(!LIVE_PROTECTIVE_GEAR)rig.spinHead=Math.random()<0.55?'cap':'none';headGear(rig)}else if(kit==='wk')headGear(rig,'wk');return rig};
   const swap=(holder,rig)=>{scene.remove(holder.rig.root);for(let i=backs.length-1;i>=0;i--)if(backs[i].rig===holder.rig)backs.splice(i,1);laterFree(holder.rig);holder.rig=rig;scene.add(rig.root)};
   const nums=[45,10,33,3,23,99,12,1,8,17];
   fielders.forEach((f,i)=>{const r=make(T.B.col,f.kind==='k'?'wk':'field',f.kind==='k'||i%3!==1?null:{head:'none'});swap(f,r);addBack(r,nums[i]||i+2,'B')});

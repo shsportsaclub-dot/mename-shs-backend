@@ -4,7 +4,7 @@ export const matchTrouserHex=kit=>kit?.trousers||(kit?.id==='test-whites'?'#f1f0
 
 // All changes are in the garment's rest shape. The arm bend never changes the amount
 // of cloth, and no vertex of the player, helmet, skeleton or skin is deformed.
-export function matchClothFit([x,y,z],ref,axes,bodyPanel,profile) {
+export function matchClothFit([x,y,z],ref,axes,bodyPanel,profile,athleticSleeve=false) {
  const {hem,top,side,centerZ}=ref, span=top-hem, scale=Math.max(.70,Math.min(1.22,span/.487));
  if(profile==='clean-waist'&&bodyPanel&&y>=hem-.00005&&y<hem+span*.54&&Math.abs(x)<side*.68){
   const w=(1-smooth((y-hem)/(span*.54)))*smooth((side*.68-Math.abs(x))/(side*.20));
@@ -19,14 +19,17 @@ export function matchClothFit([x,y,z],ref,axes,bodyPanel,profile) {
   if(x*a.x<=0)continue;
   const rx=x-a.x,ry=y-a.y,rz=z-a.z, t=rx*a.dx+ry*a.dy+rz*a.dz, u=t/a.length;
   if(u<.10||u>.72)continue;
-  const k=smooth((u-.10)/.19)*(1-smooth((u-.57)/.15))*.085;
+  const mid=smooth((u-.10)/.19)*(1-smooth((u-.57)/.15));
+  // Fit only the upper-sleeve radius in the rest shape. Leave the neck,
+  // shoulder attachment and outer cuff edge in their original position.
+  const k=mid*(athleticSleeve?.15:.085);
   return [x-k*(rx-t*a.dx),y-k*(ry-t*a.dy),z-k*(rz-t*a.dz)];
  }
  return [x,y,z];
 }
 
 const fitted=new WeakMap();
-export function applyMatchClothFit(T,root,shirtMeshes,profile){
+export function applyMatchClothFit(T,root,shirtMeshes,profile,athleticSleeve=false){
  const torso=shirtMeshes.find(m=>m.material.name==='Football shirt');
  if(!torso)return;
  const g=torso.geometry, pos=g.attributes.position;
@@ -45,14 +48,14 @@ export function applyMatchClothFit(T,root,shirtMeshes,profile){
  }
  for(const mesh of shirtMeshes){
   const src=mesh.geometry,p=src.attributes.position;if(!p)continue;
-  const isBody=mesh.material.name==='Football shirt',key=mesh.material.name+'|'+(profile||'standard');
+  const isBody=mesh.material.name==='Football shirt',key=mesh.material.name+'|'+(profile||'standard')+'|'+(athleticSleeve?'athletic':'regular');
   let cached=fitted.get(src);
   if(cached?.[key]){mesh.geometry=cached[key];continue}
   const copy=src.clone(), out=copy.attributes.position;
-  for(let i=0;i<p.count;i++)out.setXYZ(i,...matchClothFit([p.getX(i),p.getY(i),p.getZ(i)],ref,axes,isBody,profile));
+  for(let i=0;i<p.count;i++)out.setXYZ(i,...matchClothFit([p.getX(i),p.getY(i),p.getZ(i)],ref,axes,isBody,profile,athleticSleeve));
   out.needsUpdate=true;copy.computeBoundingSphere();
   // Preserve the source tangent/normal seams and the skin/morph weights.
-  copy.userData={...copy.userData,shMatchDrape:true,shMatchFit:profile||'standard'};
+  copy.userData={...copy.userData,shMatchDrape:true,shMatchFit:profile||'standard',shSleeveFit:athleticSleeve?'athletic-seam':'regular'};
   if(!cached){cached={};fitted.set(src,cached)}cached[key]=copy;
   mesh.geometry=copy;
  }

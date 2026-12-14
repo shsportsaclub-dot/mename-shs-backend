@@ -2,7 +2,8 @@
 import * as THREE_NS from 'three';
 import { fixtureKitById, addFixtureShirtPattern } from './shfixturekits.js?v=3';
 import { setClothResponse, fitRocketboxSleeves } from './shnative-look.js';
-import {applyMatchClothFit,matchClothRelief,matchTrouserHex} from './shmatch-fit.js?v=3';
+import {applyMatchClothFit,matchClothRelief,matchTrouserHex} from './shmatch-fit.js?v=4';
+import { BAT_GRIP_CHANNEL } from './sh-bat-grip.js?v=1';
 /* the owner's own pro helmet module (sh-helmet.js, used exactly as he made it): it reads THREE from window and registers window.ScoringHeroesHelmet */
 try{if(!window.THREE)window.THREE=THREE_NS;if(!window.ScoringHeroesHelmet)await import(new URL('./sh-helmet.js',import.meta.url).href)}catch(e){console.warn('SH helmet module',e)}
 try{window.SH_VENDOR_BASE=window.SH_VENDOR_BASE||new URL('./',import.meta.url).href;if(!window.ScoringHeroesPads)await import(new URL('./sh-pads.js',import.meta.url).href)}catch(e){console.warn('SH pads module',e)}   /* the owner's pads module (same API as his helmet) */
@@ -141,6 +142,32 @@ function keeperMitt(T,side){const g=new T.Group(),inner=new T.Group(),W='#f2efe6
  const band=new T.Mesh(new T.TorusGeometry(.054,.008,6,20),M(T,'#27386b',.6));band.rotation.x=Math.PI/2;band.position.set(0,-.062,0);band.scale.y=.72;inner.add(band);
  for(let i=0;i<3;i++){const r=new T.Mesh(new T.BoxGeometry(.1,.006,.01),M(T,'#d6d1c4',.8));r.position.set(0,.03+i*.03,.038);inner.add(r)}   /* stitched padding ridges on the back */
  g.userData.fl=1;return g}
+// Original separate panels, finger pads and the curved channel they form around the bat.
+function battingGripGlove(T,side,accent){
+ const g=new T.Group(),W=M(T,'#f4f4ef',.83),P=M(T,'#e7e8df',.87),S=M(T,accent||'#25355b',.68);
+ const ellipsoid=(r,x,y,z,sx,sy,sz,mat)=>{
+  const m=new T.Mesh(new T.SphereGeometry(r,12,8),mat);
+  m.position.set(x,y,z);m.scale.set(sx,sy,sz);g.add(m);return m;
+ };
+ const fingers=(x,points,r,mat)=>{
+  const curve=new T.CatmullRomCurve3(points.map(([y,z])=>new T.Vector3(x,y,z)));
+  const m=new T.Mesh(new T.TubeGeometry(curve,9,r,7,false),mat);g.add(m);
+ };
+ ellipsoid(.048,0,.037,.008,1.04,.85,.46,W);
+ const cuff=new T.Mesh(new T.CylinderGeometry(.038,.035,.069,14),P);
+ cuff.position.y=-.033;cuff.scale.z=.76;g.add(cuff);
+ const strap=new T.Mesh(new T.TorusGeometry(.036,.005,6,16),S);
+ strap.rotation.x=Math.PI/2;strap.position.y=-.051;strap.scale.y=.76;g.add(strap);
+ for(let i=0;i<4;i++){
+  const x=(i-1.5)*.020,dy=i===0||i===3?-.003:0;
+  fingers(x,[[.055,.023],[.072+dy,.006],[.079+dy,-.023],[.068+dy,-.051],[.045,-.058],[.031,-.05]],.0097,W);
+  ellipsoid(.011,x,.058+dy,.020,.88,1.03,.55,P);
+ }
+ fingers((side==='l'?1:-1)*.040,[[.015,.008],[.031,-.008],[.040,-.040],[.05,-.046]],.012,W);
+ const pocket=new T.Object3D();pocket.name='sh-bat-grip-'+side;
+ pocket.position.set(...BAT_GRIP_CHANNEL);g.add(pocket);
+ return g;
+}
 function gloveMesh(T,wk,side,sc){if(wk)return keeperMitt(T,side);const g=new T.Group(),inner=new T.Group(),W='#f4f4f1',P='#e3e7ef',S=sc||'#27386b';inner.name='glv';inner.scale.set(1.38,1.18,1.45);g.add(inner);   /* chunkier gloves like the reference */
  const sph=(r,c,sx,sy,sz,x,y,z,ro)=>{const m=new T.Mesh(new T.SphereGeometry(r,20,14),M(T,c,ro));m.scale.set(sx,sy,sz);m.position.set(x,y,z);inner.add(m);return m};
  sph(.05,W,.92,.92,.42,0,.045,0,.8);                                          /* rounded palm and padded back, no box */
@@ -268,7 +295,7 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
     let rocketbox=false;const shirts=[];
     root.traverse(m=>{if(m.material?.userData?.rbx)rocketbox=true;if(m.isSkinnedMesh&&['Football shirt','Football shirt collar and cuffs'].includes(m.material?.name))shirts.push(m)});
     if(rocketbox)fitRocketboxSleeves(T,root);
-    else applyMatchClothFit(T,root,shirts,fixtureKitById(o.fixtureKit)?.fit);
+    else applyMatchClothFit(T,root,shirts,fixtureKitById(o.fixtureKit)?.fit,!!o.athleticSleeve);
   }
   root.updateMatrixWorld(true);
   /* real cricket kit hangs off the body: push the cloth out along its (skinned) normals so the shirt and trousers stand off the skin instead of looking painted on;
@@ -335,14 +362,19 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
  const K=new T.Group();g.add(K);const parts={};
  const add=(k,obj)=>{K.add(obj);parts[k]=obj;return obj};
  const hcol=new T.Color(o.shirt||'#2563eb').multiplyScalar(.75);
- const HG={};   /* batter head gear: helmet against pace; cap or bare head against spin (switched live by setHead) */
- if(kit==='bat'){if(!o.nohelm){const hg=new T.Group();HG.helm=helmet(T,hcol,o.shirt);HG.cap=cap(T,hcol);HG.cap.scale.setScalar(.98);HG.cap.position.y=-.012;HG.cap.visible=false;hg.add(HG.helm,HG.cap);add('head',hg)}}
+ const HG={};   /* the game controller selects role-appropriate head gear */
+ const switchable=(kit==='bat'&&!o.nohelm)||(kit==='wk'&&o.protectiveKeeper&&o.head!=='none');
+ if(switchable){const hg=new T.Group();HG.helm=helmet(T,hcol,o.shirt);HG.cap=cap(T,hcol);HG.cap.scale.setScalar(.98);HG.cap.position.y=-.012;HG.helm.visible=kit==='bat';HG.cap.visible=kit==='wk';hg.add(HG.helm,HG.cap);add('head',hg)}
  else if((kit==='bowl'||kit==='field'||kit==='wk')&&o.head!=='none')add('head',cap(T,hcol));   /* bowlers and fielders never wear a helmet; some play bare-headed */
  else if(kit==='ump')add('head',hat(T));
  if(!real){const sk=pal.skin.getStyle?'#'+pal.skin.getHexString():'#c68a5a';const bd=(o.name||'').length%3!==1;add('face',o.photo?photoCap(T,o.photo):faceGroup(T,sk,bd,(kit==='bat'||kit==='ump')?null:'#1a1410'))}
  if(kit==='bat'&&o.nohelm&&!real)add('head',hairShell(T,'#1d1612'));
  if(kit==='bat'||kit==='wk'){for(const s of['l','r'])add('pad'+s,padMesh(T,kit==='wk','#'+hcol.getHexString(),s,o.shirt))}
- if(kit==='bat'||kit==='wk')for(const s of['l','r'])add('gl'+s,gloveMesh(T,kit==='wk',s,'#'+hcol.getHexString()))
+ const fittedGrip=kit==='bat'&&o.athleticSleeve, gripFrames={l:null,r:null};
+ if(kit==='bat'||kit==='wk')for(const s of['l','r']){
+  const accent='#'+hcol.getHexString();
+  add('gl'+s,fittedGrip?battingGripGlove(T,s,accent):gloveMesh(T,kit==='wk',s,accent))
+ }
  if(kit==='bat'||kit==='wk')for(const hb of[bn.lh,bn.rh])if(hb)for(const c of hb.children)if(c.isBone)c.scale.setScalar(.22);   /* bare fingers tucked inside the batting gloves */
  let gearColor;
  const updateMatchGear=(id,fallback)=>{
@@ -393,7 +425,7 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
    if(n<50)return null;const s=bn.hd.getWorldScale(new T.Vector3()).x||1,hw=(x1-x0)/2*HS[0],hd=(z1-z0)/2*HS[2];
    return Math.max(1.1*hw/(.1346*s),1.08*hd/(.1626*s))}catch(e){return null}};
  if(real&&parts.head){const k=headFit();parts.head.scale.setScalar(k&&k>.5&&k<1.6?k:HB*Math.max(HS[0],HS[2]));parts.head.userData.fit=k;hairM.forEach(m=>m.visible=false)}
- if(rbx&&parts.head&&kit!=='ump'){const cp=kit==='bat'?HG.cap:parts.head;if(cp){cp.scale.multiplyScalar(1.1);if(kit==='bat'){cp.position.y+=.044;cp.position.z-=.008}}}   /* Rocketbox heads carry their hair as part of the head: a cap a size up, seated higher, so it covers the hair and clears the eyes */   /* the real head is smaller than the Xbot head; hair sits under the helmet, cap or hat */
+ if(rbx&&parts.head&&kit!=='ump'){const cp=HG.cap||parts.head;if(cp){cp.scale.multiplyScalar(1.1);if(kit==='bat'){cp.position.y+=.044;cp.position.z-=.008}}}   /* Rocketbox heads carry their hair as part of the head: a cap a size up, seated higher, so it covers the hair and clears the eyes */   /* the real head is smaller than the Xbot head; hair sits under the helmet, cap or hat */
  const morphs=[];if(real)root.traverse(m=>{if(m.isMesh&&m.morphTargetDictionary&&m.material&&/^(Skin|Eyebrows|Eyelashes|Skin details)$/.test(m.material.name))morphs.push(m)});
  const EX={focus:{browDownLeft:.35,browDownRight:.35,eyeSquintLeft:.25,eyeSquintRight:.25,mouthPress:.4},smile:{mouthSmile:.85,eyeSquintLeft:.3,eyeSquintRight:.3,browInnerUp:.2},agg:{browDownLeft:.9,browDownRight:.9,jawOpen:.12,mouthStretch:.6,noseSneerLeft:.5,noseSneerRight:.5},shock:{eyeWideLeft:.9,eyeWideRight:.9,browInnerUp:.9,browOuterUpLeft:.7,browOuterUpRight:.7,jawOpen:.18,mouthFrown:.6},cheer:{jawOpen:.16,mouthSmile:.75,mouthStretch:.3,browInnerUp:.5,browOuterUpLeft:.4,browOuterUpRight:.4,eyeWideLeft:.35,eyeWideRight:.35}};   /* cheer: open-mouthed shout for a wicket */
  const face=(st)=>{if(!morphs.length)return;const ex=EX[st.expr||'focus']||EX.focus,t=st.t||0,bl=(Math.sin(t*1.7)>0.985)?1:0;   /* real face: expression blend shapes plus a blink */
@@ -403,6 +435,10 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
   root.traverse(m=>{if(!m.isMesh||!m.material||!names.includes(m.material.name))return;if(!m.userData.ownMat){m.material=m.material.clone();m.userData.ownMat=1}
    m.material.color.setRGB(cl(want.r/base.r),cl(want.g/base.g),cl(want.b/base.b))})};
  return{setFixtureKit(id,fallback){setFixtureKit(id,fallback);updateMatchGear(id,fallback)},setFace:faceFrom,setLook(skin,hair){toneTo(['Skin','Skin details'],skin,'#b07a5c');toneTo(['Hair','Eyebrows'],hair,'#2a211b')},
+  setBatGripFrames:fittedGrip?(l=null,r=null)=>{
+    gripFrames.l=l;gripFrames.r=r;
+    for(const side of ['l','r']){const mark=parts['gl'+side]?.getObjectByName('sh-bat-grip-'+side);if(mark)mark.userData.shHolding=!!gripFrames[side]}
+  }:null,
   setHead(mode){if(!HG.helm)return;const on=mode!=='none';parts.head.visible=on;HG.helm.visible=mode==='helmet';HG.cap.visible=mode==='cap';hairM.forEach(m=>m.visible=!on)},
   update(st={}){g.updateMatrixWorld(true);g.getWorldQuaternion(gq);gq.invert();face(st);
   if(parts.face&&parts.face.userData.mo){const{brows,irises,mo}=parts.face.userData,ex=st.expr||'focus',t=st.t||0;   /* face reacts to the ball: focus, smile (four), aggressive (six), shock (out) */
@@ -414,7 +450,7 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
   for(const s of['l','r']){const p=parts['pad'+s];if(p){const a=loc(s==='l'?bn.lk:bn.rk,v).clone(),b=loc(s==='l'?bn.la:bn.ra,w).clone(),d=b.clone().sub(a),len=d.length();const wf=p.userData.wfit||(p.userData.wfit=legFit(s==='l'?bn.lk:bn.rk,s==='l'?bn.la:bn.ra),legFit.back&&p.userData.fitStraps&&p.userData.fitStraps(legFit.back),legFit.back=0,p.userData.wfit);p.scale.set((kit==='wk'?.82:1)*wf,len*(kit==='wk'?.92:1.02)/.5,(kit==='wk'?.9:1)*wf);   /* width and depth fitted to his shin */   /* keeping pads are shorter and narrower than batting pads */p.position.copy(a).add(b).multiplyScalar(.5);const kb=s==='l'?bn.lk:bn.rk;kb.getWorldQuaternion(q);q.premultiply(gq);let fz=new T.Vector3(0,0,1).applyQuaternion(ra(s==='l'?'lk':'rk',q));const hu=s==='l'?bn.lu:bn.ru;if(hu){const h=loc(hu,new T.Vector3()),kd=a.clone().sub(h.add(b).multiplyScalar(.5));if(kd.length()>.04)fz=kd.normalize()}   /* knee points forward: the pad sits on that side */
    p.position.add(fz.clone().multiplyScalar(.045));   /* pad face follows the front of the shin, so it never twists sideways (keeper squat) */
    const Y=d.normalize().negate(),Z=fz.sub(Y.clone().multiplyScalar(fz.dot(Y))).normalize(),X=new T.Vector3().crossVectors(Y,Z);p.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(X,Y,Z))}
-   const gv=parts['gl'+s];if(gv){const hb=s==='l'?bn.lh:bn.rh;loc(hb,v);gv.position.copy(v);hb.getWorldQuaternion(q);q.premultiply(gq);gv.quaternion.copy(q).multiply(gv.userData.al||(gv.userData.al=gAlign(T,hb)))}}
+   const gv=parts['gl'+s];if(gv){const hb=s==='l'?bn.lh:bn.rh;loc(hb,v);gv.position.copy(v);if(gripFrames[s])gv.quaternion.copy(gripFrames[s]).premultiply(gq);else{hb.getWorldQuaternion(q);q.premultiply(gq);gv.quaternion.copy(q).multiply(gv.userData.al||(gv.userData.al=gAlign(T,hb)))}}}
   if(parts.collar&&bn.sp){loc(bn.sp,v);bn.sp.getWorldQuaternion(q);q.premultiply(gq);parts.collar.position.copy(v).add(new T.Vector3(0,.17,.01).applyQuaternion(q));parts.collar.quaternion.copy(q).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),Math.PI/2))}
   if(parts.logo&&bn.sp){loc(bn.sp,v);bn.sp.getWorldQuaternion(q);q.premultiply(gq);parts.logo.position.copy(v).add(new T.Vector3(.07,.045,.14).applyQuaternion(q));parts.logo.quaternion.copy(q)}
   for(const s of['l','r']){const wr=parts['wr'+s];if(wr){const a=loc(s==='l'?bn.lf:bn.rf,v).clone(),b=loc(s==='l'?bn.lh:bn.rh,w).clone(),d=b.clone().sub(a);wr.position.copy(a).addScaledVector(d,.82);q.setFromUnitVectors(new T.Vector3(0,0,1),d.normalize());wr.quaternion.copy(q)}}
