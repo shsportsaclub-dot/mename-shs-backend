@@ -1,12 +1,16 @@
 const smooth=t=>{const x=Math.min(1,Math.max(0,t));return x*x*(3-2*x)};
 export const matchClothRelief=(name,natural)=>natural?0:name==='Football shirt'?.018:.019;
-export const matchTrouserHex=kit=>kit?.id==='test-whites'?'#f1f0e9':null;
+export const matchTrouserHex=kit=>kit?.trousers||(kit?.id==='test-whites'?'#f1f0e9':null);
 
 // All changes are in the garment's rest shape. The arm bend never changes the amount
 // of cloth, and no vertex of the player, helmet, skeleton or skin is deformed.
-export function matchClothFit([x,y,z],ref,axes,bodyPanel) {
+export function matchClothFit([x,y,z],ref,axes,bodyPanel,profile) {
  const {hem,top,side,centerZ}=ref, span=top-hem, scale=Math.max(.70,Math.min(1.22,span/.487));
- if(bodyPanel&&y>=hem-.00005&&y<hem+span*.30&&Math.abs(x)<side*.68){
+ if(profile==='clean-waist'&&bodyPanel&&y>=hem-.00005&&y<hem+span*.54&&Math.abs(x)<side*.68){
+  const w=(1-smooth((y-hem)/(span*.54)))*smooth((side*.68-Math.abs(x))/(side*.20));
+  return [x*(1+.22*w),y-.052*scale*w,centerZ+(z-centerZ)*(1+.24*w)];
+ }
+ if(profile!=='clean-waist'&&bodyPanel&&y>=hem-.00005&&y<hem+span*.30&&Math.abs(x)<side*.68){
   const w=(1-smooth((y-hem)/(span*.30)))*smooth((side*.68-Math.abs(x))/(side*.18));
   return [x*(1+.19*w),y-.076*scale*w,centerZ+(z-centerZ)*(1+.255*w)];
  }
@@ -22,7 +26,7 @@ export function matchClothFit([x,y,z],ref,axes,bodyPanel) {
 }
 
 const fitted=new WeakMap();
-export function applyMatchClothFit(T,root,shirtMeshes){
+export function applyMatchClothFit(T,root,shirtMeshes,profile){
  const torso=shirtMeshes.find(m=>m.material.name==='Football shirt');
  if(!torso)return;
  const g=torso.geometry, pos=g.attributes.position;
@@ -41,14 +45,14 @@ export function applyMatchClothFit(T,root,shirtMeshes){
  }
  for(const mesh of shirtMeshes){
   const src=mesh.geometry,p=src.attributes.position;if(!p)continue;
-  const key=mesh.material.name;
+  const isBody=mesh.material.name==='Football shirt',key=mesh.material.name+'|'+(profile||'standard');
   let cached=fitted.get(src);
   if(cached?.[key]){mesh.geometry=cached[key];continue}
   const copy=src.clone(), out=copy.attributes.position;
-  for(let i=0;i<p.count;i++)out.setXYZ(i,...matchClothFit([p.getX(i),p.getY(i),p.getZ(i)],ref,axes,key==='Football shirt'));
+  for(let i=0;i<p.count;i++)out.setXYZ(i,...matchClothFit([p.getX(i),p.getY(i),p.getZ(i)],ref,axes,isBody,profile));
   out.needsUpdate=true;copy.computeBoundingSphere();
   // Preserve the source tangent/normal seams and the skin/morph weights.
-  copy.userData={...copy.userData,shMatchDrape:true};
+  copy.userData={...copy.userData,shMatchDrape:true,shMatchFit:profile||'standard'};
   if(!cached){cached={};fitted.set(src,cached)}cached[key]=copy;
   mesh.geometry=copy;
  }
