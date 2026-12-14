@@ -6,6 +6,7 @@ import {prepareMedia, publishDecision, normalizeLanguage} from './media-studio/m
 import {runPipeline, generateImage, renderNewsPoster, publicJob, buildImagePrompt, buildMatchImagePrompt, seedFor, sniff} from './media-studio/news-pipeline.mjs';
 import {storageFromEnv} from './media-studio/media-storage.mjs';
 import {qaJob} from './media-studio/media-qa.mjs';
+import {createMotionLibrary} from './motion-library.mjs';
 import {findPlayerPhoto} from './media-studio/player-photo.mjs';
 import * as P3D from './media-studio/player3d.mjs';
 // Scoring Heroes backend: OTP SMS from "SH Sports" + magic login link + live cricket proxy.
@@ -1487,6 +1488,25 @@ routes['POST /api/avatar-face/lock'] = async (req, body) => {
   }
   saveDb(); return [200, { ok:true, locked:!!f.locked, playerId:binding&&lookupFace(db,id)?id:null }];
 
+};
+// Motion Studio: actions recorded on a phone (bowling, batting, fielding, any sport) turned into 3D motion in the admin's browser
+const MOTIONS = createMotionLibrary({ db: () => db, save: () => saveDb(), neon: (...a) => neon(...a), neonOk: () => neonOk, dataFile: DATA_FILE });
+routes['GET /api/motions'] = async (req, body) => [200, { ok: true, motions: MOTIONS.list({ sport: body.sport, kind: body.kind, game: body.game }) }];
+routes['GET /api/motions/one'] = async (req, body) => { const m = await MOTIONS.getOne(String(body.id || '')); return m ? [200, { ok: true, motion: m }] : [404, { ok: false, error: 'No such action' }]; };
+routes['POST /api/motions'] = async (req, body, ip) => {
+  const s = grUser(req); if (!s || s.u.role !== 'admin') return [403, { ok: false, error: 'Admins only' }];
+  if (limited('motsave:' + s.phone, 120, 36e5)) return [429, { ok: false, error: 'Too many saves, slow down' }];
+  const r = await MOTIONS.saveOne(body, s.phone); return r.error ? [400, { ok: false, error: r.error }] : [200, r];
+};
+routes['POST /api/motions/update'] = async (req, body) => {   // rename / change what an action is used for, without re-recording
+  const s = grUser(req); if (!s || s.u.role !== 'admin') return [403, { ok: false, error: 'Admins only' }];
+  const m = (db.motions || {})[String(body.id || '')]; if (!m) return [404, { ok: false, error: 'No such action' }];
+  if (typeof body.game === 'boolean') m.game = body.game; if (body.player != null) m.player = String(body.player).replace(/[<>\u0000-\u001f]/g, '').slice(0, 60); if (body.name) m.name = String(body.name).replace(/[<>\u0000-\u001f]/g, '').slice(0, 60) || m.name;
+  saveDb(); return [200, { ok: true, motion: m }];
+};
+routes['POST /api/motions/delete'] = async (req, body) => {
+  const s = grUser(req); if (!s || s.u.role !== 'admin') return [403, { ok: false, error: 'Admins only' }];
+  return (await MOTIONS.remove(String(body.id || ''))) ? [200, { ok: true }] : [404, { ok: false, error: 'No such action' }];
 };
 // the finished avatar's portrait (arms crossed, in the kit) becomes his picture everywhere and locks the avatar
 routes['POST /api/my-avatar/dp'] = async (req, body) => {
@@ -3234,6 +3254,29 @@ http.createServer(async (req, res) => {
       return res.end(body);
     } catch { return out(404, { ok: false, error: 'Broadcast module not installed' }); }
   }
+  if (req.method === 'GET' && (path === '/motion-studio' || path === '/motion-studio.html')) {   // Motion Studio (admin): phone video -> 3D player action
+    try { const html = fs.readFileSync(new URL('./public/motion-studio.html', import.meta.url)); res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' }); return res.end(html); } catch { return out(404, { ok: false, error: 'Not installed' }); }
+  }
+  if (req.method === 'GET' && /^\/motion-studio\/body-(1|2|3)\.glb$/.test(path)) {   // preview bodies for the studio (Rocketbox, MIT; phone-size copies)
+    try { const body = fs.readFileSync(new URL('./public/vendor/sh_r' + path.match(/body-(\d)/)[1] + 'm.glb', import.meta.url)); res.writeHead(200, { 'content-type': 'model/gltf-binary', 'cache-control': 'public, max-age=604800', 'x-content-type-options': 'nosniff' }); return res.end(body); } catch { return out(404, { ok: false }); }
+  }
+  if (req.method === 'GET' && path === '/vendor/shmotion.js') {
+    try { const body = fs.readFileSync(new URL('./public/vendor/shmotion.js', import.meta.url)); res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*', 'x-content-type-options': 'nosniff' }); return res.end(body); } catch { return out(404, { ok: false }); }
+  }
+  // MediaPipe Pose (Apache-2.0) served from this server, so the studio works on networks that block outside script hosts
+  if (req.method === 'GET' && /^\/vendor\/mediapipe\/(vision_bundle\.mjs|wasm\/vision_wasm_(?:module_)?internal\.(?:js|wasm))$/.test(path)) {
+    try { const f = path.slice('/vendor/mediapipe/'.length), body = fs.readFileSync(new URL('./node_modules/@mediapipe/tasks-vision/' + f, import.meta.url));
+      res.writeHead(200, { 'content-type': f.endsWith('.wasm') ? 'application/wasm' : 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=604800', 'access-control-allow-origin': '*', 'x-content-type-options': 'nosniff' }); return res.end(body); }
+    catch { return out(404, { ok: false, error: 'Pose engine not installed' }); }
+  }
+  if (req.method === 'GET' && /^\/vendor\/mediapipe\/pose_landmarker_(lite|full|heavy)\.task$/.test(path)) {   // the pose model (Apache-2.0), fetched once from Google's model store and kept
+    const m = /_(lite|full|heavy)\./.exec(path)[1], dir = path_.join(path_.dirname(DATA_FILE), 'mediapipe-models'), file = path_.join(dir, 'pose_landmarker_' + m + '.task');
+    try { let body; try { body = fs.readFileSync(file); } catch {
+        const r = await fetch('https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_' + m + '/float16/latest/pose_landmarker_' + m + '.task'); if (!r.ok) throw new Error('model ' + r.status);
+        body = Buffer.from(await r.arrayBuffer()); if (body.length < 1e6) throw new Error('model too small'); try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(file, body); } catch {} }
+      res.writeHead(200, { 'content-type': 'application/octet-stream', 'cache-control': 'public, max-age=2592000', 'access-control-allow-origin': '*', 'x-content-type-options': 'nosniff' }); return res.end(body); }
+    catch (e) { return out(502, { ok: false, error: 'Pose model unavailable' }); }
+  }
   if (req.method === 'GET' && (path === '/avatar-view' || path === '/avatar-view.html')) {   // the profile's 360° 3D avatar viewer (embedded in My profile)
     try { const html = fs.readFileSync(new URL('./public/avatar-view.html', import.meta.url)); res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' }); return res.end(html); } catch { return out(404, { ok: false }); }
   }
@@ -3691,7 +3734,7 @@ http.createServer(async (req, res) => {
   const h = routes[req.method + ' ' + pth];
   if (!h) return out(404, { ok: false, error: 'Not found' });
   let raw = '';
-  for await (const c of req) { raw += c; if (raw.length > (pth === '/api/paper' ? 300000 : pth === '/api/admin/home-config' ? 400000 : pth === '/api/grounds/photo' ? 330000 : pth === '/api/faces' ? 130000 : pth === '/api/my-avatar' ? 300000 : pth === '/api/my-avatar/dp' ? 200000 : pth === '/api/avatar-face' ? 200000 : pth === '/api/avatars/save' || pth === '/api/avatars/push' ? 420000 : pth === '/api/avatars/queue' ? 60000 : pth === '/api/avatars/generate' ? 130000 : pth === '/api/editorial' ? 120000 : 20000)) return out(413, { ok: false, error: 'Too large' }); }
+  for await (const c of req) { raw += c; if (raw.length > (pth === '/api/paper' ? 300000 : pth === '/api/admin/home-config' ? 400000 : pth === '/api/grounds/photo' ? 330000 : pth === '/api/faces' ? 130000 : pth === '/api/my-avatar' ? 300000 : pth === '/api/my-avatar/dp' ? 200000 : pth === '/api/avatar-face' ? 200000 : pth === '/api/motions' ? 1500000 : pth === '/api/avatars/save' || pth === '/api/avatars/push' ? 420000 : pth === '/api/avatars/queue' ? 60000 : pth === '/api/avatars/generate' ? 130000 : pth === '/api/editorial' ? 120000 : 20000)) return out(413, { ok: false, error: 'Too large' }); }
   let body = {};
   try { body = raw ? (raw.trim().startsWith('{') ? JSON.parse(raw) : Object.fromEntries(new URLSearchParams(raw))) : {}; } catch { return out(400, { ok: false, error: 'Bad body' }); }
   if (req.method === 'GET') body = { ...Object.fromEntries(new URL(req.url, 'http://x').searchParams), ...body };
