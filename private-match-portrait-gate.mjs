@@ -2,40 +2,41 @@ import { playerKey } from './public/vendor/sh-live-face-id.js';
 
 // Computational gate only. The worker must authenticate the owner and read these
 // approvals and attestations from trusted private storage, not from a browser POST.
-const SCOPE = 'private-owner-proof';
-const token = value => typeof value === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,95}$/.test(value);
-const revision = value => typeof value === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,95}$/.test(value);
+export const SCOPE = 'private-owner-proof';
+export const token = value => typeof value === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,95}$/.test(value);
+export const revision = value => typeof value === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,95}$/.test(value);
 const validNumber = n => (typeof n === 'string' || typeof n === 'number') && /^\d{1,3}$/.test(String(n));
 const hold = reasons => ({status:'hold',reasons});
-const approved = asset => asset?.approved===true && token(asset.assetId) && revision(asset.revision);
-const matchIdValid = value => typeof value === 'string' && /^[a-zA-Z0-9-]{1,40}$/.test(value);
+export const approved = asset => asset?.approved===true && token(asset.assetId) && revision(asset.revision);
+export const matchIdValid = value => typeof value === 'string' && /^[a-zA-Z0-9-]{1,40}$/.test(value);
 const validHeight = value => Number.isFinite(value) && value>=120 && value<=240;
 const isSameAsset = (a,b) => approved(a) && approved(b) &&
   a.assetId===b.assetId && a.revision===b.revision;
 const heightToleranceCm = 3; // Internal tolerance for normalized head-to-ground scale.
 
 
-export function preparePortraitProof(request, trustedFixture) {
+function inspectFixture(request, trustedFixture) {
   const preflight=[];
   if (request?.scope!==SCOPE) preflight.push('private_scope_required');
   if (!matchIdValid(request?.matchId) || request.matchId!==trustedFixture?.matchId) preflight.push('fixture_mismatch');
   if (!revision(request?.packetRevision) || request.packetRevision!==trustedFixture?.revision ||
       trustedFixture?.dataQc?.decision!=='pass' || trustedFixture?.dataQc?.revision!==trustedFixture?.revision) preflight.push('approved_packet_revision_required');
-  const ids=request?.playerIds;
-  if (!Array.isArray(ids) || ids.length<2 || ids.length>22 || !ids.every(id=>playerKey(id)===id && id) || new Set(ids).size!==ids.length) preflight.push('unique_confirmed_player_ids_required');
   const teams=trustedFixture?.teams;
   if (!Array.isArray(teams) || teams.length!==2 || !teams.every(t=>token(t?.teamId)) || teams[0].teamId===teams[1].teamId) preflight.push('two_distinct_teams_required');
   if (preflight.length) return hold(preflight);
 
   const ownerMark=trustedFixture.ownerHelmetLogo;
-  if (!approved(ownerMark)) return hold(['approved_owner_helmet_crest_required']);
-  const roster = new Map();
+  const sharedReasons=approved(ownerMark)?[]:['approved_owner_helmet_crest_required'];
+  const roster=new Map();
+  const teamReasons=new Map();
   for (const t of teams) {
     if (t.xiConfirmed!==true || !Array.isArray(t.xi) || t.xi.length!==11) {preflight.push('confirmed_xi_required:'+t.teamId);continue;}
-    if (!approved(t.kit) || t.kit.exactFixture!==true) preflight.push('approved_fixture_kit_required:'+t.teamId);
+    const errors=[];
+    if (!approved(t.kit) || t.kit.exactFixture!==true) errors.push('approved_fixture_kit_required:'+t.teamId);
     const chest=t.kit?.chest;
     if (!isSameAsset(chest?.right,ownerMark) || !approved(chest?.left) ||
-        chest.left.assetId===ownerMark.assetId) preflight.push('approved_anatomical_chest_crests_required:'+t.teamId);
+        chest.left.assetId===ownerMark.assetId) errors.push('approved_anatomical_chest_crests_required:'+t.teamId);
+    teamReasons.set(t.teamId,errors);
     for (const p of t.xi) {
       const id=p?.playerId;
       if (!id || playerKey(id)!==id || roster.has(id)) {preflight.push('invalid_or_duplicate_xi_player:'+t.teamId);continue;}
@@ -43,30 +44,60 @@ export function preparePortraitProof(request, trustedFixture) {
     }
   }
   if (preflight.length) return hold(preflight);
+  return {roster,teamReasons,sharedReasons};
+}
+
+function inspectActor(id, row, blockedReasons=[]) {
+  const {p,t}=row;
+  const reasons=[...blockedReasons];
+  if (typeof p.name!=='string'||!p.name.trim()) reasons.push('verified_name_required:'+id);
+  if (!approved(p.portrait) || p.portrait.playerId!==id) reasons.push('exact_approved_face_required:'+id);
+  if (p.numberVerified!==true || !validNumber(p.number)) reasons.push('verified_number_required:'+id);
+  const physical=p.physical;
+  if (physical?.playerId!==id || physical.heightVerified!==true || !validHeight(physical.heightCm) ||
+      !token(physical.sourceRef)) reasons.push('verified_player_height_required:'+id);
+  if (reasons.length) return hold(reasons);
+  return {actor:Object.freeze({playerId:id, teamId:t.teamId, name:p.name.trim().slice(0,80),number:p.number,
+    faceAssetId:p.portrait.assetId, faceRevision:p.portrait.revision,
+    kitAssetId:t.kit.assetId, kitRevision:t.kit.revision,
+    heightCm:physical.heightCm, heightSourceRef:physical.sourceRef,
+    rightChestLogoId:t.kit.chest.right.assetId, rightChestLogoRevision:t.kit.chest.right.revision,
+    leftChestLogoId:t.kit.chest.left.assetId, leftChestLogoRevision:t.kit.chest.left.revision})};
+}
+
+// Enumerate the trusted XI for a private handoff; no player IDs from the request.
+export function inspectConfirmedPortraitRoster(request, trustedFixture) {
+  const fixture=inspectFixture(request,trustedFixture);
+  if (!fixture.roster) return fixture;
+  return {rows:[...fixture.roster].map(([playerId,row])=>{
+    const teamId=row.t.teamId;
+    const inspected=inspectActor(playerId,row,[...fixture.sharedReasons,...fixture.teamReasons.get(teamId)]);
+    return inspected.actor
+      ? {playerId,teamId,actor:inspected.actor,model:row.p.model}
+      : {playerId,teamId,reasons:inspected.reasons};
+  })};
+}
+
+export function preparePortraitProof(request, trustedFixture) {
+  const ids=request?.playerIds;
+  if (!Array.isArray(ids) || ids.length<2 || ids.length>22 || !ids.every(id=>playerKey(id)===id && id) ||
+      new Set(ids).size!==ids.length) return hold(['unique_confirmed_player_ids_required']);
+  const fixture=inspectFixture(request,trustedFixture);
+  if (!fixture.roster) return fixture;
+  const errors=[...fixture.sharedReasons,...[...fixture.teamReasons.values()].flat()];
+  if (errors.length) return hold(errors);
 
   const actors=[];
   for (const id of ids) {
-    const row=roster.get(id);
-    if (!row) {preflight.push('not_in_confirmed_xi:'+id);continue;}
-    const {p,t}=row;
-    if (typeof p.name!=='string'||!p.name.trim()) preflight.push('verified_name_required:'+id);
-    if (!approved(p.portrait) || p.portrait.playerId!==id) preflight.push('exact_approved_face_required:'+id);
-    if (p.numberVerified!==true || !validNumber(p.number)) preflight.push('verified_number_required:'+id);
-    const physical=p.physical;
-    if (physical?.playerId!==id || physical.heightVerified!==true || !validHeight(physical.heightCm) ||
-        !token(physical.sourceRef)) preflight.push('verified_player_height_required:'+id);
-    if (preflight.length) continue;
-    actors.push({playerId:id, teamId:t.teamId, name:p.name.trim().slice(0,80),number:p.number,
-      faceAssetId:p.portrait.assetId, faceRevision:p.portrait.revision,
-      kitAssetId:t.kit.assetId, kitRevision:t.kit.revision,
-      heightCm:physical.heightCm, heightSourceRef:physical.sourceRef,
-      rightChestLogoId:t.kit.chest.right.assetId, rightChestLogoRevision:t.kit.chest.right.revision,
-      leftChestLogoId:t.kit.chest.left.assetId, leftChestLogoRevision:t.kit.chest.left.revision});
+    const row=fixture.roster.get(id);
+    if (!row) {errors.push('not_in_confirmed_xi:'+id);continue;}
+    const result=inspectActor(id,row);
+    if (result.actor) actors.push(result.actor);
+    else errors.push(...result.reasons);
   }
-  if (!preflight.length && new Set(actors.map(a=>a.teamId)).size!==2) preflight.push('both_teams_required');
-  if (preflight.length) return hold(preflight);
-  return {status:'ready_to_render',plan:{scope:SCOPE,matchId:request.matchId,packetRevision:request.packetRevision,
-    actors:actors.map(Object.freeze)}};
+  if (!errors.length && new Set(actors.map(a=>a.teamId)).size!==2) errors.push('both_teams_required');
+  if (errors.length) return hold(errors);
+  return {status:'ready_to_render',plan:{scope:SCOPE,matchId:request.matchId,packetRevision:request.packetRevision,actors}};
 }
 
 const visualWeights = Object.freeze({face:30,kit:25,motion:35,camera:10});
