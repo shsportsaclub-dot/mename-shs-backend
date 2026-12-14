@@ -143,6 +143,7 @@ function embed(CRK) {
     if (d.shb3d === 'teams') {
       const id=e.origin===location.origin && typeof d.fixture?.id==='string' ? d.fixture.id : '';
       if(id && tossFixture!==id){tossFixture=id;tossShown=false;ballReceived=false;CRK.stopTossCloseup?.();}
+      if(e.origin===location.origin)CRK.setStatureFixture?.(id);
       const fixtureKits = e.origin === location.origin ? matchTeamKits(d.fixture, d.A, d.B) : null;
       for (const k of ['A', 'B']) {
         const t = d[k]; if (!t) continue;
