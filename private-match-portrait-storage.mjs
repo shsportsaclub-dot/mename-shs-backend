@@ -149,6 +149,7 @@ export function createPrivatePortraitWorker({privateDirectory,ownerId,manifestKe
         model.format!=='glb' || model.visibility!=='private' ||
         model.matchId!==pin.matchId || model.packetRevision!==pin.packetRevision ||
         model.teamId!==pin.teamId || model.playerId!==pin.playerId ||
+        model.kitAssetId!==team.kit?.assetId || model.kitRevision!==team.kit?.revision ||
         model.assetId!==pin.assetId || model.revision!==pin.assetRevision ||
         !hex256(model.sha256) || !Number.isSafeInteger(model.byteLength) ||
         model.byteLength<=0 || model.byteLength>modelLimit) throw unsafe();

@@ -1,81 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createHash,createHmac,randomBytes} from 'node:crypto';
-import {chmod,mkdir,mkdtemp,rm,symlink,writeFile} from 'node:fs/promises';
-import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {chmod,rm,symlink,writeFile} from 'node:fs/promises';
+import {digest,fresh,glb} from './fixtures/private-portrait-store.mjs';
 
 const getWorker=async()=> (await import('../private-match-portrait-storage.mjs')).createPrivatePortraitWorker;
-const scope='private-owner-proof';
-const matchId='fixture-1';
-const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
-const asset=assetId=>({assetId,approved:true,revision:'asset-r1'});
-function chunk(type, bytes, pad) {
-  const size=Math.ceil(bytes.length/4)*4;
-  const result=Buffer.alloc(size+8,pad);
-  result.writeUInt32LE(size,0);
-  result.writeUInt32LE(type,4);
-  bytes.copy(result,8);
-  return result;
-}
-function glb(name, {external=false,empty=false}={}) {
-  const bin=Buffer.alloc(36);
-  [0,0,0,1,0,0,0,1,0].forEach((x,i)=>bin.writeFloatLE(x,4*i));
-  const json={asset:{version:'2.0',generator:name},scene:0,scenes:[{nodes:[0]}],nodes:[{mesh:0}],
-    meshes:[{primitives:[{attributes:{POSITION:0}}]}],
-    buffers:[{byteLength:bin.length,...(external?{uri:'https://unapproved.invalid/points.bin'}:{})}],
-    bufferViews:[{buffer:0,byteOffset:0,byteLength:bin.length,target:34962}],
-    accessors:[{bufferView:0,componentType:5126,count:3,type:'VEC3',min:[0,0,0],max:[1,1,0]}]};
-  if (empty) json.scenes[0].nodes=[];
-  const j=chunk(0x4e4f534a,Buffer.from(JSON.stringify(json)),32);
-  const b=chunk(0x004e4942,bin,0);
-  const out=Buffer.alloc(12+j.length+b.length);
-  out.write('glTF',0,'ascii');
-  out.writeUInt32LE(2,4);
-  out.writeUInt32LE(out.length,8);
-  j.copy(out,12);
-  b.copy(out,12+j.length);
-  return out;
-}
-async function fresh(t) {
-  const dir=await mkdtemp(join(tmpdir(),'sh-private-portrait-storage-'));
-  t.after(()=>rm(dir,{recursive:true,force:true}));
-  const ownerId='fixture-owner';
-  const key=randomBytes(32).toString('hex');
-  const modelPath=sha=>join(dir,'models',sha+'.glb');
-  const manifestPath=join(dir,'fixtures',matchId,'current.json');
-  await mkdir(join(dir,'models'),{mode:0o700});
-  await mkdir(join(dir,'fixtures'),{mode:0o700});
-  await mkdir(join(dir,'fixtures',matchId),{mode:0o700});
-  const models=new Map();
-  const mark=asset('owner-logo');
-  const revision='packet-r1';
-  const fixture={matchId,revision,dataQc:{decision:'pass',revision},ownerHelmetLogo:mark,
-    teams:['home','away'].map(teamId=>({teamId,xiConfirmed:true,
-      kit:{...asset(teamId+'-kit'),exactFixture:true,chest:{right:mark,left:asset(teamId+'-logo')}},
-      xi:Array.from({length:11},(_,i)=>{
-        const playerId='ykp'+teamId+i;
-        const bytes=glb(playerId);
-        const sha256=digest(bytes);
-        models.set(sha256,bytes);
-        return {playerId,name:teamId+' '+i,number:i,numberVerified:true,
-          portrait:{...asset(playerId+'-face'),playerId},physical:{playerId,heightVerified:true,heightCm:180,sourceRef:'bio'},
-          model:{...asset(playerId+'-model'),scope,matchId,packetRevision:revision,teamId,playerId,
-            format:'glb',visibility:'private',approvedFor3d:true,sha256,byteLength:bytes.length}};
-      })}))};
-  const packet={version:1,scope,ownerId,expiresAt:Date.now()+120000,fixture};
-  const envelope=(payload=packet)=>{
-    const b64=Buffer.from(JSON.stringify(payload)).toString('base64url');
-    const signature=createHmac('sha256',Buffer.from(key,'hex')).update('SH-private-roster-v1\0').update(b64).digest('hex');
-    return JSON.stringify({payload:b64,signature});
-  };
-  const writePacket=(value=packet)=>writeFile(manifestPath,envelope(value),{mode:0o600});
-  await Promise.all([...models].map(([sha,bytes])=>writeFile(modelPath(sha),bytes,{mode:0o600})));
-  await writePacket();
-  const config={privateDirectory:dir,ownerId,manifestKeyHex:key,allowedFixtureIds:[matchId]};
-  return {config,packet,fixture,models,modelPath,manifestPath,writePacket,envelope,
-    request:{scope,matchId,packetRevision:revision}};
-}
 
 test('private fixture store hands all 22 pinned models to the existing handoff; reopens exact GLB in trusted process',async t=>{
   const create=await getWorker();
@@ -145,7 +73,7 @@ test('21/22 holds a changed, unsigned, unavailable, non-private, or externally r
   await held();
   await chmod(path,0o600);
   for(const patch of [{approvedFor3d:false},{teamId:'away'},{packetRevision:'old'},{format:'jpg'},
-    {matchId:'fixture-2'},{sha256:'../foo'}]) {
+    {matchId:'fixture-2'},{kitRevision:'old'},{sha256:'../foo'}]) {
     const original={...row};
     Object.assign(row,patch);
     await f.writePacket();
