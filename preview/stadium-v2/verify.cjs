@@ -16,11 +16,33 @@ for(const width of [800,390]){
  await p.getByRole('button',{name:'Both Creases'}).click();
  assert.equal(await p.getByRole('button',{name:'Both Creases'}).getAttribute('aria-pressed'),'true');
  const f=p.frames()[1];assert.ok(f.url().includes('movement=v2'));
- await f.getByText('STADIUM V2 · 3D RECONSTRUCTION',{exact:true}).waitFor();
+ const cameraShots=new Set();
+ for(const name of ['Bowler Release','Keeper','Square Leg','Crowd','Both Creases']){
+  const c=p.getByRole('button',{name,exact:true});await c.click();assert.equal(await c.getAttribute('aria-pressed'),'true');
+  const shot=await f.evaluate(()=>{CRK.tick(1/60);return __shbShot('image/jpeg')});
+  assert.ok(shot.length>10000);cameraShots.add(shot);
+  if(process.env.SH_FRAMES&&width===800)fs.writeFileSync(path.join(process.env.SH_FRAMES,name.replaceAll(' ','-')+'.jpg'),Buffer.from(shot.split(',')[1],'base64'));
+ }
+ assert.equal(cameraShots.size,5);
+ const start=await f.evaluate(()=>CRK.rehearsalFieldState());
+ await p.locator('#rehearsal-field').selectOption('powerplay');
+ const field=await f.evaluate(()=>{for(let i=0;i<2100&&CRK.rehearsalFieldState().moving;i++)CRK.tick(1/60);return CRK.rehearsalFieldState()});
+ assert.equal(field.key,'powerplay');assert.equal(field.moving,false);assert.deepEqual(field.positions[0].home,start.positions[0].home);
+ assert.notDeepEqual(field.positions.slice(1).map(x=>x.home),start.positions.slice(1).map(x=>x.home));
+ assert.ok(field.positions.slice(1).every(x=>Math.hypot(x.pos[0]-x.home[0],x.pos[2]-x.home[2])<=.051));
+ await f.getByText('STADIUM V2.2 · REHEARSAL',{exact:true}).waitFor();
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  await button.click();
  await f.waitForFunction(()=>CRK.sim.phase==='runup',null,{timeout:4000,polling:50});
- const r=await f.evaluate(()=>{for(let i=0;i<2400;i++){CRK.tick(1/60);if(CRK.sim.phase==='idle')break} const state=CRK.state();const shot=__shbShot('image/jpeg');return {runs:state.score.runs,phase:state.phase,size:shot.length};});
+ const r=await f.evaluate(()=>{let depth=0,last=0,cameOut=false,held=false;for(let i=0;i<2400;i++){
+  CRK.tick(1/60);
+  last=CRK.fielders[0].keeperDepth||0;depth=Math.max(last,depth);
+  held||=CRK.ball.held;
+  if(held&&CRK.sim.phase==='delivery'&&!CRK.ball.held)cameOut=true;
+  if(CRK.sim.phase==='idle')break;
+ } const state=CRK.state();const shot=__shbShot('image/jpeg');return {runs:state.score.runs,phase:state.phase,size:shot.length,depth,last,cameOut};});
+ assert.ok(r.depth>.4&&r.last<r.depth);
+ assert.equal(r.cameOut,true);
  assert.equal(r.runs,2);assert.equal(r.phase,'idle');assert.ok(r.size>10000);
  assert.deepEqual(errors,[]);assert.deepEqual(failed,[]);
  console.log(JSON.stringify({width,...r,camera:'Both Creases',label:true}));

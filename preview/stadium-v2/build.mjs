@@ -6,8 +6,8 @@ import path from 'node:path';
 const root=fileURLToPath(new URL('../../',import.meta.url)),dest=path.join(root,'stadium-v2-dist');
 const copy=(src,dst)=>{mkdirSync(path.dirname(dst),{recursive:true});cpSync(src,dst)};
 rmSync(dest,{recursive:true,force:true});
-for(const name of ['index.html','preview.css','preview.js'])copy(path.join(root,'preview/stadium-v2',name),path.join(dest,name));
-const assets=['shb/game.html','shb/sh-movement-v2.mjs','logo-wide.png','shb/css/overlay.css',
+for(const name of ['index.html','preview.css','preview.js','field-controls.js'])copy(path.join(root,'preview/stadium-v2',name),path.join(dest,name));
+const assets=['shb/game.html','shb/sh-movement-v2.mjs','shb/sh-broadcast-v22.mjs','shb/sh-field-v22.mjs','logo-wide.png','shb/css/overlay.css',
  ...['bridge.js','game-link.js','overlay-view.js','sports.js','store.js','swing-bat.js'].map(x=>'shb/js/'+x),
  ...['sh-live-face-id.js','sh-live-stature.js','sh-bat-grip.js','shnative-look.js','shtoss-closeup.js','shbowlact.js','shdress.js','shmatch-fit.js','sh-helmet.js','sh-pads.js','shfixturekits.js','sh-pad-front.webp','sh-pad-back.webp','sh-pad-strap.webp','sh-toss-crest.webp','Xbot.glb','sh_r1.glb','sh_r2.glb','sh_r3.glb','sh_r1m.glb','sh_r2m.glb','sh_r3m.glb','SH_3D_CREDITS.md','SH_PLAYERS_LICENSE.txt','SH_ROCKETBOX_LICENSE.txt'].map(x=>'vendor/'+x)];
 for(const x of assets)copy(path.join(root,'public',x),path.join(dest,x));

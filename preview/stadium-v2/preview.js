@@ -21,7 +21,7 @@ for(const button of balls)button.addEventListener('click',()=>{
 for(const button of cameras)button.addEventListener('click',()=>{
  if(!ready)return;
  const cam=button.dataset.cam,api=frame.contentWindow.CRK;
- if(cam==='auto')api.camModeSet('auto');else api.aim(...layouts[cam]);
+ if(!api.reviewCamera(cam)){if(cam==='auto')api.camModeSet('auto');else if(layouts[cam])api.aim(...layouts[cam]);}
  for(const item of cameras)item.setAttribute('aria-pressed',String(item===button));
 });
 setInterval(()=>{

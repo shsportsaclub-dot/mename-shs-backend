@@ -7,10 +7,10 @@
 </head>
 <body>
 <header><div class="eyebrow">SCORING HEROES / BROADCAST REVIEW</div>
-<h1>Stadium V2.1</h1>
-<p>Gait &amp; pitch revision · Existing SH ground. Sample deliveries only, not a live match.</p></header>
+<h1>Stadium V2.2</h1>
+<p>Crowd, fielding, delivery &amp; camera rehearsal · Existing SH ground. Sample deliveries only, not a live match.</p></header>
 <main>
-<div class="screen"><iframe title="Stadium V2 3D broadcast preview" src="./shb/game.html?mode=embed&amp;look=natural&amp;motion=natural&amp;ground=90&amp;movement=v2"></iframe></div>
+<div class="screen"><iframe title="Stadium V2 3D broadcast preview" src="./shb/game.html?mode=embed&amp;look=natural&amp;motion=natural&amp;ground=90&amp;movement=v2&amp;rehearsal=v22&amp;rehearsal-field=1"></iframe></div>
 <section class="desk" aria-label="Rehearsal controls">
 <div><h2>Ball-by-ball rehearsal</h2><div class="keys">
 <button type="button" data-ball="1" disabled>1 Run</button><button type="button" data-ball="2" disabled>2 Runs</button><button type="button" data-ball="3" disabled>3 Runs</button>
@@ -19,10 +19,14 @@
 <div><h2>Broadcast camera</h2><div class="keys">
 <button type="button" data-cam="auto" aria-pressed="true" disabled>Director</button>
 <button type="button" data-cam="pitch" aria-pressed="false" disabled>Both Creases</button>
-<button type="button" data-cam="field" aria-pressed="false" disabled>Stadium</button>
+<button type="button" data-cam="bowler" aria-pressed="false" disabled>Bowler Release</button><button type="button" data-cam="keeper" aria-pressed="false" disabled>Keeper</button><button type="button" data-cam="square" aria-pressed="false" disabled>Square Leg</button><button type="button" data-cam="crowd" aria-pressed="false" disabled>Crowd</button><button type="button" data-cam="field" aria-pressed="false" disabled>Stadium</button>
 </div></div>
 </section>
 <p id="state" role="status" aria-live="polite">Loading the original SH ground and 3D player…</p>
 <p class="note">Movement review: paired runs, turns, the non-striker’s bat, and fielding backup. Player identities, official scores and live tracking are not connected.</p>
-</main><script type="module" src="./preview.js"></script>
+<section class="note"><label for="rehearsal-field">Rehearsal field</label>
+<select id="rehearsal-field" disabled><option value="" disabled>Choose a field</option><option value="powerplay">Powerplay (two deep)</option><option value="attack">Attacking (slips and gully)</option><option value="spin">Spin trap (close catchers)</option><option value="death">Death overs (five deep)</option></select>
+<p id="field-setup-note">Rehearsal positions only, not live match data.</p></section>
+<p class="note">Movement review: paired runs, turns, the non-striker’s bat, and fielding backup. Player identities, official scores and live tracking are not connected.</p>
+</main><script type="module" src="./preview.js"></script><script type="module" src="./field-controls.js"></script>
 </body></html>

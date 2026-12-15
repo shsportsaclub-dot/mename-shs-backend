@@ -228,7 +228,11 @@ const smooth=u=>u*u*(3-2*u);
 const D2R=Math.PI/180;
 const movementV2=new URLSearchParams(location.search).get('movement')==='v2'?await import('./sh-movement-v2.mjs').catch(()=>null):null;
 const MOVEMENT_V2=!!movementV2;
-if(MOVEMENT_V2){const tag=document.createElement('div');tag.textContent='STADIUM V2 · 3D RECONSTRUCTION';tag.style.cssText='position:fixed;top:12px;left:12px;z-index:30;background:#091224;color:#ffdb72;padding:6px 9px;border-radius:4px;font:700 10px system-ui;pointer-events:none';document.body.append(tag);}
+const REHEARSAL_V22=MOVEMENT_V2&&new URLSearchParams(location.search).get('rehearsal')==='v22';
+const v22=REHEARSAL_V22?await import('./sh-broadcast-v22.mjs'):null;
+const fieldRehearsal=MOVEMENT_V2&&new URLSearchParams(location.search).get('rehearsal-field')==='1'&&parent!==window?await import('./sh-field-v22.mjs').catch(()=>null):null;
+let rehearsalFieldKey='';
+if(MOVEMENT_V2){const tag=document.createElement('div');tag.textContent=REHEARSAL_V22?'STADIUM V2.2 · REHEARSAL':'STADIUM V2 · 3D RECONSTRUCTION';tag.style.cssText='position:fixed;top:12px;left:12px;z-index:30;background:#091224;color:#ffdb72;padding:6px 9px;border-radius:4px;font:700 10px system-ui;pointer-events:none';document.body.append(tag);}
 const NATURAL_MOTION=new URLSearchParams(location.search).get('motion')==='natural';
 const NATURAL_LOOK=new URLSearchParams(location.search).get('look')==='natural';
 const IDENTITY_FACES=new URLSearchParams(location.search).get('faceid')==='1';
@@ -324,21 +328,22 @@ const sightTex=canvasTex(1024,576,(g,w,h)=>drawSight(g,w,h,''));
 function setVenue(name){const c=sightTex.image;drawSight(c.getContext('2d'),c.width,c.height,name);sightTex.needsUpdate=true}
 for(const s of [1,-1]){const sc=new THREE.Mesh(new THREE.BoxGeometry(16,9,0.5),[mat(0x0d1526,.95),mat(0x0d1526,.95),mat(0x0d1526,.95),mat(0x0d1526,.95),new THREE.MeshStandardMaterial({map:sightTex,roughness:.95}),new THREE.MeshStandardMaterial({map:sightTex,roughness:.95})]);sc.position.set(0,4.5,CENTER.z+s*(BOUNDARY+13));scene.add(sc)}
 // ---- 3D spectators on the front terraces: they jump up and wave on fours, sixes and wickets ----
+let fanStart=0,fanBearing=null;
 const FANS=(()=>{const rows=5,sp=1.05,list=[];for(let r=0;r<rows;r++){const R=BOUNDARY+23.2+r*0.5*2,n=Math.floor(2*Math.PI*R/sp);for(let i=0;i<n;i++){if(Math.random()<0.12)continue;const a=i/n*Math.PI*2+r*0.37;list.push({a,R,y:(R-(BOUNDARY+22))*1.222-1.05,ph:Math.random()*6.28,k:0.5+Math.random()*0.8})}}
-  const torso=new THREE.BoxGeometry(0.44,0.56,0.26);torso.translate(0,0.28,0);const head=new THREE.SphereGeometry(0.115,8,6);head.translate(0,0.7,0);
-  const arm=new THREE.BoxGeometry(0.09,0.5,0.09);arm.translate(0,0.25,0);
+  const torso=REHEARSAL_V22?new THREE.CapsuleGeometry(.17,.29,3,7):new THREE.BoxGeometry(0.44,0.56,0.26);if(REHEARSAL_V22)torso.scale(1.19,1,.74);torso.translate(0,0.28,0);const head=new THREE.SphereGeometry(0.115,8,6);head.translate(0,0.7,0);
+  const arm=REHEARSAL_V22?new THREE.CapsuleGeometry(.047,.35,2,6):new THREE.BoxGeometry(0.09,0.5,0.09);arm.translate(0,0.22,0);
   const mk=(g,m)=>{const im=new THREE.InstancedMesh(g,m,list.length);im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);im.frustumCulled=false;scene.add(im);return im};
   const T=mk(torso,new THREE.MeshStandardMaterial({roughness:.85})),H=mk(head,new THREE.MeshStandardMaterial({roughness:.8})),AL=mk(arm,new THREE.MeshStandardMaterial({roughness:.85})),AR=mk(arm,AL.material);
   const SH=NATURAL_LOOK?spectatorColors:['#1d4ed8','#dc2626','#f8fafc','#facc15','#16a34a','#7c3aed','#f97316','#0ea5e9','#111827','#ec4899'],SK=['#8d5524','#c68b59','#e0ac69','#5c3a21','#f1c27d'],c=new THREE.Color(),d=new THREE.Object3D();
   list.forEach((f,i)=>{c.set(SH[(i*7)%SH.length]);T.setColorAt(i,c);AL.setColorAt(i,c);AR.setColorAt(i,c);c.set(SK[(i*3)%SK.length]);H.setColorAt(i,c)});
-  const place=(lift,t)=>{list.forEach((f,i)=>{const up=lift*f.k*Math.max(0,Math.sin(t*9+f.ph)),x=CENTER.x+Math.cos(f.a)*f.R,z=CENTER.z+Math.sin(f.a)*f.R,yaw=Math.atan2(CENTER.x-x,CENTER.z-z),y=f.y+0.05+up*0.35;
-    d.position.set(x,y,z);d.rotation.set(0,yaw,0);d.scale.setScalar(1);d.updateMatrix();T.setMatrixAt(i,d.matrix);H.setMatrixAt(i,d.matrix);
+  const place=(lift,t)=>{list.forEach((f,i)=>{const up=lift*f.k*Math.max(0,Math.sin(t*9+f.ph)),x=CENTER.x+Math.cos(f.a)*f.R,z=CENTER.z+Math.sin(f.a)*f.R,yaw=Math.atan2(CENTER.x-x,CENTER.z-z),pose=REHEARSAL_V22?v22.fanMotion(f.ph/6.28,fanBearing===null?.35:(1-Math.cos(f.a-fanBearing))*.5,lift,t-fanStart,t):null,y=f.y+0.05+(pose?pose.rise+pose.bob:up*0.35);
+    d.position.set(x,y,z);d.rotation.set(0,yaw+(pose?.turn||0),0);d.scale.setScalar(pose?.rise>0?.91+pose.rise*.3:1);d.updateMatrix();T.setMatrixAt(i,d.matrix);H.setMatrixAt(i,d.matrix);
     const raise=Math.min(1,lift*1.4)*(0.6+0.4*Math.sin(t*7+f.ph));
-    for(const [M,s] of [[AL,1],[AR,-1]]){d.position.set(x+Math.cos(yaw)*0.27*s,y+0.5,z-Math.sin(yaw)*0.27*s);d.rotation.set(0,yaw,0);d.rotateZ(s*(0.15+raise*2.6));d.updateMatrix();
-      if(raise<0.05){d.position.y=y+0.06;d.rotation.set(0,yaw,0);d.updateMatrix()}M.setMatrixAt(i,d.matrix)}});
+    for(const [M,s] of [[AL,1],[AR,-1]]){d.position.set(x+Math.cos(yaw)*0.27*s,y+0.5,z-Math.sin(yaw)*0.27*s);d.rotation.set(0,yaw,0);const reach=pose?(s===1?pose.armL:pose.armR):raise;d.rotateZ(s*(0.15+reach*2.6));d.updateMatrix();
+      if(reach<0.05){d.position.y=y+(pose?.44:.06);d.rotation.set(pose?Math.PI*.73:0,yaw,0,'YXZ');d.updateMatrix()}M.setMatrixAt(i,d.matrix)}});
     for(const M of [T,H,AL,AR])M.instanceMatrix.needsUpdate=true};
   for(const M of [T,H,AL,AR])if(M.instanceColor)M.instanceColor.needsUpdate=true;place(0,0);
-  let was=false,fr=0;return {n:list.length,tick(lift,t){if(lift>0.02){if((fr++&1)===0)place(lift,t);was=true}else if(was){place(0,t);was=false}}}})();
+  let was=false,fr=0,last=-1;return {n:list.length,tick(lift,t){if(REHEARSAL_V22){if(t-last>=(lift>.02?1/18:1/8)){place(lift,t);last=t}return}if(lift>0.02){if((fr++&1)===0)place(lift,t);was=true}else if(was){place(0,t);was=false}}}})();
 // ---- Scoring Heroes ground branding: rope-side LED boards, two big stand screens, logos painted on the outfield ----
 function tnm(k){try{return teams[k].name}catch(e){return k==='A'?'SH XI':'HAPUR XI'}}
 const SHLOGO=new Image();SHLOGO.crossOrigin='anonymous';let shLogoOk=false;
@@ -622,6 +627,22 @@ function label(text){const t=canvasTex(256,64,(g,w,h)=>{g.fillStyle='rgba(8,14,2
 const BATTER_POS=V(-0.46,0,-1.3);
 const fielders=FIELD.map(([name,x,z,kind])=>{const rig=buildHuman({shirt:kind==='k'?0x1e3a8a:0x0b3d91,pants:0x0b3d91,glove:kind==='k',sleeve:true});scene.add(rig.root);
   const home=V(x,0,z);{const d=V(x-CENTER.x,0,z-CENTER.z),L=d.length(),max=BOUNDARY-6;if(L>max)home.copy(CENTER).addScaledVector(d,max/L)}return {name,kind,rig,home,pos:home.clone(),yaw:0,ph:0,state:'set',speed:kind==='k'?5.5:7.2,react:kind?0.18:0.55,lab:label(name)}});
+function canSetRehearsalField(){return !!fieldRehearsal&&sim.phase==='idle'&&!ent&&!wkc}
+function rehearsalFieldSet(key){
+  if(!canSetRehearsalField())return false;
+  const rows=fieldRehearsal.fieldLayout(key,CENTER.x,CENTER.z,CIRCLE,BOUNDARY);
+  if(!rows)return false;
+  rehearsalFieldKey=key;
+  rows.forEach((spot,i)=>{
+    const f=fielders[i+1];
+    if(f.name!==spot.name){const old=f.lab;f.lab=label(spot.name);scene.remove(old);old.material.map.dispose();old.material.dispose()}
+    f.name=spot.name;f.kind=spot.kind;f.react=f.kind?.18:.55;f.lk=null;
+    f.home.set(spot.x,0,spot.z);f.target=f.home.clone();
+    if(f.pos.distanceTo(f.home)>.05){f.state='walk';f.homing=true;f.jog=f.pos.distanceTo(f.home)>14?5.2:2.6}
+    else{f.state='set';f.homing=false}
+  });
+  return true;
+}
 const bowler={rig:buildHuman({shirt:0x0b3d91,pants:0x0b3d91,sleeve:true}),name:'Bowler',kind:'b',speed:7,react:0.2,state:'set',pos:V(0.45,0,-37.5),yaw:0,ph:0};scene.add(bowler.rig.root);
 const extras=[{rig:buildHuman({shirt:0xf8fafc,pants:0x111827,hat:0x111827,coat:true,sleeve:true}),pos:V(-0.6,0,-22.2),yaw:0},{rig:buildHuman({shirt:0xf8fafc,pants:0x111827,hat:0x111827,coat:true,sleeve:true}),pos:V(-20,0,-0.8),yaw:Math.PI/2},{rig:buildHuman({shirt:0x1d4ed8,pants:0xf1f5f9,sleeve:true,glove:true}),pos:V(-1.1,0,-19.6),yaw:0.2,ns:true}];
 extras.forEach(e=>{scene.add(e.rig.root);if(e.ns)dressBatter(e.rig,7)});
@@ -1036,7 +1057,7 @@ function bowlerUpdate(dt){
   if(!bw.rel&&t>=TR)release();
 }
 function release(){
-  bw.rel=true;const d=bw.del;const rel=NATURAL_MOTION?bowlingPalm() : bowler.rig.hand((bw.P||curBP()).arm).add(V(0,0,0.05));
+  bw.rel=true;const d=bw.del;const rel=NATURAL_MOTION?bowlingPalm(REHEARSAL_V22) : bowler.rig.hand((bw.P||curBP()).arm).add(V(0,0,0.05));
   ball.p.copy(rel);ball.sw=d.sw;ball.seam=d.seam;ball.bounces=0;ball.bounce=null;ball.hit=false;ball.held=false;ball.grounded=false;ball.mode='air';
   ball.v.copy(solveRelease(rel,V(d.x,0,d.z),d.k/3.6,d.sw,d.seam));
   ball.time=sim.t;sim.phase='delivery';bw.relT=sim.t;
@@ -1218,6 +1239,24 @@ function fielderMove(f,dt){
   if(!P&&MOC.ok&&f.kind==='k'&&f.state==='set')P=keeperLine(f,dt);else if(f.kind==='k')f.kl=null;
   if(!P&&MOC.ok&&f.state==='set'&&!f.kind&&f.lk&&(sim.phase==='idle'||sim.phase==='dead'||(sim.phase==='runup'&&!walkInAmt()))&&MOC.clips.Look_Around){
     const bx=BATTER_POS.x-f.pos.x,bz=BATTER_POS.z-f.pos.z;f.yaw=turnTo(f.yaw,Math.atan2(bx,bz),3*dt);P=R.anim('Look_Around',sim.t*0.85+f.lk*1.37,f.pos,f.yaw);if(P){P.moc=true;P.look=true}}
+  if(REHEARSAL_V22&&f.kind==='k'){
+    // Update through shuffle/mocap too; losing a procedural frame must not jump the crouch.
+    const aboutToBowl=sim.phase==='runup'&&bw.go&&bw.R&&bw.t>bw.R.TA-.6;
+    const incoming=sim.phase==='delivery'&&!ball.held&&ball.v.z>0&&ball.p.z<f.pos.z+.55;
+    const distance=incoming?ball.p.distanceTo(f.pos):Infinity;
+    const raised=incoming?(.8*smooth(clamp((3.6-distance)/3,0,1))*smooth(clamp((ball.p.y-.35)/1.05,0,1))):0;
+    const wants=f.state==='set'?(incoming?1-raised:aboutToBowl?.9:.035):.035;
+    f.keeperDepth=wants+((f.keeperDepth??.035)-wants)*Math.exp(-dt*(incoming?11:5.6));
+    if(!P){
+      const target=incoming?ball.p:BATTER_POS;
+      const facing=Math.atan2(target.x-f.pos.x,target.z-f.pos.z);
+      f.yaw=f.keeperFacing?turnTo(f.yaw,facing,8*dt):facing;
+      f.keeperFacing=true;
+      const yaw=f.yaw,F=V(Math.sin(yaw),0,Math.cos(yaw)),Lf=V().crossVectors(UP,F),d=f.keeperDepth;
+      P={pelvis:f.pos.clone().setY(R.hipY-.018-.34*d).addScaledVector(F,-.095*d),yaw,F,Lf,lean:.065+.53*d,
+        footL:f.pos.clone().addScaledVector(Lf,.18),footR:f.pos.clone().addScaledVector(Lf,-.18),groundWalk:true};
+    }
+  }
   if(!P){const tgt=ball.held||(hold&&hold.f===f)?BATTER_POS:ball.p,dx=tgt.x-f.pos.x,dz=tgt.z-f.pos.z;if(dx*dx+dz*dz>1.5)f.yaw=turnTo(f.yaw,Math.atan2(dx,dz),6*dt);
     /* ready position only as the bowler arrives: keeper and slip go down into the crouch, everyone else a split-step and knees bent; standing relaxed between balls */
     const live=sim.phase==='delivery'||(sim.phase==='runup'&&bw.go&&bw.R&&bw.t>bw.R.TA-0.45),set=f.state==='set'&&live;
@@ -1225,10 +1264,22 @@ function fielderMove(f,dt){
   if(!P.moc)R.body(P);
   if(P.fa){}
   else if(hold&&hold.f===f){const [sL,sR]=R.shoulders();const up=hold.wind?V(0,0.55,0).addScaledVector(P.F,-0.25):P.F.clone().multiplyScalar(0.4).add(V(0,-0.1,0));R.arms(sL.clone().addScaledVector(P.F,0.4),sR.clone().add(up),P.F.clone().negate(),P.F.clone().negate().add(V(0,-1,0)))}
+  else if(REHEARSAL_V22&&f.kind==='k'&&f.state==='set'){
+    const [sL,sR]=R.shoulders(),depth=f.keeperDepth??.035;
+    const open=sL.clone().lerp(sR,.5).addScaledVector(P.F,.30+.12*depth).add(V(0,-.49-.04*depth,0));
+    const distance=ball.p.distanceTo(f.pos),incoming=sim.phase==='delivery'&&!ball.held&&ball.v.z>0&&ball.p.z<f.pos.z+.55;
+    const reach=incoming?smooth(clamp((2.8-distance)/2.2,0,1)):0;
+    if(depth<.14&&reach===0){P.quietArms=true;hangArms(R,P)}
+    else{
+      const target=ball.p.clone();target.y=clamp(target.y,.10,2.03);
+      open.lerp(target,reach*.86);const span=lerp(.19,.083,reach);
+      const pole=P.F.clone().multiplyScalar(-.55).add(V(0,-1,0));
+      R.arms(open.clone().addScaledVector(P.Lf,span),open.clone().addScaledVector(P.Lf,-span),pole,pole);
+    }
+  }
   else if(MOVEMENT_V2&&f.kind==='k'&&!movementV2.keeperReach(sim.phase,f.state,ball.held,ball.p.distanceTo(f.pos))){
     P.quietArms=true;hangArms(R,P);
-  }
-  else if(f.state==='wait'||(f.kind==='k'&&f.state!=='run')){const tp=ball.p.clone();const [sL,sR]=R.shoulders();const near=tp.distanceTo(sR)<2.2;const base=sR.clone().lerp(sL,0.5).addScaledVector(P.F,0.45).add(V(0,f.kind==='k'?-0.35:-0.2,0));const tg=near?tp:base;R.arms(tg.clone().addScaledVector(P.Lf,0.05),tg.clone().addScaledVector(P.Lf,-0.05),V(0,-1,0).addScaledVector(P.F,-0.5),V(0,-1,0).addScaledVector(P.F,-0.5))}
+  }  else if(f.state==='wait'||(f.kind==='k'&&f.state!=='run')){const tp=ball.p.clone();const [sL,sR]=R.shoulders();const near=tp.distanceTo(sR)<2.2;const base=sR.clone().lerp(sL,0.5).addScaledVector(P.F,0.45).add(V(0,f.kind==='k'?-0.35:-0.2,0));const tg=near?tp:base;R.arms(tg.clone().addScaledVector(P.Lf,0.05),tg.clone().addScaledVector(P.Lf,-0.05),V(0,-1,0).addScaledVector(P.F,-0.5),V(0,-1,0).addScaledVector(P.F,-0.5))}
   else if(!P.moc)hangArms(R,P,P.lean>0.3?1:P.lean>0.2?0.45:0,P.gait??f.ph);   /* sprint = full arm drive, walk-in = easy swing */
   if(!(hold&&hold.f===f)&&!P.look)R.look(gazeAt(f.pos));   /* every fielder's eyes follow the ball (or the batter between balls) */
   if(f.lab){f.lab.visible=showLabels&&camera.fov>=28;   /* no floating name tags in close-ups */
@@ -1270,7 +1321,7 @@ function end(r,delay=0.9){
   if(r.w)toast(`Out! ${r.how.split(' ·')[0]}`,'#dc2626');else if(r.r===6)toast('Six!','#9333ea');else if(r.r===4)toast('Four!','#2563eb');else if(r.r>0)toast(r.r===1?'1 run':`${r.r} runs`,'#0f766e');else toast(r.how&&r.how!=='dot'?'Not out':'Dot ball','#334155');
   if(r.w&&r.how.includes('·'))info(`<b>${r.how}</b>`);if(r.how&&r.how.startsWith('Not out'))info(ui.info.innerHTML+` · <b>Not out</b>`);
   drawBoard();
-  if(r.w||r.r>=4)crowdLift=r.r===6?1:0.8;
+  if(r.w||r.r>=4){crowdLift=r.r===6?1:0.8;if(REHEARSAL_V22){fanStart=sim.t;fanBearing=r.w?null:Math.atan2(ball.p.z-CENTER.z,ball.p.x-CENTER.x)}}
   crowdShot=null;umpSig=null;
   /* umpire's calls from the live data: wide = both arms straight out, no-ball = one arm out, out (caught/lbw/stumped...) = the raised finger; a clean bowled needs no signal */
   if(call==='wd')umpSig={t:sim.t+0.4,kind:'wide'};else if(call==='nb')umpSig={t:sim.t+0.4,kind:'nb'};else if(r.w&&!/bowled/i.test(r.how||''))umpSig={t:sim.t+0.9,kind:'out'};
@@ -1374,6 +1425,15 @@ function tossCamera(){
   return true;
 }
 function updateCam(dt){
+  if(REHEARSAL_V22&&updateCam.review){
+    const key=updateCam.review,k=1-Math.exp(-7*dt);
+    let pos,tgt,width=40;
+    if(key==='keeper'){const p=fielders[0].pos;tgt=p.clone().add(V(0,.94,0));pos=p.clone().add(V(-1.10,1.50,-4.4));width=40;}
+    else if(key==='bowler'){const p=bowler.pos;tgt=p.clone().add(V(0,1.08,0));pos=p.clone().add(V(3.5,1.65,5.1));}
+    else if(key==='square'){pos=V(15,3.2,(BOWL_POP+BATTER_POS.z)/2);tgt=V(0,.85,(BOWL_POP+BATTER_POS.z)/2);width=77;}
+    else if(key==='crowd'){const a=fanBearing??0.8,rad=V(Math.cos(a),0,Math.sin(a));pos=CENTER.clone().addScaledVector(rad,BOUNDARY+13).add(V(0,2.6,0));tgt=CENTER.clone().addScaledVector(rad,BOUNDARY+25).add(V(0,4.9,0));width=54;}
+    if(pos){const fov=v22.portraitFov(width,camera.aspect);if(updateCam.shot!==key){camPos.copy(pos);camTgt.copy(tgt);camera.fov=fov;updateCam.shot=key;}camPos.lerp(pos,k);camTgt.lerp(tgt,k);camera.position.copy(camPos);camera.lookAt(camTgt);camera.fov=lerp(camera.fov,fov,k);camera.updateProjectionMatrix();camShot=null;postShot(key==='bowler'?'bowl':null);return;}
+  }
   if(tossCamera())return;
   if(FACECAM&&bowler&&bowler.rig){const h=wp(bowler.rig.b.head).add(V(0,0.06,0)),yw=(bowler.yaw||0)+Math.sin(sim.t*0.5)*0.75,pos=h.clone().add(V(Math.sin(yw)*1.35,0.02,Math.cos(yw)*1.35));camera.position.copy(pos);camera.lookAt(h.clone().add(V(0,-0.04,0)));camera.fov=22;camera.updateProjectionMatrix();return}
   if(window.DCAM){camera.position.fromArray(DCAM[0]);camera.lookAt(...DCAM[1]);camera.fov=DCAM[2];camera.updateProjectionMatrix();return}
@@ -1488,7 +1548,7 @@ function tick(rdt){
    bowler.rig.gripR=ball.held&&!left?0.7:0.3;
    if(NATURAL_MOTION)bowler.rig.gripL=ball.held&&left?0.7:0.3;
    for(const f of fielders)f.rig.gripR=hold&&hold.f===f?0.7:0.3;   /* relaxed hands; a grip only round the ball */
-   poseFingers(bowler.rig);for(const f of fielders)poseFingers(f.rig);for(const e of extras)poseFingers(e.rig);for(const f of fielders)if(f.rig.endFrame&&f.rig!==bowler.rig)f.rig.endFrame(dt,!!(hold&&hold.f===f));for(const e of extras)if(e.rig.endFrame)e.rig.endFrame(dt);if(batter){batter.gripR=batter.gripL=1;poseFingers(batter)}}
+   if(REHEARSAL_V22)bowlerHandPose();else poseFingers(bowler.rig);for(const f of fielders)poseFingers(f.rig);for(const e of extras)poseFingers(e.rig);for(const f of fielders)if(f.rig.endFrame&&f.rig!==bowler.rig)f.rig.endFrame(dt,!!(hold&&hold.f===f));for(const e of extras)if(e.rig.endFrame)e.rig.endFrame(dt);if(batter){batter.gripR=batter.gripL=1;poseFingers(batter)}}
 }
 
 
@@ -1727,9 +1787,23 @@ function rigFromGLTF(scn,H=1.78){
   rig.fing=fg;rig.gripR=0.3;rig.gripL=0.3;return rig;
 }
 const FAX=new THREE.Vector3(FINGER_AXIS[0],FINGER_AXIS[1],FINGER_AXIS[2]),_fq=new THREE.Quaternion();
-function bowlingPalm(){
+function bowlerHandPose(releasing=false){
+  const r=bowler.rig,bp=BPn(),sd=bp.side<0?'L':'R',hand=r.b['arm'+sd][2];
+  const t=(bw.R&&bw.go)?bw.t-bw.R.TR:-Infinity;
+  const grip=ball.held?(releasing?.45:lerp(.71,.45,smooth(clamp((t+.095)/.095,0,1)))):lerp(.45,.3,smooth(clamp(t/.22,0,1)));
+  r.gripR=sd==='R'?grip:.24;r.gripL=sd==='L'?grip:.24;
+  if(t>=-.23&&t<.30){
+    const rest=r.rest.find(o=>o[0]===hand)?.[2];
+    if(rest){const axis=V(0,0,sd==='R'?1:-1),load=smooth(clamp((t+.23)/.16,0,1)),snap=smooth(clamp((t+.065)/.15,0,1)),back=smooth(clamp((t-.09)/.21,0,1));
+      hand.quaternion.copy(rest).multiply(new THREE.Quaternion().setFromAxisAngle(axis,(.24*load-(bp.spin?.52:.42)*snap)*(1-back)));}
+  }
+  poseFingers(r);
+}
+function bowlingPalm(releasing=false){
   const r=bowler.rig,sd=BPn().side<0?'L':'R';
-  r.gripR=sd==='R'?0.7:0.3;r.gripL=sd==='L'?0.7:0.3;poseFingers(r);return palm(r,sd)
+  if(REHEARSAL_V22)bowlerHandPose(releasing);
+  else{r.gripR=sd==='R'?0.7:0.3;r.gripL=sd==='L'?0.7:0.3;poseFingers(r)}
+  return palm(r,sd);
 }
 function palm(rig,sd='R'){const h=wp(rig.b['arm'+sd][2]),f=rig.fing&&rig.fing[sd],m=f&&f.find(c=>c.f==='Middle');if(!m)return h.add(V(0,-0.06,0.03));
   /* palm side = the way the curled fingertips point; the ball sits there, against the palm, inside the fingers */
@@ -1875,7 +1949,7 @@ const LOOK={};function setLook(who,skin,hair,name,meta){LOOK[who]=[skin,hair,nam
   const r=who==='bowl'?bowler.rig:who==='ns'?(extras.find(e=>e.ns)||{}).rig:batter;if(!r||!r.dress)return;if(!IDENTITY_FACES&&!MATCHFACE.has(who)&&name&&r.dress.setFace&&r.faceOf!==name){r.faceOf=name;r.dress.setFace(name)}if(r.dress.setLook&&!r.custom)r.dress.setLook(skin,hair)}
 function reLook(){for(const w in LOOK){setLook(w,...LOOK[w]);if(MATCHFACE.has(w))refreshMatchFace(w)}}
 function setBowlType(spin){bowlSpin=!!spin;headGear(batter);for(const e of extras)if(e.ns)headGear(e.rig);
-  const K=fielders[0],S=fielders[1];if(K&&S){headGear(K.rig,'wk');K.home.set(spin?0.35:0.4,0,spin?1.05:10.5);S.home.set(spin?1.25:1.6,0,spin?1.9:10.2);   /* keeper stands up to the stumps for a spinner, back for pace */
+  const K=fielders[0],S=fielders[1];if(K&&S){headGear(K.rig,'wk');K.home.set(spin?0.35:0.4,0,spin?1.05:10.5);if(!rehearsalFieldKey)S.home.set(spin?1.25:1.6,0,spin?1.9:10.2);   /* keeper stands up to the stumps for a spinner, back for pace */
     if(sim.phase==='idle')for(const f of [K,S])if(f.pos.distanceTo(f.home)>0.3){f.state='walk';f.homing=true;f.target=f.home.clone();f.jog=3}}}
 async function realPlayers(o={}){
   const base=o.base||'/vendor/';
@@ -1997,7 +2071,8 @@ const playerContact=NATURAL_LOOK?(()=>{
   }
 })():null;
 function renderGround(){for(const u of kitUpdates)u();playerContact?.();renderer.render(scene,camera)}
-window.CRK={tossCloseup,stopTossCloseup,tossCloseupState:()=>({active:lastShot==='toss',models:tossCast?.map(r=>r.bodyIx)||[]}),bowlerProfile:()=>{const b=curBP();return {kind:b.kind,label:b.label,side:b.side,run:+(b.zg-b.z0).toFixed(1),vm:+b.vm.toFixed(2),bound:+b.bd.toFixed(2),action:b.ba?b.ba.id:null,style:b.style||null}},batPos:()=>batter&&wp(batter.b.hips).toArray().map(v=>+v.toFixed(2)),stumpPos:()=>stumpsBat.st.map(m=>wp(m).toArray().map(v=>+v.toFixed(2))),faceNew:name=>{delete FACE[name];for(const [who,L] of Object.entries(LOOK)){if(L&&L[2]===name){const r=who==='bat'?batter:who==='bowl'?bowler.rig:(extras.find(e=>e.ns)||{}).rig;if(r)r.faceName='';rebody(who,name)}}},setMatchFace,setStatureFixture,matchFaceState:()=>Object.fromEntries([...MATCHFACE].map(([k,v])=>[k,{id:v.id,applied:typeof v.version==='string'}])),setCustBase:u=>{custBase=u},custState:()=>({ok:Object.keys(CUSTOK),req:Object.keys(CUST),rp:!!RP}),custFor,zingTest:()=>breakStumps(stumpsBat,V(0,0,6)),mocLoad,mocClips:()=>MOC.clips,mocS:(n,t)=>mocSample(n,t,true),mocA0:()=>MOC.A0,matchEnd:()=>{matchOver=true},entry:entStart,busy:()=>!!(ent||wkc),setLook,setBowlType,pushLive,teams,replay,audio,startReplay,score,bowler,fielders,bw,manual:false,tick,render:renderGround,realPlayers,setMood,setVenue,bowl,commit,swing:swingMod,pick:()=>chooseShot(predictCross(-1.6)),setShot:k=>{selShot=k},set auto(v){autoTiming=v},state:()=>({phase:sim.phase,bs:bs.state,key:bs.committed,score:{...score},info:ui.info.textContent,toast:ui.toast.textContent,ball:ball.p.toArray().map(n=>+n.toFixed(2)),dead:deadInfo}),ball,sim,bs,setDelivery:v=>{$('delivery').value=v},loadSample,camModeSet:m=>{camMode=m;camShot=null},setLofted:v=>{lofted=!!v},setVoice:v=>{voiceOn=!!v},applyTeams,drawBoard,batterRig:()=>batter,extras,wicketShow:v=>{wkcOn=!!v},wkc:()=>wkc,target:v=>{want=v==null?null:String(v)},wantHow:v=>{wantHow=HOW_TXT[v]?String(v):''},batYaw:v=>{BAT_YAW_OFF=v;if(batter)batter.yawOff=v},bat,
+window.CRK={...(fieldRehearsal?{rehearsalFieldSet,rehearsalFieldState:()=>({key:rehearsalFieldKey,canSet:canSetRehearsalField(),moving:fielders.some(f=>f.homing),positions:fielders.map(f=>({name:f.name,home:f.home.toArray(),pos:f.pos.toArray()}))})}:{}),tossCloseup,stopTossCloseup,tossCloseupState:()=>({active:lastShot==='toss',models:tossCast?.map(r=>r.bodyIx)||[]}),bowlerProfile:()=>{const b=curBP();return {kind:b.kind,label:b.label,side:b.side,run:+(b.zg-b.z0).toFixed(1),vm:+b.vm.toFixed(2),bound:+b.bd.toFixed(2),action:b.ba?b.ba.id:null,style:b.style||null}},batPos:()=>batter&&wp(batter.b.hips).toArray().map(v=>+v.toFixed(2)),stumpPos:()=>stumpsBat.st.map(m=>wp(m).toArray().map(v=>+v.toFixed(2))),faceNew:name=>{delete FACE[name];for(const [who,L] of Object.entries(LOOK)){if(L&&L[2]===name){const r=who==='bat'?batter:who==='bowl'?bowler.rig:(extras.find(e=>e.ns)||{}).rig;if(r)r.faceName='';rebody(who,name)}}},setMatchFace,setStatureFixture,matchFaceState:()=>Object.fromEntries([...MATCHFACE].map(([k,v])=>[k,{id:v.id,applied:typeof v.version==='string'}])),setCustBase:u=>{custBase=u},custState:()=>({ok:Object.keys(CUSTOK),req:Object.keys(CUST),rp:!!RP}),custFor,zingTest:()=>breakStumps(stumpsBat,V(0,0,6)),mocLoad,mocClips:()=>MOC.clips,mocS:(n,t)=>mocSample(n,t,true),mocA0:()=>MOC.A0,matchEnd:()=>{matchOver=true},entry:entStart,busy:()=>!!(ent||wkc),setLook,setBowlType,pushLive,teams,replay,audio,startReplay,score,bowler,fielders,bw,manual:false,tick,render:renderGround,realPlayers,setMood,setVenue,bowl,commit,swing:swingMod,pick:()=>chooseShot(predictCross(-1.6)),setShot:k=>{selShot=k},set auto(v){autoTiming=v},state:()=>({phase:sim.phase,bs:bs.state,key:bs.committed,score:{...score},info:ui.info.textContent,toast:ui.toast.textContent,ball:ball.p.toArray().map(n=>+n.toFixed(2)),dead:deadInfo}),ball,sim,bs,setDelivery:v=>{$('delivery').value=v},loadSample,camModeSet:m=>{camMode=m;camShot=null},setLofted:v=>{lofted=!!v},setVoice:v=>{voiceOn=!!v},applyTeams,drawBoard,batterRig:()=>batter,extras,wicketShow:v=>{wkcOn=!!v},wkc:()=>wkc,target:v=>{want=v==null?null:String(v)},wantHow:v=>{wantHow=HOW_TXT[v]?String(v):''},batYaw:v=>{BAT_YAW_OFF=v;if(batter)batter.yawOff=v},bat,
+  reviewCamera:key=>{if(!REHEARSAL_V22)return false;updateCam.review=['keeper','bowler','square','crowd'].includes(key)?key:null;camMode='auto';controls.enabled=false;camShot=null;return !!updateCam.review;},
   aim:(pos,tgt)=>{camMode='free';camShot=null;camera.position.set(...pos);controls.target.set(...tgt);camera.lookAt(...tgt);camera.updateMatrixWorld()},   /* fixed camera for checks and photos */
   bowlFamilies:()=>{if(!BA)return [];const KS={fast:'Right-arm fast',fastmed:'Right-arm fast-medium',medium:'Right-arm medium',off:'Right-arm off break',leg:'Right-arm leg break'},out=[];   /* one bowler name for each of our action families, right-arm and left-arm */
     for(const [k,ids] of Object.entries(BA.FAMILIES))for(const id of ids)for(const side of ['R','L']){for(let i=0;i<4000;i++){const nm='Bowler '+id+' '+i;if(BA.pickAction(k,hashN(nm||'bowler')).id===id){out.push({id,side,name:nm,style:(side==='L'?KS[k].replace('Right','Left'):KS[k])});break}}}
