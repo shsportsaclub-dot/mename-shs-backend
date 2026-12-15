@@ -226,6 +226,9 @@ const L=(f,u,s)=>V(f,u,-s); // right-hand batter frame: f = off side (+x), u = u
 const clamp=THREE.MathUtils.clamp, lerp=THREE.MathUtils.lerp, rand=(a,b)=>a+Math.random()*(b-a);
 const smooth=u=>u*u*(3-2*u);
 const D2R=Math.PI/180;
+const movementV2=new URLSearchParams(location.search).get('movement')==='v2'?await import('./sh-movement-v2.mjs').catch(()=>null):null;
+const MOVEMENT_V2=!!movementV2;
+if(MOVEMENT_V2){const tag=document.createElement('div');tag.textContent='STADIUM V2 · 3D RECONSTRUCTION';tag.style.cssText='position:fixed;top:12px;left:12px;z-index:30;background:#091224;color:#ffdb72;padding:6px 9px;border-radius:4px;font:700 10px system-ui;pointer-events:none';document.body.append(tag);}
 const NATURAL_MOTION=new URLSearchParams(location.search).get('motion')==='natural';
 const NATURAL_LOOK=new URLSearchParams(location.search).get('look')==='natural';
 const IDENTITY_FACES=new URLSearchParams(location.search).get('faceid')==='1';
@@ -518,7 +521,7 @@ function dressBatter(rig,num=18){
 }
 
 // ---- bat ----
-const bat=new THREE.Group();scene.add(bat);
+const bat=new THREE.Group();scene.add(bat);let runnerBat=null;
 {/* English-willow bat: flat face, thick edges, a raised rounded spine (V back) peaking at the sweet spot, sloped shoulders, rubber grip with ribs,
     cane handle splice, toe guard, face and back stickers. Face is +z. */
  const grain=canvasTex(128,512,(g,w,h)=>{g.fillStyle='#e8cd96';g.fillRect(0,0,w,h);for(let x=0;x<w;x+=3){g.fillStyle=`rgba(${150+Math.random()*30|0},${105+Math.random()*25|0},55,${0.06+Math.random()*0.1})`;g.fillRect(x,0,1+Math.random()*1.5,h)}
@@ -807,6 +810,7 @@ function bowl(){
   info('');$('bowl').disabled=true;
 }
 function resetBall(){
+  if(runnerBat)runnerBat.visible=false;
   if(runs){if(extras[2])extras[2].cz=extras[2].pos.z;idleT=4.5}runs=null;   /* after a run the batters are back at their ends for the next ball: the director cuts to a between-ball shot at that moment */if(batter)batter.yawOff=BAT_YAW_OFF;bowler.rig.hipsAt=null;
   sim.phase='idle';Object.assign(ball,{held:true,hit:false,bounces:0,bounce:null,grounded:false,mode:'air',padded:false});ball.v.set(0,0,0);
   bs.state='stance';bs.plan=null;bs.committed=null;bs.from=mk(bs.P);bs.t0=sim.t;swingMod.pow=1;swingMod.loft=false;
@@ -1050,7 +1054,7 @@ function onBatContact(loc,tAt,bq){
   const ms=Math.round(dl*1000);const tl=!plan?'No shot played':Math.abs(ms)<=20?'<b>Perfect timing</b>':ms>0?`Early by <b>${ms} ms</b>`:`Late by <b>${-ms} ms</b>`;
   if(/edge/i.test(txt))audio.edge();else audio.bat(key==='defend'||!sh?0.45:0.7+0.5*q);
   info(`${txt} · ${tl} · ${Math.round(spd*3.6)} km/h off the bat`);
-  sim.phase='hit';lastHit={key,spd};planChase();if(want!=null&&/^[123]$/.test(want))runsStart(+want);if(want!=null&&want!=='W'&&chase&&chase.air)chase.catchOk=false;if(want==='W'&&/^caught/.test(wantHow)&&chase&&chase.air)chase.catchOk=true;if(want==='W'&&wantHow==='run-out'&&!runs)runsStart(1);
+  sim.phase='hit';lastHit={key,spd};planChase();if(want!=null&&/^[123]$/.test(want)){runsStart(+want);if(MOVEMENT_V2&&chase?.f!==bowler){bowler.state='tostumps';bowler.target=V(-0.15,0,BOWL_STUMPS-0.6)}}if(want!=null&&want!=='W'&&chase&&chase.air)chase.catchOk=false;if(want==='W'&&/^caught/.test(wantHow)&&chase&&chase.air)chase.catchOk=true;if(want==='W'&&wantHow==='run-out'&&!runs)runsStart(1);
 }
 function missText(){const p=bs.plan;if(!p||p.key==='leave'||p.arr==null)return '';const ms=Math.round((p.arr-p.tImp)*1000);return Math.abs(ms)<=20?' · Beaten by the movement':ms>0?` · Beaten: early by <b>${ms} ms</b>`:` · Beaten: late by <b>${-ms} ms</b>`}
 function segDist(p,a,b){const ab=b.clone().sub(a),t=clamp(p.clone().sub(a).dot(ab)/ab.lengthSq(),0,1);return p.distanceTo(a.clone().addScaledVector(ab,t))}
@@ -1080,7 +1084,7 @@ function stumpCheck(prevZ){
 
 // ---- fielding: chase plan from the predicted ball path ----
 const allF=()=>[...fielders,bowler];
-function findStop(samples){for(const smp of samples){if(smp.p.y>2.75)continue;for(const f of allF()){const reach=smp.air?1.3:0.9;if(!smp.air&&smp.sp>27&&Math.hypot(f.pos.x-smp.p.x,f.pos.z-smp.p.z)>1.6)continue;const need=Math.max(0,Math.hypot(f.pos.x-smp.p.x,f.pos.z-smp.p.z)-reach);if(f.react+need/f.speed<=smp.t)return {f,smp}}}return null}
+function findStop(samples){for(const smp of samples){if(smp.p.y>2.75)continue;for(const f of allF()){const reach=smp.air?1.3:0.9;if(!smp.air&&smp.sp>27&&Math.hypot(f.pos.x-smp.p.x,f.pos.z-smp.p.z)>1.6)continue;const need=Math.max(0,Math.hypot(f.pos.x-smp.p.x,f.pos.z-smp.p.z)-reach);if(f.react+(MOVEMENT_V2?movementV2.interceptTime(need,f.speed):need/f.speed)<=smp.t)return {f,smp}}}return null}
 // live data mode: the provider already knows the result of this ball; steer the shot so the 3D matches it
 // 1 = fielded inside the 30-yard circle, 2 = outfield, 3 = near the rope (fielded and thrown back), 4 = along the ground past every fielder, 6 = over the rope
 let want=null;
@@ -1124,10 +1128,25 @@ function planChase(){
   const s=cloneBall(ball);s.hit=true;const samples=[];let t=0,h=1/120,bt=null;
   while(t<14){stepBall(s,h);t+=h;samples.push({t,p:s.p.clone(),air:!s.grounded,sp:s.v.length()});if(Math.hypot(s.p.x-CENTER.x,s.p.z-CENTER.z)>=BOUNDARY){bt=t;break}if(s.grounded&&s.v.lengthSq()<1e-4)break}
   const best=findStop(samples);
+  if(MOVEMENT_V2)for(const f of fielders){f.v2Support=false;f.moveSpeed=0}
   for(const f of allF())if(f.state!=='wait'||f!==bowler)f.state='watch';
   if(best){const {f,smp}=best;f.state='run';f.target=smp.p.clone().setY(0);const hard=smp.sp>27||Math.hypot(f.pos.x-smp.p.x,f.pos.z-smp.p.z)>4;
     chase={f,t:sim.t+smp.t,air:smp.air,catchOk:Math.random()<(hard?0.7:0.94),fumble:!smp.air&&smp.sp>20&&Math.random()<0.18};if(smp.air)info(ui.info.innerHTML+` · <b>In the air…</b>`)}
   else{chase=null;const last=samples[samples.length-1];let bf=null,bd=1e9;for(const f of fielders){const d=f.pos.distanceTo(last.p);if(d<bd){bd=d;bf=f}}if(bf){bf.state='run';bf.target=last.p.clone().setY(0)}}
+  if(MOVEMENT_V2){
+    const lead=chase?.f||fielders.find(f=>f.state==='run');
+    if(lead?.target){
+      // A support fielder backs up the intercept without stealing the ball or its outcome.
+      const delta=lead.target.clone().sub(CENTER).setY(0);
+      if(delta.lengthSq()>4){
+        const backup=lead.target.clone().addScaledVector(delta.normalize(),3.2);
+        if(backup.distanceTo(CENTER)<BOUNDARY-1){
+          const support=fielders.filter(f=>f!==lead&&!f.kind).sort((a,b)=>a.pos.distanceToSquared(backup)-b.pos.distanceToSquared(backup))[0];
+          if(support){support.state='walk';support.target=backup;support.jog=3.9;support.v2Support=true}
+        }
+      }
+    }
+  }
   const k=fielders[0];if(!(chase&&chase.f===k)){k.state='tostumps';k.target=V(0.15,0,0.7)}
   /* how many runs the batters can take: they judge it from how long the ball takes to come back to the keeper (stop + pick up + throw) */
   if(want==null&&!runs&&!wkc){let n=0,tb=null;
@@ -1175,9 +1194,12 @@ function fielderMove(f,dt){
   const R=f.rig;let P;if(f.lk==null){const i=fielders.indexOf(f);f.lk=!f.kind&&i%2===0?i+1:0}   /* every other fielder looks round between balls */
   if((f.state==='run'||f.state==='tostumps'||f.state==='walk')&&f.target){const d=f.target.clone().sub(f.pos);d.y=0;const L2=d.length();const sp=f.state==='walk'?(f.jog||2):f.speed;
     const spd=f.homing?(L2>5?sp:Math.min(sp,1.4)):sp;   /* walking back: jog from far, the last few metres at a walk */
-    if(L2>0.05&&(f.state==='run'||(f.kind==='k'&&f.homing))&&shuffleRun(f,d,L2,dt)){P=f.shP}
+    if(MOVEMENT_V2&&L2>0.05){const m=movementV2.stride(L2,f.moveSpeed||0,spd,dt);f.moveSpeed=m.speed;
+      f.yaw=turnTo(f.yaw,Math.atan2(d.x,d.z),9*dt);f.pos.addScaledVector(d,m.step/L2);f.ph+=m.step*1.9;
+      P=mocRun(R,f,Math.max(.25,m.speed),dt,f.pos,f.yaw);if(P)P.moc=true;else P=runPose(f.pos,f.yaw,f.ph,clamp(m.speed/5.5,.12,1));
+    }else if(L2>0.05&&(f.state==='run'||(f.kind==='k'&&f.homing))&&shuffleRun(f,d,L2,dt)){P=f.shP}
     else if(L2>0.05){f.yaw=turnTo(f.yaw,Math.atan2(d.x,d.z),9*dt);f.pos.addScaledVector(d,Math.min(1,spd*dt/L2));f.ph+=spd*dt*1.9;P=mocRun(R,f,L2<0.4?Math.min(spd,1.2):spd,dt,f.pos,f.yaw);if(P)P.moc=true;else P=runPose(f.pos,f.yaw,f.ph,clamp(L2*2,0,1)*(spd>3?1:0.5))}
-    else{f.state=f.homing?'set':f.state==='tostumps'?'atstumps':'wait';f.homing=false}}
+    else{f.state=f.homing?'set':f.state==='tostumps'?'atstumps':f.v2Support?'watch':'wait';f.homing=false;f.moveSpeed=0}}
   /* walking in: as the bowler runs up, the ring and the deep fielders walk in a few paces toward the striker, so they are moving forward and balanced when the ball is hit */
   if(!P&&f.state==='set'&&!f.kind){const wi=walkInAmt();if(wi!=null){const d0=BATTER_POS.clone().sub(f.home).setY(0).normalize(),far=f.home.distanceTo(CENTER)>CIRCLE+3,tg=f.home.clone().addScaledVector(d0,(far?3.2:2.0)*wi),d=tg.sub(f.pos);d.y=0;const L3=d.length();
     if(L3>0.04){const sp=Math.min(far?2.1:1.6,L3*5);f.pos.addScaledVector(d,Math.min(1,sp*dt/L3));f.yaw=turnTo(f.yaw,Math.atan2(d0.x,d0.z),6*dt);P=mocRun(R,f,Math.max(sp,0.7),dt,f.pos,f.yaw);if(P)P.moc=true}}}
@@ -1210,6 +1232,9 @@ function fieldAnim(f){const R=f.rig;
   return null}
 function resolveChase(){
   if(!chase||sim.t<chase.t)return;const f=chase.f;const c=chase;chase=null;
+  if(MOVEMENT_V2&&Math.hypot(f.pos.x-ball.p.x,f.pos.z-ball.p.z)>(c.air?1.35:1.05)){
+    f.state='watch';planChase();return;
+  }
   if(c.air){if(c.catchOk){hold={f,wind:false,t:sim.t,seq:fieldSeq(f,true)};ball.v.set(0,0,0);end({w:true,how:`Caught · ${f.name}`,r:0},0.6);return}
     info(`<b>Dropped</b> by ${f.name}!`);ball.v.multiplyScalar(0.18);ball.v.y=Math.abs(ball.v.y)+0.5;ball.grounded=true;f.state='wait';planChase();return}
   if(c.fumble){info(`<b>Misfield</b> by ${f.name}!`);ball.v.multiplyScalar(0.55);f.state='wait';planChase();return}
@@ -1237,7 +1262,7 @@ function end(r,delay=0.9){
   if(call==='wd')umpSig={t:sim.t+0.4,kind:'wide'};else if(call==='nb')umpSig={t:sim.t+0.4,kind:'nb'};else if(r.w&&!/bowled/i.test(r.how||''))umpSig={t:sim.t+0.9,kind:'out'};
   if(!r.w&&r.r>=4){umpSig={t:sim.t+0.5,six:r.r>=6};const d=ball.p.clone().sub(CENTER).setY(0);if(d.lengthSq()>1){crowdShot={t:sim.t+3.1,dir:d.normalize()};resultT+=4.6}}
   if(r.w)adsEvent('out');else if(r.r===6)adsEvent('six');else if(r.r===4)adsEvent('four');
-  if(runs)resultT=Math.max(resultT,runs.t0+runs.n*LEG+0.6);
+  if(runs)resultT=Math.max(resultT,runs.t0+runTime(runs.n)+0.6);
   if((r.w||dataOut)&&wkcOn)wkcStart(r);
   if(window.__shbOut)try{window.__shbOut(r)}catch(e){}
   if(score.wk>=10){setTimeout(()=>{toast('All out','#dc2626')},1500)}
@@ -1387,7 +1412,7 @@ function updateCam(dt){
 }
 
 function vfovFor(hdeg){return Math.max(hdeg*0.56,2*Math.atan(Math.tan(hdeg*D2R/2)/camera.aspect)/D2R)}
-function runShot(){const u=sim.t-runs.t0,end=runs.n*LEG+0.5;if(u>end)return null;
+function runShot(){const u=sim.t-runs.t0,end=runTime(runs.n)+0.5;if(u>end)return null;
   const b=ball.p.clone().setY(0);if(!runs.ch){let bd=1e9;for(const f of fielders){const d=f.pos.distanceTo(b);if(d<bd){bd=d;runs.ch=f}}if(chase&&chase.f)runs.ch=chase.f}   /* the fielder the play sends after the ball, chosen once: the shot never jumps between fielders */
   const ch=runs.ch,cd=ch?ch.pos.distanceTo(b):1e9;
   if(u<1.3&&!runs.ran&&ch&&cd<30){   /* the fielder going to the ball, seen from the pitch side */
@@ -1455,11 +1480,14 @@ function tick(rdt){
 
 
 // ---- running between the wickets: on a 1, 2 or 3 both batters run, each on his own side of the pitch, bat in the leading hand ----
-let runs=null;const LEG=3.05;
-function runsStart(n){runs={n,t0:sim.t+0.45};resultT=Math.max(resultT,runs.t0+n*LEG+0.6)}
+let runs=null;const LEG=3.05;const runTime=n=>MOVEMENT_V2?movementV2.runDuration(n):n*LEG;
+function runsStart(n){runs={n,t0:sim.t+0.45};resultT=Math.max(resultT,runs.t0+runTime(n)+0.6)}
 // one run is 17.7 m in about 3 s: hard first strides, flat out through the middle, then slowing to slide the bat in over the crease and turn
 function legS(u){const a=0.32,b=0.24,vp=1/(1-0.5*(a+b));if(u<=0)return [0,0];if(u>=1)return [1,0];if(u<a)return [0.5*vp*u*u/a,vp*u/a];if(u<1-b)return [vp*(0.5*a+(u-a)),vp];const w=1-u;return [1-0.5*vp*w*w/b,vp*w/b]}
-function runLeg(T,from,to,lane){const k=Math.max(0,T)/LEG,leg=Math.min(Math.floor(k),runs.n-1),u=Math.min(1,k-leg),dirTo=leg%2===0;const a=dirTo?from:to,b=dirTo?to:from;
+function runLeg(T,from,to,lane){
+  if(MOVEMENT_V2){const t=movementV2.sampleRun(T,runs.n,from,to);
+   return {...t,pos:V(lane,0,t.z),sp:t.speed,ph:sim.t*11}}
+  const k=Math.max(0,T)/LEG,leg=Math.min(Math.floor(k),runs.n-1),u=Math.min(1,k-leg),dirTo=leg%2===0;const a=dirTo?from:to,b=dirTo?to:from;
   const done=k>=runs.n;const [e,de]=done?[1,0]:legS(u);const z=lerp(a,b,e);return {pos:V(lane,0,z),yaw:b>a?0:Math.PI,moving:!done&&T>0,sp:done||T<=0?0:Math.abs(b-a)*de/LEG,u:done?1:u,leg,ph:sim.t*11}}
 // a runner's own state: smooth turn at each end, lane taken in the first strides, real run/jog/walk clip at the ground speed
 function runner(o,R,w,x0,lane,dt){const T=sim.t-runs.t0,s=clamp(T/0.9,0,1),x=lerp(x0,lane,s*s*(3-2*s)),vx=(lane-x0)*6*s*(1-s)/0.9,vz=w.yaw===0?w.sp:-w.sp;
@@ -1471,14 +1499,24 @@ function runner(o,R,w,x0,lane,dt){const T=sim.t-runs.t0,s=clamp(T/0.9,0,1),x=ler
 function runBatter(){if(sim.t<runs.t0-0.08)return false;   /* the shot's follow-through plays out first, then he sets off */
   const dt=clamp(sim.t-(runs.lt??sim.t),0,0.05);runs.lt=sim.t;
   if(!runs.bl&&batter.endFrame){runs.bl=1;batter.prevQ=null;batter.bFrom=null;batter.lastMode='ik';batter.endFrame(0)}   /* blend from the shot pose into the run */
-  const w=runLeg(sim.t-runs.t0,-1.3,BOWL_POP+0.2,0.95);batter.yawOff=0;runs.so=runs.so||{ry:Math.PI-1.2};const {P,pos}=runner(runs.so,batter,w,BATTER_POS.x,0.95,dt);
+  const w=runLeg(sim.t-runs.t0,MOVEMENT_V2?POP+.28:-1.3,MOVEMENT_V2?BOWL_POP-.28:BOWL_POP+.2,0.95);batter.yawOff=0;runs.so=runs.so||{ry:Math.PI-1.2};const {P,pos}=runner(runs.so,batter,w,BATTER_POS.x,0.95,dt);
   /* bat carried in the bottom hand; over the last strides of each run it is stretched out and slid along the ground over the popping crease */
-  const gk=w.moving?smooth(clamp((w.u-0.78)/0.14,0,1)):0,[,sR]=batter.shoulders(),hl=wp(batter.b.armL[2]);
+  const gk=MOVEMENT_V2?w.grounding:w.moving?smooth(clamp((w.u-0.78)/0.14,0,1)):0,[,sR]=batter.shoulders(),hl=wp(batter.b.armL[2]);
   const hr=sR.clone().add(V(0,-0.42-0.4*gk,0)).addScaledVector(P.F,0.25+0.4*gk);batter.arms(hl,hr,P.F.clone().negate().add(V(0,-0.3,0)),P.F.clone().negate().add(V(0,-0.3,0)));
   batter.look(pos.clone().addScaledVector(P.F,6).add(V(0,1.5,0)));if(batter.endFrame)batter.endFrame(dt);
   const q=new THREE.Quaternion().setFromAxisAngle(P.Lf,-(1.0+0.45*gk)).multiply(new THREE.Quaternion().setFromAxisAngle(UP,runs.so.ry));placeBat(batter.hand('armR'),q);return true}
 function runTick(){if(!runs||sim.t<runs.t0-0.08)return;const e=extras[2];const dt=clamp(sim.t-(runs.nlt??sim.t),0,0.05);runs.nlt=sim.t;if(runs.nz0==null){runs.nz0=e.cz??e.pos.z;runs.nx0=e.pos.x}
-  const w=runLeg(sim.t-runs.t0,runs.nz0,-0.9,-1.15);runs.no=runs.no||{ry:e.yaw,off:V()};const {P}=runner(runs.no,e.rig,w,runs.nx0,-1.15,dt);if(!P.moc)hangArms(e.rig,P,w.moving?1:0,w.ph)}
+  const w=runLeg(sim.t-runs.t0,MOVEMENT_V2?BOWL_POP-.28:runs.nz0,MOVEMENT_V2?POP+.28:-0.9,-1.15);runs.no=runs.no||(MOVEMENT_V2?{ry:e.yaw}:{ry:e.yaw,off:V()});const {P}=runner(runs.no,e.rig,w,runs.nx0,-1.15,dt);if(!P.moc)hangArms(e.rig,P,w.moving?1:0,w.ph);
+  if(MOVEMENT_V2){
+    if(!runnerBat){runnerBat=bat.clone(true);scene.add(runnerBat)}
+    const g=w.grounding,[sL,sR]=e.rig.shoulders();
+    const grip=sR.clone().add(V(0,-.43-.36*g,0)).addScaledVector(P.F,.24+.42*g);
+    const free=wp(e.rig.b.armL[2]);
+    e.rig.arms(free,grip,P.F.clone().negate(),P.F.clone().negate().add(V(0,-.3,0)));
+    const q=new THREE.Quaternion().setFromAxisAngle(P.Lf,-(1+.45*g)).multiply(new THREE.Quaternion().setFromAxisAngle(UP,runs.no.ry));
+    runnerBat.quaternion.copy(q);runnerBat.position.copy(e.rig.hand('armR')).sub(V(0,BAT.grip,0).applyQuaternion(q));runnerBat.visible=true;
+  }
+}
 // non-striker backs up (walks out of his crease as the bowler delivers, Law 38.3 risk understood), then steps back in if there is no run
 function sideTargets(){const b=curBP(),S=b.side;return [[extras[0],-0.6*S,0],[extras[2],-1.1*S,0.2*S]]}
 function sideMoving(){if(!extras[2])return false;for(const [e,tx] of sideTargets())if(e&&Math.abs(e.pos.x-tx)>0.03)return true;return false}

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scoring Heroes • Stadium V2 Review</title>
+<link rel="stylesheet" href="./preview.css">
+</head>
+<body>
+<header><div class="eyebrow">SCORING HEROES / BROADCAST REVIEW</div>
+<h1>Stadium V2</h1>
+<p>Existing SH ground. Sample deliveries only, not a live match.</p></header>
+<main>
+<div class="screen"><iframe title="Stadium V2 3D broadcast preview" src="./shb/game.html?mode=embed&amp;look=natural&amp;motion=natural&amp;ground=90&amp;movement=v2"></iframe></div>
+<section class="desk" aria-label="Rehearsal controls">
+<div><h2>Ball-by-ball rehearsal</h2><div class="keys">
+<button type="button" data-ball="1" disabled>1 Run</button><button type="button" data-ball="2" disabled>2 Runs</button><button type="button" data-ball="3" disabled>3 Runs</button>
+<button type="button" data-ball="4" disabled>Four</button><button type="button" data-ball="6" disabled>Six</button><button type="button" data-ball="W" disabled>Bowled</button>
+</div></div>
+<div><h2>Broadcast camera</h2><div class="keys">
+<button type="button" data-cam="auto" aria-pressed="true" disabled>Director</button>
+<button type="button" data-cam="pitch" aria-pressed="false" disabled>Both Creases</button>
+<button type="button" data-cam="field" aria-pressed="false" disabled>Stadium</button>
+</div></div>
+</section>
+<p id="state" role="status" aria-live="polite">Loading the original SH ground and 3D player…</p>
+<p class="note">Movement review: paired runs, turns, the non-striker’s bat, and fielding backup. Player identities, official scores and live tracking are not connected.</p>
+</main><script type="module" src="./preview.js"></script>
+</body></html>
