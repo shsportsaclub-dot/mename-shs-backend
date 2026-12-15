@@ -30,3 +30,13 @@ test('athletic sleeve trims the mid sleeve without moving the cuff edge or colla
  assert.deepEqual(matchClothFit(cuff,ref,axes,false,'standard',true),cuff);
  assert.deepEqual(matchClothFit(collar,ref,axes,true,'standard',true),collar);
 });
+test('keeper cut reduces sleeve bulk and keeps trouser clearance under the pads',async()=>{
+ const {keeperClothAllowance}=await import('../public/vendor/shmatch-fit.js');
+ assert.deepEqual(keeperClothAllowance(true,true),{ease: .72,fold: .56,hem: .003});
+ assert.deepEqual(keeperClothAllowance(true,false),{ease: .54,fold: .50,hem: 0});
+ assert.deepEqual(keeperClothAllowance(false,true),{ease: 1,fold: 1,hem: .004});
+ const hem=[.130,1.16,.121];
+ const cut=matchClothFit(hem,ref,axes,true,'keeper-flex',true);
+ assert.ok(cut[1]<hem[1]-.025&&cut[1]>hem[1]-.05);
+ assert.equal(matchTrouserHex({id:'test-whites'}),'#f1f0e9');
+});

@@ -1,3 +1,7 @@
+export function keeperClothAllowance(keeper,shirt){
+ if(!keeper)return {ease:1,fold:1,hem:shirt?.004:0};
+ return shirt?{ease:.72,fold:.56,hem:.003}:{ease:.54,fold:.50,hem:0};
+}
 const smooth=t=>{const x=Math.min(1,Math.max(0,t));return x*x*(3-2*x)};
 export const matchClothRelief=(name,natural)=>natural?0:name==='Football shirt'?.018:.019;
 export const matchTrouserHex=kit=>kit?.trousers||(kit?.id==='test-whites'?'#f1f0e9':null);
@@ -6,11 +10,15 @@ export const matchTrouserHex=kit=>kit?.trousers||(kit?.id==='test-whites'?'#f1f0
 // of cloth, and no vertex of the player, helmet, skeleton or skin is deformed.
 export function matchClothFit([x,y,z],ref,axes,bodyPanel,profile,athleticSleeve=false) {
  const {hem,top,side,centerZ}=ref, span=top-hem, scale=Math.max(.70,Math.min(1.22,span/.487));
+ if(profile==='keeper-flex'&&bodyPanel&&y>=hem-.00005&&y<hem+span*.35&&Math.abs(x)<side*.68){
+  const w=(1-smooth((y-hem)/(span*.35)))*smooth((side*.68-Math.abs(x))/(side*.18));
+  return [x*(1+.10*w),y-.038*scale*w,centerZ+(z-centerZ)*(1+.13*w)];
+ }
  if(profile==='clean-waist'&&bodyPanel&&y>=hem-.00005&&y<hem+span*.54&&Math.abs(x)<side*.68){
   const w=(1-smooth((y-hem)/(span*.54)))*smooth((side*.68-Math.abs(x))/(side*.20));
   return [x*(1+.22*w),y-.052*scale*w,centerZ+(z-centerZ)*(1+.24*w)];
  }
- if(profile!=='clean-waist'&&bodyPanel&&y>=hem-.00005&&y<hem+span*.30&&Math.abs(x)<side*.68){
+ if(profile!=='clean-waist'&&profile!=='keeper-flex'&&bodyPanel&&y>=hem-.00005&&y<hem+span*.30&&Math.abs(x)<side*.68){
   const w=(1-smooth((y-hem)/(span*.30)))*smooth((side*.68-Math.abs(x))/(side*.18));
   return [x*(1+.19*w),y-.076*scale*w,centerZ+(z-centerZ)*(1+.255*w)];
  }

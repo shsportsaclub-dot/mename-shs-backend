@@ -1,11 +1,12 @@
 /* Scoring Heroes: original kit for the animated human model. Everything here is generated in code (colours painted per body part from the skin weights, helmet, pads, gloves, caps, hats, name on the back). No bought or copied assets. */
 import * as THREE_NS from 'three';
-import { fixtureKitById, addFixtureShirtPattern } from './shfixturekits.js?v=3';
-import { setClothResponse, fitRocketboxSleeves } from './shnative-look.js';
-import {applyMatchClothFit,matchClothRelief,matchTrouserHex} from './shmatch-fit.js?v=4';
+import { fixtureKitById, addFixtureShirtPattern,studioKitById,addStudioShirtDetail,addStudioCollarDetail,currentStudioDetail,addStudioTrouserDetail } from './shfixturekits.js?v=5';
+import { setClothResponse, fitRocketboxSleeves, closeRocketboxSleeveGap } from './shnative-look.js';
+import {equipmentFit,shinMount} from './sh-pro3d.js?v=2';
+import {applyMatchClothFit,matchClothRelief,matchTrouserHex,keeperClothAllowance} from './shmatch-fit.js?v=5';
 import { BAT_GRIP_CHANNEL } from './sh-bat-grip.js?v=1';
 /* the owner's own pro helmet module (sh-helmet.js, used exactly as he made it): it reads THREE from window and registers window.ScoringHeroesHelmet */
-try{if(!window.THREE)window.THREE=THREE_NS;if(!window.ScoringHeroesHelmet)await import(new URL('./sh-helmet.js',import.meta.url).href)}catch(e){console.warn('SH helmet module',e)}
+try{if(!window.THREE)window.THREE=THREE_NS;if(!window.ScoringHeroesHelmet)await import(new URL('./sh-helmet.js?fit=4',import.meta.url).href)}catch(e){console.warn('SH helmet module',e)}
 try{window.SH_VENDOR_BASE=window.SH_VENDOR_BASE||new URL('./',import.meta.url).href;if(!window.ScoringHeroesPads)await import(new URL('./sh-pads.js',import.meta.url).href)}catch(e){console.warn('SH pads module',e)}   /* the owner's pads module (same API as his helmet) */
 const geoCache=new Map(),matCache=new Map(),texCache=new Map();
 function groupOf(b){b=b.replace('mixamorig','').replace(/^(Left|Right)/,'');
@@ -128,7 +129,7 @@ function padMesh0(T,wk,sc){const g=new T.Group(),W=wk?'#ece7d6':'#f7f7f4',R=wk?'
  for(const y of[-.18,-.04,.09]){const st=new T.Mesh(new T.TorusGeometry(.086,.009,6,24,3.0),M(T,S,.7));st.rotation.set(Math.PI/2,0,-Math.PI/2-1.5);st.scale.set(1,1,2.2);st.position.set(0,y,cz);g.add(st);   /* strap round the back of the calf */
   const bk=new T.Mesh(new T.BoxGeometry(.012,.024,.02),M(T,'#d9dee7',.3));bk.position.set(.093,y,cz-.01);g.add(bk)}
  arc(.0835,.0815,.018,-1.85,1.85,S,.7,-.2);arc(.075,.073,.016,-1.25,1.25,S,.7,-.27);   /* binding along the bottom edges */
- return g}
+ g.userData.shPadProfile=[-.278,.287];return g}
 /* batting glove: wrapped fingers, thumb, padded back and a long cuff. +y runs toward the fingertips, +z is the back of the hand (flipped for the left hand by the caller) */
 /* keeping glove: one big rounded mitt (no separate finger tubes), wide padded back, dark rubber palm, webbing between thumb and index, short cuff */
 function keeperMitt(T,side){const g=new T.Group(),inner=new T.Group(),W='#f2efe6',P='#2a2420',L=side==='l'?1:-1;inner.name='glv';g.add(inner);
@@ -141,6 +142,7 @@ function keeperMitt(T,side){const g=new T.Group(),inner=new T.Group(),W='#f2efe6
  const cuff=new T.Mesh(new T.CylinderGeometry(.056,.05,.07,18),M(T,W,.8));cuff.position.set(0,-.03,0);cuff.scale.z=.72;inner.add(cuff);
  const band=new T.Mesh(new T.TorusGeometry(.054,.008,6,20),M(T,'#27386b',.6));band.rotation.x=Math.PI/2;band.position.set(0,-.062,0);band.scale.y=.72;inner.add(band);
  for(let i=0;i<3;i++){const r=new T.Mesh(new T.BoxGeometry(.1,.006,.01),M(T,'#d6d1c4',.8));r.position.set(0,.03+i*.03,.038);inner.add(r)}   /* stitched padding ridges on the back */
+ const mark=new T.Object3D();mark.name='sh-pro-keeper-'+side;mark.position.set(0,.08,-.038);g.add(mark);
  g.userData.fl=1;return g}
 // Original separate panels, finger pads and the curved channel they form around the bat.
 function battingGripGlove(T,side,accent){
@@ -189,8 +191,8 @@ const rkey=(x,y,z)=>Math.round(x*100)+','+Math.round(y*100)+','+Math.round(z*100
 function mixSkin(a,b){const m=new Map();for(const [s,f] of [[a,.5],[b,.5]])for(let c=0;c<4;c++){const w=s[1][c]*f;if(w>0)m.set(s[0][c],(m.get(s[0][c])||0)+w)}
  const e=[...m.entries()].sort((x,y)=>y[1]-x[1]).slice(0,4);let t=0;for(const x of e)t+=x[1];const ii=[0,0,0,0],ww=[0,0,0,0];e.forEach((x,i)=>{ii[i]=x[0];ww[i]=x[1]/(t||1)});return [ii,ww]}
 /* others: {skin:Set, shoe:Set, garment:Set} of rounded rest positions of the neighbouring panels */
-function rbxCloth(T,mesh,kind,others){
- const g=mesh.geometry,ck=g.uuid+'|'+kind;if(clothGeo.has(ck))return clothGeo.get(ck);let G=null;
+function rbxCloth(T,mesh,kind,others,keeper=false,tailored=false){
+ const g=mesh.geometry,ck=g.uuid+'|'+kind+'|'+(keeper?'keeper':'standard')+'|'+tailored;if(clothGeo.has(ck))return clothGeo.get(ck);let G=null;
  try{
   const P=g.attributes.position,UV=g.attributes.uv,SI=g.attributes.skinIndex,SW=g.attributes.skinWeight,I=g.index,bones=mesh.skeleton.bones.map(b=>b.name);
   if(!P||!SI||!SW||!I)throw 0;
@@ -232,7 +234,7 @@ function rbxCloth(T,mesh,kind,others){
   const N0=normals();
   const bw=(w,re)=>{let s=0;for(let c=0;c<4;c++)if(re.test(bones[wsk[w][0][c]]||''))s+=wsk[w][1][c];return s};
   const ease=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
-  const S=kind==='shirt';
+  const S=kind==='shirt',allow=keeperClothAllowance(keeper,S);
   for(let w=0;w<W;w++){const x=wp[w*3]/U,y=wp[w*3+1]/U,z=wp[w*3+2]/U;   /* metres, model rest space */
    const arm=bw(w,/(Arm|Shoulder|Hand)$/),shin=bw(w,/(Left|Right)(Leg|Foot|ToeBase)$/),thigh=bw(w,/UpLeg$/);
    let amt,fold;
@@ -241,16 +243,28 @@ function rbxCloth(T,mesh,kind,others){
      :.0042*(Math.sin(z*34+x*7+y*5)*.6+Math.sin(x*21-z*17+.7)*.4)}   /* torso: loose horizontal drape */
    else{amt=.011+.011*thigh+.02*shin;const a=Math.atan2(y,x>0?x-.1:x+.1);
     fold=.0035*Math.sin(a*7+z*4)*ease(shin*1.5)+.006*Math.sin(z*70)*ease((.32-z)/.18)+.004*Math.sin(z*45+a*3)*ease(1-Math.abs(z-.5)/.08)}   /* straight drape lines down the shin, gathering above the shoe and at the knee */
-   if(S&&near[w]===2&&hop[w]<=2)amt+=.004;   /* shirt hem hangs over the waistband */
+   // Less cloth around the keeper's elbows and shins; retain pinned seam and waist overlap.
+   amt*=S?1-(1-allow.ease)*arm:1-(1-allow.ease)*shin;
+   fold*=allow.fold;
+   // Reduce the added drape over the lower leg, never move the pinned seam or the shoe.
+   if(tailored&&!S){const lower=shin*ease((.54-z)/.26);amt*=1-.66*lower;fold*=1-.68*lower;}
+   if(S&&near[w]===2&&hop[w]<=2)amt+=allow.hem;   /* shirt hem hangs over the waistband */
    const floor=near[w]===1?(S?.35:.4):near[w]===2?(S?1:.2):near[w]===3?.1:1;
    const f=near[w]?floor+(1-floor)*ease(hop[w]/5):1,d=(amt+fold)*f*U;
-   tmp[w*3]=wp[w*3]+N0[w*3]*d;tmp[w*3+1]=wp[w*3+1]+N0[w*3+1]*d;tmp[w*3+2]=wp[w*3+2]+N0[w*3+2]*d}
+   // At the shared keeper waistband both layers use the same outward rest
+   // offset. The shirt overlaps a few millimetres rather than flaring away.
+   const join=keeper&&near[w]===2?1-ease(hop[w]/4):0;
+   const rad=Math.hypot(x,y)||1;
+   tmp[w*3]=wp[w*3]+N0[w*3]*d*(1-join)+(x/rad)*.007*U*join;
+   tmp[w*3+1]=wp[w*3+1]+N0[w*3+1]*d*(1-join)+(y/rad)*.007*U*join;
+   tmp[w*3+2]=wp[w*3+2]+N0[w*3+2]*d*(1-join)-(S?.006:0)*U*join}
+
   wp.set(tmp);const N1=normals();
   const PA=new Float32Array(nV*3),NA=new Float32Array(nV*3),UA=new Float32Array(nV*2),IA=new Uint16Array(nV*4),WA=new Float32Array(nV*4);
   for(let v=0;v<nV;v++){const w=wid[v];for(let c=0;c<3;c++){PA[v*3+c]=wp[w*3+c];NA[v*3+c]=N1[w*3+c]}UA[v*2]=uv[v*2];UA[v*2+1]=uv[v*2+1];for(let c=0;c<4;c++){IA[v*4+c]=sk[v][0][c];WA[v*4+c]=sk[v][1][c]}}
   G=new T.BufferGeometry();G.setAttribute('position',new T.BufferAttribute(PA,3));G.setAttribute('normal',new T.BufferAttribute(NA,3));G.setAttribute('uv',new T.BufferAttribute(UA,2));
   G.setAttribute('skinIndex',new T.Uint16BufferAttribute(IA,4));G.setAttribute('skinWeight',new T.BufferAttribute(WA,4));G.setIndex(nV>65535?new T.Uint32BufferAttribute(T2,1):new T.Uint16BufferAttribute(T2,1));
-  G.computeBoundingSphere();G.name='sh-cloth-'+kind;G.userData.shCloth=kind;
+  G.computeBoundingSphere();G.name='sh-cloth-'+kind;G.userData.shCloth=kind;G.userData.shKeeperCut=keeper;G.userData.shTailoredShin=tailored&&!S;
  }catch(e){G=null}
  clothGeo.set(ck,G);return G}
 /* a real collar: a stand that rises from the neckline (lower at the front) and a fall that folds down over the shirt, built on the shirt's own neck edge */
@@ -260,12 +274,12 @@ function rbxCollar(T,mesh,others){
   const seen=new Set(),ring=[];for(let i=0;i<I.count;i++){const v=I.getX(i),x=P.getX(v),y=P.getY(v),z=P.getZ(v),k=rkey(x,y,z);if(z<zTop||seen.has(k)||!others.skin.has(k))continue;seen.add(k);ring.push(v)}
   if(ring.length<8)throw 0;let cx=0,cy=0;for(const v of ring){cx+=P.getX(v);cy+=P.getY(v)}cx/=ring.length;cy/=ring.length;
   ring.sort((a,b)=>Math.atan2(P.getY(a)-cy,P.getX(a)-cx)-Math.atan2(P.getY(b)-cy,P.getX(b)-cx));
-  const R=4,n=ring.length,pa=[],ia=[],wa=[];
+  const R=4,n=ring.length,pa=[],ia=[],wa=[],fall=[];
   for(const v of ring){const x=P.getX(v),y=P.getY(v),z=P.getZ(v);let rx=x-cx,ry=y-cy;const l=Math.hypot(rx,ry)||1;rx/=l;ry/=l;const fr=Math.max(0,-ry)**2,h=(.026-.013*fr)*U;   /* the model faces -y */
    const rows=[[.002*U,-.006*U],[.0005*U,h],[.0065*U,h-.0015*U],[(.015+.004*fr)*U,h*.3-.003*U]];   /* thin stand, crisp fold, a fall that lies close over the shirt */
-   for(const [o,dz] of rows){pa.push(x+rx*o,y+ry*o,z+dz);for(let c=0;c<4;c++){ia.push(SI.getComponent(v,c));wa.push(SW.getComponent(v,c))}}}
+   for(const [o,dz] of rows){fall.push([0,.18,.38,1][fall.length%R]);pa.push(x+rx*o,y+ry*o,z+dz);for(let c=0;c<4;c++){ia.push(SI.getComponent(v,c));wa.push(SW.getComponent(v,c))}}}
   const idx=[];for(let i=0;i<n;i++){const j=(i+1)%n;for(let r=0;r<R-1;r++){const a=i*R+r,b=j*R+r,c=j*R+r+1,d=i*R+r+1;idx.push(a,b,c,a,c,d)}}
-  G=new T.BufferGeometry();G.setAttribute('position',new T.Float32BufferAttribute(pa,3));G.setAttribute('skinIndex',new T.Uint16BufferAttribute(ia,4));G.setAttribute('skinWeight',new T.Float32BufferAttribute(wa,4));G.setIndex(idx);G.computeVertexNormals();G.computeBoundingSphere();G.name='sh-collar';
+  G=new T.BufferGeometry();G.setAttribute('position',new T.Float32BufferAttribute(pa,3));G.setAttribute('skinIndex',new T.Uint16BufferAttribute(ia,4));G.setAttribute('skinWeight',new T.Float32BufferAttribute(wa,4));G.setAttribute('shCollarFall',new T.Float32BufferAttribute(fall,1));G.setIndex(idx);G.computeVertexNormals();G.computeBoundingSphere();G.name='sh-collar';
  }catch(e){G=null}
  collarGeo.set(ck,G);return G}
 /* hair edges: the cut-out alpha is blurred a little (colour pushed out under the new edge first, so no halo), and on screens with
@@ -285,17 +299,19 @@ function softHair(T,mat){
   }catch(e){t=null}hairTex.set(img,t)}
  const n=mat.clone();if(t)n.map=t;n.alphaToCoverage=true;n.alphaTest=Math.min(mat.alphaTest||.45,.42);n.userData.shSoftHair=1;return n}
 export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
+ const kitById=id=>(o.kitStudio?studioKitById(id):null)||fixtureKitById(id);
+ const fit=equipmentFit(o.equipmentFit??root.userData?.shEquipmentFit??g.userData?.shEquipmentFit);
  const shirtMat=matCache.get('s')||(matCache.set('s',new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.62,metalness:.04})),matCache.get('s'));
  let names=null;root.traverse(m=>{if(m.isSkinnedMesh&&!names)names=m.skeleton.bones.map(b=>b.name)});
  const src=gl.scene;const srcMesh={};src.traverse(m=>{if(m.isSkinnedMesh)srcMesh[m.name]=m});
  let real=false,setFixtureKit=()=>{},backZ=-.135;root.traverse(m=>{if(m.isMesh&&m.material&&m.material.name==='Skin')real=true});
  if(real){   /* realistic CC0 body (Ara 3D Gen / MakeHuman): keep its skin, face, eyes and hair; colour its shirt and trousers as the team kit */
-  const sc=new T.Color(o.shirt||'#2563eb'),dark=sc.clone().lerp(new T.Color('#141a26'),o.naturalLook?.55:.86),ump=kit==='ump',helm=kit==='bat'&&!o.nohelm;const mc=new Map(), clothes=[];
+  const sc=new T.Color(o.shirt||'#2563eb'),dark=sc.clone().lerp(new T.Color('#141a26'),o.naturalLook?.55:.86),ump=kit==='ump',helm=kit==='bat'&&!o.nohelm;const mc=new Map(), clothes=[], sleeveColor=sc.clone();
   if(o.naturalLook&&!ump){
     let rocketbox=false;const shirts=[];
     root.traverse(m=>{if(m.material?.userData?.rbx)rocketbox=true;if(m.isSkinnedMesh&&['Football shirt','Football shirt collar and cuffs'].includes(m.material?.name))shirts.push(m)});
     if(rocketbox)fitRocketboxSleeves(T,root);
-    else applyMatchClothFit(T,root,shirts,fixtureKitById(o.fixtureKit)?.fit,!!o.athleticSleeve);
+    else applyMatchClothFit(T,root,shirts,kit==='wk'?'keeper-flex':kitById(o.fixtureKit)?.fit,kit==='wk'||!!o.athleticSleeve);
   }
   root.updateMatrixWorld(true);
   /* real cricket kit hangs off the body: push the cloth out along its (skinned) normals so the shirt and trousers stand off the skin instead of looking painted on;
@@ -303,20 +319,23 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
   const weave=matCache.get('weave')||(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,64,64);
     for(let y=0;y<64;y+=4)for(let i=(y%8?2:0);i<64;i+=4){x.fillStyle='rgba(0,0,0,.10)';x.fillRect(i,y,2,2);x.fillStyle='rgba(0,0,0,.04)';x.fillRect(i+1,y+2,2,1)}
     const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(24,24);t.colorSpace=T.SRGBColorSpace;matCache.set('weave',t);return t})();
-  const tint=(m,c,mesh,loose,variant)=>{const rb=!!(m.userData&&m.userData.rbx),native=rb&&m.map&&o.naturalLook&&kit!=='ump'&&!variant;if(rb)loose=0;const sw=mesh?new T.Vector3().setFromMatrixScale(mesh.matrixWorld).x||1:1,inf=(loose||0)/sw,k=m.uuid+c.getHex()+'|'+inf.toFixed(4)+'|'+(variant?.id||'');
+  const tint=(m,c,mesh,loose,variant,detail,part)=>{const rb=!!(m.userData&&m.userData.rbx),native=rb&&m.map&&o.naturalLook&&kit!=='ump'&&!variant;if(rb)loose=0;const sw=mesh?new T.Vector3().setFromMatrixScale(mesh.matrixWorld).x||1:1,inf=(loose||0)/sw,k=m.uuid+c.getHex()+'|'+inf.toFixed(4)+'|'+(variant?.id||'')+'|'+(detail?[detail.id,detail.shirt,part].join('|'):'');
    if(!mc.has(k)){let n=m.clone();const cm=rb&&m.map?clothMaps(T,m.map):null;if(cm&&!SH_PHONE){const ph=new T.MeshPhysicalMaterial();T.MeshStandardMaterial.prototype.copy.call(ph,n);ph.defines={STANDARD:'',PHYSICAL:''};ph.sheen=.35;ph.sheenRoughness=.75;ph.sheenColor=c.clone().lerp(new T.Color('#ffffff'),.25);n=ph}   /* polyester sheen at the folds' edges (desktop; phones keep the lighter shader) */
     n.map=rb?(cm&&!native?cm.color:m.map):(loose||o.naturalLook)?weave:null;if(rb&&typeof window!=='undefined'&&window.SH_PLAYER_ENV){n.envMap=window.SH_PLAYER_ENV;n.envMapIntensity=.35}if(cm){n.normalMap=cm.normal;n.normalScale=new T.Vector2(1,1)}   /* Rocketbox cloth is modelled with its own folds: keep its grey cloth map under the team colour, and no push (its seams would open) */n.color=c.clone();n.roughness=.86;n.metalness=0;if(rb&&m.userData.back){n.polygonOffset=true;n.polygonOffsetFactor=1;n.polygonOffsetUnits=2}   /* Rocketbox trousers sit just behind the shirt where the two share the hem triangles; the shirt's alpha draws the hem */
-    if(inf||variant||native){n.onBeforeCompile=sh=>{
+    if(inf||variant||native||detail){n.onBeforeCompile=sh=>{
       if(inf)sh.vertexShader=sh.vertexShader.replace('#include <skinning_vertex>','#include <skinning_vertex>\n transformed += normalize(objectNormal) * '+inf.toFixed(5)+';');
-      if(variant)addFixtureShirtPattern(T,sh,variant,rb);
+      if(detail&&part==='shirt')addStudioShirtDetail(T,sh,detail,{rocketbox:rb,knit:!SH_PHONE});
+      else if(detail&&part==='trousers')addStudioTrouserDetail(T,sh,detail,rb);
+      else if(variant)addFixtureShirtPattern(T,sh,variant,rb);
       else if(native)setClothResponse(sh);
-    };n.customProgramCacheKey=()=>'loose'+inf.toFixed(5)+'|'+(variant?.id||(native?'native-cloth':''))}
+    };n.customProgramCacheKey=()=>'loose'+inf.toFixed(5)+'|'+(detail?detail.id+'|'+part+'|'+rb+'|'+SH_PHONE:variant?.id||(native?'native-cloth':''))}
+    if(detail)n.userData.shStudioDetail=detail.id;
     if(native)n.userData.shCloth='natural';
     if(variant)n.userData.shFixtureKit=variant.id;
     mc.set(k,n)}return mc.get(k)};
   const layers=[],innerOf=new WeakMap();let collar=null;
   const relayer=trim=>{for(const L of layers){const cur=L.m.material;if(cur!==L.inner){cur.side=T.DoubleSide;L.shell.material=cur;let inn=innerOf.get(cur);
-     if(!inn){inn=cur.clone();inn.color.multiplyScalar(.5);inn.side=T.FrontSide;inn.polygonOffset=true;inn.polygonOffsetFactor=2;inn.polygonOffsetUnits=4;inn.userData.shClothInside=1;innerOf.set(cur,inn)}L.inner=inn;L.m.material=inn}}   /* the inside of the cloth: darker, drawn just behind */
+     if(!inn){inn=cur.clone();inn.color.multiplyScalar(kit==='wk'?.8:.5);inn.side=T.FrontSide;inn.polygonOffset=true;inn.polygonOffsetFactor=2;inn.polygonOffsetUnits=4;inn.userData.shClothInside=1;innerOf.set(cur,inn)}L.inner=inn;L.m.material=inn}}   /* the inside of the cloth: darker, drawn just behind */
    if(collar&&trim)collar.material.color.copy(trim)};
   root.traverse(m=>{if(!m.isMesh||!m.material)return;m.frustumCulled=false;m.castShadow=true;const n=m.material.name||'';
    if(n==='Football shirt'||n==='Football shirt collar and cuffs'){
@@ -329,29 +348,38 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
    else if(/^Jersey number/.test(n))m.visible=false;   /* our own name and number go on the back */
    else if(n==='Hair'){if(m.material.userData?.rbx||m.material.alphaTest)m.material=softHair(T,m.material);if(helm||kit==='ump')m.visible=false}   /* soft hair edges; hidden under the helmet / umpire hat */
   });
+  if(kit==='field')closeRocketboxSleeveGap(T,root,sleeveColor);
   /* Rocketbox: the kit becomes its own loose layer over the body (rbxCloth), with a real collar; the original panels stay as its inside */
   const sib={};root.traverse(m=>{if(m.isSkinnedMesh&&m.material)(sib[m.material.name]=sib[m.material.name]||[]).push(m)});
   if((sib['Football shirt']||[]).concat(sib['Trousers']||[]).some(m=>m.material.userData?.rbx)){
    const keys=list=>{const st=new Set();for(const m of list||[]){const G=m.geometry,P=G.attributes.position,I=G.index;if(!P||!I)continue;for(let i=0;i<I.count;i++){const v=I.getX(i);st.add(rkey(P.getX(v),P.getY(v),P.getZ(v)))}}return st};
    const skinK=keys(sib['Skin']),shoeK=keys(sib['Sneaker leather']),shirtK=keys(sib['Football shirt']),trK=keys(sib['Trousers']);
    const bindTo=(m,G,mat,name)=>{const s=new T.SkinnedMesh(G,mat);s.name=name;s.bind(m.skeleton,m.bindMatrix);s.position.copy(m.position);s.quaternion.copy(m.quaternion);s.scale.copy(m.scale);s.frustumCulled=false;s.castShadow=true;s.receiveShadow=m.receiveShadow;m.parent.add(s);return s};
-   for(const m of sib['Football shirt']||[]){const G=rbxCloth(T,m,'shirt',{skin:skinK,shoe:shoeK,garment:trK});if(G)layers.push({m,shell:bindTo(m,G,m.material,'sh-shirt-cloth'),inner:null});
+   for(const m of sib['Football shirt']||[]){const G=rbxCloth(T,m,'shirt',{skin:skinK,shoe:shoeK,garment:trK},kit==='wk');if(G)layers.push({m,shell:bindTo(m,G,m.material,'sh-shirt-cloth'),inner:null});
     if(!collar){const CG=rbxCollar(T,m,{skin:skinK});if(CG)collar=bindTo(m,CG,new T.MeshStandardMaterial({color:dark.clone(),roughness:.85,metalness:0,side:T.DoubleSide,envMap:typeof window!=='undefined'?window.SH_PLAYER_ENV||null:null,envMapIntensity:.3}),'sh-collar')}}
-   for(const m of sib['Trousers']||[]){const G=rbxCloth(T,m,'trousers',{skin:skinK,shoe:shoeK,garment:shirtK});if(G)layers.push({m,shell:bindTo(m,G,m.material,'sh-trousers-cloth'),inner:null})}
+   for(const m of sib['Trousers']||[]){const G=rbxCloth(T,m,'trousers',{skin:skinK,shoe:shoeK,garment:shirtK},kit==='wk',!!o.kitStudio&&!ump);if(G)layers.push({m,shell:bindTo(m,G,m.material,'sh-trousers-cloth'),inner:null})}
    if(layers.length)backZ=-.153;   /* the back name and number sit on the loose shirt, not on the body */
   }
   relayer(ump?new T.Color('#f4f4f2'):null);
   let active=null;
   setFixtureKit=(id,fallback)=>{
-    const v=fixtureKitById(id);
+    const v=kitById(id);
     const jersey=v?.shirt||fallback||o.shirt||'#2563eb', sig=(v?.id||'regular')+'|'+jersey;
     if(sig===active)return;
     active=sig;
-    const base=new T.Color(jersey);
-    const trim=v?new T.Color(v.collar):base.clone().lerp(new T.Color('#141a26'),.86);
+    const base=new T.Color(jersey);sleeveColor.set(v?.id==='wncl-wa-1214'?v.shade:jersey);
+    const studio=o.kitStudio?(studioKitById(id)||(!v?currentStudioDetail(T,jersey):null)):null;
+    const trim=v||studio?new T.Color((v||studio).collar):base.clone().lerp(new T.Color('#141a26'),.86);
     const pantsHex=matchTrouserHex(v), trousers=pantsHex?new T.Color(pantsHex):base.clone().lerp(new T.Color('#141a26'),o.naturalLook?.55:.86);
     for(const {m,original,shirt,pants,loose} of clothes){
-      m.material=tint(original,pants?trousers:shirt?base:trim,m,loose,shirt?v:null);
+      m.material=tint(original,pants?trousers:shirt?base:trim,m,loose,shirt?v:null,shirt||pants?studio:null,shirt?'shirt':'trousers');
+    }
+    if(collar&&o.kitStudio){
+      collar.material.onBeforeCompile=studio?shader=>addStudioCollarDetail(T,shader,studio):()=>{};
+      collar.material.customProgramCacheKey=()=>studio?.id||'studio-original-collar';
+      collar.material.userData.shStudioKit=studioKitById(id)?.id||null;
+      collar.material.userData.shStudioDetail=studio?.id||null;
+      collar.material.needsUpdate=true;
     }
     relayer(ump?null:trim);
   };
@@ -360,7 +388,7 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
  else root.traverse(m=>{if(m.isSkinnedMesh){m.frustumCulled=false;const s=srcMesh[m.name]||m;m.geometry=paint(T,s,m.skeleton.bones.map(b=>b.name),pal);m.material=shirtMat}});
  const B=n=>root.getObjectByName('mixamorig'+n)||root.getObjectByName(n),bn={hd:B('Head'),lk:B('LeftLeg'),lu:B('LeftUpLeg'),ru:B('RightUpLeg'),rk:B('RightLeg'),la:B('LeftFoot'),ra:B('RightFoot'),lh:B('LeftHand'),rh:B('RightHand'),sp:B('Spine2'),la2:B('LeftArm'),ra2:B('RightArm'),lf:B('LeftForeArm'),rf:B('RightForeArm')};
  const K=new T.Group();g.add(K);const parts={};
- const add=(k,obj)=>{K.add(obj);parts[k]=obj;return obj};
+ const add=(k,obj)=>{K.add(obj);parts[k]=obj;if(/^pad[lr]$/.test(k))obj.name='sh-pro-pad-'+k.at(-1);return obj};
  const hcol=new T.Color(o.shirt||'#2563eb').multiplyScalar(.75);
  const HG={};   /* the game controller selects role-appropriate head gear */
  const switchable=(kit==='bat'&&!o.nohelm)||(kit==='wk'&&o.protectiveKeeper&&o.head!=='none');
@@ -370,7 +398,7 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
  if(!real){const sk=pal.skin.getStyle?'#'+pal.skin.getHexString():'#c68a5a';const bd=(o.name||'').length%3!==1;add('face',o.photo?photoCap(T,o.photo):faceGroup(T,sk,bd,(kit==='bat'||kit==='ump')?null:'#1a1410'))}
  if(kit==='bat'&&o.nohelm&&!real)add('head',hairShell(T,'#1d1612'));
  if(kit==='bat'||kit==='wk'){for(const s of['l','r'])add('pad'+s,padMesh(T,kit==='wk','#'+hcol.getHexString(),s,o.shirt))}
- const fittedGrip=kit==='bat'&&o.athleticSleeve, gripFrames={l:null,r:null};
+ const fittedGrip=kit==='bat'&&o.athleticSleeve, gripFrames={l:null,r:null}, keeperGloves={l:null,r:null};
  if(kit==='bat'||kit==='wk')for(const s of['l','r']){
   const accent='#'+hcol.getHexString();
   add('gl'+s,fittedGrip?battingGripGlove(T,s,accent):gloveMesh(T,kit==='wk',s,accent))
@@ -378,7 +406,7 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
  if(kit==='bat'||kit==='wk')for(const hb of[bn.lh,bn.rh])if(hb)for(const c of hb.children)if(c.isBone)c.scale.setScalar(.22);   /* bare fingers tucked inside the batting gloves */
  let gearColor;
  const updateMatchGear=(id,fallback)=>{
-  const v=fixtureKitById(id), next=v?.head;
+  const v=kitById(id), next=v?.head;
   if(!next&&!gearColor)return; // existing gear is unchanged outside this match
   const shell=next||'#'+new T.Color(fallback||o.shirt||'#2563eb').multiplyScalar(.75).getHexString();
   if(gearColor===next&&parts.head?.userData.shFixtureShell===shell)return;
@@ -401,11 +429,19 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
  const ra=(k,q)=>RA[k]?q.multiply(RA[k]):q;
  const HO=rbx?new T.Vector3(0,kit==='bat'||kit==='ump'?.098:.142,.004):real?new T.Vector3(0,.075,.005):new T.Vector3(0,.115,.015);   /* the biped head bone sits lower on the neck */   /* helmet/cap seat on the head bone */
  if(real)root.traverse(m=>{if(!m.isMesh||!m.material)return;const n=m.material.name;   /* skin: soft sheen like real skin under lights (not plastic, not clay); eyes: wet, glossy */
-   if(n==='Skin'||n==='Skin details'){const o=m.material,p=new T.MeshPhysicalMaterial({name:n,map:o.map,color:o.color.clone(),transparent:o.transparent,alphaTest:o.alphaTest,side:o.side,roughness:.6,metalness:0,sheen:.45,sheenRoughness:.55,sheenColor:new T.Color('#c87a5e'),envMapIntensity:.35});m.material=p}
+   if(n==='Skin'||n==='Skin details'){const o=m.material,p=new T.MeshPhysicalMaterial({name:n,map:o.map,color:o.color.clone(),transparent:o.transparent,alphaTest:o.alphaTest,side:o.side,roughness:.6,metalness:0,sheen:.45,sheenRoughness:.55,sheenColor:new T.Color('#c87a5e'),envMapIntensity:.35});
+    if(o.userData.shSleeveRepair){
+      p.userData={...o.userData};
+      p.onBeforeCompile=o.onBeforeCompile;
+      p.customProgramCacheKey=o.customProgramCacheKey;
+    }
+    m.material=p}
    else if(n==='Eyes'){m.material=m.material.clone();m.material.roughness=.06;m.material.metalness=0}});
  const hairM=[];root.traverse(m=>{if(m.isMesh&&m.material&&m.material.name==='Hair')hairM.push(m)});
  /* each player gets his own face: head proportions and resting face shapes from a per-player seed (same player, same face every time) */
  const HS=[1,1,1],BASE={},HB=kit==='bat'?.92:.86;
+ const helmetSeat=()=>{if(HG.helm){HG.helm.scale.multiplyScalar(fit.helmetScale);HG.helm.position.y+=fit.helmetLift;HG.helm.position.z+=fit.helmetDepth;}};
+ helmetSeat();
  const faceFrom=seed=>{if(!real)return;let sd=0;for(const c of String(seed))sd=(sd*31+c.charCodeAt(0))>>>0;const rr=i=>((Math.sin(sd*0.0001+i*12.9898)*43758.5453)%1+1)%1;
    HS[0]=1+(rr(1)-.5)*.14;HS[1]=1+(rr(2)-.5)*.1;HS[2]=1+(rr(3)-.5)*.1;if(bn.hd)bn.hd.scale.set(HS[0],HS[1],HS[2]);
    for(const k in BASE)delete BASE[k];Object.assign(BASE,{jawForward:rr(4)*.5,cheekPuff:rr(5)*.35,mouthDimpleLeft:rr(6)*.5,mouthDimpleRight:rr(6)*.5,noseSneerLeft:rr(7)*.3,noseSneerRight:rr(7)*.3,eyeSquintLeft:rr(8)*.3,eyeSquintRight:rr(8)*.3,browInnerUp:rr(9)*.3,browDownLeft:rr(12)*.25,browDownRight:rr(12)*.25,mouthRollLower:rr(10)*.3,mouthFrownLeft:rr(13)*.2,mouthFrownRight:rr(13)*.2,jawLeft:(rr(11)-.5)*.14});
@@ -439,6 +475,17 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
     gripFrames.l=l;gripFrames.r=r;
     for(const side of ['l','r']){const mark=parts['gl'+side]?.getObjectByName('sh-bat-grip-'+side);if(mark)mark.userData.shHolding=!!gripFrames[side]}
   }:null,
+  setKeeperFrames:kit==='wk'?(frames)=>{
+   for(const s of ['l','r']){
+    const frame=keeperGloves[s]=frames?.[s]?.rotation||null,hb=s==='l'?bn.lh:bn.rh;
+    if(!frame||!hb?.parent)continue;
+    // Rotate the avatar's actual hand with its mitt; the skinned palm must stay inside.
+    const parent=hb.parent.getWorldQuaternion(new T.Quaternion()).invert();
+    const align=gAlign(T,hb).invert();
+    hb.quaternion.copy(parent.multiply(frame).multiply(align));
+    hb.updateMatrixWorld(true);
+   }
+  }:null,
   setHead(mode){if(!HG.helm)return;const on=mode!=='none';parts.head.visible=on;HG.helm.visible=mode==='helmet';HG.cap.visible=mode==='cap';hairM.forEach(m=>m.visible=!on)},
   update(st={}){g.updateMatrixWorld(true);g.getWorldQuaternion(gq);gq.invert();face(st);
   if(parts.face&&parts.face.userData.mo){const{brows,irises,mo}=parts.face.userData,ex=st.expr||'focus',t=st.t||0;   /* face reacts to the ball: focus, smile (four), aggressive (six), shock (out) */
@@ -447,10 +494,16 @@ export function dress(T,gl,root,g,o){const pal=palette(T,o),kit=o.kit||'field';
    const gx=T.MathUtils.clamp((st.lookX||0)*.005,-.004,.004)+Math.sin(t*2.1)*.0008;irises.forEach(ir=>{ir.position.x=gx})}
   if(parts.head&&bn.hd){loc(bn.hd,v);bn.hd.getWorldQuaternion(q);q.premultiply(gq);ra('hd',q);parts.head.position.copy(v).add(HO.clone().applyQuaternion(q));parts.head.quaternion.copy(q)}
   if(parts.face&&bn.hd){loc(bn.hd,v);bn.hd.getWorldQuaternion(q);q.premultiply(gq);parts.face.position.copy(v).add(new T.Vector3(0,.115,.015).applyQuaternion(q));parts.face.quaternion.copy(q)}
-  for(const s of['l','r']){const p=parts['pad'+s];if(p){const a=loc(s==='l'?bn.lk:bn.rk,v).clone(),b=loc(s==='l'?bn.la:bn.ra,w).clone(),d=b.clone().sub(a),len=d.length();const wf=p.userData.wfit||(p.userData.wfit=legFit(s==='l'?bn.lk:bn.rk,s==='l'?bn.la:bn.ra),legFit.back&&p.userData.fitStraps&&p.userData.fitStraps(legFit.back),legFit.back=0,p.userData.wfit);p.scale.set((kit==='wk'?.82:1)*wf,len*(kit==='wk'?.92:1.02)/.5,(kit==='wk'?.9:1)*wf);   /* width and depth fitted to his shin */   /* keeping pads are shorter and narrower than batting pads */p.position.copy(a).add(b).multiplyScalar(.5);const kb=s==='l'?bn.lk:bn.rk;kb.getWorldQuaternion(q);q.premultiply(gq);let fz=new T.Vector3(0,0,1).applyQuaternion(ra(s==='l'?'lk':'rk',q));const hu=s==='l'?bn.lu:bn.ru;if(hu){const h=loc(hu,new T.Vector3()),kd=a.clone().sub(h.add(b).multiplyScalar(.5));if(kd.length()>.04)fz=kd.normalize()}   /* knee points forward: the pad sits on that side */
-   p.position.add(fz.clone().multiplyScalar(.045));   /* pad face follows the front of the shin, so it never twists sideways (keeper squat) */
-   const Y=d.normalize().negate(),Z=fz.sub(Y.clone().multiplyScalar(fz.dot(Y))).normalize(),X=new T.Vector3().crossVectors(Y,Z);p.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(X,Y,Z))}
-   const gv=parts['gl'+s];if(gv){const hb=s==='l'?bn.lh:bn.rh;loc(hb,v);gv.position.copy(v);if(gripFrames[s])gv.quaternion.copy(gripFrames[s]).premultiply(gq);else{hb.getWorldQuaternion(q);q.premultiply(gq);gv.quaternion.copy(q).multiply(gv.userData.al||(gv.userData.al=gAlign(T,hb)))}}}
+  for(const s of['l','r']){const p=parts['pad'+s],kb=s==='l'?bn.lk:bn.rk,ab=s==='l'?bn.la:bn.ra;if(p&&kb&&ab){
+    const knee=loc(kb,v).clone(),ankle=loc(ab,w).clone();
+    const width=p.userData.wfit||(p.userData.wfit=legFit(kb,ab),legFit.back&&p.userData.fitStraps&&p.userData.fitStraps(legFit.back),legFit.back=0,p.userData.wfit);
+    kb.getWorldQuaternion(q);q.premultiply(gq);
+    // Follow the shin's animated forward axis rather than the knee-bend side, which flips near a straight leg.
+    const forward=new T.Vector3(0,0,1).applyQuaternion(ra(s==='l'?'lk':'rk',q));
+    const mount=shinMount(T,knee,ankle,forward,fit,width,kit==='wk',p.userData.shPadProfile);
+    p.position.copy(mount.position);p.scale.copy(mount.scale);p.quaternion.copy(mount.rotation);
+   }
+   const gv=parts['gl'+s];if(gv){const hb=s==='l'?bn.lh:bn.rh;loc(hb,v);gv.position.copy(v);const frame=gripFrames[s]||keeperGloves[s];if(frame)gv.quaternion.copy(frame).premultiply(gq);else{hb.getWorldQuaternion(q);q.premultiply(gq);gv.quaternion.copy(q).multiply(gv.userData.al||(gv.userData.al=gAlign(T,hb)))}}}
   if(parts.collar&&bn.sp){loc(bn.sp,v);bn.sp.getWorldQuaternion(q);q.premultiply(gq);parts.collar.position.copy(v).add(new T.Vector3(0,.17,.01).applyQuaternion(q));parts.collar.quaternion.copy(q).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),Math.PI/2))}
   if(parts.logo&&bn.sp){loc(bn.sp,v);bn.sp.getWorldQuaternion(q);q.premultiply(gq);parts.logo.position.copy(v).add(new T.Vector3(.07,.045,.14).applyQuaternion(q));parts.logo.quaternion.copy(q)}
   for(const s of['l','r']){const wr=parts['wr'+s];if(wr){const a=loc(s==='l'?bn.lf:bn.rf,v).clone(),b=loc(s==='l'?bn.lh:bn.rh,w).clone(),d=b.clone().sub(a);wr.position.copy(a).addScaledVector(d,.82);q.setFromUnitVectors(new T.Vector3(0,0,1),d.normalize());wr.quaternion.copy(q)}}

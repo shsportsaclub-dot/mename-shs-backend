@@ -1219,7 +1219,7 @@ async function enrichRoleLook(p,who,strict=false){
   const source=strict&&!p.img?null:await photoTone(strict?p.img:pimg(p,'bat')), L=source||{}, d=await profileOf(p.id);
   const own=d&&(d.country||d.nationality||d.countryName)||'', team=who==='bowl'?CU.bowlT:CU.batT;
   const next=L.skin?L:regionLook(p.name,own)||regionLook(p.name,team)||L;
-  return {...next,meta:{country:own,team,role:d&&(d.role||d.playingRole)||'',style:d&&(d.bowlingStyle||d.bowling_style)||'',born:d&&(d.dateOfBirth||d.dob||d.born)||''}};
+  return {...next,meta:{country:own,team,role:d&&(d.role||d.playingRole)||'',style:d&&(d.bowlingStyle||d.bowling_style)||'',battingStyle:d&&(d.battingStyle||d.batting_style||d.battingHand)||'',born:d&&(d.dateOfBirth||d.dob||d.born)||''}};
 }
 let ROLELOOK=null;
 const queuedRoleLook=new Map();
@@ -1241,7 +1241,17 @@ async function legacyLookFor(who,p) {
   if(LOOKS[who]===sig)sh3dPost({shb3d:'look',who,name:k,skin:L?.skin||null,hair:L?.hair||null,meta:L?.meta||null});
 }
 const BSTY={};   // bowling style per bowler id (provider player profile): spin -> batters drop the helmet for a cap or bare head
-const PINF={};function profileOf(id){if(!id)return Promise.resolve(null);return PINF[id]||(PINF[id]=J('/api/cric?ep=players_info&id='+encodeURIComponent(id)).then(j=>j&&j.ok&&j.data||null).catch(()=>null))}   /* provider player profile, fetched once */
+const PINF=new Map();
+function profileOf(id){
+  id=String(id??'').trim();if(!id)return Promise.resolve(null);
+  if(PINF.has(id))return PINF.get(id);
+  const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),2500);
+  const request=fetch('/api/cric?ep=players_info&id='+encodeURIComponent(id),{cache:'no-store',signal:ctl.signal})
+    .then(r=>r.ok?r.json():null).then(j=>j?.ok&&j.data||null).catch(()=>null)
+    .finally(()=>clearTimeout(timer));
+  if(PINF.size>=120)PINF.delete(PINF.keys().next().value);
+  PINF.set(id,request);return request;
+}
 async function bowlStyle(bw){const p=bw&&bw.bowler;if(!p||!p.id)return;let st=BSTY[p.id];
   if(st===undefined){BSTY[p.id]=null;const d=await profileOf(p.id);BSTY[p.id]=String(d&&(d.bowlingStyle||d.bowling_style)||'');st=BSTY[p.id]}
   if(st==null)return;const spin=/spin|break|orthodox|googly|chinaman|wrist|finger/i.test(st);if(spin!==CU.spin){try{sh3dPost({shb3d:'bowlType',spin});CU.spin=spin}catch(e){}}}

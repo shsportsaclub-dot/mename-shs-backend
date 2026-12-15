@@ -27,10 +27,17 @@ test('live game can fetch its original grip module from the actual server',async
  assert.ok(healthy,'local app started');
  const game=await fetch(root+'/shb/game.html?mode=embed&faceid=1&motion=natural&look=natural');
  assert.equal(game.status,200);
- const [,moduleURL]=(await game.text()).match(/from '(\/vendor\/sh-bat-grip\.js[^']*)'/)||[];
+ const html=await game.text();
+ const [,moduleURL]=html.match(/from '(\/vendor\/sh-bat-grip\.js[^']*)'/)||[];
  assert.ok(moduleURL,'live game imports grip module');
  const grip=await fetch(root+moduleURL);
  assert.equal(grip.status,200,'new grip module is allowed by the deployed server');
  assert.match(grip.headers.get('content-type'),/javascript/);
  assert.match(await grip.text(),/export function fitBatGrip/);
+ const [,fitURL]=html.match(/from '(\/vendor\/sh-pro3d\.js[^']*)'/)||[];
+ assert.ok(fitURL,'live game imports the Pro3D module');
+ const fit=await fetch(root+fitURL);
+ assert.equal(fit.status,200);
+ assert.match(fit.headers.get('content-type'),/javascript/);
+ assert.match(await fit.text(),/export function shinMount/);
 });

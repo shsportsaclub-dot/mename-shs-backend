@@ -243,8 +243,8 @@
     helmRoot.name = 'cricket_helmet_mesh';
 
     const RX = 0.106;
-    const RY = 0.098;
-    const RZ = 0.128;
+    const RY = 0.100;
+    const RZ = 0.131;
     const CY = 0.118;
     const CZ = -0.008;
 
@@ -265,58 +265,45 @@
     function domePoint(theta, phi, offset = 0) {
       const sinP = Math.sin(phi);
       const cosP = Math.cos(phi);
+      const taper = .95 + .05 * Math.sin(phi);
       return new T.Vector3(
-        (RX + offset) * sinP * Math.sin(theta),
+        (RX * taper + offset) * sinP * Math.sin(theta),
         CY + (RY + offset) * cosP,
         CZ + (RZ + offset) * sinP * Math.cos(theta)
       );
     }
 
     // A. Unified Sculpted Cloth Dome + Ear-Arch Cutout + Inner Liner
-    const domeGeo = new T.SphereGeometry(1.0, 56, 36, 0, Math.PI * 2, 0, Math.PI * 0.62);
-    const dPos = domeGeo.attributes.position;
-    for (let i = 0; i < dPos.count; i++) {
-      const ux = dPos.getX(i);
-      const uy = dPos.getY(i);
-      const uz = dPos.getZ(i);
-      let vx = ux * RX;
-      let vy = uy * RY;
-      let vz = uz * RZ;
-
-      if (vy < 0.014) {
-        const lowerT = Math.min(1, (0.014 - vy) / 0.048);
-        const isFront = uz > 0.25;
-        const isTemple = Math.abs(ux) > 0.65 && uz > -0.25 && uz <= 0.35;
-        if (isFront) {
-          vy += lowerT * 0.011 * Math.min(1, (uz - 0.25) / 0.45);
-        } else if (isTemple) {
-          vy += lowerT * 0.014;
-        } else if (uz <= -0.25) {
-          vy -= lowerT * 0.012;
-        }
+    // Keep the side/back shell deep, but lift the front rim to the forehead.
+    // Apply the same silhouette to the liner so it cannot show in the eye opening.
+    const shellGeometry = (inset, segments, rows) => {
+      const geometry = new T.SphereGeometry(1, segments, rows, 0, Math.PI * 2, 0, Math.PI * 0.62);
+      const pos = geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const x=pos.getX(i), y=pos.getY(i), z=pos.getZ(i);
+        const theta = Math.atan2(x,z), facing = Math.cos(theta);
+        const highForehead = .62 - .218 * Math.pow(Math.max(0,facing),1.25) + .022 * Math.max(0,-facing);
+        const phi = Math.acos(T.MathUtils.clamp(y,-1,1)) * highForehead / .62;
+        const taper = .95 + .05 * Math.sin(phi);
+        pos.setXYZ(i,(RX*taper-inset)*Math.sin(phi)*Math.sin(theta),(RY-inset)*Math.cos(phi),(RZ-inset)*Math.sin(phi)*Math.cos(theta));
       }
-      dPos.setXYZ(i, vx, vy, vz);
-    }
-    domeGeo.computeVertexNormals();
-
-    const dome = new T.Mesh(domeGeo, shellMat);
+      geometry.computeVertexNormals();
+      return geometry;
+    };
+    const dome = new T.Mesh(shellGeometry(0,56,36), shellMat);
+    dome.name = 'sh-helmet-shell';
     dome.position.set(0, CY, CZ);
     dome.castShadow = true;
     dome.receiveShadow = true;
     helmRoot.add(dome);
-
-    const liner = new T.Mesh(
-      new T.SphereGeometry(0.955, 40, 24, 0, Math.PI * 2, 0, Math.PI * 0.56),
-      linerMat
-    );
-    liner.scale.set(RX, RY, RZ);
-    liner.position.set(0, CY - 0.002, CZ);
+    const liner = new T.Mesh(shellGeometry(.004,40,24),linerMat);
+    liner.position.copy(dome.position);
     helmRoot.add(liner);
 
     // B. Stitched Panel Seams, Crown Button & Flush Air Vents
     [0, Math.PI * 0.5, Math.PI, Math.PI * 1.5].forEach((theta) => {
       const pts = [];
-      const maxPhi = Math.abs(Math.sin(theta)) > 0.5 ? Math.PI * 0.55 : (theta === 0 ? Math.PI * 0.52 : Math.PI * 0.60);
+      const maxPhi = Math.abs(Math.sin(theta)) > 0.5 ? Math.PI * 0.55 : (theta === 0 ? Math.PI * 0.395 : Math.PI * 0.60);
       for (let s = 0; s <= 18; s++) {
         pts.push(domePoint(theta, (s / 18) * maxPhi, 0.0012));
       }
@@ -371,12 +358,13 @@
       const vz = pPos.getZ(i);
       const innerEmbed = Math.max(0, -vz) * 0.16;
       const camberDrop = (vx * vx) * 1.42 + Math.max(0, vz) * 0.045 - innerEmbed;
-      pPos.setY(i, vy - camberDrop);
+      pPos.setXYZ(i,vx,vy-camberDrop,vz>0?vz*.88:vz);
     }
     peakGeo.computeVertexNormals();
 
     const peak = new T.Mesh(peakGeo, shellMat);
-    peak.position.set(0, CY - 0.006, CZ + RZ * 0.72);
+    peak.name = 'sh-helmet-peak';
+    peak.position.set(0, CY + .042, CZ + RZ * 0.66);
     peak.castShadow = true;
     helmRoot.add(peak);
 
@@ -401,7 +389,7 @@
       polygonOffsetFactor: -4
     });
     const frontCrestMesh = new T.Mesh(frontCrestGeo, frontCrestMat);
-    frontCrestMesh.position.set(0, CY + 0.032, CZ + RZ * 0.968);
+    frontCrestMesh.position.set(0, CY + 0.056, CZ + RZ * 0.899);
     frontCrestMesh.rotation.x = -0.32;
     frontCrestMesh.renderOrder = 3;
     helmRoot.add(frontCrestMesh);
@@ -469,9 +457,10 @@
 
     // E. Sleek Open-Jaw Titanium Wire Face Grill (No Chin Cup)
     const wireR = 0.0021;
-    function addTitaniumWire(points, r = wireR) {
+    function addTitaniumWire(points, r = wireR, name = 'sh-helmet-grille') {
       const curve = new T.CatmullRomCurve3(points.map((p) => new T.Vector3(p[0], p[1], p[2])));
       const tube = new T.Mesh(new T.TubeGeometry(curve, 36, r, 10, false), grillMat);
+      tube.name = name;
       tube.castShadow = true;
       helmRoot.add(tube);
     }
@@ -484,7 +473,7 @@
       [ 0.074, 0.074,  0.118],
       [ 0.095, 0.076,  0.056],
       [ 0.101, 0.104,  0.024]
-    ]);
+    ], wireR, 'sh-helmet-upper-wire');
 
     addTitaniumWire([
       [-0.092, 0.052,  0.002],

@@ -88,3 +88,80 @@ export function addFixtureShirtPattern(THREE, shader, kit, rocketbox=false) {
     diffuseColor.rgb = mix(diffuseColor.rgb, shKitPiping, line * .78);
   `);
 }
+
+// Standalone kit studio only. These IDs cannot be resolved by the fixture mapper.
+const studioKits=Object.freeze({
+  'studio-sh':Object.freeze({id:'studio-sh',shirt:'#0b1d3a',shade:'#9e1835',collar:'#102344',piping:'#e4bc59',tip:'#a91e37',trousers:'#0e1b2e',head:'#132549',solid:false}),
+  'studio-whites':Object.freeze({id:'studio-whites',shirt:'#f8f7f0',shade:'#ecebe1',collar:'#eeece4',piping:'#f9f8ef',tip:'#e2e1d7',trousers:'#f1f0e9',head:'#f4f3e9',solid:true})
+});
+export const studioKitById=id=>Object.hasOwn(studioKits,id)?studioKits[id]:null;
+
+// Pattern edges are evaluated on the bound rest shape, so pressure on the
+// mip chain cannot blur piping or make the texture slide during a catch.
+export function addStudioShirtDetail(T,shader,kit,{rocketbox=false,knit=false}={}){
+  const color=(name,v)=>{shader.uniforms[name]={value:new T.Color(v)}};
+  color('shStudioShade',kit.shade);color('shStudioPiping',kit.piping);color('shStudioCollar',kit.collar);
+  shader.vertexShader='varying vec3 shRest;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+    '#include <begin_vertex>\n'+(rocketbox?'shRest=vec3(position.x,position.z,-position.y)*.01;':'shRest=position;'));
+  shader.fragmentShader=`varying vec3 shRest;
+    uniform vec3 shStudioShade, shStudioPiping, shStudioCollar;
+    float shLine(float d,float halfWidth){
+      float px=clamp(fwidth(d)*.8,.00065,.018);
+      return 1.0-smoothstep(halfWidth-px,halfWidth+px,abs(d));
+    }\n`+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+      float shX=abs(shRest.x);
+      float shShoulder=shRest.y-(1.535-.36*(shX-.14));
+      float shRaglan=smoothstep(.125,.17,shX)*(1.0-smoothstep(.34,.42,shX));
+      ${kit.solid?'':'float shPanel=smoothstep(.14,.157,shX)*(1.0-smoothstep(1.32,1.45,shRest.y)); diffuseColor.rgb=mix(diffuseColor.rgb,shStudioShade,shPanel*.74);'}
+      float shPiping=shLine(shShoulder,.0028)*shRaglan;
+      float shCuff=shLine(shX-.39,.0032)*smoothstep(1.29,1.38,shRest.y);
+      diffuseColor.rgb=mix(diffuseColor.rgb,shStudioPiping,max(shPiping,shCuff)*.80);
+      float shFront=smoothstep(.035,.10,shRest.z);
+      float shPlacket=(smoothstep(1.43,1.44,shRest.y)-smoothstep(1.535,1.551,shRest.y))*shLine(shRest.x,.013)*shFront;
+      diffuseColor.rgb=mix(diffuseColor.rgb,shStudioCollar,shPlacket*.72);
+      float shButton1=shLine(length(vec2(shRest.x,shRest.y-1.505)),.0042);
+      float shButton2=shLine(length(vec2(shRest.x,shRest.y-1.465)),.0042);
+      diffuseColor.rgb=mix(diffuseColor.rgb,shStudioPiping,max(shButton1,shButton2)*shPlacket*.9);
+      ${knit?`vec2 shKnit=shRest.xy*350.0;
+        float shWeaveFade=1.0-smoothstep(.20,.65,max(fwidth(shKnit.x),fwidth(shKnit.y)));
+        float shPores=sin(shKnit.x*6.28318)*sin(shKnit.y*6.28318);
+        diffuseColor.rgb*=1.0+shPores*(.032*shWeaveFade);`:''}
+    `);
+}
+export function addStudioCollarDetail(T,shader,kit){
+  shader.uniforms.shCollarTip={value:new T.Color(kit.tip)};
+  shader.uniforms.shCollarEdge={value:new T.Color(kit.piping)};
+  shader.vertexShader='attribute float shCollarFall; varying float shFallV;\n'+shader.vertexShader.replace(
+    '#include <begin_vertex>','#include <begin_vertex>\n shFallV=shCollarFall;');
+  shader.fragmentShader='varying float shFallV; uniform vec3 shCollarTip,shCollarEdge;\n'+shader.fragmentShader.replace(
+    '#include <map_fragment>',`#include <map_fragment>
+    float shEdgeAA=clamp(fwidth(shFallV),.015,.18);
+    float shTip=smoothstep(.52-shEdgeAA,.52+shEdgeAA,shFallV)-smoothstep(.68-shEdgeAA,.68+shEdgeAA,shFallV);
+    float shEdge=smoothstep(.79-shEdgeAA,.79+shEdgeAA,shFallV);
+    diffuseColor.rgb=mix(mix(diffuseColor.rgb,shCollarTip,shTip),shCollarEdge,shEdge);
+    `);
+}
+
+// An original detail treatment for generic studio colours. This is not an
+// official team/fixture design and never enters the match-kit resolver.
+export function currentStudioDetail(T,shirt){
+  const base=new T.Color(shirt);
+  const blend=(hex,a)=>'#'+base.clone().lerp(new T.Color(hex),a).getHexString();
+  return {id:'studio-current',shirt,shade:blend('#08172b',.38),collar:blend('#0b1626',.49),
+    tip:blend('#edf4f2',.30),piping:blend('#eff6ff',.57),solid:false};
+}
+export function addStudioTrouserDetail(T,shader,kit,rocketbox){
+  if(kit.solid)return; // do not add colour to Test whites
+  shader.uniforms.shTrouserPiping={value:new T.Color(kit.piping)};
+  shader.vertexShader='varying vec3 shTrouserRest;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+    '#include <begin_vertex>\n'+(rocketbox?'shTrouserRest=vec3(position.x,position.z,-position.y)*.01;':'shTrouserRest=position;'));
+  shader.fragmentShader='varying vec3 shTrouserRest; uniform vec3 shTrouserPiping;\n'+shader.fragmentShader.replace(
+    '#include <map_fragment>',`#include <map_fragment>
+    float outerCalf=smoothstep(.092,.14,abs(shTrouserRest.x));
+    float distanceToSeam=shTrouserRest.z-.008;
+    float aa=clamp(fwidth(distanceToSeam),.0008,.024);
+    float seam=1.0-smoothstep(.003-aa,.003+aa,abs(distanceToSeam));
+    float seamEnds=smoothstep(.115,.165,shTrouserRest.y)*(1.0-smoothstep(.91,.98,shTrouserRest.y));
+    diffuseColor.rgb=mix(diffuseColor.rgb,shTrouserPiping,seam*outerCalf*seamEnds*.49);
+    `);
+}

@@ -150,3 +150,84 @@ export function fitRocketboxSleeves(T,root) {
     sleeveGeometry.set(g,cut);mesh.geometry=cut;
   });
 }
+
+// Some Rocketbox jerseys use disjoint skin/cloth triangles for rolled sleeves.
+// Repair an asymmetric long sleeve on the original skinned forearm surface;
+// changing arm width alone cannot bridge a gap between those material panels.
+export function closeRocketboxSleeveGap(T,root,color) {
+  const shirts=[],skins=[];
+  root.updateMatrixWorld(true);
+  root.traverse(m=>{
+    if(!m.isSkinnedMesh)return;
+    if(m.material?.name==='Football shirt'&&m.material.userData.rbx)shirts.push(m);
+    if(m.material?.name==='Skin'&&m.material.userData.tex==='body')skins.push(m);
+  });
+  if(!shirts.length||!skins.length)return;
+  const axes=(m,side)=>{
+    const bones=m.skeleton.bones, ids=['Arm','ForeArm','Hand'].map(n=>bones.findIndex(b=>b.name===side+n));
+    if(ids.some(i=>i<0))return null;
+    const origin=m.worldToLocal(bones[ids[1]].getWorldPosition(new T.Vector3()));
+    const arm=m.worldToLocal(bones[ids[2]].getWorldPosition(new T.Vector3())).sub(origin);
+    const len2=arm.lengthSq();
+    return len2>0?{ids,origin,arm,invLength2:1/len2,unit:arm.clone().multiplyScalar(1/len2)}:null;
+  };
+  const count=(m,axis,lo,hi)=>{
+    const {position:p,skinIndex:si,skinWeight:sw}=m.geometry.attributes,index=m.geometry.index;
+    if(!axis||!p||!si||!sw||!index)return 0;
+    const {ids,origin,unit}=axis,tmp=new T.Vector3();
+    const from=m.geometry.drawRange.start,to=Math.min(index.count,from+m.geometry.drawRange.count);
+    let n=0;
+    for(let i=from;i+2<to;i+=3){
+      let along=0,influence=0;
+      for(let j=0;j<3;j++){
+        const v=index.getX(i+j);
+        along+=tmp.fromBufferAttribute(p,v).sub(origin).dot(unit);
+        for(let k=0;k<4;k++)if(ids.includes(si.getComponent(v,k)))influence+=sw.getComponent(v,k);
+      }
+      if(influence>1.8&&along>3*lo&&along<3*hi)n++;
+    }
+    return n;
+  };
+  for(const skin of skins){
+    for(const side of ['Left','Right']){
+      const other=side==='Left'?'Right':'Left', axis=axes(skin,side);
+      // Require a bare patch on one side, a real cuff beyond it, and an
+      // uninterrupted opposite sleeve. Deliberately short sleeves stay short.
+      if(!axis||count(skin,axis,.28,.64)<8||
+         skins.some(m=>count(m,axes(m,other),.26,.76)>2)||
+         !shirts.some(m=>count(m,axes(m,side),.78,.98)>8)||
+         !shirts.some(m=>count(m,axes(m,other),.84,1.025)>8))continue;
+      const material=skin.material.clone();
+      material.userData.shSleeveRepair=side;
+      material.customProgramCacheKey=()=> 'sh-rocketbox-forearm-repair-v1';
+      material.onBeforeCompile=sh=>{
+        sh.uniforms.shSleeveElbow={value:axis.origin};
+        sh.uniforms.shSleeveAlong={value:axis.unit};
+        sh.uniforms.shSleeveAxis={value:axis.arm};
+        sh.uniforms.shSleeveInvLength2={value:axis.invLength2};
+        sh.uniforms.shSleeveColor={value:color};
+        sh.vertexShader='varying vec3 shSleeveOffset;\nuniform vec3 shSleeveElbow,shSleeveAlong,shSleeveAxis;\nuniform float shSleeveInvLength2;\n'+
+          sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+          shSleeveOffset=position-shSleeveElbow;
+          float shT=dot(shSleeveOffset,shSleeveAlong);
+          vec3 shRadial=shSleeveOffset-shSleeveAxis*shT;
+          float shLift=smoothstep(.19,.33,shT)*(1.0-smoothstep(.84,.98,shT));
+          shLift*=1.0-smoothstep(.10,.145,dot(shRadial,shRadial)*shSleeveInvLength2);
+          transformed+=normalize(objectNormal)*length(shSleeveAxis)*.019*shLift;`);
+        sh.fragmentShader='varying vec3 shSleeveOffset;\nuniform vec3 shSleeveColor,shSleeveAlong,shSleeveAxis;\nuniform float shSleeveInvLength2;\n'+
+          sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+          float shSleeveT=dot(shSleeveOffset,shSleeveAlong);
+          vec3 shSleeveRadial=shSleeveOffset-shSleeveAxis*shSleeveT;
+          float shHemAA=clamp(fwidth(shSleeveT),.001,.015);
+          float shFabric=smoothstep(.12,.19,shSleeveT)*(1.0-smoothstep(1.015-shHemAA,1.015+shHemAA,shSleeveT));
+          shFabric*=1.0-smoothstep(.115,.15,dot(shSleeveRadial,shSleeveRadial)*shSleeveInvLength2);
+          diffuseColor.rgb=mix(diffuseColor.rgb,shSleeveColor*.94,shFabric);
+          `).replace('#include <roughnessmap_fragment>',
+            '#include <roughnessmap_fragment>\n roughnessFactor=mix(roughnessFactor,.86,shFabric);');
+      };
+      skin.material=material;
+      skin.userData.ownMat=1;
+      return;
+    }
+  }
+}
