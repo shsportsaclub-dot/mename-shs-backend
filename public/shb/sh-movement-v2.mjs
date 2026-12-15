@@ -23,3 +23,30 @@ export function interceptTime(distance,cap){
  const accelerate=6.5, transition=cap*cap/(2*accelerate);
  return distance<=transition?Math.sqrt(2*distance/accelerate):cap/accelerate+(distance-transition)/cap;
 }
+
+// Distance-driven stance: moving pelvis + backward local target = locked sole.
+// Swing returns the unloaded foot forwards with lift, rather than reversing that phase.
+const STANCE=.56;
+export function sampleFoot(distance,strideLength,offset=0){
+ const p=((distance/strideLength+offset)%1+1)%1, edge=.5*STANCE*strideLength;
+ if(p<STANCE)return {forward:edge-p*strideLength,lift:0};
+ const u=(p-STANCE)/(1-STANCE), blend=u*u*(3-2*u);
+ return {forward:-edge+2*edge*blend,lift:.17*Math.sin(Math.PI*u)};
+}
+
+export function keeperReach(phase,state,held,distance){
+ return !held && state!=='run' && (phase==='delivery'||phase==='hit') && distance<1.45;
+}
+
+// A prepared strip with faint lengthwise grass, not a new pitch or venue.
+export function drawPreparedWicket(ctx,w,h){
+ let seed=103;const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+ const bed=ctx.createLinearGradient(0,0,w,0);
+ for(const [offset,color] of [[0,'#a19a76'],[.14,'#b9b18d'],[.49,'#bdb593'],[.86,'#b8af8c'],[1,'#a69d76']])bed.addColorStop(offset,color);
+ ctx.fillStyle=bed;ctx.fillRect(0,0,w,h);
+ for(let i=0;i<5600;i++){
+  const x=random()*w,y=random()*h;
+  ctx.fillStyle=i%3===0?'rgba(82,93,48,.11)':i%2?'rgba(104,101,74,.07)':'rgba(219,211,174,.11)';
+  ctx.fillRect(x,y,.4+random()*.65,1.1+random()*4.2);
+ }
+}
