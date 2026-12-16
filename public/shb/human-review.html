@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>SH Human Mode | Review</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;min-height:100dvh;background:#0a1122;color:#f4f6fa;font:15px system-ui,sans-serif;display:grid;grid-template-rows:auto 1fr}
+header{padding:12px 16px;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;border-bottom:1px solid #25334c}h1{font-size:17px;margin:0}p{margin:0;color:#b7c3da}button{font:inherit;font-weight:650;background:#24365a;color:white;border:1px solid #435c89;border-radius:7px;padding:7px 12px}button:disabled{opacity:.45}button:focus-visible{outline:2px solid #f6cc68}iframe{width:100%;height:100%;min-height:260px;border:0}#status{flex-basis:100%;font-size:13px}@media(max-width:540px){header{padding:9px;gap:7px}button{padding:6px}p{font-size:12px}}
+</style></head><body>
+<header><h1>Scoring Heroes · Human Mode</h1><p>Review rehearsal, not a live match</p>
+<div><button data-scene="reference" disabled>Play one over</button> <button data-scene="variations" disabled>Play variations</button> <button id="audio" aria-pressed="false" disabled>Sound off</button> <button id="voice" aria-pressed="false" disabled>Voice off</button> <button id="replay" disabled>Replay last ball</button></div>
+<p id="status" role="status">Loading SH stadium…</p></header>
+<iframe id="stage" title="Existing SH stadium and Human Mode rehearsal" src="/shb/game.html?mode=embed&amp;human=1&amp;rehearsal=1&amp;motion=natural&amp;look=natural"></iframe>
+<script type="module">
+const stage=document.getElementById('stage'), status=document.getElementById('status');
+const audio=document.getElementById('audio'),buttons=[...document.querySelectorAll('[data-scene]')];
+const replay=document.getElementById('replay'),voice=document.getElementById('voice');
+let enabled=false,voiced=false,ready=false,started=false;
+const post=(shHuman,more={})=>stage.contentWindow.postMessage({shHuman,version:1,...more},location.origin);
+for(const b of buttons)b.addEventListener('click',()=>{
+  started=true;replay.disabled=true;status.textContent=b.dataset.scene==='reference'?'Playing 6, 6, 0, 0, 0, 0':'Playing singles, doubles, boundary, extras and dismissals';
+  post('rehearse',{scenario:b.dataset.scene});
+});
+audio.addEventListener('click',()=>post('audio',{enabled:!enabled}));
+voice.addEventListener('click',()=>post('voice',{enabled:!voiced}));
+replay.addEventListener('click',()=>post('replay'));
+addEventListener('message',e=>{
+  if(e.source!==stage.contentWindow||e.origin!==location.origin||e.data?.version!==1)return;
+  switch(e.data.shHuman){
+    case 'ready':ready=true;buttons.forEach(b=>b.disabled=false);audio.disabled=false;voice.disabled=false;status.textContent='Ready · Choose a review sequence';break;
+    case 'rehearsal-complete':replay.disabled=false;status.textContent='Rehearsal complete';break;
+    case 'replaying':replay.disabled=true;status.textContent='Replaying the last rehearsal ball';break;
+    case 'replay-complete':replay.disabled=false;status.textContent='Replay complete · score unchanged';break;
+    case 'voice':voiced=e.data.enabled===true;voice.textContent=voiced?'Voice on':'Voice off';voice.setAttribute('aria-pressed',String(voiced));break;
+    case 'error':status.textContent='The 3D rig is unavailable on this device.';break;
+    case 'asset-fallback':if(!started)status.textContent='Ready · Using the existing generic rehearsal rigs';break;
+    case 'audio':enabled=e.data.enabled===true;audio.textContent=enabled?'Sound on':'Sound off';audio.setAttribute('aria-pressed',String(enabled));break;
+  }
+});
+setTimeout(()=>{if(!ready)status.textContent='The 3D stage did not load. This preview needs WebGL.';},20000);
+</script></body></html>

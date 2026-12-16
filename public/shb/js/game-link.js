@@ -14,6 +14,7 @@ const room = getRoom();
 const wait = () => new Promise(r => { const t = setInterval(() => { if (window.CRK) { clearInterval(t); r(window.CRK); } }, 100); });
 
 const EMBED = q.get('mode') === 'embed';
+const HUMAN = EMBED && q.get('human') === '1';
 
 // speed gun chip (broadcast and embed modes): shows the delivery speed for a few seconds after release
 function speedGun() {
@@ -25,7 +26,11 @@ function speedGun() {
   window.__shbSpeed = kmh => { el.innerHTML = `<span style="color:#facc15">${kmh}</span> KM/H`; el.style.opacity = '1'; el.style.transform = 'translateX(-50%)'; clearTimeout(t); t = setTimeout(() => { el.style.opacity = '0'; el.style.transform = 'translateX(-50%) translateY(-8px)'; }, 3200); };
 }
 
-wait().then(CRK => {
+wait().then(async CRK => {
+  if (HUMAN) {
+    const { mountHumanMode } = await import('./human-mode/presentation.mjs');
+    return mountHumanMode(CRK,q);
+  }
   if (BC || EMBED) speedGun();
   let latest = null, lastEv = null, lastTeams = '';
   const queue = [];

@@ -557,6 +557,9 @@ body.v .fst{left:24px;right:24px;width:auto}body.v .fsu{width:660px;margin-left:
 (()=>{
 'use strict';
 const Q=new URLSearchParams(location.search),ONLY3D=Q.get('only3d')==='1';
+const HUMAN=ONLY3D&&Q.get('mode')==='human'&&!!Q.get('id')&&Q.get('id')!=='auto';
+let humanEventAdapter=null;
+if(HUMAN)import('/shb/js/human-mode/session.mjs').then(m=>humanEventAdapter=m.providerDelivery).catch(()=>{});
 let LANG=(()=>{let l=Q.get('lang');if(!Q.get('lang')){try{l=localStorage.getItem('vlLang')||l}catch(e){}}return ['en','te','hi'].includes(l)?l:'en'})();document.documentElement.lang=LANG;
 const VERT=Q.get('fmt')==='v',CLEAR=Q.get('bg')==='0',AUTO=Q.get('id')==='auto'||!Q.get('id');
 const DELAY=Math.max(0,Math.min(30,+Q.get('delay')||0))*1000;
@@ -1046,7 +1049,7 @@ function entryCheck0(){const m=S.m,I=inn();if(!SH3D.ok||!m||!m.started||m.ended|
 const innIdx={};
 function normBalls(L){return L.filter(b=>b&&b.over!=null).map(b=>{let inn=b.inning;if(typeof inn!=='number'){const k=String(inn||'1');if(/^\d+$/.test(k))inn=+k;else{if(!(k in innIdx))innIdx[k]=Object.keys(innIdx).length+1;inn=innIdx[k]}}
   const runs=+(b.runs??b.total_runs)||0,br=b.bruns!=null?+b.bruns:runs,ext=b.wide||b.noball||b.xtype||(b.extras&&+b.extras>0);
-  return {...b,inning:inn,over:+b.over,ball:+b.ball,runs,batsman:nm(b.batsman),bowler:nm(b.bowler),out:nm(b.out||(b.dismissal&&b.dismissal.batter)||''),kind:b.kind||(b.dismissal&&(b.dismissal.kind||b.dismissal.how))||'',
+  return {...b,...(HUMAN?{shHumanRaw:b}:{}),inning:inn,over:+b.over,ball:+b.ball,runs,batsman:nm(b.batsman),bowler:nm(b.bowler),out:nm(b.out||(b.dismissal&&b.dismissal.batter)||''),kind:b.kind||(b.dismissal&&(b.dismissal.kind||b.dismissal.how))||'',
     four:b.four!=null?!!b.four:(br===4&&!b.wide),six:b.six!=null?!!b.six:(br===6&&!b.wide),wicket:!!(b.wicket||b.dismissal||b.out)}})}
 function ingest(balls){
   const key=b=>b.id||`${b.inning}-${b.over}-${b.ball}-${b.runs}`;
@@ -1363,7 +1366,15 @@ function reconcile(){const sc=S.sc&&S.sc.scorecard,b=S.cur;if(!sc||!sc.length||!
   const I=sc[sc.length-1],t=I.totals||(I.totals={r:0,w:0,o:0,rr:0}),r=+m[1],w=+m[2];if(r<t.r||(r===t.r&&w<=t.w))return;
   const bl=Math.min(6,+b.ball||0),o=Math.max(+t.o||0,(+b.over||0)+bl/10),lb=ovToB(o);Object.assign(t,{r,w:Math.max(w,t.w),o:bl===6?(+b.over||0)+1:o,rr:lb?+(r*6/lb).toFixed(2):t.rr})}
 function ballScore(b){const m=/(\d{1,3})\s*[\/-]\s*(\d{1,2})/.exec(String(b&&b.score||''));return m?m[1]+'/'+m[2]:''}
-function play(b,quiet,now){if(!b)return;if(!quiet&&!now&&p3dPlay(b)){if(SH3D.ok)sh3dWait(()=>play(b,false,1));else setTimeout(()=>play(b,false,1),2050);return}S.cur=b;if(!quiet)S.lastBallAt=Date.now();const own=lineFor(b),bs=ballScore(b);if(bs){S.shown=bs;S.shownInn=+b.inning||0;reconcile()}if(quiet){caption(own);paint();paintAll();return}
+function play(b,quiet,now){if(!b)return;
+  if(HUMAN){
+    S.cur=b; if(!quiet)S.lastBallAt=Date.now();
+    const e=humanEventAdapter?.(S.id,b.shHumanRaw);
+    if(e&&SH3D.ok)sh3dPost({shHuman:'delivery',version:1,event:e});
+    else if(SH3D.ok)sh3dPost({shHuman:'idle-score',version:1,fixture:S.id});
+    caption('Scoring Heroes · confirmed score');paint();paintAll();return;
+  }
+if(!quiet&&!now&&p3dPlay(b)){if(SH3D.ok)sh3dWait(()=>play(b,false,1));else setTimeout(()=>play(b,false,1),2050);return}S.cur=b;if(!quiet)S.lastBallAt=Date.now();const own=lineFor(b),bs=ballScore(b);if(bs){S.shown=bs;S.shownInn=+b.inning||0;reconcile()}if(quiet){caption(own);paint();paintAll();return}
   paintAll();if(SH3D.ok){document.body.classList.add('stats');clearTimeout(SH3D.st);SH3D.st=setTimeout(()=>document.body.classList.remove('stats'),7000)}const big=b.wicket||b.six||b.four;tvLine(b).then(t=>{const line=t||own;caption(line);say(line,big)});
   if(b.wicket){flash('wkt',HOW_FX[howOf(b)]||'OUT');roar('wkt');tiger('wkt');const wc=wicketCard(b);setTimeout(()=>holdBoard(wc),PRO?3300:0)}
   else if(b.six){flash('six','SIX');roar('six');tiger('six')}
@@ -1646,7 +1657,7 @@ addEventListener('message',e=>{if(SH3D.f&&e.source===SH3D.f.contentWindow&&e.dat
 }});window.__cu=cuShow;
 // the score graphic waits for the 3D bat-ball moment (max 8 s, so a slow phone never holds the score back)
 function sh3dWait(fn){const w={fn,done:false};const go=()=>{if(w.done)return;w.done=true;SH3D.wait=null;fn()};w.go=go;if(SH3D.wait)SH3D.wait.go();SH3D.wait=w;setTimeout(go,8000)}
-addEventListener('message',e=>{if(!SH3D.f||e.source!==SH3D.f.contentWindow||!e.data)return;if(e.data.shb3d==='ready'&&!SH3D.ok){SH3D.ok=true;for(const k in LOOKS)delete LOOKS[k];if(ROLELOOK)ROLELOOK.replay();   /* looks posted before the 3D page was listening were lost: send them again */document.body.classList.add('sh3d');sh3dTeams(true);if(S.m&&S.m.venue)sh3dPost({shb3d:'venue',name:String(S.m.venue).split(',')[0].slice(0,40)})}
+addEventListener('message',e=>{if(!SH3D.f||e.source!==SH3D.f.contentWindow||!e.data||(HUMAN&&e.origin!==location.origin))return;if(e.data.shb3d==='ready'&&!SH3D.ok){SH3D.ok=true;for(const k in LOOKS)delete LOOKS[k];if(ROLELOOK)ROLELOOK.replay();   /* looks posted before the 3D page was listening were lost: send them again */document.body.classList.add('sh3d');sh3dTeams(true);if(S.m&&S.m.venue)sh3dPost({shb3d:'venue',name:String(S.m.venue).split(',')[0].slice(0,40)})}
   if(e.data.shb3d==='contact'&&SH3D.wait){const w=SH3D.wait;setTimeout(()=>w.go(),700)}});
 // the 3D ground takes the size of the real venue (approximate boundary from the pitch centre, yards); unknown venues use 70
 const VENUE_YD=[[/zayed|abu dhabi/i,75],[/dubai international|dubai cricket/i,76],[/sharjah cricket|sharjah stadium/i,64],[/tolerance oval/i,68],[/narendra modi|motera|sardar patel/i,78],[/eden gardens/i,70],[/wankhede/i,66],[/chinnaswamy/i,65],[/chepauk|chidambaram/i,70],[/arun jaitley|kotla/i,66],[/rajiv gandhi|uppal/i,72],[/ekana/i,74],[/holkar/i,62],[/barsapara/i,70],[/dharamsala|hpca/i,70],[/mohali|bindra|mullanpur|yadavindra/i,72],[/sawai mansingh/i,70],[/greenfield|thiruvananthapuram/i,72],[/aca-vdca|visakhapatnam|y\.?s\.? rajasekhara/i,70],
@@ -1658,7 +1669,7 @@ const VENUE_YD=[[/zayed|abu dhabi/i,75],[/dubai international|dubai cricket/i,76
 const groundFor=v=>{v=String(v||'');for(const [re,y] of VENUE_YD)if(re.test(v))return y;return 70};
 const SH_LITE=(()=>{try{return Q.get('lite')==='1'||sessionStorage.getItem('shLite')==='1'}catch(e){return Q.get('lite')==='1'}})();   /* light mode (Android app after a 3D overload): stadium picture + graphics, no 3D players */
 function sh3dMake(){if(SH3D.f)return;if(CLEAR||SH_LITE||Q.get('sh3d')==='0'){only3dUnavailable();return}const yd=/^\d{2}$/.test(Q.get('ground')||'')?+Q.get('ground'):groundFor(S.m&&S.m.venue);
-  const f=document.createElement('iframe');f.id='sh3d';f.setAttribute('aria-hidden','true');f.tabIndex=-1;f.src='/shb/game.html?mode=embed&ground='+yd+(ONLY3D?'&faceid=1':'')+(ONLY3D&&Q.get('motion')!=='legacy'?'&motion=natural':'')+(ONLY3D&&Q.get('look')!=='legacy'?'&look=natural':'');$('ph').after(f);SH3D.f=f;SH3D.yd=yd;SH3D.tries=(SH3D.tries||0)+1;
+  const f=document.createElement('iframe');f.id='sh3d';f.setAttribute('aria-hidden','true');f.tabIndex=-1;f.src='/shb/game.html?mode=embed&ground='+yd+(ONLY3D?'&faceid=1':'')+(ONLY3D&&Q.get('motion')!=='legacy'?'&motion=natural':'')+(ONLY3D&&Q.get('look')!=='legacy'?'&look=natural':'')+(HUMAN?'&human=1&fixture='+encodeURIComponent(S.id):'');$('ph').after(f);SH3D.f=f;SH3D.yd=yd;SH3D.tries=(SH3D.tries||0)+1;
   /* a phone gets 45 s; the YouTube streamer (auto=1, a small server drawing 3D without a graphics card) gets 3 minutes, and if the 3D still
      has not started it is tried again a minute later, again and again: the stadium photo is only a stand-in, never the final picture */
   setTimeout(()=>{if(!SH3D.ok){f.remove();SH3D.f=null;only3dUnavailable();if(STREAMER)setTimeout(()=>{if(!SH3D.f&&!SH3D.ok)sh3dMake()},Math.min(180000,60000*SH3D.tries))}},STREAMER?180000:45000)}
