@@ -40,6 +40,21 @@ const chromiumArgs=['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','-
         await page.getByText('Replay complete · score unchanged').waitFor({timeout:40000});
         assert.match(await frame.locator('#sh-human-result').textContent(),/^12\/0 · 1\.0 OV/);
         assert.deepEqual(await frame.evaluate(()=>window.__shHumanReview.state().score),init);
+        await page.getByRole('button',{name:'Play variations'}).click({force:true,timeout:20000});
+        await frame.waitForFunction(()=>window.__shHumanReview.state().trace.some(c=>c.phase==='grounding'),{},{timeout:80000});
+        const run=await frame.evaluate(()=>window.__shHumanReview.state().trace);
+        const ball=run.find(c=>c.phase==='grounding').eventId;
+        const cues=run.filter(c=>c.eventId===ball);
+        for(const [phase,ownership] of Object.entries({release:'free',pickup:'fielder',throw:'free',receive:'keeper'})){
+          const sample=cues.find(c=>c.phase===phase)?.rig;
+          assert.equal(sample?.ownership,ownership,phase+': '+JSON.stringify(sample));
+          assert.ok(sample.ball.every(Number.isFinite),phase);
+        }
+        const tips=cues.find(c=>c.phase==='grounding').rig.groundTips;
+        console.log('Rehearsal single contacts', JSON.stringify({pickup:cues.find(c=>c.phase==='pickup').rig.ball, tips}));
+        assert.ok(tips.striker[1]>=-.02&&tips.striker[1]<=.055,JSON.stringify(tips));
+        assert.ok(tips.nonStriker[1]>=-.02&&tips.nonStriker[1]<=.055,JSON.stringify(tips));
+        assert.ok(tips.striker[2]<tips.creases[0]&&tips.nonStriker[2]>tips.creases[1],JSON.stringify(tips));
       }
       assert.deepEqual(problems,[]);
       console.log(`Human Mode rehearsal ${viewport.width}px passed`);

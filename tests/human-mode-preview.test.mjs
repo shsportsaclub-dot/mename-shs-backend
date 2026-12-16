@@ -34,3 +34,12 @@ test('bridge requires expected source + origin + exact fixture + valid envelope'
   assert.equal(messageForFixture({...event,origin:'https://else.test'},{parent,origin,matchId}),null);
   assert.equal(messageForFixture(event,{parent,origin,matchId:'different'}),null);
 });
+
+test('rehearsal single shows pickup, throw, receipt, then score', () => {
+  const event=rehearsalDeliveries('variations')[0];
+  const cues=planTake(mappedDelivery(event,{review:true}),{mode:'REHEARSAL'}).cues;
+  const phases=['contact','chase','pickup','throw','receive','score'];
+  const times=phases.map(phase=>cues.find(c=>c.phase===phase)?.atMs);
+  assert.ok(times.every(Number.isFinite), JSON.stringify(times));
+  assert.ok(times.every((t,i)=>i===0||t>times[i-1]));
+});

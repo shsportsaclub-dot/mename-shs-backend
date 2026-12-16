@@ -1955,7 +1955,7 @@ window.CRK={tossCloseup,stopTossCloseup,tossCloseupState:()=>({active:lastShot==
     return out}};
 /* Human Mode only. Curves drive the existing SH rigs and ball mesh, not cricket scoring. */
 if(HUMAN_REVIEW){
- let active=null,lastCue=null,elapsed=0,releasePoint=null,legacyYaw=0,helperBat=null,activeFielder=null;
+ let active=null,lastCue=null,elapsed=0,releasePoint=null,legacyYaw=0,helperBat=null,activeFielder=null,returnPoint=null,ownership='dead',groundTips=null,fieldFacing=0;
  const fraction=(t,a,b)=>clamp((t-a)/Math.max(1,b-a),0,1);
  const S=(t,a,b)=>smooth(fraction(t,a,b));
  const find=(take,phase)=>take.cues.find(c=>c.phase===phase);
@@ -1967,6 +1967,11 @@ if(HUMAN_REVIEW){
    p.groundWalk=true;r.body(p);hangArms(r,p,speed>.05?clamp(speed/5,.15,1):0,step);
    return p;
  };
+ function groundedAngle(wrist,angle,weight){
+   const reach=BAT.grip-BAT.toe;
+   return lerp(angle,-Math.acos(clamp((wrist.y-.022)/reach,0,1)),weight);
+ }
+ function batToe(mesh){return mesh.localToWorld(V(0,BAT.toe,0)).toArray();}
  function bowlerPose(t,load,release,slow){
    const r=bowler.rig, x=.4, mark=slow?-25.0:-36.5, crease=-19.1;
    const approach=fraction(t,0,load),unwind=S(t,load,release),recovery=S(t,release,release+730);
@@ -1977,7 +1982,7 @@ if(HUMAN_REVIEW){
    if(t>=load-140){
      const rot=lerp(-2.65,.42,fraction(t,load+170,release));
      const hand=t<release?rr.clone().add(V(.06,.63*Math.cos(rot),.59*Math.sin(rot))):
-       rr.clone().add(V(.06,lerp(-.18,-.42,recovery),lerp(.45,.11,recovery)));
+       rr.clone().add(V(.06,lerp(.54,-.42,recovery),lerp(.26,.11,recovery)));
      r.arms(l.clone().add(V(0,lerp(-.39,-.19,g),lerp(.16,.36,g)*(1-recovery))),hand,V(-.5,-1,-1),V(1,-.7,-1));
    }
    r.gripR=t<release?(slow?.58:.78):Math.max(.28,.58-(t-release)/600);
@@ -1987,11 +1992,11 @@ if(HUMAN_REVIEW){
  function drawBatter(t,take,contact,release){
    const run=takesRuns(t,take),hit=!!find(take,'contact');
    const runAt=run?.at??Infinity, d=run?run.u:0, step=run?run.step:0;
-   const z=run?lerp(run.i%2?BOWL_POP-.22:POP+.22,run.i%2?POP+.22:BOWL_POP-.22,d):BATTER_POS.z;
+   const z=run?lerp(run.i%2?BOWL_POP-.40:POP+.40,run.i%2?POP+.40:BOWL_POP-.40,d):BATTER_POS.z;
    const x=run?lerp(BATTER_POS.x,.55,S(t,runAt,runAt+180)):BATTER_POS.x;
    const yaw=run?(run.i%2?-0:Math.PI):0.58;
    const speed=run?.moving??0;
-   const p=enact(batter,V(x,0,z),yaw,speed,step,.12);
+   const p=enact(batter,V(x,0,z),yaw,speed,step,.12+.67*(run?.ground??0));
    const load=S(t,release,contact),swing=hit?S(t,contact-105,contact+230):0,settle=S(t,contact+500,contact+1050);
    const shot=find(take,'contact')?.action||'';
    const cross=/pull|sweep|cut/.test(shot),loft=/loft|sweep/.test(shot);
@@ -2002,14 +2007,16 @@ if(HUMAN_REVIEW){
    const q=new THREE.Quaternion().setFromAxisAngle(p.Lf,axis).multiply(new THREE.Quaternion().setFromAxisAngle(UP,yaw));
    const above=V(0,.095,0).applyQuaternion(q);
    batter.arms(run?wp(batter.b.armL[2]):handle.clone().add(above),handle,p.F.clone().negate(),p.F.clone().negate());
-   batter.gripR=.84;batter.gripL=run?.3:.84;poseFingers(batter);placeBat(batter.hand('armR'),q);
+   const grip=batter.hand('armR');
+   if(g>0)q.setFromAxisAngle(p.Lf,groundedAngle(grip,axis,g)).multiply(new THREE.Quaternion().setFromAxisAngle(UP,yaw));
+   batter.gripR=.84;batter.gripL=run?.3:.84;poseFingers(batter);placeBat(grip,q);
  }
  function takesRuns(t,take){
    const legs=take.cues.filter(c=>c.phase==='running').filter((c,i,a)=>i===0||c.atMs!==a[i-1].atMs);
    let i=legs.length-1;while(i>=0&&legs[i].atMs>t)i--;if(i<0)return null;
    const at=legs[i].atMs,end=take.cues.find(c=>c.phase==='grounding'&&c.atMs>at)?.atMs??(at+1130),u=fraction(t,at,end);
    const smoothU=smooth(u),speed=6*u*(1-u)*Math.abs(BOWL_POP-POP)*1000/Math.max(1,end-at);
-   return {i,at,u:smoothU,step:smoothU*45,moving:speed,ground:S(t,Math.max(at,end-260),end)};
+   return {i,at,u:smoothU,step:smoothU*45,moving:speed,ground:S(t,Math.max(at,end-470),end)};
  }
  function tracePoint(trace,t){
    const end=trace.findIndex(p=>p.atMs>=t);
@@ -2021,7 +2028,7 @@ if(HUMAN_REVIEW){
   begin(take){
    if(active||!take||!['rehearsal','tracked-ball','score-only'].includes(take.coverage)||!Array.isArray(take.cues))return false;
    if(take.coverage==='rehearsal'&&humanParams.get('rehearsal')!=='1')return false;
-   active=take;releasePoint=null;elapsed=0;lastCue=null;activeFielder=null;legacyYaw=batter?.yawOff||0;
+   active=take;releasePoint=null;returnPoint=null;ownership='dead';groundTips=null;elapsed=0;lastCue=null;activeFielder=null;legacyYaw=batter?.yawOff||0;
    if(take.coverage==='rehearsal'&&batter)batter.yawOff=0;
    return true;
   },
@@ -2041,21 +2048,30 @@ if(HUMAN_REVIEW){
    const held=bowlerPose(t,gather.atMs,release.atMs,slow);
    drawBatter(t,take,ct,release.atMs);
    const k=fielders[0],rest=find(take,'recover')?.atMs??ct+1000;
-   const crouch=.7*S(t,plant.atMs-180,release.atMs+120)*(1-S(t,ct+90,rest));
-   const kp=enact(k.rig,V(slow?.24:.38,0,slow?1.2:8.1),Math.PI,0,0,crouch);
+   const pickup=find(take,'pickup'),throwCue=find(take,'throw'),receive=find(take,'receive');
+   const groundReturn=!!(pickup&&throwCue&&receive);
+   const receiving=groundReturn?S(t,receive.atMs-550,receive.atMs)*(1-S(t,receive.atMs+150,receive.atMs+900)):0;
+   const crouch=Math.max(receiving*.66,.7*S(t,plant.atMs-180,release.atMs+120)*(1-S(t,ct+90,groundReturn?ct+560:rest)));
+   const depth=slow?1.2:8.1;
+   const kp=enact(k.rig,V(slow?.24:.38,0,depth),Math.PI,0,0,crouch);
+   const slip=fielders[1];
+   if(slip!==activeFielder)enact(slip.rig,V(slow?2.05:2.75,0,depth+.85),Math.PI+.14,0,0,.56*crouch);
    const [kl,kr]=k.rig.shoulders();
    if(crouch>.1)k.rig.arms(kl.clone().add(V(-.03,-.16,-.4)),kr.clone().add(V(.03,-.16,-.4)),kp.F.clone().negate(),kp.F.clone().negate());
-   const run=takesRuns(t-65,take),ns=extras[2],back=S(t,release.atMs-450,release.atMs+180);
-   const nz=run?lerp(run.i%2?POP+.22:BOWL_POP-.22,run.i%2?BOWL_POP-.22:POP+.22,run.u):ns.pos.z+1.25*back;
-   const ny=run?.i%2?Math.PI:0,N=ns.rig,np=enact(N,V(-1.13,0,nz),ny,run?.moving??(back>0&&back<1?1.4:0),run?.step??back*6,.06);
+   const run=takesRuns(t-65*(1-S(t,(find(take,'running')?.atMs??ct)+250,(find(take,'running')?.atMs??ct)+1400)),take),ns=extras[2],back=S(t,release.atMs-450,release.atMs+180);
+   const nz=run?lerp(run.i%2?POP+.40:BOWL_POP-.40,run.i%2?BOWL_POP-.40:POP+.40,run.u):ns.pos.z+1.25*back;
+   const ny=run?.i%2?Math.PI:0,N=ns.rig,np=enact(N,V(-1.13,0,nz),ny,run?.moving??(back>0&&back<1?1.4:0),run?.step??back*6,.06+.72*(run?.ground??0));
    if(!helperBat){helperBat=bat.clone(true);scene.add(helperBat)}
    const ng=run?.ground??0,[,nr]=N.shoulders();
-   const ngp=nr.clone().add(V(0,-.42-ng*.16,0)).addScaledVector(np.F,.19+.41*ng);
+   const ngp=nr.clone().add(V(0,-.42-ng*.16,0)).addScaledVector(np.F,.19+.04*ng);
    N.arms(wp(N.b.armL[2]),ngp,np.F.clone().negate(),np.F.clone().negate());
    N.gripR=.8;poseFingers(N);
-   helperBat.quaternion.setFromAxisAngle(np.Lf,.82+.36*ng).multiply(new THREE.Quaternion().setFromAxisAngle(UP,ny));
-   helperBat.position.copy(N.hand('armR')).sub(V(0,BAT.grip,0).applyQuaternion(helperBat.quaternion));helperBat.visible=true;
+   const nh=N.hand('armR');
+   helperBat.quaternion.setFromAxisAngle(np.Lf,groundedAngle(nh,.82+.36*ng,ng)).multiply(new THREE.Quaternion().setFromAxisAngle(UP,ny));
+   helperBat.position.copy(nh).sub(V(0,BAT.grip,0).applyQuaternion(helperBat.quaternion));helperBat.updateMatrixWorld(true);helperBat.visible=true;
+   groundTips=run?{striker:batToe(bat),nonStriker:batToe(helperBat),leg:run.i,creases:[BOWL_POP,POP]}:null;
    const ev=take.event,post=fraction(t,ct,ct+(ev.boundary?1100:690));
+   ownership=t<release.atMs?'bowler':'free';
    if(t<release.atMs)ballMesh.position.copy(held);
    else if(t<ct){
      const u=fraction(t,release.atMs,ct),bounce=slow?.69:.79,z=lerp(releasePoint.z,POP-.2,u);
@@ -2063,17 +2079,78 @@ if(HUMAN_REVIEW){
      ballMesh.position.set(lerp(releasePoint.x,BATTER_POS.x+.32,u),y,z);
    }else{
      const shot=contactCue?.action||'',off=/pull|sweep/.test(shot)?-1:1;
-     const x=contactCue?off*post*(ev.boundary?BOUNDARY:.5+(run?12:2)):.20;
+     const x=contactCue?off*post*(ev.boundary?BOUNDARY:groundReturn?12.5:2.5):.20;
      const z=contactCue?POP-post*(ev.boundary?BOUNDARY*.49:2.4):lerp(POP,slow?1.1:7.8,post);
      const y=ev.boundary===6?Math.sin(Math.PI*post)*10+.12:Math.max(.04,.68*(1-post)+(contactCue?.22:0)*Math.sin(post*8));
      ballMesh.position.set(x,y,z);
      if(contactCue&&post>0){
-       const final=V(off*(ev.boundary?BOUNDARY:.5+(run?12:2)),0,POP-(ev.boundary?BOUNDARY*.49:2.4));
+       const final=V(off*(ev.boundary?BOUNDARY:groundReturn?12.5:2.5),0,POP-(ev.boundary?BOUNDARY*.49:2.4));
        const f=activeFielder??=(fielders.slice(1).reduce((best,f)=>f.home.distanceToSquared(final)<best.home.distanceToSquared(final)?f:best,fielders[1]));
-       const goal=final,q=S(t,ct,ct+1050),ret=S(t,rest,rest+260);
-       const d=goal.clone().sub(f.home);d.y=0;
-       if(d.length()>11)d.setLength(11);
-       enact(f.rig,f.home.clone().addScaledVector(d,q*(1-ret)),Math.atan2(d.x,d.z),q>0&&q<1?4.7:0,q*13,.18);
+       const d=final.clone().sub(f.home);d.y=0;
+       if(!groundReturn){
+         const q=S(t,ct,ct+1050),ret=S(t,rest,rest+260);
+         if(d.length()>11)d.setLength(11);
+         enact(f.rig,f.home.clone().addScaledVector(d,q*(1-ret)),Math.atan2(d.x,d.z),q>0&&q<1?4.7:0,q*13,.18);
+       }else{
+         const P=pickup.atMs,T=throwCue.atMs,R=receive.atMs;
+         const yaw=Math.atan2(d.x,d.z),front=V(Math.sin(yaw),0,Math.cos(yaw));
+         const to=final.clone().addScaledVector(front,-.42);
+         const target=final.clone().setY(.085);
+         const aim=Math.atan2(-to.x,(slow?1.2:8.1)-to.z);
+         function fieldPose(ms){
+           const arrive=S(ms,ct+290,P),bend=S(ms,P-410,P)*(1-S(ms,P+95,T-170));
+           const turn=S(ms,P+95,T-40),face=yaw+Math.atan2(Math.sin(aim-yaw),Math.cos(aim-yaw))*turn;
+           const pos=f.home.clone().lerp(to,arrive);
+           const p=enact(f.rig,pos,face,5.6*Math.sin(Math.PI*arrive)*(1-bend),arrive*d.length()*4,.18+.98*bend);
+           if(bend>.02){
+             // Lower the body and reach from a planted, staggered stance. Moving
+             // only the wrist saturates the IK and makes the ball jump to the hand.
+             const low=idlePose(pos,face,1.16);
+             low.pelvis.y=.32;
+             low.lean=1.55;
+             low.footR.addScaledVector(low.F,.2);
+             low.footL.addScaledVector(low.F,-.29);
+             low.groundWalk=true;
+             if(bend<.999){
+               low.pelvis.lerpVectors(p.pelvis,low.pelvis,bend);
+               low.footL.lerpVectors(p.footL,low.footL,bend);
+               low.footR.lerpVectors(p.footR,low.footR,bend);
+               low.liftL=(p.liftL||0)*(1-bend);low.liftR=(p.liftR||0)*(1-bend);
+               low.lean=lerp(p.lean||0,low.lean,bend);
+             }
+             f.rig.body(low);hangArms(f.rig,low);
+           }
+           const [,shoulder]=f.rig.shoulders(),pole=p.F.clone().negate().add(V(0,-1,0));
+           const hand=shoulder.clone().add(V(0,-.34,0)).addScaledVector(p.F,.18);
+           const wind=S(ms,P+130,T-180),forward=S(ms,T-155,T),recover=S(ms,T,T+430);
+           hand.add(V(0,(.58*wind+.28*forward)*(1-recover),0)).addScaledVector(p.F,(-.43*wind+.58*forward)*(1-recover));
+           hand.lerp(target,bend);f.rig.arms(null,hand,pole,pole);
+           f.rig.gripR=.18+.57*S(ms,P-45,P+95)*(1-S(ms,T,T+200));poseFingers(f.rig);
+           fieldFacing=face;
+           return palm(f.rig,'R');
+         }
+         if(t>=T&&!returnPoint)returnPoint=fieldPose(T).clone();
+         const hand=fieldPose(t);
+         const kt=kr.clone().add(V(-.06,-.20,-.43));
+         if(receiving>.01){
+           k.rig.arms(kt.clone().add(V(-.08,.02,0)),kt,kp.F.clone().negate(),kp.F.clone().negate());
+           k.rig.gripR=.2+.57*S(t,R-75,R+105);poseFingers(k.rig);
+         }
+         const glove=palm(k.rig,'R');
+         if(t<P){
+           const roll=fraction(t,ct,P);
+           ballMesh.position.copy(V(BATTER_POS.x+.32,.68,POP-.2).lerp(target,roll));
+           ballMesh.position.y=lerp(.68,target.y,S(t,ct,ct+230));
+           ballMesh.position.lerp(hand,S(t,P-70,P));
+         }else if(t<T){
+           ownership='fielder';ballMesh.position.copy(hand);
+         }else if(t<R){
+           const v=fraction(t,T,R);ballMesh.position.copy(returnPoint).lerp(glove,v);
+           ballMesh.position.y+=Math.sin(Math.PI*v)*.72;
+         }else{
+           ownership='keeper';ballMesh.position.copy(glove);
+         }
+       }
      }
    }
    ballMesh.rotation.x=t*.025;
@@ -2090,15 +2167,24 @@ if(HUMAN_REVIEW){
      wide:[[28,15,16],[0,.35,-9],45],
      bowler:[[5.8,4.8,-44],[0,.8,-21],40],
      square:c.phase==='release'||c.phase==='recovery'
-       ?[[8.5,2.8,-18.3],[.25,1.02,-19.8],43]
+       ?[[5.5,2.45,-14.3],[.15,1.05,-19.3],43]
        :[[7.8,2.8,-2],[0,.85,-1.3],44],
      batter:[[4.7,2.05,1.2],[-.25,1.02,-1.16],37],
      keeper:[[-4.5,2.65,5.7],[.12,1,2.4],45],
      crease:[[5.7,2.8,2.45],[0,.7,POP],42],
    };
    if(c.camera==='fielder'&&activeFielder){
-     const f=wp(activeFielder.rig.b.hips);
-     framing.fielder=[[f.x+7,3,f.z+6],[f.x,1,f.z],46];
+     const f=wp(activeFielder.rig.b.hips),front=V(Math.sin(fieldFacing),0,Math.cos(fieldFacing)),side=V().crossVectors(UP,front);
+     framing.fielder=[f.clone().addScaledVector(front,3.4).addScaledVector(side,-2.6).setY(1.7).toArray(),f.clone().addScaledVector(front,.4).setY(.63).toArray(),43];
+   }
+   if(c.phase==='receive'&&c.action==='receive-return'){
+     const k=wp(fielders[0].rig.b.hips);
+     framing.keeper=[[k.x-4,2,k.z-3.8],[k.x,.82,k.z-.55],44];
+   }
+   if(c.phase==='grounding'&&groundTips){
+     const toe=groundTips.striker;
+     framing.crease=[[5.8,2.4,toe[2]+2.8],[0,.76,toe[2]],44];
+     if(c.actor==='non-striker')return; // hold one end instead of cutting twice at the same instant
    }
    const spec=framing[c.camera];if(spec){
      const [pos,look,fov]=spec;
@@ -2110,10 +2196,10 @@ if(HUMAN_REVIEW){
    if(active?.coverage==='rehearsal'){if(batter)batter.yawOff=legacyYaw;if(activeFielder)enact(activeFielder.rig,activeFielder.home,activeFielder.yaw,0,0,.1);FANS.tick(0,sim.t)}
    activeFielder=null;
    if(helperBat)helperBat.visible=false;
-   active=null;lastCue=null;elapsed=0;releasePoint=null;
+   active=null;lastCue=null;elapsed=0;releasePoint=null;returnPoint=null;ownership='dead';groundTips=null;
   },
   isActive(){return !!active},
-  read(){return {active:!!active,take:active?.coverage??null,cue:lastCue,elapsed,ball:ballMesh.position.toArray()}}
+  read(){return {active:!!active,take:active?.coverage??null,cue:lastCue,elapsed,ownership,groundTips,ball:ballMesh.position.toArray()}}
  };
  window.SH_HUMAN_ADAPTER=adapter;
 }

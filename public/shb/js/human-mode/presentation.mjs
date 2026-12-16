@@ -53,8 +53,9 @@ export function mountHumanMode(CRK, q=new URLSearchParams(location.search)) {
   const notify=(type,extra={})=>{if(embedded)parent.postMessage({shHuman:type,version:1,...extra},origin);};
   const director=createDirector({
     onCue(cue){
-      if(review&&cue.phase==='release')adapter()?.pose(take,cue.atMs);
-      provenance.push({...cue,eventId:take?.event.eventId,...(review&&cue.phase==='release'?{rig:adapter()?.read()}: {})});
+      const sampleRig=review&&['release','pickup','throw','receive','grounding'].includes(cue.phase);
+      if(sampleRig)adapter()?.pose(take,cue.atMs);
+      provenance.push({...cue,eventId:take?.event.eventId,...(sampleRig?{rig:adapter()?.read()}: {})});
       // Drop old diagnostic trace entries, not feed or score data.
       if(provenance.length>260)provenance.splice(0,30);
       adapter()?.cue(cue);if(review)sound.cue(cue);

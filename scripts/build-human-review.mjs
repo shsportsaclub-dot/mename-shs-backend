@@ -34,6 +34,7 @@ await writeFile(game,html
   .replace('https://unpkg.com/three@0.169.0/examples/jsm/','/vendor/three169/examples/jsm/')
   .replace('<head>', "<head><script>const q=new URLSearchParams(location.search);if(q.get('mode')!=='embed'||q.get('rehearsal')!=='1'||q.get('human')!=='1') location.replace('/');</script>"));
 await cp(new URL('shb/human-review.html',out),new URL('index.html',out));
+await cp(new URL('public/logo-wide.png',base),new URL('logo-wide.png',out));
 await writeFile(new URL('robots.txt',out),'User-agent: *\nDisallow: /\n');
 const modules=['shb/js/human-mode/feed.mjs','shb/js/human-mode/take.mjs','shb/js/human-mode/director.mjs','shb/js/human-mode/presentation.mjs','shb/game.html'];
 const hashes=Object.fromEntries(await Promise.all(modules.map(async f=>[f,createHash('sha256').update(await readFile(new URL(f,out))).digest('hex')])));

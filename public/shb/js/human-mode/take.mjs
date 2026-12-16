@@ -53,12 +53,13 @@ export function planTake(event,{mode='LIVE'}={}){
   for(let n=0;n<legs;n++){
     const at=contact+360+n*3050,dir=n%2===0?'opposite':'original';
     add(at,'running',bat,'run-to-'+dir,'wide');add(at,'running',ns,'run-to-'+dir,'wide');
-    add(at+2830,'grounding',bat,'ground-bat','wide');add(at+2830,'grounding',ns,'ground-bat','wide');
+    add(at+2830,'grounding',bat,'ground-bat','crease');add(at+2830,'grounding',ns,'ground-bat','crease');
   }
   if(legs){
     add(contact+360,'chase',fielder,'ground-chase','wide');
     add(contact+1300,'pickup',fielder,'ground-pickup','fielder');
-    add(contact+1880,'throw',fielder,'return-throw','crease');
+    add(contact+1880,'throw',fielder,'return-throw','fielder');
+    add(contact+2820,'receive',keeper,'receive-return','keeper');
   }
   let result=contact+1120+legs*3050;
   if(dismissal){
