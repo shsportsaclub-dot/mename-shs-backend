@@ -40,6 +40,30 @@ const roots={balls:$('balls'),ballNote:$('ball-note'),moreBalls:$('more-balls'),
 let parsed=new URLSearchParams(location.search).get('id')?.trim()??'';
 if(!/^[a-z0-9_-]{1,80}$/i.test(parsed))parsed='';
 let mode=parsed,currentId='',current=null,raw=null,pending=null,derived=null,viewCache={},matches=[],closed=false,timer,stale=false;
+const seriesCache=new Map();
+let seriesLoad=null;
+const currentSeries=()=>String(current?.seriesId??raw?.mi?.seriesId??'');
+function checkSeries(){
+ if(closed||$('t-info').getAttribute('aria-selected')!=='true')return;
+ const id=currentSeries();
+ if(!/^[a-z0-9_-]{1,80}$/i.test(id))return;
+ if(seriesLoad?.id===id)return;
+ const previous=seriesCache.get(id);
+ if(previous&&Date.now()-previous.time < (previous.matches.length?120000:30000))return;
+ seriesLoad?.controller.abort();
+ const controller=new AbortController(), token={id,controller};
+ seriesLoad=token;
+ get('/api/series-matches?id='+encodeURIComponent(id),AbortSignal.any([controller.signal,AbortSignal.timeout(18000)])).then(v=>{
+  if(controller.signal.aborted)return;
+  seriesCache.set(id,{time:Date.now(),matches:Array.isArray(v?.matches)?v.matches:[]});
+  if(seriesCache.size>12)seriesCache.delete(seriesCache.keys().next().value);
+ }).catch(()=>{
+  if(!controller.signal.aborted)seriesCache.set(id,{time:Date.now(),matches:previous?.matches??[]});
+ }).finally(()=>{
+  if(seriesLoad===token)seriesLoad=null;
+  if(!closed&&currentSeries()===id)draw();
+ });
+}
 const charts=$('charts'), playerDialog=$('player-dialog');
 let selectedPlayer=null, profileTab='info', profileData=null, profileLoad=null, profileError=false;
 const profileCache=new Map();
@@ -136,10 +160,22 @@ function draw(){
  set('state',[live==='LIVE'?L('● LIVE','● ప్రత్యక్షం'):live==='RESULT'?L('RESULT','ఫలితం'):'',stale?L('Live score delayed','లైవ్ స్కోర్ అప్‌డేట్ ఆలస్యం'):null].filter(Boolean).join(' · ')|| (currentId?L('Match status unconfirmed','మ్యాచ్ స్థితి నిర్ధారణ కాలేదు'):L('No live or completed matches','ప్రస్తుతం ప్రత్యక్ష లేదా ముగిసిన మ్యాచ్‌లు లేవు')));
  renderInfo($('match-info'),current,raw?.mi,lang,false);
  renderMatchPeople($('match-people'),current,raw,lang);
- renderMatchExtras($('match-extras'),{match:stale?null:current,journal:raw,chase,lang,storage:predictionStorage,rerender:draw});
+ checkSeries();
+ const sid=currentSeries();
+ const knownSeries=[...matches,...(seriesCache.get(sid)?.matches??[])];
+ renderMatchExtras($('match-extras'),{match:stale?null:current,journal:raw,chase,lang,storage:predictionStorage,rerender:draw,
+   seriesMatches:knownSeries,seriesState:seriesLoad?.id===sid?'loading':'',onMatch(id){mode=id;apply();tab($('t-live'),true);}});
  const xi=$('info-squads');
  const roster=squadView(raw?.id===currentId?raw.squads:[]);
  const rosterKey=JSON.stringify([currentId,lang,roster]);
+ const shortcuts=$('info-xi-links');
+ if(shortcuts.dataset.cache!==rosterKey){
+  shortcuts.dataset.cache=rosterKey;
+  shortcuts.replaceChildren(...roster.filter(team=>team.xi.length===11).map(team=>{
+   const b=el('button',team.name+L(' · Confirmed XI',' · నిర్ధారించిన పదకొండు'),'xi-shortcut');
+   b.type='button';b.onclick=()=>tab($('t-xi'),true);return b;
+  }));
+ }
  if(xi.dataset.cache!==rosterKey){xi.dataset.cache=rosterKey; renderSquadList(xi,roster,lang,openPlayer,currentId);}
  $('info-lineups').hidden=!roster.length;
  set('batting',inningLabel(s.inning,lang));
@@ -247,7 +283,8 @@ function apply(){
   if(group.children.length)options.push(group);
  }
  if(mode&&!available.some(m=>m.id===mode))options.push(option(current?.id===mode?current.name||mode:mode,mode));
- const next=mode?(matches.find(x=>x?.id===mode)??(current?.id===mode?current:{id:mode})):
+ const fromSeries=mode?[...seriesCache.values()].flatMap(x=>x.matches).find(x=>x?.id===mode):null;
+ const next=mode?(matches.find(x=>x?.id===mode)??fromSeries??(current?.id===mode?current:{id:mode})):
   available.find(m=>matchPhase(m)==='LIVE')??available.find(m=>matchPhase(m)==='RESULT')??null;
  if(document.activeElement!==select||select.value!==mode){
   select.replaceChildren(...options);select.value=mode;
@@ -265,6 +302,7 @@ const tabs=[...$('tabs').querySelectorAll('[role=tab]')];
 function tab(t,focus=false){
  for(const b of tabs){const chosen=t===b;b.setAttribute('aria-selected',String(chosen));b.tabIndex=chosen?0:-1;$(b.getAttribute('aria-controls')).hidden=!chosen;}
  if(focus)t.focus();
+ if(t.id==='t-info'){checkSeries();if(currentId)draw();}
 }
 tabs.forEach((t,i)=>{t.addEventListener('click',()=>tab(t));t.addEventListener('keydown',e=>{
  const n=e.key==='ArrowRight'?(i+1)%tabs.length:e.key==='ArrowLeft'?(i+tabs.length-1)%tabs.length:e.key==='Home'?0:e.key==='End'?tabs.length-1:-1;
@@ -290,5 +328,5 @@ $('lang-select').addEventListener('change',e=>{
  if(lastChartState)renderJournalPanel(charts,lastChartState,lang);
 });
 staticLanguage();
-window.addEventListener('pagehide',()=>{closed=true;clearTimeout(timer);journal.stop();},{once:true});
+window.addEventListener('pagehide',()=>{closed=true;clearTimeout(timer);seriesLoad?.controller.abort();journal.stop();},{once:true});
 refresh();

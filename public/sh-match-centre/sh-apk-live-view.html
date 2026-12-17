@@ -12,7 +12,34 @@
 <button role="tab" id="t-graphs" aria-controls="graphs" aria-selected="false" data-en="Graphs" data-te="చార్ట్‌లు">Graphs</button>
 <button role="tab" id="t-points" aria-controls="points" aria-selected="false" data-en="Points Table" data-te="పాయింట్ల పట్టిక">Points Table</button>
 </nav>
-<section id="info" role="tabpanel" aria-labelledby="t-info" hidden><h2 data-te="మ్యాచ్ వివరాలు" data-en="Match info">Match info</h2><dl id="match-info"></dl><div id="innings-info"></div><div id="match-people"></div><div id="match-extras"></div><details id="info-lineups" hidden><summary data-en="Playing XI and squads" data-te="తుది పదకొండు, స్క్వాడ్లు">Playing XI and squads</summary><div id="info-squads"></div></details></section>
+<section id="info" role="tabpanel" aria-labelledby="t-info" hidden><h2 data-te="మ్యాచ్ వివరాలు" data-en="Match info">Match info</h2><dl id="match-info"></dl><div id="innings-info"></div><div id="match-people"></div><nav id="info-xi-links" class="xi-shortcuts" aria-label="Confirmed lineups"></nav>
+<figure class="info-extra-card pitch-guide">
+<h3 data-en="Cricket ground guide" data-te="క్రికెట్ మైదానం నమూనా">Cricket ground guide</h3>
+<svg viewBox="0 0 420 175" role="img" aria-labelledby="pitch-illustration-title">
+<title id="pitch-illustration-title" data-en="Illustrative cricket ground cross-section and overhead plan" data-te="క్రికెట్ మైదానం అడ్డుకోత, పై నుంచి నమూనా">Illustrative cricket ground cross-section and overhead plan</title>
+<defs>
+ <linearGradient id="ground-grass" x1="0" x2="0" y1="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#337a53"/><stop offset="1" stop-color="#124b39"/></linearGradient>
+ <linearGradient id="ground-earth" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#916349"/><stop offset="1" stop-color="#352720"/></linearGradient>
+</defs>
+<rect x="1" y="1" width="418" height="173" rx="15" fill="#10202b" stroke="#294955"/>
+<g><ellipse cx="120" cy="130" rx="102" ry="22" fill="#0a1520"/><path d="M17 89 Q115 132 222 89 L220 121 Q120 159 19 121Z" fill="url(#ground-earth)"/>
+<path d="M18 108 Q120 151 221 106" fill="none" stroke="#c38a5a" stroke-opacity=".55" stroke-width="2"/>
+<ellipse cx="120" cy="85" rx="103" ry="45" fill="url(#ground-grass)" stroke="#8dbc84" stroke-width="2"/>
+<ellipse cx="120" cy="85" rx="88" ry="35" fill="none" stroke="#d5ead4" stroke-width="1.2"/>
+<ellipse cx="120" cy="85" rx="52" ry="23" fill="none" stroke="#b5d5ac" stroke-dasharray="4 4"/>
+<path d="m103 75 46 0 -11 18 -46 0Z" fill="#d5b784" stroke="#e8d5b1"/>
+<path d="m106 78 -7 12m44-12-8 12" stroke="#fff2db"/>
+<path d="M19 75 Q117 17 222 75" fill="none" stroke="#c6d3d4" stroke-dasharray="4 4" opacity=".55"/>
+<path d="M37 62v-9m35-5v-9m48 4v-8m47 13v-9m34 24v-9" stroke="#9fbbba" opacity=".65"/>
+</g>
+<g><circle cx="321" cy="87" r="69" fill="url(#ground-grass)" stroke="#8dbc84" stroke-width="2"/>
+<circle cx="321" cy="87" r="60" fill="none" stroke="#d5ead4"/>
+<path d="M287 72a17 17 0 0 1 17-17h34a17 17 0 0 1 17 17v30a17 17 0 0 1-17 17h-34a17 17 0 0 1-17-17z" stroke="#b8d8b1" stroke-dasharray="4 4" fill="none"/>
+<rect x="313" y="63" width="16" height="48" rx="1" fill="#d5b784" stroke="#ebd7b3"/><path d="M311 69h20m-20 36h20" stroke="#fff1d5" stroke-width="1.2"/>
+</g></svg>
+<figcaption class="muted" data-en="Illustration only · not this venue’s layout or measured pitch conditions." data-te="ఇది నమూనా చిత్రం మాత్రమే · ఈ వేదిక అసలు లేఅవుట్ లేదా పిచ్ పరిస్థితులు కాదు.">Illustration only · not this venue’s layout or measured pitch conditions.</figcaption>
+</figure>
+<div id="match-extras"></div><details id="info-lineups" hidden><summary data-en="Playing XI and squads" data-te="తుది పదకొండు, స్క్వాడ్లు">Playing XI and squads</summary><div id="info-squads"></div></details></section>
 <section id="xi" role="tabpanel" aria-labelledby="t-xi" hidden><h2 data-te="తుది పదకొండు మరియు స్క్వాడ్లు" data-en="Playing XI &amp; squads">Playing XI &amp; squads</h2><div id="squads"></div></section>
 <section id="comment" role="tabpanel" aria-labelledby="t-comment" hidden><h2 data-te="బాల్-బై-బాల్ కామెంటరీ" data-en="Ball-by-ball commentary">Ball-by-ball commentary</h2><p class="muted" id="comment-note"></p><ul id="comments" class="feed"></ul><details id="more-comments" hidden><summary id="comments-count"></summary><ul id="old-comments" class="feed"></ul></details></section>
 <section id="live" role="tabpanel" aria-labelledby="t-live">

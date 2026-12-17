@@ -1,4 +1,4 @@
-import {ballWords,completeOvers} from './ball-commentary.mjs';
+import {ballWords,completeOvers,deliveryContext} from './ball-commentary.mjs';
 import {resolveFormatProfile} from './charts.mjs';
 import {pick,inningLabel,callTelugu,playerRole,playerStyle,evidenceLabel} from './mobile-language.mjs';
 import {deliveryEvidence} from './sh-commentary-avatar.mjs';
@@ -44,7 +44,8 @@ export function deliveryCommentary(j) {
   const type=clean(j?.mi?.matchType??j?.type);
   const bpo=/(?:test|first.class|odi|one.day|list.a|t20|t10|hundred|90.ball|super.6)/i.test(type)
    ?resolveFormatProfile(type).ballsPerOver:null;
-  const summary=completeOvers([...deliveries].reverse(),bpo);
+  const ordered=[...deliveries].reverse();
+ const summary=completeOvers(ordered,bpo), context=deliveryContext(ordered);
   return deliveries.map(b=>{
     const kind=clean(b.stage??b.phase).toLowerCase();
     const superOver=/super[\s_-]*over/i.test(kind+' '+String(b.inning))||Number(b.superOverRound??b.soRound)>0;
@@ -53,7 +54,10 @@ export function deliveryCommentary(j) {
     const words=ballWords(b);
     const evidence=deliveryEvidence(b,{fielderAlreadyUsed:words.credit});
     const score=/^\s*\d{1,5}\s*[-/]\s*\d{1,2}\s*$/.test(clean(b.score))?clean(b.score):'';
-    return {id:b.id,ball:Number(b.over)+'.'+Number(b.ball),inning,text:words.en,te:words.te,score,
+    const extra=context.get(b);
+     const end=summary.get(String(b.id)), contextEn=extra?' '+extra.en:'', contextTe=extra?' '+extra.te:'';
+     const spell=score&&!end?' Score after the ball: '+score+'.':'', spellTe=score&&!end?' ఈ బంతి తర్వాత స్కోరు: '+score+'.':'';
+     return {id:b.id,ball:Number(b.over)+'.'+Number(b.ball),inning,text:words.en+contextEn+spell,te:words.te+contextTe+spellTe,score,
       badge:words.badge,tone:words.tone,evidence,summary:superOver?null:summary.get(String(b.id))??null};
   });
 }
@@ -137,9 +141,9 @@ export function renderDetails(journal, roots, cache,lang=null,onPlayer=null) {
       if(c.evidence.length)underneath.append(node('div',c.evidence.map(x=>evidenceLabel(x,lang)).join(' · '),'muted'));
       if(c.summary){
         const a=c.summary;
-        const note=tr('End of over ','ఓవర్ ముగింపు ')+a.over+' · '+a.runs+tr(' runs',' పరుగులు')+' · '+a.wickets+tr(' wickets',' వికెట్లు')+(a.score?' · '+tr('Score ','స్కోరు ')+a.score:'');
+        const note=tr('End of over ','ఓవర్ ముగింపు ')+a.over+' · '+a.runs+tr(a.runs===1?' run':' runs',a.runs===1?' పరుగు':' పరుగులు')+' · '+a.wickets+tr(a.wickets===1?' wicket':' wickets',a.wickets===1?' వికెట్':' వికెట్లు')+(a.score?' · '+tr('Score ','స్కోరు ')+a.score:'');
         underneath.append(node('p',note,'comment-summary'));
-      }else if(c.score)underneath.append(node('p',tr('Score ','స్కోరు ')+c.score,'muted'));
+      }
       const item=row('li',badge,underneath);item.className='comment-record';return item;
     };
     roots.comments.replaceChildren(...comments.slice(0,18).map(makeComment));

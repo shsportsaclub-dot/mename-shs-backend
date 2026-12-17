@@ -55,6 +55,26 @@ function regular(b){
   !/super[\s_-]*over/i.test(String(b.stage??b.phase??b.inning??''))&&
   !(Number(b.superOverRound??b.soRound)>0)&&integer(b.over)!==null;
 }
+export function deliveryContext(rows){
+ const out=new Map();let previous=null,streak=0;
+ for(const b of rows){
+  const same=regular(b)&&previous&&overKey(previous)===overKey(b)&&integer(b.ball)===integer(previous.ball)+1;
+  const confirmedLegal=(b.legal===true||
+   ((b.wide===false||b.wd===false)&&(b.noball===false||b.noBall===false||b.nb===false)))&&legal(b);
+  if(regular(b)&&confirmedLegal&&!wicket(b)&&deliveryRun(b)===0&&!extraKind(b)&&integer(b.ball)>0)streak=same?streak+1:1;
+  else streak=0;
+  const en=[],te=[];
+  if(streak>=3){en.push(streak+' consecutive dot balls.');te.push(streak+' వరుస డాట్ బంతులు.');}
+  const needed=integer(b.runsNeeded),left=integer(b.ballsRemaining);
+  if(regular(b)&&needed>0&&left>0){
+   en.push(needed+' needed from '+left+(left===1?' ball.':' balls.'));
+   te.push(left+' బంతుల్లో '+needed+' పరుగులు కావాలి.');
+  }
+  if(en.length)out.set(b,{en:en.join(' '),te:te.join(' ')});
+  previous=b;
+ }
+ return out;
+}
 export function completeOvers(rows,bpo){
  const groups=new Map(),out=new Map();
  if(![5,6].includes(bpo))return out;
