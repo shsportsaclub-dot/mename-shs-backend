@@ -35,3 +35,18 @@ export function scheduleGroups(matches,day){
  const {today}=bucketFixtures(matches,day);
  return ['live','scheduled','result'].map(phase=>({phase,rows:today.filter(m=>m.phase===phase)}));
 }
+
+export function fixtureRoute(search){
+ const view=new URLSearchParams(search).get('view');
+ return ['live','result','upcoming','schedule','series','teams','archives'].includes(view)?view:'today';
+}
+export function teamDirectory(matches){
+ const teams=new Map();
+ for(const m of new Set(matches))for(const team of Array.isArray(m.teams)?m.teams:[]){
+  const name=String(typeof team==='string'?team:team?.name??'').trim();
+  if(!name)continue;
+  if(!teams.has(name))teams.set(name,[]);
+  const list=teams.get(name);if(!list.includes(m))list.push(m);
+ }
+ return new Map([...teams].sort(([a],[b])=>a.localeCompare(b)));
+}

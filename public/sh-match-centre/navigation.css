@@ -1,0 +1,3 @@
+.sh-nav{display:flex;gap:.35rem;overflow-x:auto;padding:.35rem 0;margin:.65rem 0 1rem;border-bottom:1px solid #344457}
+.sh-nav a{flex:none;display:block;padding:.55rem .7rem;color:#b6c7d7;white-space:nowrap;text-decoration:none;border-radius:.4rem;font:600 .86rem system-ui}
+.sh-nav a[aria-current]{background:#00a884;color:#071613}.sh-nav a:focus-visible{outline:2px solid #79d9ff;outline-offset:-3px}
