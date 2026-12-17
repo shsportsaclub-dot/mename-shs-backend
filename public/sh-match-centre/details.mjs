@@ -72,19 +72,38 @@ export function formatOverSummary(a,lang){
     .filter(Boolean).join(' · ');
 }
 
-export function squadView(squads) {
+// Exact fixture crosswalk: ILT20 Season 5 Eliminator (official match 55505, 17 December 2026).
+// Source: https://www.ilt20.ae/match-center/season5/55505/mi-emirates-vs-dubai-capitals
+// The official scorecard supplies 11 starters; do not infer starters from scorecard activity.
+const miEliminator=[
+ ['ykpb4a6eec11a','KS Bharat','Wicketkeeper · Batter'],['ykp9ff1f7398f','Muhammad Waseem'],
+ ['ykp9b4c1cd4a1','Nicholas Pooran'],['ykp60ee38ee2d','Zain Ul Abidin'],['ykp1dabf98a5a','Kieron Pollard','Captain · All-rounder'],
+ ['ykp52eeed833a','Sherfane Rutherford'],['ykp418a333bf8','Rashid Khan'],['ykp7511288070','Romario Shepherd'],
+ ['ykp6555c28103','Chris Jordan'],['ykpd2239a0436','Allah Mohammad Ghazanfar'],['ykp19d7df3594','Fazalhaq Farooqi']
+];
+function verifiedFixtureXI(players,id,team){
+ if(id!=='ykm1c1728abac'||team!=='MI Emirates')return [];
+ const xi=miEliminator.map(([id,name,role])=>{
+  const byId=players.filter(p=>p.id===id);
+  return byId.length===1&&byId[0].name===name?{...byId[0],role:role??byId[0].role,playing:true}:null;
+ });
+ return xi.every(Boolean)?xi:[];
+}
+export function squadView(squads,matchId) {
   return asList(squads).filter(s => clean(s?.teamName) || Array.isArray(s?.players)).map(s => {
     const players = asList(s.players).filter(p => clean(p?.name)).map(p => ({
       id: clean(p.id), name: clean(p.name), role: clean(p.role), batting: clean(p.battingStyle),
       bowling: clean(p.bowlingStyle), playing: p.playing === true
     }));
     const picked = players.filter(p => p.playing);
-    const xi = s.playingXiKnown === true && picked.length === 11 && picked.every(p => p.id) && new Set(picked.map(p => p.id)).size === 11 ? picked : [];
+    const feed = s.playingXiKnown === true && picked.length === 11 && picked.every(p => p.id) && new Set(picked.map(p => p.id)).size === 11 ? picked : [];
+    const xi=feed.length?feed:verifiedFixtureXI(players,matchId,clean(s.teamName));
+    const xiSource=feed.length?'sh':xi.length?'official-scorecard':null;
     const benchIds=new Set(asList(s.bench).map(x=>clean(x?.id??x)).filter(Boolean));
     const activeIds=new Set(xi.map(x=>x.id));
     const bench=xi.length?players.filter(x=>benchIds.has(x.id)&&!activeIds.has(x.id)):[];
     const staff=asList(s.supportStaff).filter(p=>clean(p?.name)).map(p=>({name:clean(p.name),role:clean(p.role)}));
-    return {name: clean(s.teamName), players, xi,bench,staff};
+    return {name: clean(s.teamName), players, xi,xiSource,bench,staff};
   });
 }
 
@@ -127,7 +146,7 @@ export function renderInfo(root, match, meta,lang='te',includeToss=true) {
 
 export function renderDetails(journal, roots, cache,lang=null,onPlayer=null) {
   const tr=(en,te)=>pick(lang??'te',en,te);
-  const balls=recordedDeliveries(journal), comments=deliveryCommentary(journal,lang), squads=squadView(journal.squads);
+  const balls=recordedDeliveries(journal), comments=deliveryCommentary(journal,lang), squads=squadView(journal.squads,journal.id);
   const same=(key,value)=>{const next=JSON.stringify(value);if(cache[key]===next)return true;cache[key]=next;return false;};
   const makeBall=b=>{
     const phase=(b.superOverRound?'Super Over '+b.superOverRound+' · ':'')+(clean(b.team)||'Innings '+b.inning);
@@ -174,7 +193,7 @@ export function renderSquadList(root,squads,lang,onPlayer,matchId) {
     for(const [i,team] of squads.entries()){
       const section=node('section');
       section.append(node('h3',team.name));
-      section.append(node('h4',team.xi.length?tr('Playing XI · confirmed by SH','తుది పదకొండు · SH ఫీడ్ నిర్ధారించింది'):tr('Playing XI not confirmed','తుది పదకొండు ఇంకా నిర్ధారణ కాలేదు')));
+      section.append(node('h4',team.xi.length?(team.xiSource==='official-scorecard'?tr('Playing XI · official scorecard','తుది పదకొండు · అధికారిక స్కోర్‌కార్డ్'):tr('Playing XI · confirmed by SH','తుది పదకొండు · SH ఫీడ్ నిర్ధారించింది')):tr('Playing XI not confirmed','తుది పదకొండు ఇంకా నిర్ధారణ కాలేదు')));
       if(team.xi.length){const list=node('ul','','players');list.append(...team.xi.map(p=>playerCard({...p,team:team.name},lang,onPlayer,matchId)));section.append(list);}
       const all=node('details');
       all.dataset.team=team.name||String(i);all.open=opened.has(all.dataset.team);

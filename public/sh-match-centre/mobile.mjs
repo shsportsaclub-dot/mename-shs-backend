@@ -159,7 +159,7 @@ function resetProfile(){
  profileLoad?.abort();profileLoad=null;selectedPlayer=null;profileData=null;profileError=false;
 }
 function openPlayer(p){
- const roster=squadView(raw?.id===currentId?raw.squads:[]);
+ const roster=squadView(raw?.id===currentId?raw.squads:[],currentId);
  const teams=roster.filter(t=>t.players.some(x=>x.id===p.id&&x.name===p.name));
  resetProfile();selectedPlayer={...p,team:teams.length===1?teams[0].name:''};profileTab='info';
  const cached=profileCache.get(p.id);
@@ -249,7 +249,7 @@ function draw(){
  renderMatchExtras($('match-extras'),{match:stale?null:current,journal:raw,chase,lang,storage:predictionStorage,rerender:draw,
    seriesMatches:knownSeries,seriesState:seriesLoad?.id===sid?'loading':'',onMatch(id){mode=id;apply();tab($('t-live'),true);}});
  const xi=$('info-squads');
- const roster=squadView(raw?.id===currentId?raw.squads:[]);
+ const roster=squadView(raw?.id===currentId?raw.squads:[],currentId);
  checkPitch(stale?null:current,raw,roster,knownSeries);
  const rosterKey=JSON.stringify([currentId,lang,roster]);
  const shortcuts=$('info-xi-links');
