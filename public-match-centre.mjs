@@ -7,7 +7,7 @@ const aliases = new Set(['/sh-apk-live-view', '/sh-apk-live-view.html', '/sh-mat
 const modules = new Set([
   'ball-commentary.mjs', 'charts.mjs', 'chase.mjs', 'details.mjs', 'extra-tabs.mjs',
   'match-information.mjs', 'match-officials.mjs', 'mobile-language.mjs', 'mobile-model.mjs',
-  'mobile.mjs', 'preview-locales.mjs', 'player-avatar.mjs', 'player-profile.mjs', 'renderer.mjs',
+  'mobile.mjs', 'pitch-impact.mjs', 'pitch-archive.mjs', 'pitch-report.mjs', 'preview-locales.mjs', 'player-avatar.mjs', 'player-profile.mjs', 'renderer.mjs',
   'sh-commentary-avatar.mjs', 'studio-avatar-ids.mjs', 'wicket-alerts.mjs'
 ]);
 const types = {

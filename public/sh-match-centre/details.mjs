@@ -1,4 +1,4 @@
-import {translateDelivery} from './preview-locales.mjs';
+import {translateDelivery,translateDeliveryContext} from './preview-locales.mjs';
 import {ballWords,completeOvers,deliveryContext} from './ball-commentary.mjs';
 import {resolveFormatProfile} from './charts.mjs';
 import {pick,inningLabel,callTelugu,playerRole,playerStyle,evidenceLabel} from './mobile-language.mjs';
@@ -56,12 +56,20 @@ export function deliveryCommentary(j,lang=null) {
     const evidence=deliveryEvidence(b,{fielderAlreadyUsed:words.credit});
     const score=/^\s*\d{1,5}\s*[-/]\s*\d{1,2}\s*$/.test(clean(b.score))?clean(b.score):'';
     const extra=context.get(b);
-     const end=summary.get(String(b.id)), contextEn=extra?' '+extra.en:'', contextTe=extra?' '+extra.te:'';
+     const end=summary.get(b), contextEn=extra?' '+extra.en:'', contextTe=extra?' '+extra.te:'';
      const spell=score&&!end?' Score after the ball: '+score+'.':'', spellTe=score&&!end?' ఈ బంతి తర్వాత స్కోరు: '+score+'.':'';
-     const local=lang&&lang!=='en'&&lang!=='te'?translateDelivery(lang,b,words)+(score&&!end?' · '+pick(lang,'Score')+' '+score:''):'';
+     const local=lang&&lang!=='en'&&lang!=='te'?[translateDelivery(lang,b,words),translateDeliveryContext(lang,extra,score&&!end?score:'')].filter(Boolean).join(' · '):'';
      return {id:b.id,ball:Number(b.over)+'.'+Number(b.ball),inning,text:words.en+contextEn+spell,te:words.te+contextTe+spellTe,local,score,
-      badge:words.badge,tone:words.tone,evidence,summary:superOver?null:summary.get(String(b.id))??null};
+      badge:words.badge,tone:words.tone,evidence,summary:superOver?null:summary.get(b)??null};
   });
+}
+
+export function formatOverSummary(a,lang){
+  const tr=(en,te)=>pick(lang,en,te);
+  const count=(n,one,other,teOne,teOther)=>n+' '+tr(n===1?one:other,n===1?teOne:teOther).toLowerCase();
+  return [tr('End of over','ఓవర్ ముగింపు')+' '+a.over,count(a.runs,'Run','Runs','పరుగు','పరుగులు'),
+    count(a.wickets,'Wicket','Wickets','వికెట్','వికెట్లు'),a.score?tr('Score','స్కోరు')+' '+a.score:'']
+    .filter(Boolean).join(' · ');
 }
 
 export function squadView(squads) {
@@ -143,7 +151,7 @@ export function renderDetails(journal, roots, cache,lang=null,onPlayer=null) {
       if(c.evidence.length)underneath.append(node('div',c.evidence.map(x=>evidenceLabel(x,lang)).join(' · '),'muted'));
       if(c.summary){
         const a=c.summary;
-        const note=tr('End of over','ఓవర్ ముగింపు')+' '+a.over+' · '+a.runs+' '+tr(a.runs===1?'Run':'Runs',a.runs===1?'పరుగు':'పరుగులు').toLowerCase()+' · '+a.wickets+' '+tr(a.wickets===1?'Wicket':'Wickets',a.wickets===1?'వికెట్':'వికెట్లు').toLowerCase()+(a.score?' · '+tr('Score','స్కోరు')+' '+a.score:'');
+        const note=formatOverSummary(a,lang);
         underneath.append(node('p',note,'comment-summary'));
       }
       const item=row('li',badge,underneath);item.className='comment-record';return item;

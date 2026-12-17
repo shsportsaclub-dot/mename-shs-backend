@@ -70,7 +70,8 @@ export function deliveryContext(rows){
    en.push(needed+' needed from '+left+(left===1?' ball.':' balls.'));
    te.push(left+' బంతుల్లో '+needed+' పరుగులు కావాలి.');
   }
-  if(en.length)out.set(b,{en:en.join(' '),te:te.join(' ')});
+  if(en.length)out.set(b,{en:en.join(' '),te:te.join(' '),dotStreak:streak>=3?streak:null,
+   chase:regular(b)&&needed>0&&left>0?{needed,left}:null});
   previous=b;
  }
  return out;
@@ -90,7 +91,7 @@ export function completeOvers(rows,bpo){
   const latest=group.at(-1);
   if(!legal(latest)||integer(latest.ball)!==bpo)continue;
   const totals=/^\s*(\d{1,5})\s*[-/]\s*(\d{1,2})\s*$/.exec(String(latest.score??''));
-  out.set(String(latest.id),{over:Number(latest.over)+1,runs:group.reduce((s,b)=>s+deliveryRun(b),0),
+  out.set(latest,{over:Number(latest.over)+1,runs:group.reduce((s,b)=>s+deliveryRun(b),0),
    wickets:group.filter(wicket).length,score:totals?totals[1]+'/'+totals[2]:null});
  }
  return out;

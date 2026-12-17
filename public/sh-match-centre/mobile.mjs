@@ -1,3 +1,5 @@
+import {archiveQuery,adaptArchive,priorJournalCandidates,adaptPriorJournal} from './pitch-archive.mjs';
+import {renderPitchReport} from './pitch-report.mjs';
 import {supportedLocales} from './preview-locales.mjs';
 import {renderMatchPeople} from './match-officials.mjs';
 import {renderMatchExtras} from './match-information.mjs';
@@ -45,6 +47,35 @@ const roots={balls:$('balls'),ballNote:$('ball-note'),moreBalls:$('more-balls'),
 let parsed=new URLSearchParams(location.search).get('id')?.trim()??'';
 if(!/^[a-z0-9_-]{1,80}$/i.test(parsed))parsed='';
 let mode=parsed,currentId='',current=null,raw=null,pending=null,derived=null,viewCache={},matches=[],closed=false,timer,stale=false;
+const pitchCache=new Map(), pitchJournals=new Map(), pitchPending=new Map();
+function checkPitch(match,journal,currentRoster,fixtures){
+ const exact=journal?.id===match?.id?journal:null;
+ const query=archiveQuery(exact&&match?.venue&&exact.mi?.venue&&match.venue.trim()!==exact.mi.venue.trim()?null:match);
+ const visible=$('t-info').getAttribute('aria-selected')==='true';
+ const tasks=[];
+ const ids=priorJournalCandidates(query,fixtures);
+ if(visible&&query){
+  const load=(key,path,cache,adapt)=>{
+   if(pitchPending.has(key)||Date.now()-(cache.get(key)?.time??0)<300000)return;
+   const c=new AbortController();pitchPending.set(key,c);
+   get(path,AbortSignal.any([c.signal,AbortSignal.timeout(12000)])).then(data=>{
+    if(!closed&&!c.signal.aborted)cache.set(key,{time:Date.now(),rows:adapt(data)});
+   }).catch(()=>{if(!closed&&!c.signal.aborted)cache.set(key,{time:Date.now(),rows:[]});}).finally(()=>{
+    pitchPending.delete(key);if(!closed)draw();
+   });
+   if(cache.size>32)cache.delete(cache.keys().next().value);
+  };
+  load(query.path,query.path,pitchCache,v=>Array.isArray(v.rows)?v.rows:[]);
+  for(const id of ids){
+   const key=JSON.stringify([query.path,query.venueId,query.before,id]);tasks.push(key);
+   load(key,'/api/match-journal?id='+encodeURIComponent(id),pitchJournals,v=>[adaptPriorJournal(query,v.journal,id)].filter(Boolean));
+  }
+ }
+ const xi=currentRoster.flatMap(team=>team.xi.map(p=>({...p,playerId:p.id,team:team.name,confirmed:true})));
+ const archive=[...adaptArchive(query,pitchCache.get(query?.path)?.rows),...tasks.flatMap(k=>pitchJournals.get(k)?.rows??[])];
+ const evidence=exact?.mi?.pitchEvidence;
+ renderPitchReport($('pitch-report'),{query,archive,xi,evidence:evidence?.matchId===match?.id?evidence:null,loading:pitchPending.has(query?.path),lang,matchId:match?.id,openPlayer});
+}
 const seriesCache=new Map();
 let seriesLoad=null;
 const currentSeries=()=>String(current?.seriesId??raw?.mi?.seriesId??'');
@@ -172,6 +203,7 @@ function draw(){
    seriesMatches:knownSeries,seriesState:seriesLoad?.id===sid?'loading':'',onMatch(id){mode=id;apply();tab($('t-live'),true);}});
  const xi=$('info-squads');
  const roster=squadView(raw?.id===currentId?raw.squads:[]);
+ checkPitch(stale?null:current,raw,roster,knownSeries);
  const rosterKey=JSON.stringify([currentId,lang,roster]);
  const shortcuts=$('info-xi-links');
  if(shortcuts.dataset.cache!==rosterKey){
@@ -333,5 +365,5 @@ $('lang-select').addEventListener('change',e=>{
  if(lastChartState)renderJournalPanel(charts,lastChartState,lang);
 });
 staticLanguage();
-window.addEventListener('pagehide',()=>{closed=true;clearTimeout(timer);seriesLoad?.controller.abort();journal.stop();},{once:true});
+window.addEventListener('pagehide',()=>{closed=true;clearTimeout(timer);seriesLoad?.controller.abort();for(const c of pitchPending.values())c.abort();journal.stop();},{once:true});
 refresh();

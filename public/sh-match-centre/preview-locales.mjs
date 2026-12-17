@@ -25,6 +25,23 @@ bn:'ভাষা|বন্ধ করুন|খেলোয়াড়ের প
 mr:'भाषा|बंद करा|खेळाडूच्या प्रोफाइलचे विभाग|फलंदाजी|गोलंदाजी|कारकीर्द|बातम्या|षटक|षटक संपले|धावसंख्या|डाव|धावा|बळी|चेंडूनुसार समालोचन|क्रिकेट मैदानाचे त्रिमितीय चित्र|काही लेबले आणि फीडमधील मजकूर इंग्रजीत राहू शकतो.'
 };
 for(const [id,words] of Object.entries(extras))Object.assign(localeLabels[id],zip(extraKeys,words));
+const contextRows={
+ hi:['रन','विकेट','{n} लगातार डॉट गेंदें।','{b} गेंदों पर {n} रन चाहिए।','गेंद के बाद स्कोर: {s}'],
+ ta:['ரன்','விக்கெட்','தொடர்ந்து {n} டாட் பந்துகள்.','{b} பந்துகளில் {n} ரன்கள் தேவை.','இந்தப் பந்துக்குப் பிறகு ஸ்கோர்: {s}'],
+ kn:['ರನ್','ವಿಕೆಟ್','ಸತತ {n} ಡಾಟ್ ಎಸೆತಗಳು.','{b} ಎಸೆತಗಳಲ್ಲಿ {n} ರನ್‌ಗಳು ಬೇಕು.','ಈ ಎಸೆತದ ನಂತರದ ಸ್ಕೋರ್: {s}'],
+ ml:['റൺ','വിക്കറ്റ്','തുടർച്ചയായി {n} ഡോട്ട് പന്തുകൾ.','{b} പന്തിൽ നിന്ന് {n} റൺസ് വേണം.','ഈ പന്തിന് ശേഷമുള്ള സ്കോർ: {s}'],
+ bn:['রান','উইকেট','টানা {n}টি ডট বল।','{b} বলে {n} রান দরকার।','এই বলের পর স্কোর: {s}'],
+ mr:['धाव','बळी','सलग {n} निर्धाव चेंडू.','{b} चेंडूंत {n} धावा हव्यात.','या चेंडूनंतर धावसंख्या: {s}']
+};
+for(const [id,[run,wicket]] of Object.entries(contextRows))Object.assign(localeLabels[id],{Run:run,Wicket:wicket});
+export function translateDeliveryContext(lang,context,score){
+ const row=own(contextRows,lang);
+ if(!row)return '';
+ const [, ,dot,chase,after]=row;
+ return [context?.dotStreak?dot.replace('{n}',context.dotStreak):'',
+  context?.chase?chase.replace('{n}',context.chase.needed).replace('{b}',context.chase.left):'',
+  score?after.replace('{s}',score):''].filter(Boolean).join(' ');
+}
 for(const known of Object.values(localeLabels)) for(const key of Object.keys(known))known[key.toLowerCase()]=known[key];
 Object.assign(aliases,{'Upcoming fixtures':'Upcoming','Recent results':'Results','Series points table':'Points Table','Match info':'Info','Match charts':'Graphs','Innings scorecards':'Scorecard','Playing XI & squads':'Playing XI','Playing XI and squads':'Playing XI'});
 export function localizedLabel(lang,en,te=en){
