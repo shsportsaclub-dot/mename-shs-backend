@@ -35,6 +35,13 @@ const contextRows={
 };
 for(const [id,[run,wicket]] of Object.entries(contextRows))Object.assign(localeLabels[id],{Run:run,Wicket:wicket});
 export function translateDeliveryContext(lang,context,score){
+ if(lang==null||lang==='en'||lang==='te'){
+  const n=context?.dotStreak, c=context?.chase;
+  const te=lang==='te';
+  return [n?(te?n+' వరుస డాట్ బంతులు.':n+' consecutive dot balls.'):'',
+   c?(te?c.left+' బంతుల్లో '+c.needed+' పరుగులు కావాలి.':c.needed+' needed from '+c.left+(c.left===1?' ball.':' balls.')):'',
+   score?(te?'ఈ బంతి తర్వాత స్కోరు: ':'Score after the ball: ')+score+'.':''].filter(Boolean).join(' ');
+ }
  const row=own(contextRows,lang);
  if(!row)return '';
  const [, ,dot,chase,after]=row;

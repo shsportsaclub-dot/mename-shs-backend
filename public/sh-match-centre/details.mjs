@@ -59,18 +59,26 @@ export function deliveryCommentary(j,lang=null) {
      const end=summary.get(b), contextEn=extra?' '+extra.en:'', contextTe=extra?' '+extra.te:'';
      const spell=score&&!end?' Score after the ball: '+score+'.':'', spellTe=score&&!end?' ఈ బంతి తర్వాత స్కోరు: '+score+'.':'';
      const local=lang&&lang!=='en'&&lang!=='te'?[translateDelivery(lang,b,words),translateDeliveryContext(lang,extra,score&&!end?score:'')].filter(Boolean).join(' · '):'';
-     return {id:b.id,ball:Number(b.over)+'.'+Number(b.ball),inning,text:words.en+contextEn+spell,te:words.te+contextTe+spellTe,local,score,
+     const lines=[
+       translateDelivery(lang, b, words),
+       score&&!end?translateDeliveryContext(lang,null,score):'',
+       extra?.dotStreak?translateDeliveryContext(lang,{dotStreak:extra.dotStreak}):'',
+       extra?.chase?translateDeliveryContext(lang,{chase:extra.chase}):''
+     ].filter(Boolean);
+     return {id:b.id,ball:Number(b.over)+'.'+Number(b.ball),inning,text:words.en+contextEn+spell,te:words.te+contextTe+spellTe,local,score,lines,
       badge:words.badge,tone:words.tone,evidence,summary:superOver?null:summary.get(b)??null};
   });
 }
 
-export function formatOverSummary(a,lang){
+function overSummaryParts(a,lang){
   const tr=(en,te)=>pick(lang,en,te);
   const count=(n,one,other,teOne,teOther)=>n+' '+tr(n===1?one:other,n===1?teOne:teOther).toLowerCase();
   return [tr('End of over','ఓవర్ ముగింపు')+' '+a.over,count(a.runs,'Run','Runs','పరుగు','పరుగులు'),
     count(a.wickets,'Wicket','Wickets','వికెట్','వికెట్లు'),a.score?tr('Score','స్కోరు')+' '+a.score:'']
-    .filter(Boolean).join(' · ');
+    .filter(Boolean);
 }
+
+export function formatOverSummary(a,lang){return overSummaryParts(a,lang).join(' · ');}
 
 // Exact fixture crosswalk: ILT20 Season 5 Eliminator (official match 55505, 17 December 2026).
 // Source: https://www.ilt20.ae/match-center/season5/55505/mi-emirates-vs-dubai-capitals
@@ -184,13 +192,16 @@ export function renderDetails(journal, roots, cache,lang=null,onPlayer=null) {
     const makeComment=c=>{
       const badge=node('span',c.badge,'comment-badge '+c.tone);
       badge.setAttribute('aria-hidden','true');
-      const head=node('strong',inningLabel(c.inning,lang)+' · '+c.ball,'muted');
-      const underneath=row('div',head,node('div',lang==='te'?c.te:c.local||c.text));
-      if(c.evidence.length)underneath.append(node('div',c.evidence.map(x=>evidenceLabel(x,lang)).join(' · '),'muted'));
+      const head=node('strong',inningLabel(c.inning,lang)+' · '+c.ball,'comment-ball');
+      const underneath=row('div',head,...c.lines.map((line,i)=>node('p',line,i?'comment-context':'comment-call')));
+      underneath.className='comment-text';
+      if(c.evidence.length)underneath.append(node('p',c.evidence.map(x=>evidenceLabel(x,lang)).join(' · '),'comment-evidence'));
       if(c.summary){
-        const a=c.summary;
-        const note=formatOverSummary(a,lang);
-        underneath.append(node('p',note,'comment-summary'));
+        const [title,...facts]=overSummaryParts(c.summary,lang);
+        const card=row('div',node('strong',title,'comment-summary-title'),
+          row('div',...facts.map(fact=>node('span',fact,'comment-over-stat'))));
+        card.className='comment-summary';
+        underneath.append(card);
       }
       const item=row('li',badge,underneath);item.className='comment-record';return item;
     };

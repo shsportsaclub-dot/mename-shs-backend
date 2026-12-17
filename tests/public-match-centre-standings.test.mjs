@@ -33,3 +33,12 @@ test('verified BBL fallback carries all eight teams with a capture time',()=>{
  assert.ok(Number.isFinite(Date.parse(capture.at)));
  assert.equal(leagueStandingGroups(capture.data,'s31fcb5c493')[0].rows.length,8);
 });
+test('studio portraits have visible team colors and vary geometry by verified player ID',()=>{
+ const match='ykm1c1728abac', named={name:'Identical Test Name',team:'MI Emirates'};
+ const a=decodeURIComponent(avatarPath('ykpb4a6eec11a',match,named)), b=decodeURIComponent(avatarPath('ykp9b4c1cd4a1',match,named));
+ assert.notEqual(a,b);
+ assert.notEqual(a.match(/<path id="hair" d="([^"]+)/)?.[1],b.match(/<path id="hair" d="([^"]+)/)?.[1]);
+ assert.match(a,/#214eac/);assert.match(a,/>MIE</);
+ const c=decodeURIComponent(avatarPath('ykp106b1c8659',match,{name:'Faf du Plessis',team:'Dubai Capitals'}));
+ assert.match(c,/#ae2348/);assert.match(c,/>DC</);assert.match(c,/Illustrated/);
+});
