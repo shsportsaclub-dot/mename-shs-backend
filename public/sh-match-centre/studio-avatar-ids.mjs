@@ -1,0 +1,3 @@
+// Generated from the exact SH fixture squad. Monograms are illustrations only.
+export const fixture="ykm286e879c9c";
+export const ids=["ykp03ad2a2f92","ykp03c0544740","ykp05154984d1","ykp0a31697f2c","ykp0b4c32957a","ykp0e8e7a43ec","ykp142562fd08","ykp1988f30a83","ykp2933d13afe","ykp31c5cf5567","ykp4839ed9e18","ykp54fad11c6d","ykp65888618d3","ykp67cfc3b0a2","ykp706490e227","ykp7cac5d3ecf","ykp909b88cf2a","ykp91cd44ca31","ykp932326cd4d","ykp97cd7f4499","ykp9b2575a46d","ykp9cecc08c56","ykpab44b5fb3b","ykpb6eb473988","ykpbb245c79b1","ykpc4856a8b4c","ykpc90f5ca7c2","ykpcb9cc0c604","ykpd86c160696","ykpde22ecb853","ykpe16611198a","ykpe8013cc22e","ykpeed0d6454a","ykpf2bab9a7c1","ykpf7b86a2b7c","ykpf9a8a76644","ykpffdab807f4"];

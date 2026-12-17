@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300"><title>SH studio illustration · TW</title>
+ <defs><linearGradient id="fabric" x2="0" y2="1"><stop stop-color="#674398"/><stop offset="1" stop-color="#35234f"/></linearGradient>
+ <linearGradient id="face" x2="1" y2="1"><stop stop-color="#c2d5de"/><stop offset="1" stop-color="#7893a6"/></linearGradient></defs>
+ <path fill="#fff" d="M0 0h300v300H0z"/><ellipse cx="150" cy="287" rx="111" ry="10" fill="#e7eef2"/>
+ <path d="M71 174q30-26 79-28 49 2 79 28l18 92q-1 15-12 20H65q-11-5-12-20Z" fill="url(#fabric)" stroke="#35234f" stroke-width="2"/>
+ <path d="M68 177q39 11 46 38M232 177q-39 11-46 38" fill="none" stroke="#c29ee7" stroke-width="6" opacity=".74"/>
+ <path d="M79 244l19 41H70l-11-27m162-14-19 41h28l11-27" fill="#35234f" opacity=".7"/>
+ <path d="M131 127h38v35l-19 17-19-17Z" fill="#8ea5b5"/>
+ <path d="M114 157l17-8 19 24 20-24 16 8-14 18-14-4-8 20-8-20-14 4Z" fill="#35234f" stroke="#c29ee7" stroke-width="2.5"/>
+ <path d="M150 179v36" stroke="#c29ee7" stroke-width="2" opacity=".6"/><circle cx="153" cy="202" r="2" fill="#c29ee7"/>
+ <path d="M105 92h90v27q-12 31-45 32-33-1-45-32z" fill="url(#face)" stroke="#587286" stroke-width="2"/>
+ <path d="M104 97q-10-26 5-47 14-18 41-18t41 18q14 17 6 47l-9-12-12-14q-16 13-57 16z" fill="#26394b"/>
+ <path d="M112 104q19 11 33 5m10 0q17 6 33-5" fill="none" stroke="#6b8494" stroke-width="2" opacity=".45"/>
+ <image x="96" y="183" width="27" height="25" href="data:image/webp;base64,UklGRtQDAABXRUJQVlA4IMgDAADwEQCdASpAADYAPlEgjESjoiEWDVWYOAUEsQBnsQCQF9E3vm3P2A22HmA88DTGuVm+Ej9ofRgrFnOn6RkR8l2QI7RWpdkUwHm5eg/YG/WfrMeiH+yzT9CTaXfXpTvyGAcfJhciL/gQumZcQOLmTdGPp8LdvK9lBxQ58nVLKyegf6goDc0dU0bbjG0LX/dH95BjsZb5KPPLQAD+/lPqEfEPGRTEYCY9v5dnP8ScKVuzWCWJHfkM9n39tIcsCAB69yTVpl9XBRfRTFuBDFjUdPFu/Z0QR2fSPobcd29ouGOPiQe3lc6J0MOhFIbtYI29+Zf6Y9vfMYmX2BJ/m+wX0CUSzHO2QHGe9M6nr4xyRnAZUkgzri398Oz7/pbKn95dKbyo/venn397vNZRoK+z832FhQ3SSd2nLubjevKo+6HRM5DnFu0/wZ4UtPEc9NQ1l6tZqaLCg+kxvucL8fzUPOah50FinkohRI3mY5wchsgvRe82qr1p/1etf80+4CjgvR4JHs6+oK20+49+HUacrGWpjmAzzxLenI5fgbAWeVcsmeEcZzX8JWdpFqEm1Okona0E3rhK+7GAaxi5C+tk63mxoNheXDx0Qu9JbdfgJVonJcDGX2DDKUHXH6SRlP9j8RYHH38unUkkpG9ED6+OumPGmztnvoj16tlNw8i6l3TdZkRWVTOn7N5p9+QvHUW+5E1sSL4kVgza1Xn3XLT3Q10X6y2TybwAEQC1geobMwqs22sYStipYuB+iZuL6A/6xbe6Q9jejKbE/recIVFM038Y36nRcO9P0ls0N4InHcXMvRTBYT16Cjj1DqnsmFM2azYNMprjx7FEE7CH9fvz2OqX5TE+r0rn0HUz9RTBhrsnlDQw2BGm5llgXhJ6SE9N5Pmi3Kyv78TeSLvpZ3QOHAliswEDk1LZzJ13QH4+4tM/TB6x+B0csOpfVbttIKDPCxgqtof6BPZO+H+JDTwSl0VjrGyog3Q5/wTEuXOEMJ3TD/tO5m7SPWDTZAlDGIp8uCttiOfSnrBu3XrZW5Qft+zMZFleaeq7/uWDzAa+cRHZw2cx8izm9zp6F/0ICPwcICmip2lar7ZYTwRfaV6agKV4XxpVRaRivoNbtiBSVTSFKpzkH6IC84/KTReKQV/CU301eThZS/VQ7mjXP2EQTBqfgvl4/gZnO9RmxHpfvTfven+Pd6snm50Rqu/kCs/D/jjV1taI3DdGmDo+V2gR+mw0DxOESgwQqYbkmkk+PXN7AgEX97zM3Lxekfxat/xHyU8MTkTgAAAAAA=="/>
+ <path d="M66 219q14-13 29-1l76 34-16 27-79-15q-23-8-10-45z" fill="url(#fabric)" stroke="#35234f" stroke-width="2"/>
+ <path d="M224 213q-17-4-39 12l-44 18 8 29 76-12q22-10-1-47z" fill="url(#fabric)" stroke="#35234f" stroke-width="2"/>
+ <path d="M185 225q-6-9-15-10l-20 7q-5 3-3 7l5 9zM101 230q6-8 12-8l21 4q9 7 2 15l-11 8z" fill="url(#face)" stroke="#788e9d" stroke-width="1.5"/>
+ <path d="M73 219l14 6m151-4-16 5" stroke="#c29ee7" stroke-width="4"/>
+ <rect x="119" y="250" width="62" height="27" rx="8" fill="#35234f" stroke="#c29ee7"/><text x="150" y="269" text-anchor="middle" fill="#fff" font-size="14" font-weight="800" font-family="system-ui,sans-serif">TW</text>
+ </svg>

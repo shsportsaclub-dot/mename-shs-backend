@@ -1,0 +1,294 @@
+import {renderMatchPeople} from './match-officials.mjs';
+import {renderMatchExtras} from './match-information.mjs';
+import {standingRows} from './extra-tabs.mjs';
+import {playerProfile,renderProfileSheet} from './player-profile.mjs';
+import {chaseMetrics} from './chase.mjs';
+import {pick,savedLanguage,inningLabel,label,translateDismissal} from './mobile-language.mjs';
+import {createWicketAlertWatcher} from './wicket-alerts.mjs';
+import {createJournalSyncManager} from './charts.mjs';
+import {renderJournalPanel} from './renderer.mjs';
+import {renderDetails,renderInfo,renderSquadList,squadView} from './details.mjs';
+import {liveSummary,matchPhase,list,name,value,inningsFootnotes} from './mobile-model.mjs';
+const api=location.origin;
+const $=id=>document.getElementById(id);
+const set=(id,v)=>{$(id).textContent=v;};
+let lang='en';try{lang=savedLanguage(window.localStorage);}catch{}
+const L=(en,te)=>pick(lang,en,te);
+const localPicks=new Map();
+const predictionStorage={getItem(k){try{return localStorage.getItem(k)??localPicks.get(k)??null;}catch{return localPicks.get(k)??null;}},
+ setItem(k,v){localPicks.set(k,v);try{localStorage.setItem(k,v);}catch{}}};
+
+const wording=s=>label(s,lang);
+let lastChartState=null;
+function staticLanguage(){
+ document.documentElement.lang=lang;
+ $('lang-select').value=lang;
+ $('tabs').setAttribute('aria-label',L('Match sections','మ్యాచ్ విభాగాలు'));
+ document.title=L('SH Live Match Centre','SH లైవ్ మ్యాచ్ కేంద్రం');
+ for(const el of document.querySelectorAll('[data-en][data-te]'))el.textContent=el.dataset[lang];
+ $('wicket-toggle').textContent=alertsOn?L('Wicket alerts on','వికెట్ అలర్ట్స్ ఆన్'):L('Wicket alerts off','వికెట్ అలర్ట్స్ ఆఫ్');
+}
+function el(tag,text,cls){
+ const e=document.createElement(tag);
+ if(text!=null)e.textContent=text;
+ if(cls)e.className=cls;
+ return e;
+}
+function empty(target,t){target.replaceChildren(el('p',t,'muted'));}
+const roots={balls:$('balls'),ballNote:$('ball-note'),moreBalls:$('more-balls'),moreCount:$('more-count'),oldBalls:$('old-balls'),
+ comments:$('comments'),moreComments:$('more-comments'),oldComments:$('old-comments'),commentsCount:$('comments-count'),commentNote:$('comment-note'),squads:$('squads')};
+let parsed=new URLSearchParams(location.search).get('id')?.trim()??'';
+if(!/^[a-z0-9_-]{1,80}$/i.test(parsed))parsed='';
+let mode=parsed,currentId='',current=null,raw=null,pending=null,derived=null,viewCache={},matches=[],closed=false,timer,stale=false;
+const charts=$('charts'), playerDialog=$('player-dialog');
+let selectedPlayer=null, profileTab='info', profileData=null, profileLoad=null, profileError=false;
+const profileCache=new Map();
+function paintProfile(){
+ if(!playerDialog.open||!selectedPlayer)return;
+ renderProfileSheet(playerDialog,{player:selectedPlayer,matchId:currentId,journal:raw,lang,profile:profileData,
+  loading:!!profileLoad,error:profileError,tab:profileTab,selectTab(id,focus){
+   profileTab=id;paintProfile();if(focus)$('profile-tab-'+id)?.focus();
+  }});
+}
+function resetProfile(){
+ profileLoad?.abort();profileLoad=null;selectedPlayer=null;profileData=null;profileError=false;
+}
+function openPlayer(p){
+ resetProfile();selectedPlayer=p;profileTab='info';
+ const cached=profileCache.get(p.id);
+ if(cached?.profile?.name===p.name&&Date.now()-cached.checked<600000)profileData=cached.profile;
+ if(!playerDialog.open)playerDialog.showModal();
+ if(!profileData&&/^ykp[a-z0-9]{3,40}$/i.test(p.id)){
+  const c=new AbortController(), id=currentId;
+  profileLoad=c;
+  const active=()=>profileLoad===c&&!c.signal.aborted&&currentId===id&&selectedPlayer?.id===p.id&&playerDialog.open;
+  get('/api/cric?ep=players_info&id='+encodeURIComponent(p.id),AbortSignal.any([c.signal,AbortSignal.timeout(9000)])).then(data=>{
+   if(!active())return;
+   profileData=playerProfile(data,p);profileError=!profileData;
+   if(profileData){
+    if(profileCache.size>=30)profileCache.delete(profileCache.keys().next().value);
+    profileCache.set(p.id,{profile:profileData,checked:Date.now()});
+   }
+  }).catch(()=>{if(active())profileError=true;}).finally(()=>{if(active()){profileLoad=null;paintProfile();}});
+ }
+ paintProfile();
+}
+playerDialog.addEventListener('close',resetProfile);
+const watcher=createWicketAlertWatcher();
+const toggle=$('wicket-toggle');
+let alertsOn=false;
+function runWicketAlerts(j){
+ if(!alertsOn||document.visibilityState!=='visible'||stale||matchPhase(current)!=='LIVE'||j?.stale===true){watcher.reset();return;}
+ const entries=watcher.inspect(currentId,j);
+ if(!entries.length)return;
+ const b=entries.at(-1), participants=[name(b.bowler),name(b.batsman??b.batter??b.striker)].filter(Boolean).join(' → ');
+ const outcome=[entries.length===1?L('New wicket','కొత్త వికెట్'):entries.length+L(' new wickets',' కొత్త వికెట్లు'),current?.name,Number(b.over)+'.'+Number(b.ball),participants].filter(Boolean);
+ set('wicket-banner',outcome.join(' · '));
+}
+toggle.addEventListener('click',()=>{
+ alertsOn=!alertsOn;watcher.reset();
+ toggle.setAttribute('aria-pressed',String(alertsOn));
+ toggle.textContent=alertsOn?L('Wicket alerts on','వికెట్ అలర్ట్స్ ఆన్'):L('Wicket alerts off','వికెట్ అలర్ట్స్ ఆఫ్');
+ set('wicket-banner','');
+ if(alertsOn&&raw)runWicketAlerts(raw);
+});
+document.addEventListener('visibilitychange',()=>{watcher.reset();set('wicket-banner','');});
+
+const unavailable=()=>L('Details are not yet available from SH.','SH ఫీడ్‌లో వివరాలు ఇంకా లేవు.');
+const waitJournal=()=>L('Loading match journal…','జర్నల్ లోడ్ అవుతోంది…');
+async function get(path,signal){
+ const res=await fetch(api+path,{signal,headers:{Accept:'application/json'}});
+ if(!res.ok)throw Error('HTTP '+res.status);
+ const data=await res.json();
+ if(data?.ok===false)throw Error('SH feed unavailable');
+ return data;
+}
+function table(columns,rows){
+ const box=el('div',null,'scroll'), t=el('table'), head=t.createTHead().insertRow(), body=t.createTBody();
+ for(const label of columns){const th=el('th',wording(label));th.scope='col';head.append(th);}
+ for(const fields of rows){
+  const tr=body.insertRow();
+  for(const field of fields){
+   if(field&&typeof field==='object'&&field.profile?.id){
+    const cell=el('td'),btn=el('button',field.label,'player-button');btn.type='button';btn.onclick=()=>openPlayer(field.profile);cell.append(btn);tr.append(cell);
+   }else tr.append(el('td',value(typeof field==='object'&&field!==null?field.label:field)));
+  }
+ }
+ box.append(t);return box;
+}
+const btCols=['Batter','R (B)','4s','6s','SR'];
+const bwCols=['Bowler','W–R','Overs','Econ'];
+const profileCell=(p,label)=>({profile:{id:typeof p?.id==='string'?p.id:'',name:name(p),batting:p?.battingStyle,bowling:p?.bowlingStyle},label});
+const batRows=(rows,full=false)=>list(rows).filter(x=>name(x?.batsman)).map(b=>[
+ profileCell(b.batsman,name(b.batsman)+(b.isStriker?' *':'')+(full&&translateDismissal(b,lang)?' · '+translateDismissal(b,lang):'')),
+ value(b.r)+' ('+value(b.b)+')',b['4s'],b['6s'],b.sr]);
+const bowlRows=rows=>list(rows).filter(x=>name(x?.bowler)).map(b=>[profileCell(b.bowler,name(b.bowler)),value(b.w)+'–'+value(b.r),b.o,b.eco]);
+function fillTable(id,cols,rows,msg=unavailable()){
+ if(rows.length)$(id).replaceChildren(table(cols,rows));else empty($(id),msg);
+}
+function draw(){
+ const s=liveSummary(raw,current,derived), live=matchPhase(current), loaded=!!raw;
+ const score=current?.score;
+ const chaseMatch=score?.length&&s.inning&&s.inning!==score.at(-1)?.inning?
+  {...current,score:[...score.slice(0,-1),{...score.at(-1),inning:s.inning}]}:current;
+ const chase=chaseMetrics(stale?null:chaseMatch,raw,derived);
+ set('match',current?.name||raw?.name||currentId||L('No live match available','లైవ్ మ్యాచ్ అందుబాటులో లేదు'));
+ set('state',[live==='LIVE'?L('● LIVE','● ప్రత్యక్షం'):live==='RESULT'?L('RESULT','ఫలితం'):'',stale?L('Live score delayed','లైవ్ స్కోర్ అప్‌డేట్ ఆలస్యం'):null].filter(Boolean).join(' · ')|| (currentId?L('Match status unconfirmed','మ్యాచ్ స్థితి నిర్ధారణ కాలేదు'):L('No live or completed matches','ప్రస్తుతం ప్రత్యక్ష లేదా ముగిసిన మ్యాచ్‌లు లేవు')));
+ renderInfo($('match-info'),current,raw?.mi,lang,false);
+ renderMatchPeople($('match-people'),current,raw,lang);
+ renderMatchExtras($('match-extras'),{match:stale?null:current,journal:raw,chase,lang,storage:predictionStorage,rerender:draw});
+ const xi=$('info-squads');
+ const roster=squadView(raw?.id===currentId?raw.squads:[]);
+ const rosterKey=JSON.stringify([currentId,lang,roster]);
+ if(xi.dataset.cache!==rosterKey){xi.dataset.cache=rosterKey; renderSquadList(xi,roster,lang,openPlayer,currentId);}
+ $('info-lineups').hidden=!roster.length;
+ set('batting',inningLabel(s.inning,lang));
+ const link=$('virtual-live-link');
+ link.hidden=!currentId;
+ if(currentId)link.href=api+'/virtual-live?id='+encodeURIComponent(currentId)+'&journal=1';
+
+ set('main-score',s.runs!=null&&s.wickets!=null?s.runs+'/'+s.wickets:'—');
+ set('main-overs',s.overs!=null?s.overs+L(' ov',' ఓవర్లు'):'');
+ set('event',s.event?wording(s.event.title):'—');
+ const q=chase.equation;
+ set('equation',q?(q.left===null?L(q.team+' need '+q.needed+' runs (feed)',q.team+' జట్టుకు '+q.needed+' పరుగులు కావాలి (ఫీడ్)'):L(q.team+' need '+q.needed+' runs in '+q.left+' balls'+(q.calculated?'':' (feed)'),q.team+' జట్టుకు '+q.left+' బంతుల్లో '+q.needed+' పరుగులు కావాలి'+(q.calculated?'':' (ఫీడ్)'))):
+   (lang==='en'?current?.status||'':live==='RESULT'?'మ్యాచ్ ముగిసింది':''));
+ const equation=$('equation').textContent;
+ $('graph-equation').hidden=!(q&&chase.target!=null&&!chase.conflict);
+ set('graph-equation',$('graph-equation').hidden?'':equation);
+ const infoScores=list(current?.score).length?list(current?.score):list(raw?.score);
+ $('innings-info').replaceChildren(...infoScores.filter(x=>x?.inning&&x.r!=null&&x.w!=null).map((x,i)=>el('div',L('Innings ','ఇన్నింగ్స్ ')+(i+1)+' · '+inningLabel(String(x.inning).replace(/\s+innings?\s*\d+\s*$/i,''),lang)+' · '+x.r+'/'+x.w+(x.o!=null?' ('+x.o+L(' ov)',' ఓవర్లు)'):''),'stage-strip')));
+ const ct=chase.target??(chase.conflict||stale||chase.phase==='test'||chase.phase==='first'?null:s.target);
+ const rr=chase.rrr??(live==='RESULT'?L('Match ended','మ్యాచ్ ముగిసింది'):null);
+ set('chase-note',chase.conflict==='balls'?L('RRR withheld: the feed’s balls remaining do not match the overs.','RRR చూపలేదు: ఫీడ్‌లోని మిగిలిన బంతులు, ఓవర్లు సరిపోలలేదు.'):
+ chase.conflict==='target'?L('Chase figures withheld: the feed totals disagree.','ఛేజ్ లెక్కలు చూపలేదు: ఫీడ్ స్కోర్లు సరిపోలలేదు.'):
+ !stale&&live==='LIVE'&&chase.phase==='first'?L('Target and required rate appear when the chase starts.','ఛేజ్ మొదలయ్యాక లక్ష్యం, అవసరమైన రన్‌రేట్ కనిపిస్తాయి.'):
+ !stale&&live==='LIVE'&&chase.phase==='test'?L('Required run rate is not used for this Test match.','ఈ టెస్ట్ మ్యాచ్‌కు అవసరమైన రన్‌రేట్ వర్తించదు.'):'');
+ const stage=chase.stage;
+ $('same-stage').hidden=!stage;
+ if(stage){
+  const n=Math.abs(stage.diff), side=stage.diff===0?L('scores level','స్కోర్లు సమానం'):L(stage.chaseTeam+(stage.diff>0?' ahead by ':' trail by ')+n+' runs',stage.chaseTeam+' '+n+' పరుగులు '+(stage.diff>0?'ముందు':'వెనుక'));
+  set('same-stage',L('At '+stage.overs+' ov: '+stage.firstTeam+' '+stage.runs+'/'+stage.wickets+' · '+side,stage.overs+' ఓవర్ల వద్ద: '+stage.firstTeam+' '+stage.runs+'/'+stage.wickets+' · '+side));
+ }
+ $('numbers').replaceChildren(...[[L('CRR','ప్రస్తుత రన్‌రేట్'),s.crr],[L('RRR','అవసరమైన రన్‌రేట్'),rr],[L('Target','లక్ష్యం'),ct]].map(([l,n])=>el('span',l+': '+value(n),'metric')));
+ $('overs').replaceChildren(...s.oversStrip.map(([num,chips])=>{
+  const over=el('div',null,'over');
+  over.append(el('div',L('Over ','ఓవర్ ')+num,'muted'));
+  for(const c of chips){const d=el('span',c.label,'dot '+c.tone);d.title=wording(c.title);over.append(d);}
+  return over;
+ }));
+ if(!s.oversStrip.length)$('overs').append(el('p',loaded?L('No deliveries recorded for this innings.','ఈ ఇన్నింగ్స్‌కు నమోదైన బంతులు లేవు.'):waitJournal(),'muted'));
+ fillTable('live-bat',btCols,live==='RESULT'?[]:batRows(s.batters),live==='RESULT'?L('Match ended. See Scorecard for full figures.','మ్యాచ్ ముగిసింది. పూర్తి గణాంకాలు స్కోర్‌కార్డ్‌లో ఉన్నాయి.'):L('The feed has not confirmed the batters at the crease.','క్రీజులో ఉన్న బ్యాటర్లను ఫీడ్ ఇంకా నిర్ధారించలేదు.'));
+ fillTable('live-bowl',bwCols,bowlRows(s.bowler?[s.bowler]:[]));
+ const partnership=list(s.card?.partnerships).at(-1);
+ const fow=list(s.card?.fow).at(-1);
+ set('partnership',[
+  partnership?.runs!=null&&partnership?.balls!=null?L('Last recorded partnership: ','చివరిగా నమోదైన భాగస్వామ్యం: ')+partnership.runs+' ('+partnership.balls+')':'',
+  fow && name(fow.batsman??fow.batter??fow.player)?L('Last wicket: ','చివరి వికెట్: ')+name(fow.batsman??fow.batter??fow.player):''
+ ].filter(Boolean).join(' · '));
+ const scorecards=s.all.filter(c=>c&&typeof c==='object').map(c=>{
+  const group=el('article');
+  const b=batRows(c.batting,true), w=bowlRows(c.bowling);
+  group.append(el('h3',inningLabel(c.inning,lang)),el('p',value(c.totals?.r)+'/'+value(c.totals?.w)+' · '+value(c.totals?.o)+L(' ov',' ఓవర్లు'),'muted'));
+  const ft=inningsFootnotes(c,derived);
+  if(ft.delta!==null)group.append(el('p',L('Confirmed score minus recorded ball runs: ','నమోదైన బంతుల పరుగులకు, నిర్ధారించిన స్కోరుకు తేడా: ')+(ft.delta>0?'+':'')+ft.delta,'feed-delta'));
+  if(b.length)group.append(table(btCols,b));
+  if(ft.extras.length)group.append(el('p',ft.extras.map(x=>wording(x.label)+': '+x.runs).join(' · '),'muted'));
+  if(w.length)group.append(table(bwCols,w));
+  if(ft.falls.length){
+   group.append(el('h4',wording('Fall of wickets')));
+   group.append(table(['Batter','Wicket','Score','Over'],ft.falls.map(f=>[f.player||'—',f.wicket,f.score,f.over])));
+  }
+  if(ft.didNotBat.length)group.append(el('p',L('Did not bat: ','బ్యాటింగ్ చేయనివారు: ')+ft.didNotBat.join(', '),'muted'));
+  return group;
+ });
+ if(scorecards.length)$('scorecards').replaceChildren(...scorecards);else empty($('scorecards'),loaded?unavailable():waitJournal());
+ const standings=standingRows(raw?.mi?.pointsTable);
+ fillTable('standings',[L('Rank','ర్యాంక్'),'Team','P','W','L',L('Tie','టై'),L('NR','ఫలితం లేదు'),'Pts','NRR'],standings,
+  L('SH has not supplied standings for this competition.','ఈ పోటీకి SH ఫీడ్‌లో పాయింట్ల పట్టిక అందలేదు.'));
+ const source=$('standings-source');
+ source.replaceChildren();
+ if(standings.length)source.append(L('SH feed · This may include only some teams.','SH ఫీడ్ · కొన్ని జట్ల వివరాలు మాత్రమే ఉండవచ్చు.'));
+
+}
+function clearJournal(){
+ watcher.reset();set('wicket-banner','');
+ if(playerDialog.open)playerDialog.close();resetProfile();
+ raw=pending=derived=null;viewCache={};roots.comments.replaceChildren();roots.oldComments?.replaceChildren();if(roots.moreComments){roots.moreComments.open=false;roots.moreComments.hidden=true;}roots.balls.replaceChildren();roots.oldBalls.replaceChildren();
+ roots.moreBalls.open=false;roots.moreBalls.hidden=true;
+ set('ball-note',waitJournal());set('comment-note',waitJournal());empty(roots.squads,waitJournal());
+}
+const journal=createJournalSyncManager({baseDelayMs:15000,timeoutMs:10000,
+ async fetcher(id,{signal}){
+  const data=await get('/api/match-journal?id='+encodeURIComponent(id),signal);
+  if(!signal.aborted&&data?.journal?.id===id)pending=data.journal;
+  return data;
+ },
+ onStateChange(s){
+  if(s.matchId!==currentId)return;
+  lastChartState=s;renderJournalPanel(charts,s,lang);
+  if(s.status==='ok'&&pending?.id===currentId){
+   raw=pending;derived=s.view;renderDetails(raw,roots,viewCache,lang,openPlayer);paintProfile();draw();runWicketAlerts(raw);
+  } else if(s.status==='delayed'){
+   watcher.reset();
+   if(!raw){set('ball-note',L('Match journal unavailable. Retrying.','జర్నల్ అందలేదు. మళ్లీ ప్రయత్నిస్తున్నాం.'));empty(roots.squads,L('Squads not yet available.','స్క్వాడ్స్ ఇంకా అందలేదు.'));}
+   set('comment-note',raw?L('Journal delayed · last recorded deliveries','జర్నల్ అప్‌డేట్ ఆలస్యం · చివరిగా నమోదైన బంతులు'):L('Match journal unavailable. Retrying.','జర్నల్ అందలేదు. మళ్లీ ప్రయత్నిస్తున్నాం.'));
+   delete viewCache.commentary;
+  }
+ }
+});
+function option(label,id){const o=el('option',label);o.value=id;return o;}
+function apply(){
+ const available=matches.filter(x=>typeof x?.id==='string'&&matchPhase(x));
+ const select=$('select'), options=[option(L('Auto · Live match','ఆటో · ప్రత్యక్ష మ్యాచ్'),'')];
+ for(const phase of ['LIVE','RESULT']){
+  const group=el('optgroup');group.label=phase==='LIVE'?L('Live','ప్రత్యక్షం'):L('Results','ఫలితాలు');
+  for(const m of available.filter(x=>matchPhase(x)===phase))group.append(option(m.name||m.id,m.id));
+  if(group.children.length)options.push(group);
+ }
+ if(mode&&!available.some(m=>m.id===mode))options.push(option(current?.id===mode?current.name||mode:mode,mode));
+ const next=mode?(matches.find(x=>x?.id===mode)??(current?.id===mode?current:{id:mode})):
+  available.find(m=>matchPhase(m)==='LIVE')??available.find(m=>matchPhase(m)==='RESULT')??null;
+ if(document.activeElement!==select||select.value!==mode){
+  select.replaceChildren(...options);select.value=mode;
+ }
+ current=next;
+ const id=current?.id??'';
+ if(id!==currentId){
+  currentId=id;clearJournal();journal.setMatch(id||null);
+  if(!id){charts.replaceChildren();set('comment-note',unavailable());empty(roots.squads,unavailable());}
+ }
+ draw();
+}
+$('select').addEventListener('change',e=>{mode=e.target.value;apply();});
+const tabs=[...$('tabs').querySelectorAll('[role=tab]')];
+function tab(t,focus=false){
+ for(const b of tabs){const chosen=t===b;b.setAttribute('aria-selected',String(chosen));b.tabIndex=chosen?0:-1;$(b.getAttribute('aria-controls')).hidden=!chosen;}
+ if(focus)t.focus();
+}
+tabs.forEach((t,i)=>{t.addEventListener('click',()=>tab(t));t.addEventListener('keydown',e=>{
+ const n=e.key==='ArrowRight'?(i+1)%tabs.length:e.key==='ArrowLeft'?(i+tabs.length-1)%tabs.length:e.key==='Home'?0:e.key==='End'?tabs.length-1:-1;
+ if(n>=0){e.preventDefault();tab(tabs[n],true);}
+});});tab($('t-live'));
+async function refresh(){
+ try{
+  const p=await get('/api/live',AbortSignal.timeout(10000));
+  if(closed)return;
+  if(!Array.isArray(p.matches))throw Error('Invalid match list');
+  matches=p.matches;stale=false;apply();
+  if(matchPhase(current)!=='LIVE')watcher.reset();
+ }catch{if(closed)return;stale=true;watcher.reset();if(currentId)draw();else {if(mode)apply();set('state',L('Live feed unavailable. Retrying.','లైవ్ ఫీడ్ అందలేదు. మళ్లీ ప్రయత్నిస్తున్నాం.'));}}
+ finally{if(!closed)timer=setTimeout(refresh,15000);}
+}
+$('lang-select').addEventListener('change',e=>{
+ lang=e.target.value==='te'?'te':'en';
+ try{localStorage.setItem('sh_lang',lang);}catch{}
+ staticLanguage();set('wicket-banner','');
+ viewCache={};apply();
+ if(raw){renderDetails(raw,roots,viewCache,lang,openPlayer);paintProfile();}
+ else if(currentId){set('ball-note',waitJournal());set('comment-note',waitJournal());empty(roots.squads,waitJournal());}
+ if(lastChartState)renderJournalPanel(charts,lastChartState,lang);
+});
+staticLanguage();
+window.addEventListener('pagehide',()=>{closed=true;clearTimeout(timer);journal.stop();},{once:true});
+refresh();

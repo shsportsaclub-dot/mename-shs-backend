@@ -38,6 +38,7 @@ import { snapshotOf, diffSnapshots } from './observer.mjs';
 import { createRecent, buildBbb, buildFow, buildPartnerships, inningsTotals, RECENT_SOURCE } from './recent.mjs';
 import { oddsOrWinningProbability } from './odds-probability.mjs';
 import { createIds } from './ids.mjs';
+import { serveMatchCentre } from './public-match-centre.mjs';
 
 const E = process.env;
 const PORT = +E.PORT || 8080;
@@ -2927,6 +2928,8 @@ http.createServer(async (req, res) => {
       return out(200,data.json);
     }
   }
+
+  if (await serveMatchCentre(req, res, path)) return;
 
   if (req.method === 'GET' && path === '/api/shared-stream') {   // live push: viewers hear about a saved match the moment the scorer's save lands
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform', connection: 'keep-alive', 'x-accel-buffering': 'no', 'access-control-allow-origin': allow(origin), vary: 'origin' });

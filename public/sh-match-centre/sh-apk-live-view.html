@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SH Live Match Centre</title><link rel="stylesheet" href="./mobile.css"></head>
+<body><main class="shell">
+<header><div class="brand"><span>SH</span><strong data-en="Live Match Centre" data-te="లైవ్ మ్యాచ్ కేంద్రం">Live Match Centre</strong><label class="language"><span class="sr" data-en="Language" data-te="భాష">Language</span><select id="lang-select"><option value="en">EN</option><option value="te">తెలుగు</option></select></label></div><label class="match-picker"><span class="sr" data-te="మ్యాచ్ ఎంచుకోండి" data-en="Select match">Select match</span><select id="select"><option value="">Auto · Live match</option></select></label><p id="state" class="muted" role="status">Loading SH feed…</p><button id="wicket-toggle" type="button" aria-pressed="false" aria-describedby="wicket-help">Wicket alerts off</button><a id="virtual-live-link" target="_blank" rel="noopener noreferrer" hidden data-en="3D Virtual Live" data-te="3D వర్చువల్ లైవ్">3D Virtual Live</a><span id="wicket-help" class="muted" data-te="ఈ పేజీ తెరిచి ఉన్నప్పుడు మాత్రమే" data-en="Only while this page is open">Only while this page is open</span><div id="wicket-banner" role="status" aria-live="polite"></div></header>
+<nav id="tabs" role="tablist" aria-label="Match sections">
+<button role="tab" id="t-info" aria-controls="info" aria-selected="false" data-en="Info" data-te="సమాచారం">Info</button>
+<button role="tab" id="t-xi" aria-controls="xi" aria-selected="false" data-en="Playing XI" data-te="తుది పదకొండు">Playing XI</button>
+<button role="tab" id="t-comment" aria-controls="comment" aria-selected="false" data-en="Commentary" data-te="కామెంటరీ">Commentary</button>
+<button role="tab" id="t-live" aria-controls="live" aria-selected="true" data-en="Live" data-te="ప్రత్యక్షం">Live</button>
+<button role="tab" id="t-score" aria-controls="score" aria-selected="false" data-en="Scorecard" data-te="స్కోర్‌కార్డ్">Scorecard</button>
+<button role="tab" id="t-graphs" aria-controls="graphs" aria-selected="false" data-en="Graphs" data-te="చార్ట్‌లు">Graphs</button>
+<button role="tab" id="t-points" aria-controls="points" aria-selected="false" data-en="Points Table" data-te="పాయింట్ల పట్టిక">Points Table</button>
+</nav>
+<section id="info" role="tabpanel" aria-labelledby="t-info" hidden><h2 data-te="మ్యాచ్ వివరాలు" data-en="Match info">Match info</h2><dl id="match-info"></dl><div id="innings-info"></div><div id="match-people"></div><div id="match-extras"></div><details id="info-lineups" hidden><summary data-en="Playing XI and squads" data-te="తుది పదకొండు, స్క్వాడ్లు">Playing XI and squads</summary><div id="info-squads"></div></details></section>
+<section id="xi" role="tabpanel" aria-labelledby="t-xi" hidden><h2 data-te="తుది పదకొండు మరియు స్క్వాడ్లు" data-en="Playing XI &amp; squads">Playing XI &amp; squads</h2><div id="squads"></div></section>
+<section id="comment" role="tabpanel" aria-labelledby="t-comment" hidden><h2 data-te="బాల్-బై-బాల్ కామెంటరీ" data-en="Ball-by-ball commentary">Ball-by-ball commentary</h2><p class="muted" id="comment-note"></p><ul id="comments" class="feed"></ul><details id="more-comments" hidden><summary id="comments-count"></summary><ul id="old-comments" class="feed"></ul></details></section>
+<section id="live" role="tabpanel" aria-labelledby="t-live">
+ <div class="hero"><div><h1 id="match">Loading match…</h1><p id="batting" class="muted"></p><strong id="main-score">—</strong><span id="main-overs" class="muted"></span></div><div class="event"><span class="muted" data-te="చివరి నమోదైన బంతి" data-en="Last recorded ball">Last recorded ball</span><strong id="event">—</strong></div></div>
+ <div class="numbers" id="numbers"></div><div id="equation"></div><div id="chase-note" class="muted"></div><div id="same-stage" class="stage-strip" hidden></div>
+ <h2 data-te="ఓవర్ వారీగా" data-en="Over by over">Over by over</h2><div id="overs" class="overs"></div>
+ <h2 data-te="క్రీజులో" data-en="At the crease">At the crease</h2><div id="live-bat"></div>
+ <h2 data-te="చివరి బంతి బౌలర్" data-en="Last-ball bowler">Last-ball bowler</h2><div id="live-bowl"></div>
+ <p id="partnership" class="muted"></p>
+ <details><summary data-te="నమోదైన బంతుల పూర్తి జాబితా" data-en="All recorded deliveries">All recorded deliveries</summary><p id="ball-note" class="muted"></p><ul id="balls" class="feed"></ul><details id="more-balls" hidden><summary id="more-count"></summary><ul id="old-balls" class="feed"></ul></details></details>
+</section>
+<section id="score" role="tabpanel" aria-labelledby="t-score" hidden><h2 data-te="ఇన్నింగ్స్ స్కోర్‌కార్డ్" data-en="Innings scorecards">Innings scorecards</h2><div id="scorecards"></div></section>
+<section id="graphs" role="tabpanel" aria-labelledby="t-graphs" hidden><h2 data-te="మ్యాచ్ చార్ట్‌లు" data-en="Match charts">Match charts</h2><div id="charts"></div><p id="graph-equation" class="stage-strip" hidden></p></section>
+<section id="points" role="tabpanel" aria-labelledby="t-points" hidden><h2 data-te="పాయింట్ల పట్టిక" data-en="Points table">Points table</h2><div id="standings"></div><p id="standings-source" class="muted"></p></section>
+<dialog id="player-dialog" aria-labelledby="player-title"><form method="dialog"><button type="submit">Close</button></form><h2 id="player-title"></h2><div class="profile-tabs" role="tablist" aria-label="Player profile sections"></div><div id="profile-section" role="tabpanel"></div></dialog></main><script type="module" src="./mobile.mjs"></script></body></html>
