@@ -1,3 +1,4 @@
+import {supportedLocales} from './preview-locales.mjs';
 import {renderMatchPeople} from './match-officials.mjs';
 import {renderMatchExtras} from './match-information.mjs';
 import {standingRows} from './extra-tabs.mjs';
@@ -22,10 +23,14 @@ const wording=s=>label(s,lang);
 let lastChartState=null;
 function staticLanguage(){
  document.documentElement.lang=lang;
- $('lang-select').value=lang;
+ const choice=$('lang-select');
+ if(choice.options.length!==supportedLocales.length)choice.replaceChildren(...supportedLocales.map(([key,name])=>option(name,key)));
+ choice.value=lang;
+ const partial=$('translation-note');partial.hidden=lang==='en'||lang==='te';
+ if(!partial.hidden)partial.textContent=L('Additional languages: some labels and provider text may remain in English.','కొన్ని లేబుళ్లు ఇంగ్లీష్‌లోనే ఉంటాయి.');
  $('tabs').setAttribute('aria-label',L('Match sections','మ్యాచ్ విభాగాలు'));
  document.title=L('SH Live Match Centre','SH లైవ్ మ్యాచ్ కేంద్రం');
- for(const el of document.querySelectorAll('[data-en][data-te]'))el.textContent=el.dataset[lang];
+ for(const el of document.querySelectorAll('[data-en][data-te]'))el.textContent=L(el.dataset.en,el.dataset.te);
  $('wicket-toggle').textContent=alertsOn?L('Wicket alerts on','వికెట్ అలర్ట్స్ ఆన్'):L('Wicket alerts off','వికెట్ అలర్ట్స్ ఆఫ్');
 }
 function el(tag,text,cls){
@@ -319,7 +324,7 @@ async function refresh(){
  finally{if(!closed)timer=setTimeout(refresh,15000);}
 }
 $('lang-select').addEventListener('change',e=>{
- lang=e.target.value==='te'?'te':'en';
+ lang=supportedLocales.some(([id])=>id===e.target.value)?e.target.value:'en';
  try{localStorage.setItem('sh_lang',lang);}catch{}
  staticLanguage();set('wicket-banner','');
  viewCache={};apply();

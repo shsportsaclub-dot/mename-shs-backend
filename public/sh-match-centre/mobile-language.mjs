@@ -1,6 +1,7 @@
-export const pick=(lang,en,te)=>lang==='te'?te:en;
-export function savedLanguage(storage){try{return storage.getItem('sh_lang')==='te'?'te':'en';}catch{return 'en';}}
-export const inningLabel=(s,lang)=>lang==='te'?String(s??'').replace(/\binnings?\b/ig,'ఇన్నింగ్స్').replace(/\bsuper over\b/ig,'సూపర్ ఓవర్'):String(s??'').replace(/\bInning\b/g,'Innings');
+import {localizedLabel,supportedLocales} from './preview-locales.mjs';
+export const pick=localizedLabel;
+export function savedLanguage(storage){try{const v=storage.getItem('sh_lang');return supportedLocales.some(([id])=>id===v)?v:'en';}catch{return 'en';}}
+export const inningLabel=(s,lang)=>lang==='te'?String(s??'').replace(/\binnings?\b/ig,'ఇన్నింగ్స్').replace(/\bsuper over\b/ig,'సూపర్ ఓవర్'):String(s??'').replace(/\binnings?\b/ig,localizedLabel(lang,'Innings'));
 const labels={
  'Batter':'బ్యాటర్','R (B)':'పరుగులు (బంతులు)','4s':'ఫోర్లు','6s':'సిక్సర్లు','SR':'స్ట్రైక్ రేట్','Bowler':'బౌలర్','W–R':'వికెట్లు–పరుగులు','Overs':'ఓవర్లు','Econ':'ఎకానమీ',
  'Fall of wickets':'వికెట్ల పతనం','Wicket':'వికెట్','Score':'స్కోరు','Over':'ఓవర్','Extras':'అదనపు పరుగులు','Byes':'బైలు','Leg byes':'లెగ్ బైలు','Wides':'వైడ్లు','No-balls':'నోబాల్స్','Penalty':'పెనాల్టీ','Team':'జట్టు','P':'ఆడినవి','W':'గెలిచినవి','L':'ఓడినవి','Pts':'పాయింట్లు','NRR':'నెట్ రన్‌రేట్',
@@ -8,7 +9,7 @@ const labels={
  'Dot ball':'పరుగుల్లేని బంతి','Wicket recorded':'వికెట్ నమోదైంది','Wide':'వైడ్','No-ball':'నోబాల్','FOUR':'ఫోర్','SIX':'సిక్స్','Outcome unavailable':'ఫలితం అందలేదు'
 };
 export function label(s,lang){
- if(lang!=='te')return s;
+ if(lang!=='te')return localizedLabel(lang,s);
  if(s==='Batter')return 'బ్యాటర్';
  const a=/^(\d+) R$/.exec(s);
  return a?a[1]+' పరుగులు':labels[s]??s;

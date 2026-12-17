@@ -1,7 +1,7 @@
 import {avatarPath} from './player-avatar.mjs';
 import {pick,inningLabel,playerRole,playerStyle} from './mobile-language.mjs';
 import {playerMatchFacts} from './extra-tabs.mjs';
-const text=v=>typeof v==='string'?v.trim().slice(0,150):'';
+const text=v=>typeof v==='string'&&!/(?:https?:|www\.|[<>])/i.test(v)?v.trim().slice(0,150):'';
 const key=v=>text(v).normalize('NFKC').toLowerCase().replace(/\s+/g,' ');
 const lists=v=>Array.isArray(v)?v:[];
 const fields=['country','placeOfBirth','dateOfBirth','height','role','battingStyle','bowlingStyle','careerStatus'];
@@ -30,7 +30,52 @@ export function playerProfile(payload,identity){
  if(o.id==='ykpeed0d6454a'&&key(o.name)==='usman khawaja'&&o.dateOfBirth==='1986-12-18'){
   o.country='Australia';o.role='Batter';o.battingStyle='Left-handed';o.bowlingStyle='Right-arm pace';
  }
+ // Exact SH/Cricket Australia crosswalk; these are sporting facts, not residence or family data.
+ if(o.id==='ykp909b88cf2a'&&key(o.name)==='shai hope'&&o.dateOfBirth==='1993-11-10'){
+  o.role='Wicketkeeper · Batter';o.battingStyle='Right handed';o.clubSeason='Hobart Hurricanes · BBL16';
+ }
  return o;
+}
+
+const normalizedFormat=s=>key(s).replace(/[\s-]+/g,'');
+const primaryColumns=['Test','ODI','T20I','SH'];
+export function profileStatMatrix(rows,kind){
+ const data=lists(rows).filter(x=>x?.fn===kind&&text(x.matchtype));
+ const column=(row)=>{
+  const f=normalizedFormat(row.matchtype), c=key(row.competition);
+  if(c==='sh'||c==='sh league'||c==='scoring heroes')return 'SH';
+  if(c==='international')return f==='test'?'Test':f==='odi'?'ODI':f==='t20i'?'T20I':'';
+  return '';
+ };
+ // A conflicting duplicate isn't a defensible career total. Never sum overlapping formats.
+ const unique=(xs)=>{
+  if(!xs.length)return null;
+  const payload=o=>JSON.stringify(statKeys.map(k=>o[k]??null));
+  return xs.every(x=>payload(x)===payload(xs[0]))?xs[0]:null;
+ };
+ const main=primaryColumns.map(label=>({label,stats:unique(data.filter(row=>column(row)===label))}));
+ const otherGroups=new Map();
+ for(const r of data.filter(x=>!column(x))){
+  const comp=text(r.competition),format=text(r.matchtype);
+  const label=[format,key(format)===key(comp)?'':comp].filter(Boolean).join(' · ');
+  if(label)otherGroups.set(label,[...(otherGroups.get(label)??[]),r]);
+ }
+ const other=[...otherGroups].map(([label,xs])=>({label,stats:unique(xs)}));
+ return {main,other};
+}
+function matrixTable(columns, metrics,make,t){
+ const wrap=make('div','','profile-matrix-scroll');
+ const table=make('table','','profile-matrix');
+ const caption=make('caption',t('Career format comparison','ఫార్మాట్ల వారీ కెరీర్ పోలిక'),'sr');table.append(caption);
+ const header=table.createTHead().insertRow();
+ const stat=make('th',t('Statistic','గణాంకం'));stat.scope='col';header.append(stat);
+ for(const c of columns){const cell=make('th',c.label);cell.scope='col';header.append(cell);}
+ const tbody=table.createTBody();
+ for(const [label,select] of metrics){
+  const tr=tbody.insertRow(),th=make('th',label);th.scope='row';tr.append(th);
+  for(const c of columns){const v=c.stats?select(c.stats):null;tr.append(make('td',v==null?'—':String(v)));}
+ }
+ wrap.append(table);return wrap;
 }
 
 const elements=(lang)=>{
@@ -65,16 +110,23 @@ export function renderProfileSheet(dialog,{player,matchId,journal,lang,profile,l
   const icon=make('span',initials,'profile-initials');icon.setAttribute('aria-hidden','true');
   const image=make('img','','profile-initials');image.src=avatarPath(player.id,matchId);image.alt='';
   image.addEventListener('error',()=>image.replaceWith(icon),{once:true});
-  body.append(group('div',[image,make('p',t('SH studio illustration','SH స్టూడియో ఇలస్ట్రేషన్'))],'profile-summary'));
+  body.append(group('div',[image,group('div',[
+   make('h3',t('SH Studio Avatar','SH స్టూడియో అవతార్')),
+   make('p',t('Illustration, not a player photograph','ఇది ఇలస్ట్రేషన్, ఆటగాడి అసలు ఫొటో కాదు'),'muted'),
+   ...(p.country?[make('p',p.country,'profile-country')]:[])
+  ])],'profile-summary'));
+  body.append(make('h3',t('Player biography','ఆటగాడి వివరాలు')));
   const career={'active':t('Active','ప్రస్తుతం ఆడుతున్నారు'),'retired':t('Retired','రిటైర్ అయ్యారు')};
   body.append(stats([
    [t('Country','దేశం'),p.country],[t('Date of birth','పుట్టిన తేదీ'),p.dateOfBirth],
-   [t('Place of birth','జన్మస్థలం'),p.placeOfBirth],[t('Height','ఎత్తు'),p.height],
+   [t('Place of birth','జన్మస్థలం'),p.placeOfBirth],[t('Height · SH feed','ఎత్తు · SH ఫీడ్'),p.height],
+   [t('Club this season','ఈ సీజన్ జట్టు'),p.clubSeason],
    [t('Role','పాత్ర'),playerRole(p.role||player.role,lang)],
    [t('Batting style','బ్యాటింగ్ శైలి'),playerStyle(p.battingStyle||player.batting,lang)],
    [t('Bowling style','బౌలింగ్ శైలి'),playerStyle(p.bowlingStyle||player.bowling,lang)],
    [t('Career status','కెరీర్ స్థితి'),career[key(p.careerStatus)]]
   ]));
+  body.append(make('p',t('SH has not supplied verified education, coach, or other biography details for this profile.','ఈ ప్రొఫైల్‌కు చదువు, కోచ్ లేదా ఇతర జీవిత వివరాలు SH ఫీడ్‌లో నిర్ధారణ కాలేదు.'),'muted'));
  }else if(tab==='career'){
   const formats=[...new Set(lists(p.stats).map(x=>x.matchtype).filter(Boolean))];
   if(formats.length)body.append(make('h3',t('Formats recorded by SH','SH నమోదు చేసిన ఫార్మాట్లు')),make('p',formats.join(' · ')));
@@ -92,16 +144,24 @@ export function renderProfileSheet(dialog,{player,matchId,journal,lang,profile,l
   }
   if(!match.length)body.append(make('p',t('No figures recorded for this match.','ఈ మ్యాచ్‌కు గణాంకాలు నమోదు కాలేదు.'),'muted'));
   body.append(make('h3',t('Career figures from SH','SH ఫీడ్‌లో కెరీర్ గణాంకాలు')));
-  const data=lists(p.stats).filter(r=>r.fn===tab);
-  for(const x of data){
-   const comp=x.competition==='International'?t('International','అంతర్జాతీయ'):x.competition==='Domestic'?t('Domestic','దేశవాళీ'):x.competition;
-   const common=[[t('Matches','మ్యాచ్‌లు'),x.matches],[t('Innings','ఇన్నింగ్స్'),x.innings]];
-   const rows=batting?[[t('Runs','పరుగులు'),x.runs],[t('Highest','అత్యధికం'),x.hs],[t('Average','సగటు'),x.avg],[t('Strike rate','స్ట్రైక్ రేట్'),x.sr],['100s',x.hundreds],['50s',x.fifties],['4s',x.fours],['6s',x.sixes]]:
-    [[t('Wickets','వికెట్లు'),x.wickets],[t('Overs','ఓవర్లు'),x.overs],[t('Runs conceded','ఇచ్చిన పరుగులు'),x.runsConceded??x.runs],[t('Economy','ఎకానమీ'),x.econ??x.eco],
-    [t('Average','సగటు'),x.avg],[t('Best figures','అత్యుత్తమ గణాంకాలు'),x.bbi??x.best]];
-   body.append(group('section',[make('h4',[x.matchtype,comp].filter(Boolean).join(' · ')),stats([...common,...rows])],'profile-format'));
-  }
-  if(!data.length&&!loading&&!error)body.append(make('p',t('No career figures supplied for this section.','ఈ విభాగంలో కెరీర్ గణాంకాలు అందలేదు.'),'muted'));
+  const m=profileStatMatrix(p.stats,tab);
+  const common=[[t('Matches','మ్యాచ్‌లు'),x=>x.matches],[t('Innings','ఇన్నింగ్స్'),x=>x.innings]];
+  const metrics=batting?[
+   ...common,[t('Runs','పరుగులు'),x=>x.runs],[t('Highest','అత్యధికం'),x=>x.hs],
+   [t('Average','సగటు'),x=>x.avg],[t('Strike rate','స్ట్రైక్ రేట్'),x=>x.sr],
+   ['100s',x=>x.hundreds],['50s',x=>x.fifties],['4s',x=>x.fours],['6s',x=>x.sixes]
+  ]:[...common,
+   [t('Wickets','వికెట్లు'),x=>x.wickets],[t('Best figures','అత్యుత్తమ గణాంకాలు'),x=>x.bbi??x.best],
+   [t('Average','సగటు'),x=>x.avg],[t('Economy','ఎకానమీ'),x=>x.econ??x.eco],
+   [t('Overs','ఓవర్లు'),x=>x.overs],[t('Runs conceded','ఇచ్చిన పరుగులు'),x=>x.runsConceded??x.runs]
+  ];
+  if(m.main.some(c=>c.stats)||m.other.length){
+   body.append(matrixTable(m.main,metrics,make,t),make('p',t('— means not supplied. T20 internationals and league figures are kept separate.','— అంటే వివరాలు లేవు. అంతర్జాతీయ T20, లీగ్ గణాంకాలు వేర్వేరుగా ఉన్నాయి.'),'muted'));
+   if(m.other.length){
+    body.append(make('h3',t('League and other competition figures','లీగ్, ఇతర పోటీల గణాంకాలు')));
+    for(let i=0;i<m.other.length;i+=4)body.append(matrixTable(m.other.slice(i,i+4),metrics,make,t));
+   }
+  }else if(!loading&&!error)body.append(make('p',t('No career figures supplied for this section.','ఈ విభాగంలో కెరీర్ గణాంకాలు అందలేదు.'),'muted'));
  }
  if(tab!=='news'&&(loading||error))body.append(make('p',loading?t('Loading SH career profile…','SH కెరీర్ ప్రొఫైల్ లోడ్ అవుతోంది…'):t('Career profile not available from SH.','SH ఫీడ్‌లో కెరీర్ ప్రొఫైల్ అందుబాటులో లేదు.'),'muted'));
 }
