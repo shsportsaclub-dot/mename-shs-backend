@@ -29,7 +29,7 @@ export function avatarPath(playerId,matchId,player){
   'M101 104Q96 82 112 61Q138 41 172 51Q203 56 200 101L185 89Q177 63 157 70L139 78L122 77Z'
  ];
  const hair=hairOptions[(seed>>>2)%hairOptions.length];
- const jaw=30+(seed>>>17)%13, eye=17+(seed>>>25)%6, beard=(seed>>>11)%4;
+ const jaw=30+(seed>>>17)%13, eye=17+(seed>>>25)%6, beard=player.division==='MEN'?(seed>>>11)%4:0;
  const ink=['#242029','#252536','#362a2d','#172734'][(seed>>>3)%4];
  const pin=(seed>>>19)%14;
  // Players are identified by the nameplate and verified team, not by generated facial details.

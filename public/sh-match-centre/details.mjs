@@ -171,7 +171,7 @@ export function renderInfo(root, match, meta,lang='te',includeToss=true) {
   root.replaceChildren(...items.map(([label,value])=>row('div',node('dt',label),node('dd',String(value)))));
 }
 
-export function renderDetails(journal, roots, cache,lang=null,onPlayer=null) {
+export function renderDetails(journal, roots, cache,lang=null,onPlayer=null,division=null) {
   const tr=(en,te)=>pick(lang??'te',en,te);
   const balls=recordedDeliveries(journal), comments=deliveryCommentary(journal,lang), squads=squadView(journal.squads,journal.id,journal);
   const same=(key,value)=>{const next=JSON.stringify(value);if(cache[key]===next)return true;cache[key]=next;return false;};
@@ -213,9 +213,9 @@ export function renderDetails(journal, roots, cache,lang=null,onPlayer=null) {
       roots.moreComments.ontoggle=fill;fill();
     }
   }
-  if(!same('squads',squads))renderSquadList(roots.squads,squads,lang,onPlayer,journal.id);
+  if(!same('squads',[squads,division]))renderSquadList(roots.squads,squads,lang,onPlayer,journal.id,division);
 }
-export function renderSquadList(root,squads,lang,onPlayer,matchId) {
+export function renderSquadList(root,squads,lang,onPlayer,matchId,division=null) {
     const tr=(en,te)=>pick(lang??'te',en,te);
     const opened=new Set([...root.querySelectorAll('details[open]')].map(d=>d.dataset.team));
     root.replaceChildren();root.classList.toggle('squad-columns',squads.length===2);
@@ -224,17 +224,17 @@ export function renderSquadList(root,squads,lang,onPlayer,matchId) {
       const section=node('section');
       section.append(node('h3',team.name));
       section.append(node('h4',team.xi.length?(team.xiSource==='official-scorecard'?tr('Playing XI · official scorecard','తుది పదకొండు · అధికారిక స్కోర్‌కార్డ్'):tr('Playing XI · confirmed by SH','తుది పదకొండు · SH ఫీడ్ నిర్ధారించింది')):tr('Playing XI not confirmed','తుది పదకొండు ఇంకా నిర్ధారణ కాలేదు')));
-      if(team.xi.length){const list=node('ul','','players');list.append(...team.xi.map(p=>playerCard({...p,team:team.name},lang,onPlayer,matchId)));section.append(list);}
+      if(team.xi.length){const list=node('ul','','players');list.append(...team.xi.map(p=>playerCard({...p,team:team.name,division},lang,onPlayer,matchId)));section.append(list);}
       if(team.additional?.length){
         section.append(node('h4',tr('Also played','తర్వాత ఆడినవారు')));
         const extra=node('ul','','players');
-        extra.append(...team.additional.map(p=>playerCard({...p,team:team.name},lang,onPlayer,matchId)));
+        extra.append(...team.additional.map(p=>playerCard({...p,team:team.name,division},lang,onPlayer,matchId)));
         section.append(extra);
       }
       const all=node('details');
       all.dataset.team=team.name||String(i);all.open=opened.has(all.dataset.team);
       all.append(node('summary',tr('Full squad (','పూర్తి స్క్వాడ్ (')+team.players.length+')'));
-      const list=node('ul','','players');list.append(...team.players.map(p=>playerCard({...p,team:team.name},lang,onPlayer,matchId)));all.append(list);
+      const list=node('ul','','players');list.append(...team.players.map(p=>playerCard({...p,team:team.name,division},lang,onPlayer,matchId)));all.append(list);
       section.append(all);
       for(const [heading,people] of [[tr('Bench','బెంచ్'),team.bench],[tr('Support staff','సహాయక సిబ్బంది'),team.staff]]){
        if(!people?.length)continue;

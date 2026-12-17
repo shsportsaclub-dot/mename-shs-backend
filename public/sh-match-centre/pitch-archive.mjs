@@ -1,3 +1,4 @@
+import {detectMatchDivision} from './sh-gender-division.mjs';
 const formats=new Map(Object.entries({test:'TEST',odi:'ODI',t20:'T20',t20i:'T20',t10:'T10',hundred:'THE_HUNDRED',the_hundred:'THE_HUNDRED','90_balls':'90_BALLS',super_6:'SUPER_6'}));
 const formatOf=v=>formats.get(String(v??'').trim().toLowerCase().replace(/[ -]+/g,'_'));
 const text=v=>typeof v==='string'?v.trim():'';
@@ -8,7 +9,7 @@ const ballsByFormat={T20:120,ODI:300,T10:60,THE_HUNDRED:100,'90_BALLS':90,SUPER_
 export function archiveQuery(fixture){
  const venue=text(fixture?.venue),format=formatOf(fixture?.type),date=text(fixture?.dateTimeGMT);
  if(!venue||venue.length>120||!format||!/^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(date)||!Number.isFinite(Date.parse(date)))return null;
- const gender=['male','female'].includes(fixture.gender)?fixture.gender:typeof fixture.women==='boolean'?(fixture.women?'female':'male'):null;
+ const gender=detectMatchDivision(fixture).archiveGender;
  if(!gender)return null;
  const before=date.slice(0,10)+'T00:00:00Z';
  const qs=new URLSearchParams({q:venue.split(',')[0],type:format,gender,limit:'100'});
@@ -18,7 +19,7 @@ export function adaptArchive(query,rows){
  if(!query)return [];
  const cutoff=query.before.slice(0,10), out=[];
  for(const m of list(rows)){
-  if(!/^\d+$/.test(m?.id)||key(m?.v)!==query.venueId||formatOf(m?.t)!==query.format||m?.g!==query.gender||
+  if(!/^\d+$/.test(m?.id)||key(m?.v)!==query.venueId||formatOf(m?.t)!==query.format||m?.g!==query.gender||detectMatchDivision({gender:m?.g,teams:m?.tm,event:m?.ev}).archiveGender!==query.gender||
     !/^\d{4}-\d\d-\d\d$/.test(m.d)||!Number.isFinite(Date.parse(m.d))||m.d>=cutoff)continue;
   const teams=list(m.tm).map(text),winner=text(m.w),res=text(m.res);
   if(teams.length!==2||new Set(teams).size!==2||!teams.includes(winner))continue;
@@ -41,7 +42,7 @@ export function adaptArchive(query,rows){
 export function priorJournalCandidates(query,matches){
  if(!query)return [];
  return [...new Set(list(matches).filter(m=>m?.ended===true&&typeof m.women==='boolean'&&
-  (m.women?'female':'male')===query.gender&&key(m.venue)===query.venueId&&formatOf(m.type)===query.format&&
+  detectMatchDivision(m).archiveGender===query.gender&&key(m.venue)===query.venueId&&formatOf(m.type)===query.format&&
   /^ykm[a-f0-9]{6,20}$/.test(m.id)&&/^\d{4}-\d\d-\d\d/.test(m.dateTimeGMT??'')&&m.dateTimeGMT.slice(0,10)<query.before.slice(0,10))
   .sort((a,b)=>b.dateTimeGMT.localeCompare(a.dateTimeGMT)).map(m=>m.id))].slice(0,5);
 }

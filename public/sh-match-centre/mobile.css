@@ -75,3 +75,8 @@
 .comment-summary-title{display:block;color:#ffde88;font-size:.76rem;letter-spacing:.045em;text-transform:uppercase;margin-bottom:.32rem}
 .comment-summary>div{display:flex;gap:.36rem;flex-wrap:wrap}
 .comment-over-stat{padding:.18rem .38rem;border-radius:.28rem;background:#203757;color:#e8f2ff}
+
+.division-badge{display:inline-block;font-size:.72rem;font-weight:750;line-height:1.4;padding:.16rem .48rem;margin-top:.45rem;border:1px solid #475968;border-radius:2rem;background:#253644;color:#e5f3fd}.division-badge:empty{display:none}.division-badge[data-division=MEN]{background:#233f72}.division-badge[data-division=WOMEN]{background:#6b2859}.division-badge[data-division=MIXED]{background:#523585}
+
+.sports-directory-link{display:inline-block;padding:.35rem .8rem;font-size:.8rem;color:#8fd7f2}
+#sport-review dl{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}#sport-review dd{margin:0}

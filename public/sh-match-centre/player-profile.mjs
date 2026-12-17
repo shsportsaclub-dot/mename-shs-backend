@@ -107,7 +107,7 @@ export function renderProfileSheet(dialog,{player,matchId,journal,lang,profile,l
  const p=profile??{};
  const portrait=dialog.querySelector('#profile-picture');
  const art=hasStudioAvatar(player.id,matchId,player);
- const pictureKey=JSON.stringify([matchId,player.id,player.name,player.team,lang,p.country,art]);
+ const pictureKey=JSON.stringify([matchId,player.id,player.name,player.team,player.division,lang,p.country,art]);
  if(portrait.dataset.pictureKey!==pictureKey){
   portrait.dataset.pictureKey=pictureKey;
   const image=make('img','','profile-initials');image.src=avatarPath(player.id,matchId,player);image.alt='';

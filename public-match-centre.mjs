@@ -7,8 +7,8 @@ const aliases = new Set(['/sh-apk-live-view', '/sh-apk-live-view.html', '/sh-mat
 const modules = new Set([
   'ball-commentary.mjs', 'charts.mjs', 'chase.mjs', 'details.mjs', 'extra-tabs.mjs',
   'match-information.mjs', 'match-officials.mjs', 'mobile-language.mjs', 'mobile-model.mjs',
-  'mobile.mjs', 'pitch-impact.mjs', 'pitch-archive.mjs', 'pitch-report.mjs', 'preview-locales.mjs', 'player-avatar.mjs', 'player-profile.mjs', 'renderer.mjs',
-  'sh-commentary-avatar.mjs', 'studio-avatar-ids.mjs', 'wicket-alerts.mjs'
+  'mobile.mjs', 'sh-gender-division.mjs', 'pitch-impact.mjs', 'pitch-archive.mjs', 'pitch-report.mjs', 'preview-locales.mjs', 'player-avatar.mjs', 'player-profile.mjs', 'renderer.mjs',
+  'sh-commentary-avatar.mjs', 'sh-sports-registry.mjs', 'sh-board-sports.mjs', 'sports-preview.mjs', 'studio-avatar-ids.mjs', 'wicket-alerts.mjs'
 ]);
 const types = {
   html: 'text/html; charset=utf-8',
@@ -37,7 +37,7 @@ export async function serveMatchCentre(req, res, pathname) {
     return true;
   }
   const key = pathname.slice(prefix.length) || entry;
-  const allowed = key === entry || key === 'mobile.css' || modules.has(key) ||
+  const allowed = key === entry || key === 'sports-preview.html' || key === 'mobile.css' || modules.has(key) ||
     /^api\/player-avatar\/(?:ykp[a-z0-9]{6,32}|sh-placeholder)\.svg$/.test(key);
   if (allowed) {
     try {
