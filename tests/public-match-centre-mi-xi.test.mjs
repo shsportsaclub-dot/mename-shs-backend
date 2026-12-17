@@ -20,3 +20,21 @@ test('reject other fixture, incomplete crosswalk, or same ID with changed name',
  assert.equal(squadView([{...mi,players:players.slice(1)}],'ykm1c1728abac')[0].xi.length,0);
  assert.equal(squadView([{...mi,players:[{...players[0],name:'Another player'},...players.slice(1)]}],'ykm1c1728abac')[0].xi.length,0);
 });
+const dcNames=[
+ ['ykp2b4fd4b41f','Philip Salt'],['ykp106b1c8659','Faf du Plessis'],['ykpe56c5185a6','Rehan Ahmed'],
+ ['ykp2fd780b6bd','Tom Moores'],['ykp1b839ac2f6','Hassan Khan'],['ykpcbbda0becd','Rovman Powell'],['ykp45056a2a6f','Karim Janat'],
+ ['ykpc80ea4631b','Noor Ahmad'],['ykp559d0f8446','Muhammad Arfan'],['ykp5ca426894a','Zuhaib Zubair'],['ykpab020b420c','Mustafizur Rahman']
+];
+const wood={id:'ykpa2039ad242',name:'Luke Wood'};
+const dcPlayers=[...dcNames,[wood.id,wood.name]].map(([id,name])=>({id,name,playing:true,role:'Bowler'}));
+const dc={teamName:'Dubai Capitals',playingXiKnown:true,players:dcPlayers};
+test('both 12-player feeds preserve the verified opening XI and separate recorded later participants',()=>{
+ const perera={id:'ykpdd1e411e92',name:'Kusal Perera',playing:true};
+ const journal={id:'ykm1c1728abac',sc:{scorecard:[{batting:[{batsman:perera,r:0,b:1}],bowling:[{bowler:wood,o:1,w:2}]}]}};
+ const [a,b]=squadView([{...mi,players:[...players.slice(0,11),perera]},dc],journal.id,journal);
+ assert.equal(a.xi.length,11);
+ assert.deepEqual(b.xi.map(p=>p.name),dcNames.map(x=>x[1]));
+ assert.deepEqual(a.additional.map(p=>p.name),['Kusal Perera']);
+ assert.deepEqual(b.additional.map(p=>p.name),['Luke Wood']);
+ assert.deepEqual(squadView([dc],journal.id,{...journal,id:'other'})[0].additional,[]);
+});

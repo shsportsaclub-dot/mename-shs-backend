@@ -81,15 +81,31 @@ const miEliminator=[
  ['ykp52eeed833a','Sherfane Rutherford'],['ykp418a333bf8','Rashid Khan'],['ykp7511288070','Romario Shepherd'],
  ['ykp6555c28103','Chris Jordan'],['ykpd2239a0436','Allah Mohammad Ghazanfar'],['ykp19d7df3594','Fazalhaq Farooqi']
 ];
+const dcEliminator=[
+ ['ykp2b4fd4b41f','Philip Salt'],['ykp106b1c8659','Faf du Plessis','Captain · Batter'],
+ ['ykpe56c5185a6','Rehan Ahmed'],['ykp2fd780b6bd','Tom Moores','Wicketkeeper · Batter'],
+ ['ykp1b839ac2f6','Hassan Khan'],['ykpcbbda0becd','Rovman Powell'],['ykp45056a2a6f','Karim Janat'],
+ ['ykpc80ea4631b','Noor Ahmad'],['ykp559d0f8446','Muhammad Arfan'],['ykp5ca426894a','Zuhaib Zubair'],
+ ['ykpab020b420c','Mustafizur Rahman']
+];
+const exactTeams=new Map([['MI Emirates',miEliminator],['Dubai Capitals',dcEliminator]]);
 function verifiedFixtureXI(players,id,team){
- if(id!=='ykm1c1728abac'||team!=='MI Emirates')return [];
- const xi=miEliminator.map(([id,name,role])=>{
+ if(id!=='ykm1c1728abac'||!exactTeams.has(team))return [];
+ const xi=exactTeams.get(team).map(([id,name,role])=>{
   const byId=players.filter(p=>p.id===id);
   return byId.length===1&&byId[0].name===name?{...byId[0],role:role??byId[0].role,playing:true}:null;
  });
  return xi.every(Boolean)?xi:[];
 }
-export function squadView(squads,matchId) {
+export function squadView(squads,matchId,journal) {
+ const appeared=new Set();
+ if(journal?.id===matchId&&matchId==='ykm1c1728abac'){
+  for(const i of asList(journal?.sc?.scorecard)){
+   for(const b of asList(i?.batting))if(b?.batsman?.id&&[b.b,b.r].some(v=>pos(v)>0))appeared.add(b.batsman.id);
+   for(const b of asList(i?.bowling))if(b?.bowler?.id&&[b.o,b.w,b.r].some(v=>pos(v)>0))appeared.add(b.bowler.id);
+  }
+ }
+
   return asList(squads).filter(s => clean(s?.teamName) || Array.isArray(s?.players)).map(s => {
     const players = asList(s.players).filter(p => clean(p?.name)).map(p => ({
       id: clean(p.id), name: clean(p.name), role: clean(p.role), batting: clean(p.battingStyle),
@@ -97,13 +113,16 @@ export function squadView(squads,matchId) {
     }));
     const picked = players.filter(p => p.playing);
     const feed = s.playingXiKnown === true && picked.length === 11 && picked.every(p => p.id) && new Set(picked.map(p => p.id)).size === 11 ? picked : [];
-    const xi=feed.length?feed:verifiedFixtureXI(players,matchId,clean(s.teamName));
-    const xiSource=feed.length?'sh':xi.length?'official-scorecard':null;
+    const exact=verifiedFixtureXI(players,matchId,clean(s.teamName));
+    const xi=exact.length?exact:feed;
+    const xiSource=exact.length?'official-scorecard':feed.length?'sh':null;
     const benchIds=new Set(asList(s.bench).map(x=>clean(x?.id??x)).filter(Boolean));
     const activeIds=new Set(xi.map(x=>x.id));
-    const bench=xi.length?players.filter(x=>benchIds.has(x.id)&&!activeIds.has(x.id)):[];
+    const additional=exact.length?players.filter(x=>x.playing&&!activeIds.has(x.id)&&appeared.has(x.id)):[];
+    const extraIds=new Set(additional.map(p=>p.id));
+    const bench=xi.length?players.filter(x=>benchIds.has(x.id)&&!activeIds.has(x.id)&&!extraIds.has(x.id)):[];
     const staff=asList(s.supportStaff).filter(p=>clean(p?.name)).map(p=>({name:clean(p.name),role:clean(p.role)}));
-    return {name: clean(s.teamName), players, xi,xiSource,bench,staff};
+    return {name: clean(s.teamName), players, xi,xiSource,additional,bench,staff};
   });
 }
 
@@ -146,7 +165,7 @@ export function renderInfo(root, match, meta,lang='te',includeToss=true) {
 
 export function renderDetails(journal, roots, cache,lang=null,onPlayer=null) {
   const tr=(en,te)=>pick(lang??'te',en,te);
-  const balls=recordedDeliveries(journal), comments=deliveryCommentary(journal,lang), squads=squadView(journal.squads,journal.id);
+  const balls=recordedDeliveries(journal), comments=deliveryCommentary(journal,lang), squads=squadView(journal.squads,journal.id,journal);
   const same=(key,value)=>{const next=JSON.stringify(value);if(cache[key]===next)return true;cache[key]=next;return false;};
   const makeBall=b=>{
     const phase=(b.superOverRound?'Super Over '+b.superOverRound+' · ':'')+(clean(b.team)||'Innings '+b.inning);
@@ -195,6 +214,12 @@ export function renderSquadList(root,squads,lang,onPlayer,matchId) {
       section.append(node('h3',team.name));
       section.append(node('h4',team.xi.length?(team.xiSource==='official-scorecard'?tr('Playing XI · official scorecard','తుది పదకొండు · అధికారిక స్కోర్‌కార్డ్'):tr('Playing XI · confirmed by SH','తుది పదకొండు · SH ఫీడ్ నిర్ధారించింది')):tr('Playing XI not confirmed','తుది పదకొండు ఇంకా నిర్ధారణ కాలేదు')));
       if(team.xi.length){const list=node('ul','','players');list.append(...team.xi.map(p=>playerCard({...p,team:team.name},lang,onPlayer,matchId)));section.append(list);}
+      if(team.additional?.length){
+        section.append(node('h4',tr('Also played','తర్వాత ఆడినవారు')));
+        const extra=node('ul','','players');
+        extra.append(...team.additional.map(p=>playerCard({...p,team:team.name},lang,onPlayer,matchId)));
+        section.append(extra);
+      }
       const all=node('details');
       all.dataset.team=team.name||String(i);all.open=opened.has(all.dataset.team);
       all.append(node('summary',tr('Full squad (','పూర్తి స్క్వాడ్ (')+team.players.length+')'));
