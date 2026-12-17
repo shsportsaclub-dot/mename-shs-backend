@@ -15,8 +15,14 @@ export function playerMatchFacts(j,matchId,playerId){
 export function standingRows(points){
  return list(points).flatMap(v=>Array.isArray(v?.teams)?v.teams:v?[v]:[]).map(t=>[
   t?.rank??t?.position,name(t?.team??t?.teamName??t?.name),t?.played??t?.matches??t?.p,t?.won??t?.w,t?.lost??t?.l,
-  t?.tied??t?.ties??t?.t,t?.noResult??t?.no_results??t?.nr,t?.points??t?.pts,t?.net_run_rate??t?.netRunRate??t?.nrr
+  t?.tied??t?.ties??t?.t,t?.noResult??t?.no_result??t?.no_results??t?.nr,t?.points??t?.pts,t?.net_run_rate??t?.netRunRate??t?.nrr
  ]).filter(x=>x[1] && x.slice(2).some(a=>a!=null));
+}
+export function leagueStandingGroups(data,id){
+ if(!/^[a-z0-9_-]{1,80}$/i.test(id??'')||data?.id!==id)return [];
+ return list(data.groups).map(g=>({
+  name:name(g?.name),rows:standingRows(g?.rows??g?.teams).sort((a,b)=>(Number(a[0])||Infinity)-(Number(b[0])||Infinity))
+ })).filter(g=>g.rows.length);
 }
 export function showPlayer(dialog,p,matchId,j,lang){
  const t=(a,b)=>pick(lang,a,b);

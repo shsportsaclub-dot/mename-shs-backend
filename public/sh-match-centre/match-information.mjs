@@ -1,5 +1,4 @@
 import {pick} from './mobile-language.mjs';
-import {standingRows} from './extra-tabs.mjs';
 const list=v=>Array.isArray(v)?v:[];
 const name=v=>typeof v==='string'?v.trim():typeof v?.name==='string'?v.name.trim():'';
 const safe=v=>typeof v==='string'&&!/(?:https?:\/\/|www\.|<|>)/i.test(v)?v.trim().slice(0,160):typeof v==='number'&&Number.isFinite(v)?String(v):'';
@@ -90,8 +89,7 @@ export function infoGroups(mi,lang){
   [t('Officials','మ్యాచ్ అధికారులు'),[[t('Umpires','అంపైర్లు'),officialNames(o.umpires??mi?.umpires)],[t('Third umpire','మూడో అంపైర్'),officialNames(o.thirdUmpire??mi?.thirdUmpire)],[t('Referee','రిఫరీ'),officialNames(o.referee??mi?.referee)]]],
   [t('Broadcast guide','ప్రసార సమాచారం'),[[t('TV availability','టీవీ ప్రసారం'),typeof b.tvAvailable==='boolean'?(b.tvAvailable?t('Available','అందుబాటులో ఉంది'):t('Not available','అందుబాటులో లేదు')):''],[t('Streaming availability','ఆన్‌లైన్ ప్రసారం'),typeof b.streamingAvailable==='boolean'?(b.streamingAvailable?t('Available','అందుబాటులో ఉంది'):t('Not available','అందుబాటులో లేదు')):'']]],
   [t('Venue statistics','వేదిక గణాంకాలు'),[[t('Matches in sample','నమూనా మ్యాచ్‌లు'),v.sampleSize],[t('Batting first wins','మొదట బ్యాటింగ్ గెలుపులు'),pct(v.winBatFirstPct)],[t('Bowling first wins','మొదట బౌలింగ్ గెలుపులు'),pct(v.winBowlFirstPct)],[t('Avg first innings','మొదటి ఇన్నింగ్స్ సగటు'),v.avg1st],[t('Avg second innings','రెండో ఇన్నింగ్స్ సగటు'),v.avg2nd],[t('Highest total','అత్యధిక స్కోరు'),v.highestTotal],[t('Lowest total','అత్యల్ప స్కోరు'),v.lowestTotal],[t('Highest successful chase','అత్యధిక విజయవంతమైన ఛేజ్'),v.highestChased],[t('Lowest defended total','కాపాడిన అత్యల్ప స్కోరు'),v.lowestDefended],[t('Pace wickets share','పేస్ వికెట్ల శాతం'),pct(v.pacePct)],[t('Spin wickets share','స్పిన్ వికెట్ల శాతం'),pct(v.spinPct)]]],
-  [t('Team form · last five','జట్టు ఫామ్ · గత ఐదు'),forms],
-  [t('Head to head','ముఖాముఖి'),list(mi?.headToHead?.teams).map(x=>[name(x?.team??x),x?.wins])]
+  [t('Team form · last five','జట్టు ఫామ్ · గత ఐదు'),forms]
  ];
  return groups.map(([heading,rows])=>[heading,rows.map(([k,x])=>[safe(k),safe(x)]).filter(([k,x])=>k&&x)]).filter(([,rows])=>rows.length);
 }
@@ -103,9 +101,8 @@ export function renderMatchExtras(root,{match,journal,chase,lang,storage,rerende
  const groups=infoGroups(mi,lang), qs=pollQuestions(match,chase);
  const seriesId=match?.seriesId??mi?.seriesId;
  const selection={...match,seriesId};
- const table=standingRows(mi?.pointsTable);
  const history=seriesInsights(selection,seriesMatches);
- const cacheKey=JSON.stringify([lang,match?.id,groups,qs,qs.map(q=>devicePick(storage,q)),table,history,seriesState]);
+ const cacheKey=JSON.stringify([lang,match?.id,groups,qs,qs.map(q=>devicePick(storage,q)),history,seriesState]);
  if(root.dataset.cache===cacheKey)return;
  root.dataset.cache=cacheKey;root.replaceChildren();
  for(const [title,pairs] of groups){
@@ -153,17 +150,7 @@ export function renderMatchExtras(root,{match,journal,chase,lang,storage,rerende
    sec.append(listOf('p',counts.join(' · '),'muted'));
   }
 
-  if(table.length){
-   const sec=card(t('Series points table','సిరీస్ పాయింట్ల పట్టిక'));
-   const wrap=listOf('div','','scroll'), grid=listOf('table'), head=grid.createTHead().insertRow();
-   const indices=[0,1,2,3,4,6,8,7];
-   const columns=['#',t('Team','జట్టు'),t('Played','ఆడినవి'),t('Won','గెలిచినవి'),t('Lost','ఓడినవి'),t('NR','ఫలితం లేదు'),t('NRR','నికర రన్‌రేట్'),t('Pts','పాయింట్లు')];
-   for(const title of columns){const th=listOf('th',title);th.scope='col';head.append(th);}
-   const body=grid.createTBody();
-   for(const values of table){const tr=body.insertRow();for(const n of indices)tr.append(listOf('td',safe(values[n])||'—'));}
-   wrap.append(grid);sec.append(wrap);
-   note(sec,'Standings are shown as supplied by SH; not all teams may be listed.','SH ఫీడ్ అందించిన పట్టిక ఇది. అన్ని జట్లు ఉండకపోవచ్చు.');
-  }
+
  }
  if(!qs.length)return;
  const section=listOf('section','','info-extra-card prediction');

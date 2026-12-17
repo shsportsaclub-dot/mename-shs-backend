@@ -3,7 +3,7 @@ import {renderPitchReport} from './pitch-report.mjs';
 import {supportedLocales} from './preview-locales.mjs';
 import {renderMatchPeople} from './match-officials.mjs';
 import {renderMatchExtras} from './match-information.mjs';
-import {standingRows} from './extra-tabs.mjs';
+import {leagueStandingGroups} from './extra-tabs.mjs';
 import {playerProfile,renderProfileSheet} from './player-profile.mjs';
 import {chaseMetrics} from './chase.mjs';
 import {pick,savedLanguage,inningLabel,label,translateDismissal} from './mobile-language.mjs';
@@ -77,6 +77,49 @@ function checkPitch(match,journal,currentRoster,fixtures){
  renderPitchReport($('pitch-report'),{query,archive,xi,evidence:evidence?.matchId===match?.id?evidence:null,loading:pitchPending.has(query?.path),lang,matchId:match?.id,openPlayer});
 }
 const seriesCache=new Map();
+const leagueCache=new Map();
+let leagueLoad=null;
+function drawLeague(){
+ const id=currentSeries(),visible=['t-points','t-info'].some(x=>$(x).getAttribute('aria-selected')==='true');
+ if(!visible||closed)return;
+ const saved=leagueCache.get(id);
+ if(leagueLoad&&leagueLoad.id!==id){leagueLoad.controller.abort();leagueLoad=null;}
+ if(/^[a-z0-9_-]{1,80}$/i.test(id)&&!leagueLoad&&(!saved||Date.now()-saved.time>(saved.groups.length?90000:30000))){
+  const controller=new AbortController(), token={id,controller};leagueLoad=token;
+  get('/api/yk-data?p='+encodeURIComponent('/series/'+id+'/points'),AbortSignal.any([controller.signal,AbortSignal.timeout(12000)])).then(v=>{
+   if(!controller.signal.aborted){
+    const groups=leagueStandingGroups(v?.data,id);
+    leagueCache.set(id,{groups,time:Date.now()});
+    if(leagueCache.size>16)leagueCache.delete(leagueCache.keys().next().value);
+   }
+  }).catch(()=>{
+   if(!controller.signal.aborted)leagueCache.set(id,{groups:saved?.groups??[],time:Date.now(),stale:true});
+  }).finally(()=>{
+   if(leagueLoad===token)leagueLoad=null;
+   if(!closed&&currentSeries()===id)drawLeague();
+  });
+ }
+ const groups=saved?.groups??[], loading=leagueLoad?.id===id;
+ const stamp=JSON.stringify([id,lang,groups,loading,saved?.stale,current?.series]);
+ const targets=[$('standings'),$('info-points')];
+ for(const target of targets){
+  if(target.dataset.stamp===stamp)continue;
+  target.dataset.stamp=stamp;target.replaceChildren();
+  if(target.id==='info-points'){
+   if(!id)continue;
+   target.append(el('h3',L('League Points Table','లీగ్ పాయింట్ల పట్టిక')));
+  }
+  const title=groups.length===1&&groups[0].name?groups[0].name:current?.series;
+  if(title)target.append(el('p',title,'muted'));
+  for(const group of groups){
+   if(groups.length>1&&group.name)target.append(el('h4',group.name));
+   target.append(table([L('Rank','ర్యాంక్'),'Team','P','W','L',L('Tie','టై'),L('NR','ఫలితం లేదు'),'Pts','NRR'],group.rows));
+  }
+  if(!groups.length)target.append(el('p',loading?L('Loading league standings…','లీగ్ పాయింట్ల పట్టిక లోడ్ అవుతోంది…'):
+    L('League standings are not available yet.','లీగ్ పాయింట్ల పట్టిక ఇంకా అందుబాటులో లేదు.'),'muted'));
+  if(saved?.stale&&groups.length)target.append(el('p',L('Showing the last available league standings.','చివరిగా అందిన లీగ్ పట్టిక చూపిస్తున్నాం.'),'muted'));
+ }
+}
 let seriesLoad=null;
 const currentSeries=()=>String(current?.seriesId??raw?.mi?.seriesId??'');
 function checkSeries(){
@@ -276,13 +319,7 @@ function draw(){
   return group;
  });
  if(scorecards.length)$('scorecards').replaceChildren(...scorecards);else empty($('scorecards'),loaded?unavailable():waitJournal());
- const standings=standingRows(raw?.mi?.pointsTable);
- fillTable('standings',[L('Rank','ర్యాంక్'),'Team','P','W','L',L('Tie','టై'),L('NR','ఫలితం లేదు'),'Pts','NRR'],standings,
-  L('SH has not supplied standings for this competition.','ఈ పోటీకి SH ఫీడ్‌లో పాయింట్ల పట్టిక అందలేదు.'));
- const source=$('standings-source');
- source.replaceChildren();
- if(standings.length)source.append(L('SH feed · This may include only some teams.','SH ఫీడ్ · కొన్ని జట్ల వివరాలు మాత్రమే ఉండవచ్చు.'));
-
+ drawLeague();
 }
 function clearJournal(){
  watcher.reset();set('wicket-banner','');
@@ -339,7 +376,7 @@ const tabs=[...$('tabs').querySelectorAll('[role=tab]')];
 function tab(t,focus=false){
  for(const b of tabs){const chosen=t===b;b.setAttribute('aria-selected',String(chosen));b.tabIndex=chosen?0:-1;$(b.getAttribute('aria-controls')).hidden=!chosen;}
  if(focus)t.focus();
- if(t.id==='t-info'){checkSeries();if(currentId)draw();}
+ if(t.id==='t-info'||t.id==='t-points'){if(t.id==='t-info')checkSeries();drawLeague();if(currentId)draw();}
 }
 tabs.forEach((t,i)=>{t.addEventListener('click',()=>tab(t));t.addEventListener('keydown',e=>{
  const n=e.key==='ArrowRight'?(i+1)%tabs.length:e.key==='ArrowLeft'?(i+tabs.length-1)%tabs.length:e.key==='Home'?0:e.key==='End'?tabs.length-1:-1;
@@ -365,5 +402,5 @@ $('lang-select').addEventListener('change',e=>{
  if(lastChartState)renderJournalPanel(charts,lastChartState,lang);
 });
 staticLanguage();
-window.addEventListener('pagehide',()=>{closed=true;clearTimeout(timer);seriesLoad?.controller.abort();for(const c of pitchPending.values())c.abort();journal.stop();},{once:true});
+window.addEventListener('pagehide',()=>{closed=true;clearTimeout(timer);seriesLoad?.controller.abort();leagueLoad?.controller.abort();for(const c of pitchPending.values())c.abort();journal.stop();},{once:true});
 refresh();

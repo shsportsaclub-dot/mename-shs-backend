@@ -1,4 +1,4 @@
-import {avatarPath} from './player-avatar.mjs';
+import {avatarPath,hasStudioAvatar} from './player-avatar.mjs';
 import {pick,inningLabel,playerRole,playerStyle} from './mobile-language.mjs';
 import {playerMatchFacts} from './extra-tabs.mjs';
 const text=v=>typeof v==='string'&&!/(?:https?:|www\.|[<>])/i.test(v)?v.trim().slice(0,150):'';
@@ -105,16 +105,25 @@ export function renderProfileSheet(dialog,{player,matchId,journal,lang,profile,l
  if(tabs.dataset.state!==lang+':'+tab){tabs.replaceChildren(...buttons);tabs.dataset.state=lang+':'+tab;}
  const body=dialog.querySelector('#profile-section');body.setAttribute('aria-labelledby','profile-tab-'+tab);body.replaceChildren();
  const p=profile??{};
- if(tab==='info'){
-  const initials=player.name.trim().split(/\s+/).slice(0,2).map(w=>Array.from(w)[0]??'').join('');
-  const icon=make('span',initials,'profile-initials');icon.setAttribute('aria-hidden','true');
+ const portrait=dialog.querySelector('#profile-picture');
+ const art=hasStudioAvatar(player.id,matchId);
+ const pictureKey=JSON.stringify([matchId,player.id,player.name,lang,p.country,art]);
+ if(portrait.dataset.pictureKey!==pictureKey){
+  portrait.dataset.pictureKey=pictureKey;
   const image=make('img','','profile-initials');image.src=avatarPath(player.id,matchId);image.alt='';
-  image.addEventListener('error',()=>image.replaceWith(icon),{once:true});
-  body.append(group('div',[image,group('div',[
-   make('h3',t('SH Studio Avatar','SH స్టూడియో అవతార్')),
-   make('p',t('Illustration, not a player photograph','ఇది ఇలస్ట్రేషన్, ఆటగాడి అసలు ఫొటో కాదు'),'muted'),
-   ...(p.country?[make('p',p.country,'profile-country')]:[])
-  ])],'profile-summary'));
+  const state=make('p',art?t('Illustration, not a player photograph','ఇది ఇలస్ట్రేషన్, ఆటగాడి అసలు ఫొటో కాదు'):
+     t('Player photo not available','ఆటగాడి ఫొటో అందుబాటులో లేదు'),'muted');
+  const heading=make('h3',art?t('SH Studio Avatar','SH స్టూడియో అవతార్'):t('Player portrait','ఆటగాడి చిత్రం'));
+  image.addEventListener('error',()=>{
+   if(portrait.dataset.pictureKey!==pictureKey)return;
+   const initials=player.name.trim().split(/\s+/).slice(0,2).map(w=>Array.from(w)[0]??'').join('');
+   image.replaceWith(make('span',initials,'profile-initials'));
+   heading.textContent=t('Player portrait','ఆటగాడి చిత్రం');
+   state.textContent=t('Player photo not available','ఆటగాడి ఫొటో అందుబాటులో లేదు');
+  },{once:true});
+  portrait.replaceChildren(group('div',[image,group('div',[heading,state,...(p.country?[make('p',p.country,'profile-country')]:[])])],'profile-summary'));
+ }
+ if(tab==='info'){
   body.append(make('h3',t('Player biography','ఆటగాడి వివరాలు')));
   const career={'active':t('Active','ప్రస్తుతం ఆడుతున్నారు'),'retired':t('Retired','రిటైర్ అయ్యారు')};
   body.append(stats([
