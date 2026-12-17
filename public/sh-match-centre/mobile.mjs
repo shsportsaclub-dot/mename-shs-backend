@@ -3,7 +3,7 @@ import {renderPitchReport} from './pitch-report.mjs';
 import {supportedLocales} from './preview-locales.mjs';
 import {renderMatchPeople} from './match-officials.mjs';
 import {renderMatchExtras} from './match-information.mjs';
-import {leagueStandingGroups} from './extra-tabs.mjs';
+import {leagueStandingGroups,leagueSnapshots} from './extra-tabs.mjs';
 import {playerProfile,renderProfileSheet} from './player-profile.mjs';
 import {chaseMetrics} from './chase.mjs';
 import {pick,savedLanguage,inningLabel,label,translateDismissal} from './mobile-language.mjs';
@@ -82,9 +82,10 @@ let leagueLoad=null;
 function drawLeague(){
  const id=currentSeries(),visible=['t-points','t-info'].some(x=>$(x).getAttribute('aria-selected')==='true');
  if(!visible||closed)return;
- const saved=leagueCache.get(id);
+ const liveTable=leagueCache.get(id), capture=Object.hasOwn(leagueSnapshots,id)?leagueSnapshots[id]:null;
+ const saved=liveTable?.groups.length?liveTable:capture?{groups:leagueStandingGroups(capture.data,id),capture:capture.at}:liveTable;
  if(leagueLoad&&leagueLoad.id!==id){leagueLoad.controller.abort();leagueLoad=null;}
- if(/^[a-z0-9_-]{1,80}$/i.test(id)&&!leagueLoad&&(!saved||Date.now()-saved.time>(saved.groups.length?90000:30000))){
+ if(/^[a-z0-9_-]{1,80}$/i.test(id)&&!leagueLoad&&(!liveTable||Date.now()-liveTable.time>(liveTable.groups.length?90000:30000))){
   const controller=new AbortController(), token={id,controller};leagueLoad=token;
   get('/api/yk-data?p='+encodeURIComponent('/series/'+id+'/points'),AbortSignal.any([controller.signal,AbortSignal.timeout(12000)])).then(v=>{
    if(!controller.signal.aborted){
@@ -93,14 +94,14 @@ function drawLeague(){
     if(leagueCache.size>16)leagueCache.delete(leagueCache.keys().next().value);
    }
   }).catch(()=>{
-   if(!controller.signal.aborted)leagueCache.set(id,{groups:saved?.groups??[],time:Date.now(),stale:true});
+   if(!controller.signal.aborted)leagueCache.set(id,{groups:liveTable?.groups??[],time:Date.now(),stale:true});
   }).finally(()=>{
    if(leagueLoad===token)leagueLoad=null;
    if(!closed&&currentSeries()===id)drawLeague();
   });
  }
  const groups=saved?.groups??[], loading=leagueLoad?.id===id;
- const stamp=JSON.stringify([id,lang,groups,loading,saved?.stale,current?.series]);
+ const stamp=JSON.stringify([id,lang,groups,loading,saved?.stale,saved?.capture,current?.series]);
  const targets=[$('standings'),$('info-points')];
  for(const target of targets){
   if(target.dataset.stamp===stamp)continue;
@@ -117,6 +118,7 @@ function drawLeague(){
   }
   if(!groups.length)target.append(el('p',loading?L('Loading league standings…','లీగ్ పాయింట్ల పట్టిక లోడ్ అవుతోంది…'):
     L('League standings are not available yet.','లీగ్ పాయింట్ల పట్టిక ఇంకా అందుబాటులో లేదు.'),'muted'));
+  if(saved?.capture&&groups.length)target.append(el('p',L('SH standings snapshot: ','SH పట్టిక నమోదైన సమయం: ')+new Intl.DateTimeFormat(lang,{dateStyle:'medium',timeStyle:'short'}).format(new Date(saved.capture)),'muted'));
   if(saved?.stale&&groups.length)target.append(el('p',L('Showing the last available league standings.','చివరిగా అందిన లీగ్ పట్టిక చూపిస్తున్నాం.'),'muted'));
  }
 }
@@ -157,7 +159,9 @@ function resetProfile(){
  profileLoad?.abort();profileLoad=null;selectedPlayer=null;profileData=null;profileError=false;
 }
 function openPlayer(p){
- resetProfile();selectedPlayer=p;profileTab='info';
+ const roster=squadView(raw?.id===currentId?raw.squads:[]);
+ const teams=roster.filter(t=>t.players.some(x=>x.id===p.id&&x.name===p.name));
+ resetProfile();selectedPlayer={...p,team:teams.length===1?teams[0].name:''};profileTab='info';
  const cached=profileCache.get(p.id);
  if(cached?.profile?.name===p.name&&Date.now()-cached.checked<600000)profileData=cached.profile;
  if(!playerDialog.open)playerDialog.showModal();

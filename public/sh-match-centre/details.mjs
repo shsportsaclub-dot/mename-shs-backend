@@ -109,7 +109,7 @@ function playerCard(p,lang,onPlayer,matchId) {
   if(p.id&&onPlayer){const b=node('button',p.name,'player-button');b.type='button';b.onclick=()=>onPlayer(p);details.append(b);}
   else details.append(node('strong',p.name));
   const img=node('img','','avatar-photo');
-  img.src=avatarPath(p.id,matchId);img.alt='';img.loading='lazy';
+  img.src=avatarPath(p.id,matchId,p);img.alt='';img.loading='lazy';
   img.addEventListener('error',()=>{avatar.textContent=initials;},{once:true});
   avatar.replaceChildren(img);
   if(p.role)details.append(node('div',playerRole(p.role,lang),'muted'));
@@ -175,11 +175,11 @@ export function renderSquadList(root,squads,lang,onPlayer,matchId) {
       const section=node('section');
       section.append(node('h3',team.name));
       section.append(node('h4',team.xi.length?tr('Playing XI · confirmed by SH','తుది పదకొండు · SH ఫీడ్ నిర్ధారించింది'):tr('Playing XI not confirmed','తుది పదకొండు ఇంకా నిర్ధారణ కాలేదు')));
-      if(team.xi.length){const list=node('ul','','players');list.append(...team.xi.map(p=>playerCard(p,lang,onPlayer,matchId)));section.append(list);}
+      if(team.xi.length){const list=node('ul','','players');list.append(...team.xi.map(p=>playerCard({...p,team:team.name},lang,onPlayer,matchId)));section.append(list);}
       const all=node('details');
       all.dataset.team=team.name||String(i);all.open=opened.has(all.dataset.team);
       all.append(node('summary',tr('Full squad (','పూర్తి స్క్వాడ్ (')+team.players.length+')'));
-      const list=node('ul','','players');list.append(...team.players.map(p=>playerCard(p,lang,onPlayer,matchId)));all.append(list);
+      const list=node('ul','','players');list.append(...team.players.map(p=>playerCard({...p,team:team.name},lang,onPlayer,matchId)));all.append(list);
       section.append(all);
       for(const [heading,people] of [[tr('Bench','బెంచ్'),team.bench],[tr('Support staff','సహాయక సిబ్బంది'),team.staff]]){
        if(!people?.length)continue;

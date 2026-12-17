@@ -106,11 +106,11 @@ export function renderProfileSheet(dialog,{player,matchId,journal,lang,profile,l
  const body=dialog.querySelector('#profile-section');body.setAttribute('aria-labelledby','profile-tab-'+tab);body.replaceChildren();
  const p=profile??{};
  const portrait=dialog.querySelector('#profile-picture');
- const art=hasStudioAvatar(player.id,matchId);
- const pictureKey=JSON.stringify([matchId,player.id,player.name,lang,p.country,art]);
+ const art=hasStudioAvatar(player.id,matchId,player);
+ const pictureKey=JSON.stringify([matchId,player.id,player.name,player.team,lang,p.country,art]);
  if(portrait.dataset.pictureKey!==pictureKey){
   portrait.dataset.pictureKey=pictureKey;
-  const image=make('img','','profile-initials');image.src=avatarPath(player.id,matchId);image.alt='';
+  const image=make('img','','profile-initials');image.src=avatarPath(player.id,matchId,player);image.alt='';
   const state=make('p',art?t('Illustration, not a player photograph','ఇది ఇలస్ట్రేషన్, ఆటగాడి అసలు ఫొటో కాదు'):
      t('Player photo not available','ఆటగాడి ఫొటో అందుబాటులో లేదు'),'muted');
   const heading=make('h3',art?t('SH Studio Avatar','SH స్టూడియో అవతార్'):t('Player portrait','ఆటగాడి చిత్రం'));

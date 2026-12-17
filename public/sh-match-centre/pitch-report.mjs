@@ -15,7 +15,7 @@ export function renderPitchReport(root,{query,archive,xi,evidence,loading,lang,m
   if(!results.length)box.append(el('p',p.sample.confirmedXI?tr('Not enough verified form data','నిర్ధారించిన ఫామ్ డేటా సరిపోలేదు'):tr('Playing XI not confirmed','తుది పదకొండు నిర్ధారణ కాలేదు'),'muted'));
   for(const r of results){
    const src=xi.find(x=>x.playerId===r.playerId),b=el('button',null,'pitch-player');b.type='button';
-   const img=el('img');img.src=avatarPath(r.playerId,matchId);img.alt='';img.loading='lazy';
+   const img=el('img');img.src=avatarPath(r.playerId,matchId,r);img.alt='';img.loading='lazy';
    const detail=el('span');detail.append(el('strong',r.rank+'. '+r.name),el('small',r.perMatch.toFixed(1)+(i?tr(' wickets/match',' వికెట్లు/మ్యాచ్'):tr(' runs/match',' పరుగులు/మ్యాచ్'))));
    b.append(img,detail);b.onclick=()=>openPlayer({...src,id:r.playerId,name:r.name});box.append(b);
   }
