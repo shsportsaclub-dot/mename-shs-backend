@@ -20,3 +20,18 @@ export function bucketFixtures(rows,day,now=Date.now()){
  const today=all.filter(m=>m.time!==null&&istDay(new Date(m.time))===day);
  return {all,today,schedule:today,live:all.filter(m=>m.phase==='live'),upcoming:all.filter(m=>m.phase==='scheduled'&&m.time!==null&&m.time>=now),result:all.filter(m=>m.phase==='result').reverse()};
 }
+
+export function fixtureDays(anchor){
+ if(typeof anchor!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(anchor))return [];
+ const ms=Date.parse(anchor+'T12:00:00Z');if(!Number.isFinite(ms))return [];
+ const weekday=new Intl.DateTimeFormat('en-IN',{timeZone:zone,weekday:'short'});
+ const caption=new Intl.DateTimeFormat('en-IN',{timeZone:zone,day:'numeric',month:'short'});
+ return Array.from({length:7},(_,i)=>{
+  const d=new Date(ms+(i-3)*86400000);
+  return {id:istDay(d),weekday:weekday.format(d),caption:caption.format(d)};
+ });
+}
+export function scheduleGroups(matches,day){
+ const {today}=bucketFixtures(matches,day);
+ return ['live','scheduled','result'].map(phase=>({phase,rows:today.filter(m=>m.phase===phase)}));
+}

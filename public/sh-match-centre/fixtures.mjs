@@ -1,8 +1,8 @@
-import {bucketFixtures,istDay,uniqueFixtures} from './fixtures-data.mjs';
+import {bucketFixtures,istDay,uniqueFixtures,fixtureDays,scheduleGroups} from './fixtures-data.mjs';
 import {detectMatchDivision,divisionLabel} from './sh-gender-division.mjs';
 const api='https://scoring-heroes-api.onrender.com';
 const $=id=>document.getElementById(id);
-const labels={today:"Today's matches",live:'Live',schedule:'Schedule',upcoming:'Upcoming',result:'Results',series:'Series'};
+const labels={today:'Fixtures',live:'Live',result:'Recent',upcoming:'Upcoming',schedule:'Schedule',series:'Series'};
 const when=new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short',hour12:true});
 let list=[],view='today',selected='',seriesState=null,healthy=false,loaded=false,loading=false,serial=0;
 const nowDay=()=>istDay(new Date());
@@ -50,17 +50,34 @@ async function openSeries(id,name,rows){
  }catch{if(token===serial)seriesState.failed=true;}
  finally{if(token===serial){seriesState.pending=false;draw();}}
 }
+function groupedCards(day){
+ return scheduleGroups(list,day).filter(g=>g.rows.length).map(({phase,rows})=>{
+  const group=el('section',null,'group');
+  group.append(el('h3',({live:'Live',scheduled:'Upcoming / Scheduled',result:'Results'})[phase]+' · '+rows.length),...rows.map(matchCard));
+  return group;
+ });
+}
+function drawDays(day,visible){
+ const root=$('days');root.hidden=!visible;
+ if(!visible)return;
+ const base=nowDay(), days=fixtureDays(base);
+ root.replaceChildren(...(days.some(d=>d.id===day)?days:fixtureDays(day)).map(d=>{
+  const b=el('button',null);b.type='button';b.setAttribute('aria-pressed',String(day===d.id));
+  b.append(el('span',d.id===base?'Today · '+d.weekday:d.weekday),el('strong',d.caption));
+  b.onclick=()=>{$('day').value=d.id;draw();};return b;
+ }));
+}
 function draw(){
- const buckets=bucketFixtures(list,$('day').value||nowDay()),today=bucketFixtures(list,nowDay());
+ const day=$('day').value||nowDay(), buckets=bucketFixtures(list,day),today=bucketFixtures(list,nowDay()),grouped=view==='today'||view==='schedule';
  $('counts').replaceChildren(...(loaded?[['Live',today.live.length],['Today',today.today.length],['Upcoming',today.upcoming.length]].map(([k,n])=>el('span',k+': '+n)):[]));
- $('date-row').hidden=view!=='schedule';
- $('list-title').textContent=labels[view];
+ $('date-row').hidden=!grouped;drawDays(day,grouped);
+ $('list-title').textContent=labels[view]+(grouped?' · '+new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'full'}).format(new Date(day+'T12:00:00Z')):'');
  $('feed-note').textContent=healthy?'Matches in the Scoring Heroes feed. Times shown in IST.':loaded?'Feed delayed. Showing the last received matches.':loading?'Loading Scoring Heroes feed…':'Feed unavailable. Retrying.';
  $('views').replaceChildren(...Object.entries(labels).map(([key,name])=>{
   const b=el('button',name);b.type='button';b.setAttribute('aria-pressed',String(view===key));
   b.onclick=()=>{view=key;draw();};return b;
  }));
- const rows=view==='series'?seriesCards(buckets.all):((view==='today'?today:buckets)[view]??[]).map(matchCard);
+ const rows=view==='series'?seriesCards(buckets.all):grouped?groupedCards(day):(buckets[view]??[]).map(matchCard);
  $('cards').replaceChildren(...(rows.length?rows:[el('p',loaded?'No matches reported for this view.':loading?'Loading…':'No verified match data is available.','muted')]));
 }
 async function refresh(){
