@@ -286,6 +286,7 @@ function draw(){
  const rr=chase.rrr??(live==='RESULT'?L('Match ended','మ్యాచ్ ముగిసింది'):null);
  set('chase-note',chase.conflict==='balls'?L('RRR withheld: the feed’s balls remaining do not match the overs.','RRR చూపలేదు: ఫీడ్‌లోని మిగిలిన బంతులు, ఓవర్లు సరిపోలలేదు.'):
  chase.conflict==='target'?L('Chase figures withheld: the feed totals disagree.','ఛేజ్ లెక్కలు చూపలేదు: ఫీడ్ స్కోర్లు సరిపోలలేదు.'):
+ q?.corrected?L('Chase calculated from confirmed scores and overs.','నిర్ధారించిన స్కోర్లు, ఓవర్ల ఆధారంగా ఛేజ్ లెక్కించాం.'):
  !stale&&live==='LIVE'&&chase.phase==='first'?L('Target and required rate appear when the chase starts.','ఛేజ్ మొదలయ్యాక లక్ష్యం, అవసరమైన రన్‌రేట్ కనిపిస్తాయి.'):
  !stale&&live==='LIVE'&&chase.phase==='test'?L('Required run rate is not used for this Test match.','ఈ టెస్ట్ మ్యాచ్‌కు అవసరమైన రన్‌రేట్ వర్తించదు.'):'');
  const stage=chase.stage;

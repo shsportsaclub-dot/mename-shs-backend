@@ -52,12 +52,24 @@ export function chaseMetrics(m,j,v){
  if(eq&&equiv(name(live.inning),eq[1])){
   const needed=integer(eq[2]), left=integer(eq[3]);
   const target=needed>0?r+needed:null;
-  if(direct&&target===direct||!direct&&!revised&&firstAgrees&&target===old+1)out.target=target;
-  else if(target)out.conflict='target';
-  out.equation={team:name(live.inning),needed,left};
   const limit=explicitLimit||(revised?0:total);
-  if(out.target&&left>0&&limit>0&&limit-stage===left)out.rrr=(needed*bpo/left).toFixed(2);
-  else if(out.target&&left!==null&&limit>0&&limit-stage!==left)out.conflict='balls';
+  const verifiedTarget=direct||old+1, verifiedLeft=limit-stage;
+  // Prefer the confirmed scorecards and legal balls when prose lags behind.
+  // Without a verified full-length chase, keep the existing conflict guards.
+  if(synced&&regularFull&&(!direct||direct===old+1)&&verifiedTarget>r&&verifiedLeft>0&&
+    (target!==verifiedTarget||left!==verifiedLeft)){
+   const required=verifiedTarget-r;
+   out.target=verifiedTarget;
+   out.rrr=(required*bpo/verifiedLeft).toFixed(2);
+   out.equation={team:name(live.inning),needed:required,left:verifiedLeft,calculated:true,
+    corrected:target!==verifiedTarget||left!==null&&left!==verifiedLeft};
+  }else{
+   if(direct&&target===direct||!direct&&!revised&&firstAgrees&&target===old+1)out.target=target;
+   else if(target)out.conflict='target';
+   out.equation={team:name(live.inning),needed,left};
+   if(out.target&&left>0&&limit>0&&limit-stage===left)out.rrr=(needed*bpo/left).toFixed(2);
+   else if(out.target&&left!==null&&limit>0&&limit-stage!==left)out.conflict='balls';
+  }
  }else if(direct){
   out.target=direct;
   const limit=explicitLimit||(regularFull?total:0);
