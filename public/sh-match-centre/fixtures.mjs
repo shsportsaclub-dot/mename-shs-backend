@@ -1,9 +1,9 @@
 import {teamsOf,teamMark} from './match-identity.mjs';
-import {bucketFixtures,istDay,uniqueFixtures,fixtureDays,scheduleGroups,fixtureRoute,teamDirectory} from './fixtures-data.mjs';
+import {bucketFixtures,istDay,uniqueFixtures,fixtureDays,scheduleGroups,fixtureRoute,teamDirectory,mobileSection,groupFixtureSeries} from './fixtures-data.mjs';
 import {detectMatchDivision,divisionLabel} from './sh-gender-division.mjs';
 const api='https://scoring-heroes-api.onrender.com';
 const $=id=>document.getElementById(id);
-const labels={today:'Fixtures',live:'Live',result:'Recent',upcoming:'Upcoming',schedule:'Schedule',series:'Series',teams:'Teams',archives:'Series Archive'};
+const labels={today:'Fixtures',live:'Live',result:'Recent',upcoming:'Upcoming',schedule:'Schedule',series:'Series',teams:'Teams',archives:'Series Archive',home:'Featured matches',news:'News',videos:'Videos',more:'Browse cricket'};
 const when=new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short',hour12:true});
 let list=[],view=fixtureRoute(location.search),selected='',selectedTeam='',seriesState=null,healthy=false,loaded=false,loading=false,serial=0;
 const nowDay=()=>istDay(new Date());
@@ -19,11 +19,19 @@ function matchCard(m){
  meta.append(el('span',phases[m.phase],'badge '+m.phase));
  const div=divisionLabel(detectMatchDivision(m),'en'); if(div)meta.append(el('span',div,'badge'));
  const h=el('h3');h.append(a);card.append(meta,h);
- const teams=teamsOf(m);if(teams.length){const marks=el('div',null,'sh-card-marks');marks.append(...teams.map(teamMark));card.append(marks);}
- card.append(el('p',[m.series,m.venue].filter(Boolean).join(' · '),'muted'));
- if(m.time!==null)card.append(el('p',when.format(new Date(m.time))+' IST','muted'));
- const score=displayScore(m);if(score)card.append(el('p',score));
- if(m.phase!=='scheduled'&&m.status)card.append(el('p',m.status));
+ const teams=teamsOf(m),teamRows=el('div',null,'sh-card-teams');
+ for(const team of teams){
+  const row=el('div',null,'sh-card-team');
+  row.append(teamMark(team),el('span',team.name,'sh-card-team-name'));
+  if(team.score)row.append(el('strong',team.score,'sh-card-team-score'));
+  teamRows.append(row);
+ }
+ if(teams.length)card.append(teamRows);
+ card.append(el('p',[m.matchNumber||m.matchNum,m.venue].filter(Boolean).join(' · '),'muted'));
+ if(m.phase==='scheduled'&&m.time!==null)card.append(el('p',when.format(new Date(m.time))+' IST','sh-card-status'));
+ else if(m.status)card.append(el('p',m.status,'sh-card-status'));
+ else if(m.time!==null)card.append(el('p',when.format(new Date(m.time))+' IST','muted'));
+ if(!teams.some(t=>t.score)){const score=displayScore(m);if(score)card.append(el('p',score));}
  return card;
 }
 function seriesCards(matches){
@@ -65,6 +73,18 @@ function teamCards(matches){
   c.append(b,el('p',rows.length+' listed matches','muted'));return c;
  });
 }
+function matchSeriesCards(matches){
+ return groupFixtureSeries(matches).map(({name,rows})=>{
+  const group=el('section',null,'group sh-series-group');
+  group.append(el('h3',name),...rows.map(matchCard));
+  return group;
+ });
+}
+function quickLinks(links){
+ const panel=el('div',null,'sh-quick-links');
+ for(const [key,label] of links){const link=el('a',label);link.href='./fixtures.html?view='+key;panel.append(link);}
+ return panel;
+}
 function groupedCards(day){
  return scheduleGroups(list,day).filter(g=>g.rows.length).map(({phase,rows})=>{
   const group=el('section',null,'group');
@@ -83,6 +103,14 @@ function drawDays(day,visible){
  }));
 }
 function draw(){
+ const section=mobileSection(view);
+ const browseOnly=view==='more'||view==='news'||view==='videos';
+ for(const link of document.querySelectorAll('[data-mobile]')){
+  if(link.dataset.mobile===section)link.setAttribute('aria-current','location');else link.removeAttribute('aria-current');
+ }
+ document.querySelector('.sh-nav').hidden=section!=='more'||view==='more';
+ $('counts').hidden=browseOnly;
+ $('feed-note').hidden=browseOnly;
  const navGroup=['today','live','result','upcoming'].includes(view)?'live':view;
  for(const link of document.querySelectorAll('[data-nav]')){
   if(link.dataset.nav===navGroup)link.setAttribute('aria-current','location');else link.removeAttribute('aria-current');
@@ -92,14 +120,18 @@ function draw(){
  $('date-row').hidden=!grouped;drawDays(day,grouped);
  $('list-title').textContent=labels[view]+(grouped?' · '+new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'full'}).format(new Date(day+'T12:00:00Z')):'');
  $('feed-note').textContent=healthy?'Matches in the Scoring Heroes feed. Times shown in IST.':loaded?'Feed delayed. Showing the last received matches.':loading?'Loading Scoring Heroes feed…':'Feed unavailable. Retrying.';
- const sub=['today','live','result','upcoming'].includes(view)?['live','result','upcoming','today']:[];
+ const sub=section==='matches'?['live','upcoming','result']:[];
  $('views').hidden=!sub.length;
  $('views').replaceChildren(...sub.map(key=>{
   const b=el('a',labels[key]);b.href='./fixtures.html?view='+key;
   if(view===key)b.setAttribute('aria-current','page');
   return b;
  }));
- const rows=view==='series'?seriesCards(buckets.all):view==='archives'?seriesCards(buckets.result):view==='teams'?teamCards(buckets.all):grouped?groupedCards(day):(buckets[view]??[]).map(matchCard);
+  const featured=[...today.live.slice(0,5),...today.upcoming.slice(0,3)].slice(0,6);
+ const rows=view==='home'?[quickLinks([['live','Live Matches'],['schedule','Schedule'],['series','Series']]),...(featured.length?matchSeriesCards(featured):[el('p',loaded?'No live or upcoming matches reported yet.':$('feed-note').textContent,'muted')])]
+ :view==='more'?[quickLinks([['schedule','Schedule'],['series','Browse Series'],['teams','Browse Teams'],['archives','Archives']])]
+ :browseOnly?[el('p',labels[view]+' are not connected in this review.','muted')]
+ :view==='series'?seriesCards(buckets.all):view==='archives'?seriesCards(buckets.result):view==='teams'?teamCards(buckets.all):grouped?groupedCards(day):matchSeriesCards(buckets[view]??[]);
  $('cards').replaceChildren(...(rows.length?rows:[el('p',loaded?'No matches reported for this view.':loading?'Loading…':'No verified match data is available.','muted')]));
 }
 async function refresh(){
@@ -111,4 +143,5 @@ async function refresh(){
  }catch{healthy=false;}
  finally{loading=false;draw();setTimeout(refresh,30000);}
 }
-$('day').addEventListener('change',draw);refresh();
+$('day').addEventListener('change',draw);
+if(['more','news','videos'].includes(view))draw();else refresh();

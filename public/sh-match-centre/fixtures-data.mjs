@@ -38,7 +38,7 @@ export function scheduleGroups(matches,day){
 
 export function fixtureRoute(search){
  const view=new URLSearchParams(search).get('view');
- return ['live','result','upcoming','schedule','series','teams','archives'].includes(view)?view:'today';
+ return ['live','result','upcoming','schedule','series','teams','archives','home','videos','news','more'].includes(view)?view:'today';
 }
 export function teamDirectory(matches){
  const teams=new Map();
@@ -49,4 +49,22 @@ export function teamDirectory(matches){
   const list=teams.get(name);if(!list.includes(m))list.push(m);
  }
  return new Map([...teams].sort(([a],[b])=>a.localeCompare(b)));
+}
+
+export function mobileSection(view){
+ if(['home','videos','news'].includes(view))return view;
+ return ['today','live','upcoming','result'].includes(view)?'matches':'more';
+}
+export function groupFixtureSeries(matches){
+ const groups=new Map();
+ for(const m of matches){
+  const id=typeof m.seriesId==='string'&&m.seriesId.trim();
+  const name=typeof m.series==='string'&&m.series.trim();
+  const key=id?'id:'+id:name?'title:'+name:'unknown';
+  if(!groups.has(key))groups.set(key,{name:name||'Other matches',rows:[]});
+  const group=groups.get(key);
+  if(name&&group.name==='Other matches')group.name=name;
+  group.rows.push(m);
+ }
+ return [...groups.values()];
 }

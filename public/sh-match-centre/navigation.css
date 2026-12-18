@@ -24,3 +24,18 @@
 .sh-fixture-header .sh-fixture-meta{min-width:0;color:#c4d3e9}
 #live .hero{background:linear-gradient(135deg,#1a2c45,#102038);border-color:#3a5379}
 @media(max-width:380px){.sh-masthead .brand{gap:.35rem}.sh-masthead .language select{max-width:7rem}.sh-masthead .sh-nav a{padding-inline:.45rem}}
+
+/* Shared mobile navigation, independent of the Match Centre section tabs. */
+body:has(.sh-bottom-nav){padding-bottom:calc(4.6rem + env(safe-area-inset-bottom,0px))}
+.sh-bottom-nav{position:fixed;z-index:30;inset:auto 0 0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:stretch;margin-inline:auto;width:min(100%,850px);padding:.3rem .3rem calc(.32rem + env(safe-area-inset-bottom,0px));border:1px solid #385379;border-bottom:0;border-radius:.9rem .9rem 0 0;background:#111f34;box-shadow:0 -5px 20px #08111a8c}
+.sh-bottom-nav a{display:grid;justify-items:center;align-content:center;gap:.2rem;min-height:3rem;border-radius:.55rem;color:#c1d0e9;text-decoration:none;font:600 .72rem/1.15 system-ui;text-align:center}
+.sh-bottom-nav svg{width:1.2rem;height:1.2rem;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.sh-bottom-nav a[aria-current]{color:#fff;background:#234e8a;box-shadow:inset 0 -2px #ff6564}
+.sh-bottom-nav a:focus-visible,.sh-quick-links a:focus-visible{outline:2px solid #94bfff;outline-offset:-2px}
+.sh-quick-links{display:grid;gap:.5rem;margin-block:.2rem .6rem}
+.sh-quick-links a{display:block;padding:.7rem .8rem;border:1px solid #385379;border-radius:.65rem;background:#192940;color:#e1ecff;font-weight:650;text-decoration:none}
+.sh-series-group>h3{padding:.35rem .6rem;background:#18283e;border-left:3px solid #ff6564;color:#e0ecff}
+.sh-card-teams{display:grid;gap:.44rem;margin:.55rem 0 .7rem}
+.sh-card-team{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.52rem}
+.sh-card-team-name{font-weight:650;overflow-wrap:anywhere}.sh-card-team-score{color:#edf5ff;font-variant-numeric:tabular-nums}
+.card .sh-card-status{color:#b8d4ff;font-weight:650}
