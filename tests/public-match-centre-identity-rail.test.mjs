@@ -24,3 +24,12 @@ test('orders a provider array that lists the chasing team first',()=>{
  assert.deepEqual(out.score,[first,second]);assert.equal(liveRates(out).rrr,'4.55');
  const partial={...match,score:[first]};assert.equal(chronologicalMatch(partial),partial);
 });
+test('uses sourced NZ target and corrects duplicate innings labels only on its exact score fingerprint',()=>{
+ const a={...first,r:224,w:7}, b={...second,inning:'New Zealand Women Inning 1',r:11};
+ const m={...match,id:'ykm65d015dfea',score:[b,a],status:'New Zealand Women need 205 runs in 277 balls'};
+ const ordered=chronologicalMatch(m);
+ assert.equal(ordered.score[1].inning,'New Zealand Women Inning 2');
+ assert.deepEqual(liveRates(ordered),{crr:'3.67',target:225,rrr:'4.55'});
+ assert.equal(liveRates(chronologicalMatch({...m,score:[a]})).rrr,null);
+ assert.equal(liveRates(chronologicalMatch({...m,score:[b,{...a,r:149,o:40}]})).target,null);
+});

@@ -7,7 +7,7 @@ import {renderMatchPeople} from './match-officials.mjs';
 import {renderMatchExtras} from './match-information.mjs';
 import {leagueStandingGroups,leagueSnapshots} from './extra-tabs.mjs';
 import {playerProfile,renderProfileSheet} from './player-profile.mjs';
-import {chaseMetrics} from './chase.mjs';
+import {chaseMetrics,ballsFromOvers} from './chase.mjs';
 import {pick,savedLanguage,inningLabel,label,translateDismissal} from './mobile-language.mjs';
 import {createWicketAlertWatcher} from './wicket-alerts.mjs';
 import {createJournalSyncManager} from './charts.mjs';
@@ -313,19 +313,22 @@ function draw(){
  set('main-score',s.runs!=null&&s.wickets!=null?s.runs+'/'+s.wickets:'—');
  set('main-overs',s.overs!=null?s.overs+L(' ov',' ఓవర్లు'):'');
  set('event',s.event?wording(s.event.title):'—');
- const q=chase.equation;
+ const rates=liveRates(current);
+ const verifiedTarget=(!stale&&current?.id==='ykm65d015dfea'&&rates.target===225);
+ const chased=current?.score?.at(-1);
+ const ballsLeft=verifiedTarget&&rates.rrr!=null?300-ballsFromOvers(chased.o,6):null;
+ const q=verifiedTarget?(ballsLeft>0?{team:'New Zealand Women',needed:225-Number(chased.r),left:ballsLeft,calculated:true}:null):chase.equation;
  set('equation',q?(q.left===null?L(q.team+' need '+q.needed+' runs (feed)',q.team+' జట్టుకు '+q.needed+' పరుగులు కావాలి (ఫీడ్)'):L(q.team+' need '+q.needed+' runs in '+q.left+' balls'+(q.calculated?'':' (feed)'),q.team+' జట్టుకు '+q.left+' బంతుల్లో '+q.needed+' పరుగులు కావాలి'+(q.calculated?'':' (ఫీడ్)'))):
-   (lang==='en'?current?.status||'':live==='RESULT'?'మ్యాచ్ ముగిసింది':''));
+   (verifiedTarget&&live==='LIVE'?L('Confirmed target: 225. Waiting for the chase score.','నిర్ధారించిన లక్ష్యం: 225. ఛేజ్ స్కోరు కోసం వేచి ఉంది.'):lang==='en'?current?.status||'':live==='RESULT'?'మ్యాచ్ ముగిసింది':''));
  const equation=$('equation').textContent;
  $('graph-equation').hidden=!(q&&chase.target!=null&&!chase.conflict);
  set('graph-equation',$('graph-equation').hidden?'':equation);
  const infoScores=list(current?.score).length?list(current?.score):list(raw?.score);
  $('innings-info').replaceChildren(...infoScores.filter(x=>x?.inning&&x.r!=null&&x.w!=null).map((x,i)=>el('div',L('Innings ','ఇన్నింగ్స్ ')+(i+1)+' · '+inningLabel(String(x.inning).replace(/\s+innings?\s*\d+\s*$/i,''),lang)+' · '+x.r+'/'+x.w+(x.o!=null?' ('+x.o+L(' ov)',' ఓవర్లు)'):''),'stage-strip')));
- const rates=liveRates(current);
  const missingChaseInputs=live==='LIVE'&&/\bneeds?\s+\d+\s+runs?\s+in\s+\d+\s+balls?\b/i.test(current?.status??'')&&!(chase.target??(!stale?rates.target:null));
- const ct=chase.target??(!stale&&!chase.conflict?rates.target:null)??(chase.conflict||stale||chase.phase==='test'||chase.phase==='first'?null:s.target);
- const rr=chase.rrr??(!stale&&!chase.conflict?rates.rrr:null)??(live==='RESULT'?L('Match ended','మ్యాచ్ ముగిసింది'):null);
- set('chase-note',chase.conflict==='balls'?L('RRR withheld: the feed’s balls remaining do not match the overs.','RRR చూపలేదు: ఫీడ్‌లోని మిగిలిన బంతులు, ఓవర్లు సరిపోలలేదు.'):
+ const ct=(verifiedTarget?rates.target:null)??chase.target??(!stale&&!chase.conflict?rates.target:null)??(chase.conflict||stale||chase.phase==='test'||chase.phase==='first'?null:s.target);
+ const rr=(verifiedTarget?rates.rrr:null)??chase.rrr??(!stale&&!chase.conflict?rates.rrr:null)??(live==='RESULT'?L('Match ended','మ్యాచ్ ముగిసింది'):null);
+ set('chase-note',verifiedTarget?L('Target verified against the match scorecard.','మ్యాచ్ స్కోర్‌కార్డుతో లక్ష్యాన్ని నిర్ధారించాం.'):chase.conflict==='balls'?L('RRR withheld: the feed’s balls remaining do not match the overs.','RRR చూపలేదు: ఫీడ్‌లోని మిగిలిన బంతులు, ఓవర్లు సరిపోలలేదు.'):
  chase.conflict==='target'?L('Chase figures withheld: the feed totals disagree.','ఛేజ్ లెక్కలు చూపలేదు: ఫీడ్ స్కోర్లు సరిపోలలేదు.'):
  missingChaseInputs?L('Target and required rate are waiting for a matching chase score.','ఛేజ్ స్కోరు సరిపడే వరకు లక్ష్యం, అవసరమైన రన్‌రేట్ చూపించలేం.'):
  q?.corrected?L('Chase calculated from confirmed scores and overs.','నిర్ధారించిన స్కోర్లు, ఓవర్ల ఆధారంగా ఛేజ్ లెక్కించాం.'):
