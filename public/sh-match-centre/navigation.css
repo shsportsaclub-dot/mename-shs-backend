@@ -5,3 +5,22 @@
 .sh-team-mark{width:1.5rem;height:1.5rem;display:inline-grid;place-items:center;position:relative;isolation:isolate;flex:none;border-radius:.25rem;background:#233849;color:#e2ecf6;font:700 .49rem system-ui;overflow:hidden}
 .sh-team-mark img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#233849}
 .sh-card-marks{display:flex;align-items:center;gap:.3rem;margin-bottom:.35rem}
+
+/* Scoring Heroes: owned wordmark and crimson/racing-blue accents. */
+.sh-masthead{background:radial-gradient(ellipse at 12% 0,#331a31 0,transparent 57%),linear-gradient(125deg,#101927,#122541);border-bottom:1px solid #36537e}
+.sh-schedule-masthead{padding:.65rem .85rem;border-radius:.75rem;margin-bottom:.55rem}
+.sh-brand-lockup{display:grid;min-width:0;gap:.28rem;justify-items:start}
+.sh-wordmark{width:clamp(8rem,46vw,13rem);max-width:100%;height:auto;display:block}
+.sh-page-kicker{font:650 .72rem/1.2 system-ui;letter-spacing:.045em;color:#d2e2fa;margin:0}
+.sh-masthead .sh-nav{position:static;background:transparent;margin:.45rem 0 .65rem;border-bottom-color:#385379}
+.sh-nav a[aria-current]{background:#234e8a;color:#f3f7ff;box-shadow:inset 0 -2px #ff5d5c}
+.sh-nav a:hover{background-color:#284469;color:#fff}
+.sh-masthead .sh-nav a{padding:.46rem .63rem}
+.sh-masthead .sh-fixture-link,.cards .card{background:linear-gradient(135deg,#192940,#111c2e);border-color:#3a5275}
+.sh-masthead .sh-fixture-link[aria-pressed=true]{background:linear-gradient(135deg,#254671,#142745);border-color:#81adf8;box-shadow:inset 0 -2px #ff6161}
+.sh-fixture-header{display:flex;align-items:center;gap:.33rem;margin-bottom:.22rem;min-width:0}
+.sh-fixture-phase{flex:none;font-size:.62rem;font-weight:750;letter-spacing:.02em;padding:.1rem .33rem;border-radius:.28rem;color:#e3edff;background:#2b4974}
+.sh-fixture-phase.live{color:#fff2f3;background:#962d45}
+.sh-fixture-header .sh-fixture-meta{min-width:0;color:#c4d3e9}
+#live .hero{background:linear-gradient(135deg,#1a2c45,#102038);border-color:#3a5379}
+@media(max-width:380px){.sh-masthead .brand{gap:.35rem}.sh-masthead .language select{max-width:7rem}.sh-masthead .sh-nav a{padding-inline:.45rem}}

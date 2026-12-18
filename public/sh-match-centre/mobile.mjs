@@ -33,7 +33,7 @@ function staticLanguage(){
  const partial=$('translation-note');partial.hidden=lang==='en'||lang==='te';
  if(!partial.hidden)partial.textContent=L('Additional languages: some labels and provider text may remain in English.','కొన్ని లేబుళ్లు ఇంగ్లీష్‌లోనే ఉంటాయి.');
  $('tabs').setAttribute('aria-label',L('Match sections','మ్యాచ్ విభాగాలు'));
- document.title=L('SH Live Match Centre','SH లైవ్ మ్యాచ్ కేంద్రం');
+ document.title=L('Scoring Heroes · Live Match Centre','Scoring Heroes · లైవ్ మ్యాచ్ కేంద్రం');
  for(const el of document.querySelectorAll('[data-en][data-te]'))el.textContent=L(el.dataset.en,el.dataset.te);
  $('wicket-toggle').textContent=alertsOn?L('Wicket alerts on','వికెట్ అలర్ట్స్ ఆన్'):L('Wicket alerts off','వికెట్ అలర్ట్స్ ఆఫ్');
 }
@@ -255,7 +255,9 @@ function drawMatchIdentity(){
   const b=el('button',null,'sh-fixture-link');b.type='button';b.dataset.fixture=m.id;b.setAttribute('aria-pressed',String(m.id===currentId));
   b.setAttribute('aria-label',m.name||m.id);
   const phase=m.ended===true?L('Result','ఫలితం'):m.started===true?L('Live','ప్రత్యక్షం'):L('Upcoming','రాబోయే మ్యాచ్');
-  b.append(el('span',[phase,m.series].filter(Boolean).join(' · '),'sh-fixture-meta'));
+  const meta=el('span',null,'sh-fixture-header');
+  const tone=m.ended===true?'result':m.started===true?'live':'upcoming';
+  meta.append(el('span',phase,'sh-fixture-phase '+tone),el('span',m.series||'', 'sh-fixture-meta'));b.append(meta);
   const sides=teamsOf(m);if(!sides.length)b.append(el('strong',m.name||m.id));
   for(const t of sides){
    const side=el('span',null,'sh-fixture-side');
