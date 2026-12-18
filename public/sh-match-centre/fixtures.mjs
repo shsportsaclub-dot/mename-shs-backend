@@ -45,7 +45,7 @@ function seriesCards(matches){
  }
  const header=el('div',null,'card'), back=el('button','All series');back.type='button';back.onclick=()=>{selected='';seriesState=null;serial++;draw();};header.append(back,el('h3',seriesState.name));
  const ref=seriesState.rows.find(m=>m.phase!=='scheduled')??seriesState.rows[0];
- if(ref){const a=el('a','Match Centre · Points Table');a.href='./sh-apk-live-view.html?id='+encodeURIComponent(ref.id)+'&tab=points';header.append(a);}
+ if(ref){const a=el('a','Cricket World · Points Table');a.href='./sh-apk-live-view.html?id='+encodeURIComponent(ref.id)+'&tab=points';header.append(a);}
  if(seriesState.pending)header.append(el('p','Loading fixtures for this series…','muted'));
  if(seriesState.failed)header.append(el('p','Full series list unavailable. Showing only fixtures from the match feed.','muted'));
  const local=seriesState.feed.length?seriesState.feed:seriesState.rows;

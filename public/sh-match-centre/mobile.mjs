@@ -1,3 +1,4 @@
+import {firstInningsProjection} from './projected-score.mjs';
 import {liveRates,teamsOf,railMatches,teamMark,chronologicalMatch} from './match-identity.mjs';
 import {detectMatchDivision,divisionLabel} from './sh-gender-division.mjs';
 import {archiveQuery,adaptArchive,priorJournalCandidates,adaptPriorJournal} from './pitch-archive.mjs';
@@ -33,7 +34,7 @@ function staticLanguage(){
  const partial=$('translation-note');partial.hidden=lang==='en'||lang==='te';
  if(!partial.hidden)partial.textContent=L('Additional languages: some labels and provider text may remain in English.','కొన్ని లేబుళ్లు ఇంగ్లీష్‌లోనే ఉంటాయి.');
  $('tabs').setAttribute('aria-label',L('Match sections','మ్యాచ్ విభాగాలు'));
- document.title=L('Scoring Heroes · Live Match Centre','Scoring Heroes · లైవ్ మ్యాచ్ కేంద్రం');
+ document.title=L('Scoring Heroes · Cricket World','Scoring Heroes · క్రికెట్ వరల్డ్');
  for(const el of document.querySelectorAll('[data-en][data-te]'))el.textContent=L(el.dataset.en,el.dataset.te);
  $('wicket-toggle').textContent=alertsOn?L('Wicket alerts on','వికెట్ అలర్ట్స్ ఆన్'):L('Wicket alerts off','వికెట్ అలర్ట్స్ ఆఫ్');
 }
@@ -330,11 +331,13 @@ function draw(){
  const missingChaseInputs=live==='LIVE'&&/\bneeds?\s+\d+\s+runs?\s+in\s+\d+\s+balls?\b/i.test(current?.status??'')&&!(chase.target??(!stale?rates.target:null));
  const ct=(verifiedTarget?rates.target:null)??chase.target??(!stale&&!chase.conflict?rates.target:null)??(chase.conflict||stale||chase.phase==='test'||chase.phase==='first'?null:s.target);
  const rr=(verifiedTarget?rates.rrr:null)??chase.rrr??(!stale&&!chase.conflict?rates.rrr:null)??(live==='RESULT'?L('Match ended','మ్యాచ్ ముగిసింది'):null);
+ const firstInningsDisplay=!verifiedTarget&&live==='LIVE'&&chase.phase==='first';
+ const projection=firstInningsDisplay&&!stale?firstInningsProjection(current,derived?.format?.key):null;
  set('chase-note',verifiedTarget?L('Target verified against the match scorecard.','మ్యాచ్ స్కోర్‌కార్డుతో లక్ష్యాన్ని నిర్ధారించాం.'):chase.conflict==='balls'?L('RRR withheld: the feed’s balls remaining do not match the overs.','RRR చూపలేదు: ఫీడ్‌లోని మిగిలిన బంతులు, ఓవర్లు సరిపోలలేదు.'):
  chase.conflict==='target'?L('Chase figures withheld: the feed totals disagree.','ఛేజ్ లెక్కలు చూపలేదు: ఫీడ్ స్కోర్లు సరిపోలలేదు.'):
  missingChaseInputs?L('Target and required rate are waiting for a matching chase score.','ఛేజ్ స్కోరు సరిపడే వరకు లక్ష్యం, అవసరమైన రన్‌రేట్ చూపించలేం.'):
  q?.corrected?L('Chase calculated from confirmed scores and overs.','నిర్ధారించిన స్కోర్లు, ఓవర్ల ఆధారంగా ఛేజ్ లెక్కించాం.'):
- !stale&&live==='LIVE'&&chase.phase==='first'?L('Target and required rate appear when the chase starts.','ఛేజ్ మొదలయ్యాక లక్ష్యం, అవసరమైన రన్‌రేట్ కనిపిస్తాయి.'):
+ firstInningsDisplay&&!stale?(projection?L('At the current scoring pace with '+projection.ballsLeft+' legal balls left.','ప్రస్తుత వేగంతో అంచనా; '+projection.ballsLeft+' బంతులు మిగిలాయి.'):L('Projection appears once the score and ball limit are available.','స్కోరు, బంతుల పరిమితి తెలిసిన తర్వాత అంచనా కనిపిస్తుంది.')):
  !stale&&live==='LIVE'&&chase.phase==='test'?L('Required run rate is not used for this Test match.','ఈ టెస్ట్ మ్యాచ్‌కు అవసరమైన రన్‌రేట్ వర్తించదు.'):'');
  const stage=chase.stage;
  $('same-stage').hidden=!stage;
@@ -342,7 +345,9 @@ function draw(){
   const n=Math.abs(stage.diff), side=stage.diff===0?L('scores level','స్కోర్లు సమానం'):L(stage.chaseTeam+(stage.diff>0?' ahead by ':' trail by ')+n+' runs',stage.chaseTeam+' '+n+' పరుగులు '+(stage.diff>0?'ముందు':'వెనుక'));
   set('same-stage',L('At '+stage.overs+' ov: '+stage.firstTeam+' '+stage.runs+'/'+stage.wickets+' · '+side,stage.overs+' ఓవర్ల వద్ద: '+stage.firstTeam+' '+stage.runs+'/'+stage.wickets+' · '+side));
  }
- $('numbers').replaceChildren(...[[L('CRR','ప్రస్తుత రన్‌రేట్'),s.crr??rates.crr],[L('RRR','అవసరమైన రన్‌రేట్'),rr],[L('Target','లక్ష్యం'),ct]].map(([l,n])=>el('span',l+': '+value(n),'metric')));
+ const inningsFigures=firstInningsDisplay ? [[L('Projected Score','అంచనా స్కోరు'),projection?.runs]]
+  : [[L('Required Run Rate','అవసరమైన రన్‌రేట్'),rr],[L('Target','లక్ష్యం'),ct]];
+ $('numbers').replaceChildren(...[[L('CRR','ప్రస్తుత రన్‌రేట్'),s.crr??rates.crr],...inningsFigures].map(([l,n])=>el('span',l+': '+value(n),'metric')));
  $('overs').replaceChildren(...s.oversStrip.map(([num,chips])=>{
   const over=el('div',null,'over');
   over.append(el('div',L('Over ','ఓవర్ ')+num,'muted'));
