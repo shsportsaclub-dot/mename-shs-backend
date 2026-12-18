@@ -1,3 +1,4 @@
+import {liveRates,teamsOf,railMatches,teamMark} from './match-identity.mjs';
 import {detectMatchDivision,divisionLabel} from './sh-gender-division.mjs';
 import {archiveQuery,adaptArchive,priorJournalCandidates,adaptPriorJournal} from './pitch-archive.mjs';
 import {renderPitchReport} from './pitch-report.mjs';
@@ -234,7 +235,45 @@ const bowlRows=rows=>list(rows).filter(x=>name(x?.bowler)).map(b=>[profileCell(b
 function fillTable(id,cols,rows,msg=unavailable()){
  if(rows.length)$(id).replaceChildren(table(cols,rows));else empty($(id),msg);
 }
+function drawMatchIdentity(){
+ const rail=$('match-rail'), currentTeams=teamsOf(current);
+ const oldPeople=$('match-teams');
+ const teamStamp=JSON.stringify([currentTeams,lang]);if(oldPeople.dataset.stamp!==teamStamp){
+  oldPeople.dataset.stamp=teamStamp;
+  oldPeople.replaceChildren(...currentTeams.map(t=>{
+   const box=el('div',null,'sh-team-tile'),copy=el('div');
+   copy.append(el('strong',t.name));if(t.score)copy.append(el('small',t.score));
+   box.append(teamMark(t),copy);return box;
+  }));
+ }
+ const rows=railMatches(matches,currentId);
+ const summary=rows.map(m=>[m.id,m.name,m.series,m.started,m.ended,teamsOf(m)]);
+ const stamp=JSON.stringify([currentId,lang,summary]);if(rail.dataset.stamp===stamp)return;
+ const scroll=rail.scrollLeft, active=document.activeElement?.dataset?.fixture;
+ rail.dataset.stamp=stamp;
+ rail.replaceChildren(...rows.map(m=>{
+  const b=el('button',null,'sh-fixture-link');b.type='button';b.dataset.fixture=m.id;b.setAttribute('aria-pressed',String(m.id===currentId));
+  b.setAttribute('aria-label',m.name||m.id);
+  const phase=m.ended===true?L('Result','ఫలితం'):m.started===true?L('Live','ప్రత్యక్షం'):L('Upcoming','రాబోయే మ్యాచ్');
+  b.append(el('span',[phase,m.series].filter(Boolean).join(' · '),'sh-fixture-meta'));
+  const sides=teamsOf(m);if(!sides.length)b.append(el('strong',m.name||m.id));
+  for(const t of sides){
+   const side=el('span',null,'sh-fixture-side');
+   side.append(teamMark(t),el('strong',t.short||t.name),el('span',t.score));b.append(side);
+  }
+  b.onclick=()=>{
+   mode=m.id;const url=new URL(location.href);url.searchParams.set('id',m.id);url.searchParams.delete('tab');
+   history.replaceState(null,'',url);apply();tab($('t-live'));
+   const selected=[...rail.children].find(x=>x.dataset.fixture===m.id);
+   if(selected){rail.scrollTo({left:Math.max(0,selected.offsetLeft-(rail.clientWidth-selected.clientWidth)/2),behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}
+  };return b;
+ }));
+ rail.scrollLeft=scroll;
+ if(active)[...rail.children].find(x=>x.dataset.fixture===active)?.focus({preventScroll:true});
+ rail.hidden=!rows.length;
+}
 function draw(){
+ drawMatchIdentity();
  const s=liveSummary(raw,current,derived), live=matchPhase(current), loaded=!!raw;
  const score=current?.score;
  const category=detectMatchDivision(current??{});
@@ -282,10 +321,13 @@ function draw(){
  set('graph-equation',$('graph-equation').hidden?'':equation);
  const infoScores=list(current?.score).length?list(current?.score):list(raw?.score);
  $('innings-info').replaceChildren(...infoScores.filter(x=>x?.inning&&x.r!=null&&x.w!=null).map((x,i)=>el('div',L('Innings ','ఇన్నింగ్స్ ')+(i+1)+' · '+inningLabel(String(x.inning).replace(/\s+innings?\s*\d+\s*$/i,''),lang)+' · '+x.r+'/'+x.w+(x.o!=null?' ('+x.o+L(' ov)',' ఓవర్లు)'):''),'stage-strip')));
- const ct=chase.target??(chase.conflict||stale||chase.phase==='test'||chase.phase==='first'?null:s.target);
- const rr=chase.rrr??(live==='RESULT'?L('Match ended','మ్యాచ్ ముగిసింది'):null);
+ const rates=liveRates(current);
+ const missingChaseInputs=live==='LIVE'&&/\bneeds?\s+\d+\s+runs?\s+in\s+\d+\s+balls?\b/i.test(current?.status??'')&&!(chase.target??(!stale?rates.target:null));
+ const ct=chase.target??(!stale&&!chase.conflict?rates.target:null)??(chase.conflict||stale||chase.phase==='test'||chase.phase==='first'?null:s.target);
+ const rr=chase.rrr??(!stale&&!chase.conflict?rates.rrr:null)??(live==='RESULT'?L('Match ended','మ్యాచ్ ముగిసింది'):null);
  set('chase-note',chase.conflict==='balls'?L('RRR withheld: the feed’s balls remaining do not match the overs.','RRR చూపలేదు: ఫీడ్‌లోని మిగిలిన బంతులు, ఓవర్లు సరిపోలలేదు.'):
  chase.conflict==='target'?L('Chase figures withheld: the feed totals disagree.','ఛేజ్ లెక్కలు చూపలేదు: ఫీడ్ స్కోర్లు సరిపోలలేదు.'):
+ missingChaseInputs?L('Target and required rate are waiting for a matching chase score.','ఛేజ్ స్కోరు సరిపడే వరకు లక్ష్యం, అవసరమైన రన్‌రేట్ చూపించలేం.'):
  q?.corrected?L('Chase calculated from confirmed scores and overs.','నిర్ధారించిన స్కోర్లు, ఓవర్ల ఆధారంగా ఛేజ్ లెక్కించాం.'):
  !stale&&live==='LIVE'&&chase.phase==='first'?L('Target and required rate appear when the chase starts.','ఛేజ్ మొదలయ్యాక లక్ష్యం, అవసరమైన రన్‌రేట్ కనిపిస్తాయి.'):
  !stale&&live==='LIVE'&&chase.phase==='test'?L('Required run rate is not used for this Test match.','ఈ టెస్ట్ మ్యాచ్‌కు అవసరమైన రన్‌రేట్ వర్తించదు.'):'');
@@ -295,7 +337,7 @@ function draw(){
   const n=Math.abs(stage.diff), side=stage.diff===0?L('scores level','స్కోర్లు సమానం'):L(stage.chaseTeam+(stage.diff>0?' ahead by ':' trail by ')+n+' runs',stage.chaseTeam+' '+n+' పరుగులు '+(stage.diff>0?'ముందు':'వెనుక'));
   set('same-stage',L('At '+stage.overs+' ov: '+stage.firstTeam+' '+stage.runs+'/'+stage.wickets+' · '+side,stage.overs+' ఓవర్ల వద్ద: '+stage.firstTeam+' '+stage.runs+'/'+stage.wickets+' · '+side));
  }
- $('numbers').replaceChildren(...[[L('CRR','ప్రస్తుత రన్‌రేట్'),s.crr],[L('RRR','అవసరమైన రన్‌రేట్'),rr],[L('Target','లక్ష్యం'),ct]].map(([l,n])=>el('span',l+': '+value(n),'metric')));
+ $('numbers').replaceChildren(...[[L('CRR','ప్రస్తుత రన్‌రేట్'),s.crr??rates.crr],[L('RRR','అవసరమైన రన్‌రేట్'),rr],[L('Target','లక్ష్యం'),ct]].map(([l,n])=>el('span',l+': '+value(n),'metric')));
  $('overs').replaceChildren(...s.oversStrip.map(([num,chips])=>{
   const over=el('div',null,'over');
   over.append(el('div',L('Over ','ఓవర్ ')+num,'muted'));

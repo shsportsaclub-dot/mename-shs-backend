@@ -1,3 +1,7 @@
 .sh-nav{display:flex;gap:.35rem;overflow-x:auto;padding:.35rem 0;margin:.65rem 0 1rem;border-bottom:1px solid #344457}
 .sh-nav a{flex:none;display:block;padding:.55rem .7rem;color:#b6c7d7;white-space:nowrap;text-decoration:none;border-radius:.4rem;font:600 .86rem system-ui}
 .sh-nav a[aria-current]{background:#00a884;color:#071613}.sh-nav a:focus-visible{outline:2px solid #79d9ff;outline-offset:-3px}
+
+.sh-team-mark{width:1.5rem;height:1.5rem;display:inline-grid;place-items:center;position:relative;isolation:isolate;flex:none;border-radius:.25rem;background:#233849;color:#e2ecf6;font:700 .49rem system-ui;overflow:hidden}
+.sh-team-mark img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#233849}
+.sh-card-marks{display:flex;align-items:center;gap:.3rem;margin-bottom:.35rem}

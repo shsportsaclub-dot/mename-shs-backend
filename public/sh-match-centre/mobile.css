@@ -80,3 +80,12 @@
 
 .sports-directory-link{display:inline-block;padding:.35rem .8rem;font-size:.8rem;color:#8fd7f2}
 #sport-review dl{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}#sport-review dd{margin:0}
+
+.sh-match-rail{position:relative;display:flex;gap:.55rem;overflow-x:auto;padding:.2rem 0 .6rem;margin-bottom:.6rem;scroll-snap-type:x proximity;overscroll-behavior-x:contain;scroll-behavior:smooth;scrollbar-width:thin}
+.sh-fixture-link{flex:0 0 11.1rem;scroll-snap-align:start;color:inherit;background:#131e28;border:1px solid #526275;border-radius:.6rem;padding:.48rem;text-align:left;font:inherit;cursor:pointer}
+.sh-fixture-link[aria-pressed=true]{border-color:#62dbbe;background:#16373a}
+.sh-fixture-meta{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:.68rem}
+.sh-fixture-side{display:grid;grid-template-columns:1.5rem auto 1fr;gap:.35rem;align-items:center;font-size:.76rem;margin-top:.28rem}.sh-fixture-side>span:last-child{text-align:right}
+.sh-match-teams{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}.sh-team-tile{display:flex;gap:.45rem;align-items:center;border:1px solid var(--line);border-radius:.5rem;padding:.5rem;font-size:.76rem;overflow-wrap:anywhere}.sh-team-tile small{display:block;color:#b8cdd6}
+.sh-team-tile .sh-team-mark{width:2.15rem;height:2.15rem}
+@media(prefers-reduced-motion:reduce){.sh-match-rail{scroll-behavior:auto}}

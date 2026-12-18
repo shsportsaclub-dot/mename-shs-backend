@@ -1,3 +1,4 @@
+import {teamsOf,teamMark} from './match-identity.mjs';
 import {bucketFixtures,istDay,uniqueFixtures,fixtureDays,scheduleGroups,fixtureRoute,teamDirectory} from './fixtures-data.mjs';
 import {detectMatchDivision,divisionLabel} from './sh-gender-division.mjs';
 const api='https://scoring-heroes-api.onrender.com';
@@ -18,6 +19,7 @@ function matchCard(m){
  meta.append(el('span',phases[m.phase],'badge '+m.phase));
  const div=divisionLabel(detectMatchDivision(m),'en'); if(div)meta.append(el('span',div,'badge'));
  const h=el('h3');h.append(a);card.append(meta,h);
+ const teams=teamsOf(m);if(teams.length){const marks=el('div',null,'sh-card-marks');marks.append(...teams.map(teamMark));card.append(marks);}
  card.append(el('p',[m.series,m.venue].filter(Boolean).join(' · '),'muted'));
  if(m.time!==null)card.append(el('p',when.format(new Date(m.time))+' IST','muted'));
  const score=displayScore(m);if(score)card.append(el('p',score));
