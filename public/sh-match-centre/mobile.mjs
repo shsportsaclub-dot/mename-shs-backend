@@ -3,7 +3,7 @@ import {fixtureSquads} from './fixture-match-details.mjs';
 import {inningsAnalysis,stageScores,ballUpdate} from './innings-analysis.mjs';
 import {firstInningsProjection} from './projected-score.mjs';
 import {liveRates,teamsOf,railMatches,teamMark,chronologicalMatch} from './match-identity.mjs';
-import {detectMatchDivision,divisionLabel} from './sh-gender-division.mjs';
+import {detectMatchDivision,fixtureDivision,divisionLabel} from './sh-gender-division.mjs';
 import {archiveQuery,adaptArchive,priorJournalCandidates,adaptPriorJournal} from './pitch-archive.mjs';
 import {renderPitchReport} from './pitch-report.mjs';
 import {supportedLocales} from './preview-locales.mjs';
@@ -167,7 +167,7 @@ function resetProfile(){
 function openPlayer(p){
  const roster=squadView(fixtureSquads(current,raw),currentId,raw);
  const teams=roster.filter(t=>t.players.some(x=>x.id===p.id&&x.name===p.name));
- resetProfile();selectedPlayer={...p,team:teams.length===1?teams[0].name:(p.team??''),division:detectMatchDivision(current??{}).division};profileTab='info';
+ resetProfile();selectedPlayer={...p,team:teams.length===1?teams[0].name:(p.team??''),division:fixtureDivision(current,raw,currentId).division};profileTab='info';
  const cached=profileCache.get(p.id);
  if(cached?.profile?.name===p.name&&Date.now()-cached.checked<600000)profileData=cached.profile;
  if(!playerDialog.open)playerDialog.showModal();
@@ -314,7 +314,7 @@ function draw(){
  drawMatchIdentity();
  const s=liveSummary(raw,current,derived), live=matchPhase(current), loaded=!!raw;
  const score=current?.score;
- const category=detectMatchDivision(current??{});
+ const category=fixtureDivision(current,raw,currentId);
  set('division-badge',divisionLabel(category,lang));$('division-badge').dataset.division=category.division;
  const chaseMatch=score?.length&&s.inning&&s.inning!==score.at(-1)?.inning?
   {...current,score:[...score.slice(0,-1),{...score.at(-1),inning:s.inning}]}:current;
@@ -332,7 +332,7 @@ function draw(){
  const xi=$('info-squads');
  const roster=squadView(fixtureSquads(current,raw),currentId,raw);
  checkPitch(stale?null:current,raw,roster,knownSeries);
- const rosterKey=JSON.stringify([currentId,lang,roster]);
+ const rosterKey=JSON.stringify([currentId,lang,category.code,roster]);
  const squadTab=$('squads');
  if(squadTab.dataset.infoRoster!==rosterKey){squadTab.dataset.infoRoster=rosterKey;renderSquadList(squadTab,roster,lang,openPlayer,currentId,category.division);}
  const shortcuts=$('info-xi-links');
@@ -431,7 +431,7 @@ const journal=createJournalSyncManager({baseDelayMs:15000,timeoutMs:10000,
   if(s.matchId!==currentId)return;
   lastChartState=s;renderJournalPanel(charts,s,lang);
   if(s.status==='ok'&&pending?.id===currentId){
-   raw=pending;derived=s.view;renderDetails(raw,roots,viewCache,lang,openPlayer,detectMatchDivision(current??{}).division);paintProfile();draw();runWicketAlerts(raw);
+   raw=pending;derived=s.view;renderDetails(raw,roots,viewCache,lang,openPlayer,fixtureDivision(current,raw,currentId).division);paintProfile();draw();runWicketAlerts(raw);
   } else if(s.status==='delayed'){
    watcher.reset();
    if(!raw){set('ball-note',L('Match journal unavailable. Retrying.','జర్నల్ అందలేదు. మళ్లీ ప్రయత్నిస్తున్నాం.'));empty(roots.squads,L('Squads not yet available.','స్క్వాడ్స్ ఇంకా అందలేదు.'));}
@@ -490,7 +490,7 @@ $('lang-select').addEventListener('change',e=>{
  try{localStorage.setItem('sh_lang',lang);}catch{}
  staticLanguage();set('wicket-banner','');
  viewCache={};apply();
- if(raw){renderDetails(raw,roots,viewCache,lang,openPlayer,detectMatchDivision(current??{}).division);paintProfile();}
+ if(raw){renderDetails(raw,roots,viewCache,lang,openPlayer,fixtureDivision(current,raw,currentId).division);paintProfile();}
  else if(currentId){set('ball-note',waitJournal());set('comment-note',waitJournal());empty(roots.squads,waitJournal());}
  if(lastChartState)renderJournalPanel(charts,lastChartState,lang);
 });

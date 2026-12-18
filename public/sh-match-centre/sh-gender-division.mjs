@@ -23,3 +23,16 @@ export function divisionLabel(d,language='en'){
  const label=({MEN:te?'పురుషులు':"Men’s",WOMEN:te?'మహిళలు':"Women’s",MIXED:te?'మిక్స్‌డ్':'Mixed'})[d?.division]??'';
  return [label,d?.age==='YOUTH'?(te?'యువ విభాగం':'Youth'):d?.age].filter(Boolean).join(' · ')||(te?'విభాగం నిర్ధారణ కాలేదు':'Division unconfirmed');
 }
+
+// Finished fixtures may no longer be on /api/live; use only an exact journal.
+export function fixtureDivision(match,journal,id){
+ const current=match?.id===id?detectMatchDivision(match):null;
+ if(!id||journal?.id!==id)return current??detectMatchDivision();
+ const observed=detectMatchDivision({
+  name:journal.mi?.name??journal.name,series:journal.mi?.series,
+  teams:Array.isArray(journal.squads)?journal.squads.map(s=>s.teamName):[],
+ });
+ if(current?.division!=='UNKNOWN'&&current&&observed.division!=='UNKNOWN'&&current.division!==observed.division)return detectMatchDivision();
+ if(current?.code!=='UNKNOWN'&&current)return current;
+ return observed;
+}

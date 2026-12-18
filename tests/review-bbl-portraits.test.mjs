@@ -12,3 +12,10 @@ test('preserves old portraits and uses exact male ID',()=>{
  assert.match(reviewPortrait({id:'ykp0061365035',name:'Glenn Maxwell',team:'Melbourne Stars',division:'MEN'}),/glenn-maxwell-studio\.webp$/);
  assert.match(reviewPortrait({id:'ykp67cfc3b0a2',name:'Marnus Labuschagne',team:'Brisbane Heat',division:'MEN'}),/ykp67cfc3b0a2\.png$/);
 });
+import {fixtureDivision} from '../public/sh-match-centre/sh-gender-division.mjs';
+test('archived fixture uses only its exact journal division',()=>{
+ const journal={id:'match-a',mi:{series:'Womens Big Bash League 2026'},squads:[{teamName:'Brisbane Heat Women'},{teamName:'Perth Scorchers Women'}]};
+ assert.equal(fixtureDivision(null,journal,'match-a').division,'WOMEN');
+ assert.equal(fixtureDivision(null,journal,'match-b').division,'UNKNOWN');
+ assert.equal(fixtureDivision({id:'match-a',women:false},journal,'match-a').division,'UNKNOWN');
+});
