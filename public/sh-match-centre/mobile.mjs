@@ -1,3 +1,4 @@
+import {matchViewTab} from './review-profile-assets.mjs';
 import {fixtureSquads} from './fixture-match-details.mjs';
 import {inningsAnalysis,stageScores,ballUpdate} from './innings-analysis.mjs';
 import {firstInningsProjection} from './projected-score.mjs';
@@ -473,7 +474,7 @@ function tab(t,focus=false){
 tabs.forEach((t,i)=>{t.addEventListener('click',()=>tab(t));t.addEventListener('keydown',e=>{
  const n=e.key==='ArrowRight'?(i+1)%tabs.length:e.key==='ArrowLeft'?(i+tabs.length-1)%tabs.length:e.key==='Home'?0:e.key==='End'?tabs.length-1:-1;
  if(n>=0){e.preventDefault();tab(tabs[n],true);}
-});});tab($(new URLSearchParams(location.search).get('tab')==='points'?'t-points':'t-live'));
+});});tab($(matchViewTab(location.search)));
 async function refresh(){
  try{
   const p=await get('/api/live',AbortSignal.timeout(10000));

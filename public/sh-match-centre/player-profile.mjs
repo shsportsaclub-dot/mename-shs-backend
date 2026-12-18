@@ -1,4 +1,4 @@
-import {avatarPath,hasStudioAvatar} from './player-avatar.mjs';
+import {reviewPortrait} from './review-profile-assets.mjs';
 import {pick,inningLabel,playerRole,playerStyle} from './mobile-language.mjs';
 import {playerMatchFacts} from './extra-tabs.mjs';
 const text=v=>typeof v==='string'&&!/(?:https?:|www\.|[<>])/i.test(v)?v.trim().slice(0,150):'';
@@ -106,20 +106,22 @@ export function renderProfileSheet(dialog,{player,matchId,journal,lang,profile,l
  const body=dialog.querySelector('#profile-section');body.setAttribute('aria-labelledby','profile-tab-'+tab);body.replaceChildren();
  const p=profile??{};
  const portrait=dialog.querySelector('#profile-picture');
- const art=hasStudioAvatar(player.id,matchId,player);
+ const asset=reviewPortrait(player,matchId), art=!!asset;
  const pictureKey=JSON.stringify([matchId,player.id,player.name,player.team,player.division,lang,p.country,art]);
  if(portrait.dataset.pictureKey!==pictureKey){
   portrait.dataset.pictureKey=pictureKey;
-  const image=make('img','','profile-initials');image.src=avatarPath(player.id,matchId,player);image.alt='';
-  const state=make('p',art?t('Illustration, not a player photograph','ఇది ఇలస్ట్రేషన్, ఆటగాడి అసలు ఫొటో కాదు'):
-     t('Player photo not available','ఆటగాడి ఫొటో అందుబాటులో లేదు'),'muted');
+  const initials=player.name.trim().split(/\s+/).slice(0,2).map(w=>Array.from(w)[0]??'').join('');
+  const image=art?make('img','','profile-initials'):make('span',initials,'profile-initials');
+  if(art){image.alt='';image.src=asset;}
+  const state=make('p',art?t('Stylized from the player’s face reference','ఆటగాడి అసలు ముఖం ఆధారంగా రూపొందించిన చిత్రం'):
+     t('Face-based avatar not available yet','ఆటగాడి ముఖంతో అవతార్ ఇంకా అందుబాటులో లేదు'),'muted');
   const heading=make('h3',art?t('SH Studio Avatar','SH స్టూడియో అవతార్'):t('Player portrait','ఆటగాడి చిత్రం'));
   image.addEventListener('error',()=>{
    if(portrait.dataset.pictureKey!==pictureKey)return;
    const initials=player.name.trim().split(/\s+/).slice(0,2).map(w=>Array.from(w)[0]??'').join('');
    image.replaceWith(make('span',initials,'profile-initials'));
    heading.textContent=t('Player portrait','ఆటగాడి చిత్రం');
-   state.textContent=t('Player photo not available','ఆటగాడి ఫొటో అందుబాటులో లేదు');
+   state.textContent=t('Face-based avatar not available yet','ఆటగాడి ముఖంతో అవతార్ ఇంకా అందుబాటులో లేదు');
   },{once:true});
   portrait.replaceChildren(group('div',[image,group('div',[heading,state,...(p.country?[make('p',p.country,'profile-country')]:[])])],'profile-summary'));
  }

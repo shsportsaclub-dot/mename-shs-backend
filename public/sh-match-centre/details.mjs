@@ -3,7 +3,7 @@ import {ballWords,completeOvers,deliveryContext} from './ball-commentary.mjs';
 import {resolveFormatProfile} from './charts.mjs';
 import {pick,inningLabel,callTelugu,playerRole,playerStyle,evidenceLabel} from './mobile-language.mjs';
 import {deliveryEvidence} from './sh-commentary-avatar.mjs';
-import {avatarPath} from './player-avatar.mjs';
+import {reviewPortrait} from './review-profile-assets.mjs';
 const asList = v => Array.isArray(v) ? v : [];
 const clean = v => typeof v === 'string' ? v.trim() : '';
 const person = v => clean(v) || clean(v?.name);
@@ -156,10 +156,12 @@ function playerCard(p,lang,onPlayer,matchId) {
   const details=node('div');
   if(p.name&&onPlayer){const b=node('button',p.name,'player-button');b.type='button';b.onclick=()=>onPlayer(p);details.append(b);}
   else details.append(node('strong',p.name));
-  const img=node('img','','avatar-photo');
-  img.src=avatarPath(p.id,matchId,p);img.alt='';img.loading='lazy';
-  img.addEventListener('error',()=>{avatar.textContent=initials;},{once:true});
-  avatar.replaceChildren(img);
+  const approved=reviewPortrait(p,matchId);
+  if(approved){
+   const img=node('img','','avatar-photo');img.alt='';img.loading='eager';
+   img.addEventListener('error',()=>{avatar.textContent=initials;},{once:true});
+   avatar.replaceChildren(img);img.src=approved;
+  }else{avatar.title=tr('Player portrait not available','ఆటగాడి చిత్రం ఇంకా అందుబాటులో లేదు');}
   if(p.role)details.append(node('div',playerRole(p.role,lang),'muted'));
   const el=row('li',avatar,details);el.className='player';return el;
 }
