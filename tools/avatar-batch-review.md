@@ -1,0 +1,3 @@
+# Avatar batch (review only)
+
+Run `build_all_player_avatars.py` with a scoped roster and an independent rights/ID approval manifest. Approved references go in the local input directory named by SHA-256. Missing or mismatched inputs are recorded; exit 2 is partial. This tool does not expose upload routes, publish, or copy arbitrary images. The review assets for Maxwell and Murphy are derived from CC0 Commons references: `File:Glen_Maxwell_2026.jpg` and `File:20251224_Todd_Murphy_02.jpg`. The review studio garments are original illustrations, not approved reproductions of match kits.

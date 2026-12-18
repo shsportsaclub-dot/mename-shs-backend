@@ -4,6 +4,7 @@
 // Original uniform and crests are not reproduced; unrelated/3D assets are not approved.
 const normalize=value=>String(value??'').trim().toLowerCase().replace(/\s+/g,' ');
 const portraits=new Map([
+ ['ykpc1c285011f',{name:'todd murphy',team:'melbourne stars',division:'MEN',file:'todd-murphy-batch-studio.webp'}],
  ['ykp0061365035',{name:'glenn maxwell',team:'melbourne stars',division:'MEN',file:'glenn-maxwell-studio.webp'}]
 ]);
 export function reviewPortrait(player){
