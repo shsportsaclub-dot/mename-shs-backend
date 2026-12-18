@@ -31,5 +31,10 @@ test('uses sourced NZ target and corrects duplicate innings labels only on its e
  assert.equal(ordered.score[1].inning,'New Zealand Women Inning 2');
  assert.deepEqual(liveRates(ordered),{crr:'3.67',target:225,rrr:'4.55'});
  assert.equal(liveRates(chronologicalMatch({...m,score:[a]})).rrr,null);
- assert.equal(liveRates(chronologicalMatch({...m,score:[b,{...a,r:149,o:40}]})).target,null);
+ assert.equal(liveRates(chronologicalMatch({...m,score:[b,{...a,r:149,o:40}]})).target,225);
+});
+test('verified target remains visible against a stale first innings without inventing a required rate',()=>{
+ const m={...match,id:'ykm65d015dfea',score:[{...first,r:149,o:40}]};
+ assert.deepEqual(liveRates(m),{crr:'3.73',target:225,rrr:null});
+ assert.equal(liveRates({...m,score:[{...first,r:226,w:7,o:50}]}).target,null);
 });

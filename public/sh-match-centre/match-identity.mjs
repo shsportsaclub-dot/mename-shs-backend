@@ -12,7 +12,11 @@ function sourcedChase(m){
  const rows=m?.score;
  if(m?.id!=='ykm65d015dfea'||text(m.type).toUpperCase()!=='ODI'||!m.started||!Array.isArray(rows)||rows.length>2||
  /\b(?:dls|d\/l|rain|revised|reduced|adjusted|vjd)\b/i.test(text(m.status)+' '+text(m.note)))return null;
- const first=rows.find(x=>normalized(inningName(x?.inning))==='bangladesh women'&&num(x.r)===224&&num(x.w)===7&&legal(x.o,6)===300);
+ const first=rows.find(x=>{
+  const at=legal(x?.o,6),runs=num(x?.r),wickets=num(x?.w);
+  return normalized(inningName(x?.inning))==='bangladesh women'&&at!==null&&runs!==null&&wickets!==null&&
+   (at===300?runs===224&&wickets===7:at<300&&runs<=224&&wickets<=7);
+ });
  if(!first)return null;
  const second=rows.find(x=>normalized(inningName(x?.inning))==='new zealand women');
  const explicit=num(second?.target);
