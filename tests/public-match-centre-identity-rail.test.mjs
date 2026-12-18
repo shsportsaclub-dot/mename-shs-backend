@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {liveRates,teamsOf,railMatches} from '../public/sh-match-centre/match-identity.mjs';
+import {liveRates,teamsOf,railMatches,chronologicalMatch} from '../public/sh-match-centre/match-identity.mjs';
 const first={inning:'Bangladesh Women Inning 1',r:219,w:5,o:50}, second={inning:'New Zealand Women Inning 2',r:6,w:0,o:3};
 const match={id:'nz',type:'odi',started:true,ended:false,status:'New Zealand Women need 214 runs in 282 balls'};
 test('current rate from legal balls, target and required rate from mutually agreeing innings and equation',()=>{
@@ -18,4 +18,9 @@ test('uses exact feed identity only and refuses arbitrary image URLs',()=>{
  const x={...match,teams:[{name:'New Zealand Women',short:'NZ-W',img:'https://score.yorker99.com/assets/flag-nz.svg'},{name:'Bangladesh Women',img:'https://other.org/logo.svg'}],score:[first,second]};
  const [a,b]=teamsOf(x);assert.equal(a.score,'6/0 (3)');assert.match(a.image,/flag-nz/);assert.equal(b.image,'');assert.equal(b.score,'219/5 (50)');
  assert.deepEqual(railMatches([x,x,{id:'next',started:false,ended:false},{id:'old',ended:true}],'nz').map(m=>m.id),['nz','next','old']);
+});
+test('orders a provider array that lists the chasing team first',()=>{
+ const out=chronologicalMatch({...match,score:[second,first]});
+ assert.deepEqual(out.score,[first,second]);assert.equal(liveRates(out).rrr,'4.55');
+ const partial={...match,score:[first]};assert.equal(chronologicalMatch(partial),partial);
 });

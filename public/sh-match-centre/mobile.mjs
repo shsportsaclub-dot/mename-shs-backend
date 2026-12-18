@@ -1,4 +1,4 @@
-import {liveRates,teamsOf,railMatches,teamMark} from './match-identity.mjs';
+import {liveRates,teamsOf,railMatches,teamMark,chronologicalMatch} from './match-identity.mjs';
 import {detectMatchDivision,divisionLabel} from './sh-gender-division.mjs';
 import {archiveQuery,adaptArchive,priorJournalCandidates,adaptPriorJournal} from './pitch-archive.mjs';
 import {renderPitchReport} from './pitch-report.mjs';
@@ -414,7 +414,7 @@ function apply(){
  if(document.activeElement!==select||select.value!==mode){
   select.replaceChildren(...options);select.value=mode;
  }
- current=next;
+ current=chronologicalMatch(next);
  const id=current?.id??'';
  if(id!==currentId){
   currentId=id;clearJournal();journal.setMatch(id||null);

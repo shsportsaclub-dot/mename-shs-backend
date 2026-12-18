@@ -56,3 +56,9 @@ export function teamMark(t){
  if(t.image){const img=document.createElement('img');img.alt='';img.referrerPolicy='no-referrer';img.addEventListener('error',()=>img.remove(),{once:true});img.src=t.image;wrap.append(img);}
  return wrap;
 }
+export function chronologicalMatch(m){
+ const rows=m?.score;
+ if(!Array.isArray(rows)||rows.length!==2||!['ODI','T20','T10','THE_HUNDRED','90_BALLS','SUPER_6'].includes(text(m.type).toUpperCase()))return m;
+ const slot=x=>/\binnings?\s+([12])$/i.exec(text(x?.inning))?.[1];
+ return slot(rows[0])==='2'&&slot(rows[1])==='1'?{...m,score:[rows[1],rows[0]]}:m;
+}
