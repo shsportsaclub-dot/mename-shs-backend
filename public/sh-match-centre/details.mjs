@@ -122,15 +122,17 @@ export function squadView(squads,matchId,journal) {
     const picked = players.filter(p => p.playing);
     const feed = s.playingXiKnown === true && picked.length === 11 && picked.every(p => p.id) && new Set(picked.map(p => p.id)).size === 11 ? picked : [];
     const exact=verifiedFixtureXI(players,matchId,clean(s.teamName));
-    const xi=exact.length?exact:feed;
-    const xiSource=exact.length?'official-scorecard':feed.length?'sh':null;
+    const reported=asList(s.reportedXI).map(n=>players.find(p=>p.name===n));
+    const broadcaster=reported.length===11&&new Set(reported).size===11&&reported.every(Boolean)?reported:[];
+    const xi=exact.length?exact:feed.length?feed:broadcaster;
+    const xiSource=exact.length?'official-scorecard':feed.length?'sh':broadcaster.length?'broadcaster':null;
     const benchIds=new Set(asList(s.bench).map(x=>clean(x?.id??x)).filter(Boolean));
     const activeIds=new Set(xi.map(x=>x.id));
     const additional=exact.length?players.filter(x=>x.playing&&!activeIds.has(x.id)&&appeared.has(x.id)):[];
     const extraIds=new Set(additional.map(p=>p.id));
     const bench=xi.length?players.filter(x=>benchIds.has(x.id)&&!activeIds.has(x.id)&&!extraIds.has(x.id)):[];
     const staff=asList(s.supportStaff).filter(p=>clean(p?.name)).map(p=>({name:clean(p.name),role:clean(p.role)}));
-    return {name: clean(s.teamName), players, xi,xiSource,additional,bench,staff};
+    return {name: clean(s.teamName), players, xi,xiSource,additional,bench,staff,announced:s.announced===true};
   });
 }
 
@@ -152,7 +154,7 @@ function playerCard(p,lang,onPlayer,matchId) {
   const initials=p.name.split(/\s+/).slice(0,2).map(v=>Array.from(v)[0]).join('');
   const avatar=node('span',initials,'avatar');avatar.setAttribute('aria-hidden','true');
   const details=node('div');
-  if(p.id&&onPlayer){const b=node('button',p.name,'player-button');b.type='button';b.onclick=()=>onPlayer(p);details.append(b);}
+  if(p.name&&onPlayer){const b=node('button',p.name,'player-button');b.type='button';b.onclick=()=>onPlayer(p);details.append(b);}
   else details.append(node('strong',p.name));
   const img=node('img','','avatar-photo');
   img.src=avatarPath(p.id,matchId,p);img.alt='';img.loading='lazy';
@@ -223,7 +225,7 @@ export function renderSquadList(root,squads,lang,onPlayer,matchId,division=null)
     for(const [i,team] of squads.entries()){
       const section=node('section');
       section.append(node('h3',team.name));
-      section.append(node('h4',team.xi.length?(team.xiSource==='official-scorecard'?tr('Playing XI · official scorecard','తుది పదకొండు · అధికారిక స్కోర్‌కార్డ్'):tr('Playing XI · confirmed by SH','తుది పదకొండు · SH ఫీడ్ నిర్ధారించింది')):tr('Playing XI not confirmed','తుది పదకొండు ఇంకా నిర్ధారణ కాలేదు')));
+      section.append(node('h4',team.xi.length?(team.xiSource==='official-scorecard'?tr('Playing XI · official scorecard','తుది పదకొండు · అధికారిక స్కోర్‌కార్డ్'):team.xiSource==='broadcaster'?tr('Playing XI · broadcaster report','తుది పదకొండు · ప్రసారకర్త సమాచారం'):tr('Playing XI · confirmed by SH','తుది పదకొండు · SH ఫీడ్ నిర్ధారించింది')):tr('Playing XI not confirmed','తుది పదకొండు ఇంకా నిర్ధారణ కాలేదు')));
       if(team.xi.length){const list=node('ul','','players');list.append(...team.xi.map(p=>playerCard({...p,team:team.name,division},lang,onPlayer,matchId)));section.append(list);}
       if(team.additional?.length){
         section.append(node('h4',tr('Also played','తర్వాత ఆడినవారు')));
@@ -232,8 +234,8 @@ export function renderSquadList(root,squads,lang,onPlayer,matchId,division=null)
         section.append(extra);
       }
       const all=node('details');
-      all.dataset.team=team.name||String(i);all.open=opened.has(all.dataset.team);
-      all.append(node('summary',tr('Full squad (','పూర్తి స్క్వాడ్ (')+team.players.length+')'));
+      all.dataset.team=team.name||String(i);all.open=opened.has(all.dataset.team)||(!team.xi.length&&team.announced);
+      all.append(node('summary',(team.announced?tr('Announced match squad (','ప్రకటించిన మ్యాచ్ స్క్వాడ్ ('):tr('Full squad (','పూర్తి స్క్వాడ్ ('))+team.players.length+')'));
       const list=node('ul','','players');list.append(...team.players.map(p=>playerCard({...p,team:team.name,division},lang,onPlayer,matchId)));all.append(list);
       section.append(all);
       for(const [heading,people] of [[tr('Bench','బెంచ్'),team.bench],[tr('Support staff','సహాయక సిబ్బంది'),team.staff]]){

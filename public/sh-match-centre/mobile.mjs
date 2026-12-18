@@ -1,3 +1,4 @@
+import {fixtureSquads} from './fixture-match-details.mjs';
 import {inningsAnalysis,stageScores,ballUpdate} from './innings-analysis.mjs';
 import {firstInningsProjection} from './projected-score.mjs';
 import {liveRates,teamsOf,railMatches,teamMark,chronologicalMatch} from './match-identity.mjs';
@@ -47,7 +48,7 @@ function el(tag,text,cls){
 }
 function empty(target,t){target.replaceChildren(el('p',t,'muted'));}
 const roots={balls:$('balls'),ballNote:$('ball-note'),moreBalls:$('more-balls'),moreCount:$('more-count'),oldBalls:$('old-balls'),
- comments:$('comments'),moreComments:$('more-comments'),oldComments:$('old-comments'),commentsCount:$('comments-count'),commentNote:$('comment-note'),squads:$('squads')};
+ comments:$('comments'),moreComments:$('more-comments'),oldComments:$('old-comments'),commentsCount:$('comments-count'),commentNote:$('comment-note'),squads:document.createElement('div')};
 let parsed=new URLSearchParams(location.search).get('id')?.trim()??'';
 if(!/^[a-z0-9_-]{1,80}$/i.test(parsed))parsed='';
 let mode=parsed,currentId='',current=null,raw=null,pending=null,derived=null,viewCache={},matches=[],closed=false,timer,stale=false;
@@ -163,9 +164,9 @@ function resetProfile(){
  profileLoad?.abort();profileLoad=null;selectedPlayer=null;profileData=null;profileError=false;
 }
 function openPlayer(p){
- const roster=squadView(raw?.id===currentId?raw.squads:[],currentId,raw);
+ const roster=squadView(fixtureSquads(current,raw),currentId,raw);
  const teams=roster.filter(t=>t.players.some(x=>x.id===p.id&&x.name===p.name));
- resetProfile();selectedPlayer={...p,team:teams.length===1?teams[0].name:'',division:detectMatchDivision(current??{}).division};profileTab='info';
+ resetProfile();selectedPlayer={...p,team:teams.length===1?teams[0].name:(p.team??''),division:detectMatchDivision(current??{}).division};profileTab='info';
  const cached=profileCache.get(p.id);
  if(cached?.profile?.name===p.name&&Date.now()-cached.checked<600000)profileData=cached.profile;
  if(!playerDialog.open)playerDialog.showModal();
@@ -328,14 +329,16 @@ function draw(){
  renderMatchExtras($('match-extras'),{match:stale?null:current,journal:raw,chase,lang,storage:predictionStorage,rerender:draw,
    seriesMatches:knownSeries,seriesState:seriesLoad?.id===sid?'loading':'',onMatch(id){mode=id;apply();tab($('t-live'),true);}});
  const xi=$('info-squads');
- const roster=squadView(raw?.id===currentId?raw.squads:[],currentId,raw);
+ const roster=squadView(fixtureSquads(current,raw),currentId,raw);
  checkPitch(stale?null:current,raw,roster,knownSeries);
  const rosterKey=JSON.stringify([currentId,lang,roster]);
+ const squadTab=$('squads');
+ if(squadTab.dataset.infoRoster!==rosterKey){squadTab.dataset.infoRoster=rosterKey;renderSquadList(squadTab,roster,lang,openPlayer,currentId,category.division);}
  const shortcuts=$('info-xi-links');
  if(shortcuts.dataset.cache!==rosterKey){
   shortcuts.dataset.cache=rosterKey;
   shortcuts.replaceChildren(...roster.filter(team=>team.xi.length===11).map(team=>{
-   const b=el('button',team.name+L(' · Confirmed XI',' · నిర్ధారించిన పదకొండు'),'xi-shortcut');
+   const b=el('button',team.name+(team.xiSource==='broadcaster'?L(' · Reported XI',' · ప్రకటించిన పదకొండు'):L(' · Confirmed XI',' · నిర్ధారించిన పదకొండు')),'xi-shortcut');
    b.type='button';b.onclick=()=>tab($('t-xi'),true);return b;
   }));
  }

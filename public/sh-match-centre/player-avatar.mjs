@@ -8,7 +8,7 @@ const palette=new Map(Object.entries({
 }));
 const idOk=id=>typeof id==='string'&&/^ykp[a-z0-9]{6,32}$/i.test(id);
 export function hasStudioAvatar(playerId,matchId,player){
- return matchId===fixture&&ready.has(playerId)||idOk(playerId)&&typeof player?.name==='string'&&!!player.name.trim();
+ return matchId===fixture&&ready.has(playerId)||typeof player?.name==='string'&&!!player.name.trim()&&(idOk(playerId)||!!key(player.team));
 }
 const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 export function avatarPath(playerId,matchId,player){
@@ -19,7 +19,7 @@ export function avatarPath(playerId,matchId,player){
  const color=palette.get(team)??'#28465f';
  const [rim,code]=team==='mi emirates'?['#fbd266','MIE']:team==='dubai capitals'?['#ffd068','DC']:['#cde8ff',''];
  let seed=2166136261;
- for(const c of playerId)seed=Math.imul(seed^c.charCodeAt(0),16777619)>>>0;
+ for(const c of (idOk(playerId)?playerId:matchId+'|'+team+'|'+key(player.name)))seed=Math.imul(seed^c.charCodeAt(0),16777619)>>>0;
  const hairOptions=[
   'M101 106Q89 68 119 51Q148 35 174 53Q203 61 198 108L183 91Q160 70 125 83Z',
   'M103 102Q96 76 111 60Q126 42 148 53Q159 35 178 55Q197 60 197 104L186 94L173 74L153 84L133 76Z',
