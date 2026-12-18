@@ -23,7 +23,7 @@ export function playerProfile(payload,identity){
  const teams=[...new Set(lists(p.teams).map(x=>text(typeof x==='string'?x:x?.name)).filter(x=>x&&!/(?:https?:|www\.)/i.test(x)))].slice(0,30);
  const o={id:p.id,name:p.name,stats,teams};
  for(const k of fields){
-  const v=text(p[k]);if(v&&v!=='—'&&v!=='-')o[k]=v;
+  const v=text(p[k]).replace(/(?:\s*\[\d+\])+\s*$/, '').trim();if(v&&v!=='—'&&v!=='-')o[k]=v;
  }
  // Exact SH/club crosswalk; validated DOB prevents a mismatched upstream record.
  // Keep provider match and career figures untouched.

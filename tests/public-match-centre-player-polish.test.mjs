@@ -39,3 +39,10 @@ test('Shai Hope enrichment requires exact provider ID, identity and verified dat
  const mismatched=P.playerProfile({data:{...identity,dateOfBirth:'1994-11-10'}},identity);
  a.equal(mismatched.clubSeason,undefined);
 });
+
+test('player biography strips citation markers without changing measurements',()=>{
+ const identity={id:'ykp0061365035',name:'Glenn Maxwell'};
+ const p=P.playerProfile({...identity,height:'182 cm (6 ft 0 in)[3]',placeOfBirth:'Kew, Melbourne, Victoria [1][2]'},identity);
+ a.equal(p.height,'182 cm (6 ft 0 in)');
+ a.equal(p.placeOfBirth,'Kew, Melbourne, Victoria');
+});
