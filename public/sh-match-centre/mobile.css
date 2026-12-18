@@ -89,3 +89,12 @@
 .sh-match-teams{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}.sh-team-tile{display:flex;gap:.45rem;align-items:center;border:1px solid var(--line);border-radius:.5rem;padding:.5rem;font-size:.76rem;overflow-wrap:anywhere}.sh-team-tile small{display:block;color:#b8cdd6}
 .sh-team-tile .sh-team-mark{width:2.15rem;height:2.15rem}
 @media(prefers-reduced-motion:reduce){.sh-match-rail{scroll-behavior:auto}}
+
+.innings-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.55rem;margin:.7rem 0}
+.innings-box{display:grid;gap:.15rem;padding:.55rem .65rem;border:1px solid #385379;border-radius:.55rem;background:#152944}
+.innings-box strong{font-size:1.12rem;font-variant-numeric:tabular-nums}
+#innings-analysis{margin:.8rem 0}
+#innings-analysis td:not(:first-child){font-variant-numeric:tabular-nums}
+.ball-impact{display:inline-grid;place-items:center;min-width:2.1rem;min-height:1.6rem;margin-top:.15rem;border-radius:.35rem;padding:0 .35rem;background:#21467b;color:#fff;font:800 .83rem system-ui}
+.ball-impact[hidden]{display:none}
+.ball-impact[data-tone=w]{background:#992d48}.ball-impact[data-tone=four],.ball-impact[data-tone=six]{background:#176043}.ball-impact[data-tone=x]{background:#745218}

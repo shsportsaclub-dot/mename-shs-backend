@@ -1,3 +1,4 @@
+import {inningsAnalysis,stageScores,ballUpdate} from './innings-analysis.mjs';
 import {firstInningsProjection} from './projected-score.mjs';
 import {liveRates,teamsOf,railMatches,teamMark,chronologicalMatch} from './match-identity.mjs';
 import {detectMatchDivision,divisionLabel} from './sh-gender-division.mjs';
@@ -13,7 +14,7 @@ import {pick,savedLanguage,inningLabel,label,translateDismissal} from './mobile-
 import {createWicketAlertWatcher} from './wicket-alerts.mjs';
 import {createJournalSyncManager} from './charts.mjs';
 import {renderJournalPanel} from './renderer.mjs';
-import {renderDetails,renderInfo,renderSquadList,squadView} from './details.mjs';
+import {recordedDeliveries,renderDetails,renderInfo,renderSquadList,squadView} from './details.mjs';
 import {liveSummary,matchPhase,list,name,value,inningsFootnotes} from './mobile-model.mjs';
 const api=location.origin;
 const $=id=>document.getElementById(id);
@@ -275,6 +276,38 @@ function drawMatchIdentity(){
  if(active)[...rail.children].find(x=>x.dataset.fixture===active)?.focus({preventScroll:true});
  rail.hidden=!rows.length;
 }
+let ballMotion=null, impactAnimation=null;
+function showBallImpact(summary,live) {
+ const badge=$('ball-impact'), key=live==='LIVE'&&!stale&&raw?.stale!==true?summary.eventKey:null;
+ const before=ballMotion?.fixture;
+ ballMotion=ballUpdate(ballMotion,currentId,key);
+ if(before!==currentId||live!=='LIVE'||stale||!key){impactAnimation?.cancel();badge.hidden=true;return;}
+ if(!ballMotion.play||matchMedia('(prefers-reduced-motion: reduce)').matches||!badge.animate)return;
+ impactAnimation?.cancel();badge.hidden=false;
+ badge.dataset.tone=summary.event?.tone||'run';
+ badge.textContent=summary.event?.label||'';
+ const animation=badge.animate([{opacity:0,transform:'translateY(5px) scale(.78)'},{opacity:1,transform:'translateY(0) scale(1.06)',offset:.20},{opacity:1,transform:'translateY(0) scale(1)',offset:.76},{opacity:0,transform:'translateY(-4px) scale(.96)'}],{duration:1250,easing:'ease-out'});
+ impactAnimation=animation;
+ animation.onfinish=()=>{if(impactAnimation===animation)badge.hidden=true;};
+}
+function renderInningsAnalysis(chase,format,scores,live){
+ const entries=derived?.scorecard?.list??[];
+ const deliveries=!stale&&raw?.id===current?.id&&raw?.stale!==true?recordedDeliveries(raw):[];
+ const stages=stageScores(deliveries.length||raw?.id===current?.id&&!stale&&raw?.stale!==true?entries:[],deliveries);
+ const rows=inningsAnalysis(format,entries,deliveries,stages);
+ $('innings-analysis').hidden=!rows.length;
+ if(rows.length)$('analysis-checkpoints').replaceChildren(table(
+  [L('Overs','ఓవర్లు'),L('1st innings','తొలి ఇన్నింగ్స్'),L('2nd innings','రెండో ఇన్నింగ్స్')],rows));
+ const second=scores?.length===2?scores[1]:null;
+ const secondOv=live==='LIVE'&&!stale&&/\binnings?\s+2$/i.test(String(second?.inning??''))?second?.o:null;
+ const ovs=chase.stage?.overs??secondOv;
+ const legal=ballsFromOvers(ovs,6), firstScore=chase.stage?chase.stage.runs+'/'+chase.stage.wickets:stages[0].get(legal);
+ $('same-stage').hidden=!rows.length||ovs==null||legal==null;
+ if(!$('same-stage').hidden){
+  const chip=(label,score)=>{const box=el('div',null,'innings-box');box.append(el('span',label,'muted'),el('strong',value(score)));return box;};
+  $('same-stage').replaceChildren(chip(L('Current over / ball','ప్రస్తుత ఓవర్ / బంతి'),ovs),chip(L('1st innings at same ball','అదే బంతి వద్ద తొలి ఇన్నింగ్స్'),firstScore));
+ }
+}
 function draw(){
  drawMatchIdentity();
  const s=liveSummary(raw,current,derived), live=matchPhase(current), loaded=!!raw;
@@ -315,7 +348,7 @@ function draw(){
 
  set('main-score',s.runs!=null&&s.wickets!=null?s.runs+'/'+s.wickets:'—');
  set('main-overs',s.overs!=null?s.overs+L(' ov',' ఓవర్లు'):'');
- set('event',s.event?wording(s.event.title):'—');
+ set('event',s.event?wording(s.event.title):'—'); showBallImpact(s,live);
  const rates=liveRates(current);
  const verifiedTarget=(!stale&&current?.id==='ykm65d015dfea'&&rates.target===225);
  const chased=current?.score?.at(-1);
@@ -339,12 +372,7 @@ function draw(){
  q?.corrected?L('Chase calculated from confirmed scores and overs.','నిర్ధారించిన స్కోర్లు, ఓవర్ల ఆధారంగా ఛేజ్ లెక్కించాం.'):
  firstInningsDisplay&&!stale?(projection?L('At the current scoring pace with '+projection.ballsLeft+' legal balls left.','ప్రస్తుత వేగంతో అంచనా; '+projection.ballsLeft+' బంతులు మిగిలాయి.'):L('Projection appears once the score and ball limit are available.','స్కోరు, బంతుల పరిమితి తెలిసిన తర్వాత అంచనా కనిపిస్తుంది.')):
  !stale&&live==='LIVE'&&chase.phase==='test'?L('Required run rate is not used for this Test match.','ఈ టెస్ట్ మ్యాచ్‌కు అవసరమైన రన్‌రేట్ వర్తించదు.'):'');
- const stage=chase.stage;
- $('same-stage').hidden=!stage;
- if(stage){
-  const n=Math.abs(stage.diff), side=stage.diff===0?L('scores level','స్కోర్లు సమానం'):L(stage.chaseTeam+(stage.diff>0?' ahead by ':' trail by ')+n+' runs',stage.chaseTeam+' '+n+' పరుగులు '+(stage.diff>0?'ముందు':'వెనుక'));
-  set('same-stage',L('At '+stage.overs+' ov: '+stage.firstTeam+' '+stage.runs+'/'+stage.wickets+' · '+side,stage.overs+' ఓవర్ల వద్ద: '+stage.firstTeam+' '+stage.runs+'/'+stage.wickets+' · '+side));
- }
+ renderInningsAnalysis(chase,derived?.format?.key??current?.type,score,live);
  const inningsFigures=firstInningsDisplay ? [[L('Projected Score','అంచనా స్కోరు'),projection?.runs]]
   : [[L('Required Run Rate','అవసరమైన రన్‌రేట్'),rr],[L('Target','లక్ష్యం'),ct]];
  $('numbers').replaceChildren(...[[L('CRR','ప్రస్తుత రన్‌రేట్'),s.crr??rates.crr],...inningsFigures].map(([l,n])=>el('span',l+': '+value(n),'metric')));

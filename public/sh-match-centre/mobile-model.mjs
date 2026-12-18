@@ -49,7 +49,7 @@ export function liveSummary(j,m,view){
  const crr=legal>0&&valid(row?.r)&&Number(row.r)>=0?(Number(row.r)*bpo/legal).toFixed(2):same&&legal===null?card.totals.rr:null;
  return {inning,runs:row?.r,wickets:row?.w,overs:row?.o,crr,
   target:rateOk&&valid(exact?.confirmed?.target)?exact.confirmed.target:null,rrr:rateOk?exact.rrr:null,
-  event,oversStrip:[...overGroups].sort(([a],[b])=>a-b).slice(-8),batters,bowler,card,all};
+  event,eventKey:last&&event?.label!=='—'?JSON.stringify([last.inning,last.stage??last.phase??'',last.superOverRound??'',last.id]):null,oversStrip:[...overGroups].sort(([a],[b])=>a-b).slice(-8),batters,bowler,card,all};
 }
 
 export function inningsFootnotes(card,view){
