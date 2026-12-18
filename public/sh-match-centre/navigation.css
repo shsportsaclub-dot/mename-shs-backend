@@ -39,3 +39,16 @@ body:has(.sh-bottom-nav){padding-bottom:calc(4.6rem + env(safe-area-inset-bottom
 .sh-card-team{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:.52rem}
 .sh-card-team-name{font-weight:650;overflow-wrap:anywhere}.sh-card-team-score{color:#edf5ff;font-variant-numeric:tabular-nums}
 .card .sh-card-status{color:#b8d4ff;font-weight:650}
+
+/* Cricket Home: independent landing screen with thumb-friendly score rails. */
+.sh-home .sh-schedule-masthead{padding:1rem;background:radial-gradient(ellipse at 14% 0%,#632235 0%,transparent 64%),linear-gradient(125deg,#10192a,#143467)}
+.sh-home .sh-page-kicker{font-size:1.75rem;letter-spacing:-.035em;margin-top:.2rem}
+.sh-home-shortcuts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.4rem;margin:.8rem 0}
+.sh-home-shortcuts a{display:grid;place-items:center;text-align:center;padding:.55rem .18rem;min-height:2.65rem;text-decoration:none;font-size:.82rem;font-weight:700;background:#1a2e4a;color:#ddecff;border:1px solid #405d83;border-radius:.55rem}
+.sh-home #list-title{margin-top:1rem}.sh-home #feed-note{font-size:.79rem;color:#b9c7d8;margin-top:.65rem}
+.sh-home-section-title{display:flex;align-items:baseline;justify-content:space-between;gap:.55rem;padding:.15rem 0 .35rem}
+.sh-home-section-title h3{margin:0;color:#f4f7fd}.sh-home-section-title a{font-size:.81rem;white-space:nowrap}
+.sh-home-rail{display:grid;grid-auto-flow:column;grid-auto-columns:min(86%,19rem);gap:.55rem;overflow:auto;scroll-snap-type:x proximity;padding:0 .08rem .45rem}
+.sh-home-rail .card{scroll-snap-align:start;margin:0;min-width:0}
+.sh-home-rail .card h3{font-size:.89rem;line-height:1.25}
+@media(max-width:350px){.sh-home-shortcuts a{font-size:.72rem}}

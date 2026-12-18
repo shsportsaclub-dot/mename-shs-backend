@@ -37,8 +37,8 @@ export function scheduleGroups(matches,day){
 }
 
 export function fixtureRoute(search){
- const view=new URLSearchParams(search).get('view');
- return ['live','result','upcoming','schedule','series','teams','archives','home','videos','news','more'].includes(view)?view:'today';
+ const view=new URLSearchParams(search).get('view')??'home';
+ return ['today','live','result','upcoming','schedule','series','teams','archives','home','videos','news','more'].includes(view)?view:'today';
 }
 export function teamDirectory(matches){
  const teams=new Map();
@@ -67,4 +67,13 @@ export function groupFixtureSeries(matches){
   group.rows.push(m);
  }
  return [...groups.values()];
+}
+
+export function cricketHomeSections(buckets){
+ const scored=m=>Array.isArray(m.score)&&m.score.some(s=>s?.r!=null&&s.r!=='');
+ return [
+  {key:'live',rows:[...buckets.live].sort((a,b)=>Number(scored(b))-Number(scored(a))||(b.time??0)-(a.time??0)).slice(0,6)},
+  {key:'upcoming',rows:buckets.upcoming.slice(0,4)},
+  {key:'result',rows:buckets.result.slice(0,4)}
+ ];
 }

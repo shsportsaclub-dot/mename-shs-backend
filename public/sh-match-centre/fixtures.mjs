@@ -1,5 +1,5 @@
 import {teamsOf,teamMark} from './match-identity.mjs';
-import {bucketFixtures,istDay,uniqueFixtures,fixtureDays,scheduleGroups,fixtureRoute,teamDirectory,mobileSection,groupFixtureSeries} from './fixtures-data.mjs';
+import {bucketFixtures,istDay,uniqueFixtures,fixtureDays,scheduleGroups,fixtureRoute,teamDirectory,mobileSection,groupFixtureSeries,cricketHomeSections} from './fixtures-data.mjs';
 import {detectMatchDivision,divisionLabel} from './sh-gender-division.mjs';
 const api='https://scoring-heroes-api.onrender.com';
 const $=id=>document.getElementById(id);
@@ -85,6 +85,19 @@ function quickLinks(links){
  for(const [key,label] of links){const link=el('a',label);link.href='./fixtures.html?view='+key;panel.append(link);}
  return panel;
 }
+function homeCards(buckets){
+ return cricketHomeSections(buckets).map(({key,rows})=>{
+  const block=el('section',null,'sh-home-section');
+  block.setAttribute('aria-label',labels[key]);
+  const heading=el('div',null,'sh-home-section-title');
+  const to=el('a','View all');to.href='./fixtures.html?view='+key;to.setAttribute('aria-label','View all '+labels[key].toLowerCase()+' matches');
+  heading.append(el('h3',key==='live'?'Live now':key==='result'?'Recent results':'Upcoming'),to);
+  const rail=el('div',null,'sh-home-rail');rail.tabIndex=0;rail.setAttribute('aria-label',labels[key]+' match cards');
+  rail.append(...rows.map(matchCard));
+  block.append(heading,rows.length?rail:el('p',loaded?'No matches reported here.':loading?'Loading matches…':'Match feed unavailable.','muted'));
+  return block;
+ });
+}
 function groupedCards(day){
  return scheduleGroups(list,day).filter(g=>g.rows.length).map(({phase,rows})=>{
   const group=el('section',null,'group');
@@ -103,7 +116,12 @@ function drawDays(day,visible){
  }));
 }
 function draw(){
- const section=mobileSection(view);
+ const section=mobileSection(view), home=view==='home';
+ document.body.classList.toggle('sh-home',home);
+ $('screen-title').textContent=home?'Cricket Home':labels[view]+' · Cricket';
+ document.title='Scoring Heroes · '+(home?'Cricket Home':labels[view]);
+ $('home-shortcuts').hidden=!home;
+ $('fixture-footer').hidden=home;
  const browseOnly=view==='more'||view==='news'||view==='videos';
  for(const link of document.querySelectorAll('[data-mobile]')){
   if(link.dataset.mobile===section)link.setAttribute('aria-current','location');else link.removeAttribute('aria-current');
@@ -127,12 +145,14 @@ function draw(){
   if(view===key)b.setAttribute('aria-current','page');
   return b;
  }));
-  const featured=[...today.live.slice(0,5),...today.upcoming.slice(0,3)].slice(0,6);
- const rows=view==='home'?[quickLinks([['live','Live Matches'],['schedule','Schedule'],['series','Series']]),...(featured.length?matchSeriesCards(featured):[el('p',loaded?'No live or upcoming matches reported yet.':$('feed-note').textContent,'muted')])]
+ const rows=home?homeCards(today)
  :view==='more'?[quickLinks([['schedule','Schedule'],['series','Browse Series'],['teams','Browse Teams'],['archives','Archives']])]
  :browseOnly?[el('p',labels[view]+' are not connected in this review.','muted')]
  :view==='series'?seriesCards(buckets.all):view==='archives'?seriesCards(buckets.result):view==='teams'?teamCards(buckets.all):grouped?groupedCards(day):matchSeriesCards(buckets[view]??[]);
+ const railPositions=home?[...$('cards').querySelectorAll('.sh-home-rail')].map(x=>[x.getAttribute('aria-label'),x.scrollLeft]):[];
+ if(home&&loaded&&document.activeElement?.closest('.sh-home-rail'))return;
  $('cards').replaceChildren(...(rows.length?rows:[el('p',loaded?'No matches reported for this view.':loading?'Loading…':'No verified match data is available.','muted')]));
+ if(home){for(const rail of $('cards').querySelectorAll('.sh-home-rail'))rail.scrollLeft=railPositions.find(([k])=>k===rail.getAttribute('aria-label'))?.[1]??0;}
 }
 async function refresh(){
  loading=true;if(!loaded)draw();
