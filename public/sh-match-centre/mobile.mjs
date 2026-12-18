@@ -282,7 +282,7 @@ let ballMotion=null, impactAnimation=null;
 function showBallImpact(summary,live) {
  const badge=$('ball-impact'), key=live==='LIVE'&&!stale&&raw?.stale!==true?summary.eventKey:null;
  const before=ballMotion?.fixture;
- ballMotion=ballUpdate(ballMotion,currentId,key);
+ ballMotion=ballUpdate(ballMotion,currentId,key,summary.eventPoint);
  if(before!==currentId||live!=='LIVE'||stale||!key){impactAnimation?.cancel();badge.hidden=true;return;}
  if(!ballMotion.play||matchMedia('(prefers-reduced-motion: reduce)').matches||!badge.animate)return;
  impactAnimation?.cancel();badge.hidden=false;

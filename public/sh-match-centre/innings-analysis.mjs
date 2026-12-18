@@ -32,10 +32,14 @@ export function inningsAnalysis(format,entries,deliveries,stages=stageScores(ent
  const fmt=String(format??'').toUpperCase();
  return (Object.hasOwn(checkpoints,fmt)?checkpoints[fmt]:[]).map(over=>[over,stages[0].get(over*6)??null,stages[1].get(over*6)??null]);
 }
-export function ballUpdate(state,fixture,key){
+export function ballUpdate(state,fixture,key,point){
  const same=state?.fixture===fixture;
- const seen=same?new Set(state.seen):new Set();
- const play=!!(key&&seen.size&&!seen.has(key));
- if(key)seen.add(key);
- return {fixture,seen,play};
+ const cursors=same?new Map(state.cursors):new Map();
+ const valid=key&&point?.scope&&Number.isSafeInteger(point.over)&&point.over>=0&&Number.isSafeInteger(point.ball)&&point.ball>0;
+ if(!valid)return {fixture,cursors,armed:false,active:null,play:false};
+ const prior=cursors.get(point.scope);
+ const fresh=!prior||point.over>prior.over||point.over===prior.over&&point.ball>prior.ball;
+ const play=!!(fresh&&prior&&same&&state.armed&&state.active===point.scope&&point.previousKey===prior.key&&key!==prior.key);
+ if(fresh)cursors.set(point.scope,{key,over:point.over,ball:point.ball});
+ return {fixture,cursors,armed:true,active:point.scope,play};
 }

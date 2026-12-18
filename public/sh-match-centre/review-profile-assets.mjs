@@ -3,9 +3,13 @@
 // Exact identity: Cricket Australia CA:591 and BBL16 fixture squad.
 // Original uniform and crests are not reproduced; unrelated/3D assets are not approved.
 const normalize=value=>String(value??'').trim().toLowerCase().replace(/\s+/g,' ');
-export function reviewPortrait(player,fixtureId){
- if(fixtureId!=='ykm8fbb6b622a'||normalize(player?.name)!=='glenn maxwell'||normalize(player?.team)!=='melbourne stars')return null;
- return new URL('./portrait/glenn-maxwell-studio.webp',import.meta.url).pathname;
+const portraits=new Map([
+ ['ykp0061365035',{name:'glenn maxwell',team:'melbourne stars',division:'MEN',file:'glenn-maxwell-studio.webp'}]
+]);
+export function reviewPortrait(player){
+ const approved=portraits.get(player?.id);
+ if(!approved||normalize(player.name)!==approved.name||normalize(player.team)!==approved.team||player.division!==approved.division)return null;
+ return new URL('./portrait/'+approved.file,import.meta.url).pathname;
 }
 const tabs=new Set(['live','info','xi','comment','score','graphs','points']);
 export function matchViewTab(search){

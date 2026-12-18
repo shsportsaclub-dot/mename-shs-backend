@@ -31,7 +31,14 @@ export function liveSummary(j,m,view){
  const row=live??card?.totals;
  const inning=String(matches.length===1?card.inning:live?.inning??card?.inning??'');
  const balls=recordedDeliveries(j).filter(b=>slot(inning)!=null&&slot(inning)===slot(b.inning)&&so({inning})===so(b));
+ // A late insertion does not move the display back to an older delivery.
+ balls.sort((a,b)=>Number(b.over)-Number(a.over)||Number(b.ball)-Number(a.ball));
  const last=balls[0], event=outcomeChip(last);
+ const round=b=>b?.superOverRound??b?.soRound??'';
+ const keyOf=b=>b?JSON.stringify([b.inning,b.stage??b.phase??'',round(b),b.id]):null;
+ const sameScope=b=>b&&so(b)===so(last)&&String(round(b))===String(round(last));
+ const priorBall=balls.find(b=>sameScope(b)&&(Number(b.over)<Number(last.over)||Number(b.over)===Number(last.over)&&Number(b.ball)<Number(last.ball)));
+ const eventPoint=last?{scope:JSON.stringify([slot(last.inning),so(last),round(last)]),over:Number(last.over),ball:Number(last.ball),previousKey:keyOf(priorBall)}:null;
  const same=!!row&&!!card?.totals&&['r','w','o'].every(k=>valid(row[k])&&valid(card.totals[k])&&+row[k]===+card.totals[k]);
  const exact=list(view?.scorecard?.list).find(x=>(norm(x?.confirmed?.inning??x?.inning)===norm(inning)));
  const rateOk=same&&exact?.confirmed&&valid(exact.confirmed.runs)&&valid(exact.confirmed.overs)&&+exact.confirmed.runs===+row.r&&+exact.confirmed.overs===+row.o;
@@ -49,7 +56,7 @@ export function liveSummary(j,m,view){
  const crr=legal>0&&valid(row?.r)&&Number(row.r)>=0?(Number(row.r)*bpo/legal).toFixed(2):same&&legal===null?card.totals.rr:null;
  return {inning,runs:row?.r,wickets:row?.w,overs:row?.o,crr,
   target:rateOk&&valid(exact?.confirmed?.target)?exact.confirmed.target:null,rrr:rateOk?exact.rrr:null,
-  event,eventKey:last&&event?.label!=='—'?JSON.stringify([last.inning,last.stage??last.phase??'',last.superOverRound??'',last.id]):null,oversStrip:[...overGroups].sort(([a],[b])=>a-b).slice(-8),batters,bowler,card,all};
+  event,eventKey:last&&event?.label!=='—'?keyOf(last):null,eventPoint,oversStrip:[...overGroups].sort(([a],[b])=>a-b).slice(-8),batters,bowler,card,all};
 }
 
 export function inningsFootnotes(card,view){

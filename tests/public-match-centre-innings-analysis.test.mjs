@@ -17,9 +17,21 @@ test('conflicting duplicate and unverified points do not paint results',()=>{
  assert.deepEqual(inningsAnalysis('T20',[a],[raw('a',1,'54/1'),raw('a',1,'53/1'),raw('b',1,'83/2')])[0],[6,null,null]);
  assert.deepEqual(inningsAnalysis('T20',[a],[raw('b',1,'83/2')])[1],[10,null,null]);
 });
-test('seeds first view, plays only unseen balls, and resets across fixtures',()=>{
- const a=ballUpdate(null,'m','1:a');assert.equal(a.play,false);
- const b=ballUpdate(a,'m','1:b');assert.equal(b.play,true);
- const c=ballUpdate(b,'m','1:a');assert.equal(c.play,false);
- assert.equal(ballUpdate(c,'n','1:a').play,false);
+test('only an adjacent newer live ball animates; replayed history and reconnects stay quiet',()=>{
+ let s=null;
+ function step(key,ball,previousKey,play,fixture='m',scope='1'){
+  s=ballUpdate(s,fixture,key,key?{scope,over:0,ball,previousKey}:null);
+  assert.equal(s.play,play,key??'disconnect');
+ }
+ step('b',2,'a',false);
+ step('a',1,null,false);
+ step('c',3,'b',true);
+ step('c',3,'b',false);
+ step('revised-c',3,'b',false);
+ step(null,0,null,false);
+ step('d',4,'c',false);
+ step('f',6,'e',false);
+ step('g',1,null,false,'m','2');
+ step('h',2,'g',true,'m','2');
+ step('b',2,'a',false,'new');
 });

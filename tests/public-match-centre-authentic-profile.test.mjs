@@ -6,10 +6,10 @@ test('direct info links resolve and unrelated tabs are unchanged',()=>{
  assert.equal(matchViewTab('?tab=points'),'t-points');
  assert.equal(matchViewTab('?tab=bogus'),'t-live');
 });
-test('only exact team licensed portrait is used and arbitrary guesses are not',()=>{
- const p={name:'Glenn Maxwell',team:'Melbourne Stars'};
+test('approved face follows exact SH ID, team and division, not a fixture or name alone',()=>{
+ const p={id:'ykp0061365035',name:'Glenn Maxwell',team:'Melbourne Stars',division:'MEN'};
  assert.match(reviewPortrait(p,'ykm8fbb6b622a'),/glenn-maxwell-studio\.webp$/);
- assert.equal(reviewPortrait({...p,team:'Adelaide Strikers'},'ykm8fbb6b622a'),null);
- assert.equal(reviewPortrait(p,'wrong'),null);
- assert.equal(reviewPortrait({...p,name:'Paul Walter'},'ykm8fbb6b622a'),null);
+ assert.equal(reviewPortrait(p,'second-fixture'),reviewPortrait(p,'ykm8fbb6b622a'));
+ for(const bad of [{id:'wrong'},{id:undefined},{team:'Adelaide Strikers'},{division:'WOMEN'},{name:'Paul Walter'}])
+  assert.equal(reviewPortrait({...p,...bad},'ykm8fbb6b622a'),null);
 });
