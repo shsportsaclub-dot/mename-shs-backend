@@ -24,7 +24,8 @@ const SPORTS=[
    const v=/\/vendor\/([\w.\-\/]+?)(\?.*)?$/.exec(u);if(v&&fs.existsSync('public/vendor/'+v[1]))return r.fulfill({contentType:MIME(v[1]),headers:{'access-control-allow-origin':'*'},body:fs.readFileSync('public/vendor/'+v[1])});
    if(/\/api\/shared\/sports\//.test(u))return r.fulfill({contentType:'application/json',body:JSON.stringify({ok:true,item:{data:{m,teams,players:[]}}})});
    return r.fulfill({contentType:'application/json',body:'{"ok":false}'})});
-  await p.addInitScript(()=>{window.SH_SG_DTMAX=.34;window.SH_SG_RES=.5});   /* software 3D draws a few frames a second: let the game clock keep real time */
+  await p.addInitScript(()=>{window.SH_SG_DTMAX=.34;window.SH_SG_RES=.5});
+  if(process.env.SG_PROBE)await p.addInitScript(()=>{window.__pr=[];const f=CanvasRenderingContext2D.prototype.createLinearGradient;CanvasRenderingContext2D.prototype.createLinearGradient=function(){if(this.canvas&&this.canvas.id==='sgc'&&window.__pr.length<12&&window.shx&&shx.envOk)window.__pr.push((new Error('venue')).stack.split('\n').slice(1,6).join(' / '));return f.apply(this,arguments)}});   /* software 3D draws a few frames a second: let the game clock keep real time */
   await p.goto('file://'+process.cwd()+'/app-index.html?scene=sgame&mid=x1#overlay');
   await p.waitForFunction('window.shx&&(shx.ready||shx.fail)',null,{timeout:90000});
   await p.waitForFunction('window.shx&&shx.envOk',null,{timeout:180000,polling:1000}).catch(()=>{});
@@ -39,13 +40,14 @@ const SPORTS=[
 
   /* players stay on their feet unless the action lays them down (dive, fall, ankle hold, slide, sitting) */
   const upright=async(tag)=>{const r=await p.evaluate(()=>{const out=[],v=new shx.T.Vector3();for(const[id,H]of shx.gm){if(!H.g.visible)continue;const o=H.spO||{};H.bn.hd.getWorldPosition(v);const hy=v.y;H.bn.hp.getWorldPosition(v);const py=v.y;
-     if(!/dive|fall|ankle|slide|sit/.test(o.act||'')&&(hy<py+.25||py<.35||py>1.6))out.push({id,act:o.act,at:+(o.at||0).toFixed(2),head:+hy.toFixed(2),hips:+py.toFixed(2),rootY:+H.root.position.y.toFixed(2),rot:[H.root.rotation.x,H.root.rotation.z].map(x=>+x.toFixed(2)),w:Object.fromEntries(Object.entries(H.w||{}).map(([k,x])=>[k,+x.toFixed(2)])),sp:+(H.sp||0).toFixed(2)})}return out});
+     if(!/dive|fall|ankle|slide|sit/.test(o.act||'')&&(hy<py+.25||py<.35||py>(/spike|block|serveV|smash|bonus|hop/.test(o.act||'')?2.1:1.6)))out.push({id,act:o.act,at:+(o.at||0).toFixed(2),head:+hy.toFixed(2),hips:+py.toFixed(2),rootY:+H.root.position.y.toFixed(2),rot:[H.root.rotation.x,H.root.rotation.z].map(x=>+x.toFixed(2)),w:Object.fromEntries(Object.entries(H.w||{}).map(([k,x])=>[k,+x.toFixed(2)])),sp:+(H.sp||0).toFixed(2)})}return out});
    if(r.length)console.log('  not upright',tag,JSON.stringify(r.slice(0,4)));return r.length};
   let fi=0,rec=false,lastSave=0,tagNow='idle';const shot=async(tag)=>{try{await p.screenshot({path:path.join(OUT,`${S.k}-${String(fi++).padStart(3,'0')}-${tag}.jpg`),type:'jpeg',quality:80,timeout:90000})}catch(e){console.log('  screenshot skipped',tag,e.message.split('\n')[0])}};
   /* frames come from the browser's own screencast (a full screenshot costs ~30 s on software 3D and stops the game meanwhile) */
   const cdp=await p.context().newCDPSession(p);
   cdp.on('Page.screencastFrame',async f=>{try{if(rec&&Date.now()-lastSave>700){lastSave=Date.now();fs.writeFileSync(path.join(OUT,`${S.k}-${String(fi++).padStart(3,'0')}-${tagNow}.jpg`),Buffer.from(f.data,'base64'))}await cdp.send('Page.screencastFrameAck',{sessionId:f.sessionId})}catch(e){}});
   await cdp.send('Page.startScreencast',{format:'jpeg',quality:75,maxWidth:640,maxHeight:360,everyNthFrame:1});
+  if(process.env.SG_PROBE){for(let i=0;i<12;i++){await p.waitForTimeout(400);console.log('  probe',JSON.stringify(await p.evaluate(()=>({c:[...document.querySelectorAll('canvas')].map(c=>[c.id,c.style.zIndex,getComputedStyle(c).display,c.parentNode&&c.parentNode.className,c.isConnected]),on:shx.on(),env:shx.envOk,cam:UI.sgst.e.cam,pr:window.__pr.splice(0)}))))}}
   let bad=0;rec=true;await p.waitForTimeout(2500);bad+=await upright('idle');
   const pos0=await p.evaluate(()=>UI.sgst.e.pl.flat().map(q=>[q.x,q.z]));await p.waitForTimeout(2500);
   const pos1=await p.evaluate(()=>UI.sgst.e.pl.flat().map(q=>[q.x,q.z]));

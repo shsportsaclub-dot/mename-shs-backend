@@ -434,6 +434,9 @@ export function createBrain(key, sp, opt) {
   B.update = function (dt) {
     clock += dt; for (let i = timers.length - 1; i >= 0; i--) if (timers[i].t <= clock) { const t = timers[i]; timers.splice(i, 1); t.res(); }
     if (key === 'football') fbTick(dt); else if (key === 'kabaddi') kbTick(dt); else if (key === 'vb' || key === 'vbb') vbTick(dt); else bdTick(dt);
+    /* between points nobody stands frozen: a small weight shift and shuffle around the spot, like real players waiting for the next serve or raid */
+    if (key !== 'football' && !B.busy && !(key === 'kabaddi' && KB.cur)) for (const t of E.pl) for (const p of t) { if (p.busy || p.sit || p.off) continue;
+      const ph = p.ph0 == null ? (p.ph0 = R() * 6.28) : p.ph0; p.tx += Math.sin(clock * .8 + ph) * .16; p.tz += Math.sin(clock * .55 + ph * 1.7) * .12; }
     for (const t of E.pl) for (const p of t) move(p, dt); for (const p of extras) move(p, dt);
     ballStep(dt);
     const b = ball(); for (const t of E.pl) for (const p of t) if (!p.look && !p.sit) p.look = [b.x, b.z];
