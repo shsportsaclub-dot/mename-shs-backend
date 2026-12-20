@@ -123,7 +123,7 @@ const BOWL_POP = -18.9;
           if (C.catcher && !o.catcher) o.catcher = C.catcher();
           if (['obstructing', 'handled', 'hit-twice', 'caught', 'caught-keeper', 'caught-bowler'].includes(how) && !['idle', 'runup'].includes(C.state().phase) && i % 2 === 0 && o.shots.length < (how === "obstructing" ? 260 : 120)) { C.render(); await window.__grab2(how); o.shots.push(i); }
         }
-        const st = C.state(); o.result = st.dead && st.dead.how; o.ledAtBreak = C.led();
+        const st = C.state(); o.result = st.dead && st.dead.how; o.ledAtBreak = C.led(); o.runsAtEnd = C.runsInfo && C.runsInfo();
         if (how === 'run-out') for (let i = 0; i < 70; i++) { C.tick(1 / 60); if (i % 3 === 0) { C.render(); await window.__grab(); } }
         else for (let i = 0; i < 110; i++) { C.tick(1 / 60); if (['obstructing', 'handled', 'hit-twice', 'caught', 'caught-keeper', 'caught-bowler'].includes(how) && i % 3 === 0) { C.render(); await window.__grab2(how); } }
         o.ledLater = C.led(); return o;
@@ -132,6 +132,7 @@ const BOWL_POP = -18.9;
       results.dismissals.push(r);
       const want = { 'run-out': /Run out/, stumped: /Stumped/, 'hit-wicket': /Hit wicket/, bowled: /Bowled|Played on/, caught: /Caught · (?!Bowler|Keeper)/, 'caught-keeper': /Caught/, 'caught-bowler': /Caught/, lbw: /LBW/,
         obstructing: /Obstructing the field$/, handled: /handled the ball/, 'hit-twice': /Hit the ball twice/ }[how];
+      if (how === 'obstructing') assert.ok(r.runsAtEnd && r.runsAtEnd.veer, 'obstructing: he changed his line into the throw ' + JSON.stringify(r.runsAtEnd));
       if (how === 'caught-bowler') assert.equal(r.catcher, 'Bowler', 'caught and bowled: the bowler takes it');
       if (how === 'caught-keeper') assert.equal(r.catcher, 'Keeper', 'caught behind: the keeper takes it');
       assert.match(r.result || '', want, how + ' result ' + r.result);
