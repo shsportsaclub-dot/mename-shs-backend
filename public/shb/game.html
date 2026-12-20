@@ -1583,7 +1583,8 @@ function tick(rdt){
           if(throwInfo&&sim.t>=throwInfo.T){ball.mode='air';ball.v.set(0,0,0);const k=fielders[0];hold={f:k,wind:false,t:sim.t};const tt=sim.t-hitT;const rn=runs?runs.n:clamp(Math.floor((tt-0.2)/2.6),0,3);end({r:rn,how:rn?'':'dot'},0.6);throwInfo=null;break}continue}
         if(sim.phase==='delivery'){
           const fr=clamp((tb+h*(i+1)-(sim.t-dt))/dt,0,1),bp=prevBat.p.clone().lerp(curBat.p,fr),bq=prevBat.q.clone().slerp(curBat.q,fr),loc=toBatLocal(bF(ball.p),bp,bq);
-          if(loc.y>BAT.toe-0.02&&loc.y<0.03&&Math.abs(loc.x)<=BAT.half+RB*0.6&&Math.abs(loc.z)<=BAT.thick+RB){onBatContact(loc,tb+h*(i+1),bq);break}
+          const ew=want==='W'&&/^caught/.test(wantHow)?0.14:0;   /* the data says he was caught: a ball that only just beats the bat takes the thin edge */
+          if(loc.y>BAT.toe-0.02&&loc.y<0.03&&Math.abs(loc.x)<=BAT.half+RB*0.6+ew&&Math.abs(loc.z)<=BAT.thick+RB+ew){onBatContact(loc,tb+h*(i+1),bq);break}
           if(want==='W'&&wantHow==='handled'){if(!handAct&&ball.p.z>-4.2)handAct={t0:sim.t};
             if(handAct&&!handAct.hit&&ball.p.z>-1.45){handAct.hit=true;handAct.at=ball.p.clone();ball.v.set(2.6*MS(),1.5,-3.2);ball.mode='throw';ball.padded=true;info('He swats it away with his glove hand!');fxAt(0.55,()=>end({w:true,how:HOW_TXT.handled,r:0},0.9));break}
             continue}
