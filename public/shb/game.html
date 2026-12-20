@@ -688,6 +688,8 @@ function fmapTick(){const el=document.getElementById('fmap');if(!el)return;const
 function fieldPoint(R){if(!(FS.show>sim.t)||sim.phase!=='idle')return;let best=null,bd=4;for(const f of fielders){if(!f.homing)continue;const d=f.pos.distanceTo(f.home);if(d>bd){bd=d;best=f}}if(!best)return;
   const [,sR]=R.shoulders(),dir=V(best.home.x-sR.x,0,best.home.z-sR.z);if(dir.lengthSq()<1)return;dir.normalize();const wave=Math.sin(sim.t*5)*0.08;
   R.arms(R.hand('armL'),sR.clone().addScaledVector(dir,0.64).add(V(0,0.14+wave,0)),V(0,-1,0),V(0,-1,0).addScaledVector(dir,-0.4))}
+function obsCam(dt){const r=runs;if(!r||!r.veer||sim.t<r.veer.t0-0.7||sim.t>(r.fz??1e9)+1.6||!batter)return false;const h=wp(batter.b.hips),pos=h.clone().add(V(7.5,2.4,2.5)),tgt=h.clone().add(V(-0.6,0.6,-1.2)),k=1-Math.exp(-6*dt);
+  if(updateCam.shot!=='obs'){updateCam.shot='obs';camPos.copy(pos);camTgt.copy(tgt)}camPos.lerp(pos,k);camTgt.lerp(tgt,k);camera.fov=lerp(camera.fov,36,k);camera.position.copy(camPos);camera.lookAt(camTgt);camera.updateProjectionMatrix();camShot=null;return true}
 function handPose(){const a=handAct;if(!a||!batter||sim.t>a.t0+1.6)return;const e=sim.t-a.t0,hR=batter.hand('armR'),hL0=batter.hand('armL'),tgt=a.hit?a.at.clone().add(V(0.3,0.1,-0.25)):ball.p.clone();
   const u=a.hit?Math.max(0,1-(sim.t-a.t0-0.9)/0.6):smooth(clamp(e/0.35,0,1));if(u<=0)return;batter.arms(hL0.lerp(tgt,u),hR,V(0,-1,0),V(0,-1,0))}   /* the glove hand off the bat */
 // stumps broken by hand / batter out of his ground (run out, stumped) and a few effects queued against match time
@@ -1472,6 +1474,7 @@ function updateCam(dt){
   if(window.DCAM){camera.position.fromArray(DCAM[0]);camera.lookAt(...DCAM[1]);camera.fov=DCAM[2];camera.updateProjectionMatrix();return}
   if(camMode==='free'){controls.update();return}
   if(wkc&&camMode!=='free'&&wkcCam(dt))return;
+  if(camMode==='auto'&&obsCam(dt))return;   /* obstructing the field: close on the runner as he cuts across the throw */
   if(ent&&camMode!=='free'&&entCam(dt))return;
   idleT=sim.phase==='idle'&&!replay.on?idleT+dt:0;droneT+=dt;
   // between balls the director lifts to the drone shot; it cuts back to the batter close-up when the bowler starts his run
