@@ -2,14 +2,14 @@ name: 3D live checks (head gear size, players moving, stoppages, equipment)
 on:
   push:
     branches-ignore: [main]
-    paths: [server.js, public/virtual-live.html, public/shb/game.html, public/shb/js/game-link.js, public/vendor/shdress.js, public/vendor/shequip.js, tests/players3d-live-bugs.cjs, tests/players3d-live-sheet.py, .github/workflows/players-3d-live.yml]
+    paths: [server.js, public/virtual-live.html, public/shb/game.html, public/shb/js/game-link.js, public/vendor/shdress.js, public/vendor/shequip.js, tests/players3d-live-bugs.cjs, tests/players3d-live-sheet.py, tests/players3d-live-play.cjs, .github/workflows/players-3d-live.yml]
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   live:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -29,9 +29,9 @@ jobs:
           for p in 8091 8092; do for i in $(seq 1 60); do curl -fs localhost:$p/health >/dev/null && break; sleep 1; done; done
           for p in 8091 8092; do echo "$p shequip.js $(curl -s -o /dev/null -w '%{http_code}' localhost:$p/vendor/shequip.js)"; done
       - name: Main
-        run: node tests/players3d-live-bugs.cjs http://localhost:8091 before
+        run: node tests/players3d-live-bugs.cjs http://localhost:8091 before && node tests/players3d-live-play.cjs http://localhost:8091 before
       - name: This branch
-        run: node tests/players3d-live-bugs.cjs http://localhost:8092 after
+        run: node tests/players3d-live-bugs.cjs http://localhost:8092 after && node tests/players3d-live-play.cjs http://localhost:8092 after
       - name: Contact sheets into the log
         if: always()
         run: pip install --quiet pillow && python3 tests/players3d-live-sheet.py
