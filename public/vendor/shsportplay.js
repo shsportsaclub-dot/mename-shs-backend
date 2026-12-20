@@ -442,7 +442,7 @@ export function createBrain(key, sp, opt) {
   const camS = { x: 0 };
   B.cam = function () {
     const b = ball();
-    if (key === 'football') { const f = E.camFocus || b, tx = clamp(f.x, -L * .33, L * .33); if (Math.abs(tx - camS.x) > 7) camS.x += (tx - camS.x) * .04; const z = E.camFocus ? -24 : -31; return { x: camS.x * .9, y: E.camFocus ? 11 : 15, z, lx: camS.x * .9, ly: 0, lz: E.camFocus ? E.camFocus.z * .3 + 3 : 3 }; }
+    if (key === 'football') { const f = E.camFocus || b, tx = clamp(f.x, -L * .33, L * .33); if (Math.abs(tx - camS.x) > (E.camFocus ? 2 : 7)) camS.x += (tx - camS.x) * .04; const z = E.camFocus ? -27 : -31; return { x: camS.x * .9, y: E.camFocus ? 13 : 15, z, lx: camS.x * .9, ly: 0, lz: E.camFocus ? clamp(E.camFocus.z * .25 + 3, -4, 12) : 3 }; }
     if (key === 'kabaddi') { const r = KB.cur, tx = r ? clamp(r.x * .45, -2, 2) : 0; camS.x += (tx - camS.x) * .03; return { x: camS.x, y: 7.2, z: -11.5, lx: camS.x, ly: .6, lz: .8 }; }
     if (key === 'vb' || key === 'vbb') return { x: 0, y: beach ? 7 : 8, z: beach ? -14 : -16, lx: 0, ly: 1, lz: 0 };
     return { x: -(L / 2 + 5.5), y: 5.2, z: 0, lx: 1.5, ly: .6, lz: 0 };

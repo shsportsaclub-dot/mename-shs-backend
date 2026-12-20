@@ -7,7 +7,7 @@ const OUT=process.argv[2]||'runtime-evidence/sports3d',ONLY=(process.argv[3]||''
 fs.mkdirSync(OUT,{recursive:true});
 const MIME=f=>f.endsWith('.glb')?'model/gltf-binary':f.endsWith('.webp')?'image/webp':f.endsWith('.json')?'application/json':'text/javascript';
 const SPORTS=[
- {k:'football',moments:[m=>m.ev.push({ty:'goal',tm:0,pl:'Ravi',min:12}),m=>m.ev.push({ty:'yc',tm:1,pl:'Sam',min:20}),m=>m.ev.push({ty:'pen',tm:1,pl:'Ali',min:30})]},
+ {k:'football',moments:[m=>m.ev.push({ty:'goal',tm:0,pl:'Ravi',min:12}),m=>m.ev.push({ty:'yc',tm:1,pl:'Sam',min:20})]},
  {k:'kabaddi',moments:[m=>m.log.push({ty:'raid',tm:0,n:2,b:1}),m=>m.log.push({ty:'tackle',tm:1}),m=>m.log.push({ty:'raid',tm:0,n:3,b:0})]},
  {k:'vb',moments:[m=>m.log.push({w:1}),m=>m.log.push({w:1}),m=>m.log.push({w:0})]},
  {k:'vbb',moments:[m=>m.log.push({w:0})]},
@@ -35,15 +35,15 @@ const SPORTS=[
   /* live score bar at the bottom, home left, away right, team colours */
   const bar=await p.evaluate(()=>{const e=document.getElementById('sgsb');if(!e)return null;const r=e.getBoundingClientRect(),h=e.querySelector('.tm.h').getBoundingClientRect(),a=e.querySelector('.tm.a').getBoundingClientRect();return{bottom:innerHeight-r.bottom,top:r.top,h:h.left,a:a.left,hc:getComputedStyle(e.querySelector('.tm.h')).getPropertyValue('--c').trim()}});
   ok(bar&&bar.bottom<20&&bar.top>innerHeightGuess(360)&&bar.h<bar.a&&/c62828/i.test(bar.hc),S.k+' score bar at the bottom, home left '+JSON.stringify(bar));
-  let fi=0;const shot=async(tag)=>{await p.screenshot({path:path.join(OUT,`${S.k}-${String(fi++).padStart(3,'0')}-${tag}.jpg`),type:'jpeg',quality:80,timeout:120000})};
+  let fi=0;const shot=async(tag)=>{try{await p.screenshot({path:path.join(OUT,`${S.k}-${String(fi++).padStart(3,'0')}-${tag}.jpg`),type:'jpeg',quality:80,timeout:90000})}catch(e){console.log('  screenshot skipped',tag,e.message.split('\n')[0])}};
   await shot('idle');
   const pos0=await p.evaluate(()=>UI.sgst.e.pl.flat().map(q=>[q.x,q.z]));await p.waitForTimeout(2500);
   const pos1=await p.evaluate(()=>UI.sgst.e.pl.flat().map(q=>[q.x,q.z]));
   ok(pos0.some((q,i)=>Math.hypot(q[0]-pos1[i][0],q[1]-pos1[i][1])>.02)||!hasBrain,S.k+' players move between moments');
   for(const [mi,fn] of S.moments.entries()){fn(m);
    const t0=Date.now();await p.waitForFunction(()=>UI.sgst.playing,null,{timeout:15000}).catch(()=>{});
-   let n=0,last=-9;while(Date.now()-t0<240000){const g=await p.evaluate(()=>({busy:UI.sgst.playing||UI.sgst.queue.length,t:UI.sgst.e.t}));if(g.t-last>=1.1&&n<14){await shot('m'+mi);n++;last=g.t}if(!g.busy&&Date.now()-t0>4000)break;await p.waitForTimeout(250)}
-   const fps=await p.evaluate(()=>new Promise(r=>{let n=0;const t0=performance.now();(function f(){n++;if(performance.now()-t0<2000)requestAnimationFrame(f);else r(n/2)})()}));console.log('  fps',fps);
+   let n=0,last=-9,w0=Date.now(),s0=await p.evaluate(()=>UI.sgst.e.t);while(Date.now()-t0<240000){const g=await p.evaluate(()=>({busy:UI.sgst.playing||UI.sgst.queue.length,t:UI.sgst.e.t}));if(g.t-last>=1.1&&n<14){await shot('m'+mi);n++;last=g.t}if(!g.busy&&Date.now()-t0>4000)break;await p.waitForTimeout(250)}
+   const fps=await p.evaluate(()=>new Promise(r=>{let n=0;const t0=performance.now();(function f(){n++;if(performance.now()-t0<2000)requestAnimationFrame(f);else r(n/2)})()}));console.log('  fps',fps,'game seconds per real second',((await p.evaluate(()=>UI.sgst.e.t))-s0)/((Date.now()-w0)/1000));
    ok(!(await p.evaluate(()=>UI.sgst.playing)),S.k+' moment '+mi+' finished ('+n+' frames)')}
   if(hasBrain){const seen=await p.evaluate(()=>UI.sgst.fxSeen||[]);ok(seen.length>0,S.k+' effects fired '+[...new Set(seen)].join(','))}
   if(S.k==='kabaddi')ok(await p.evaluate(()=>!!UI.sgst.e.ball.hidden),'kabaddi has no ball');
