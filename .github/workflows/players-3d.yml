@@ -30,6 +30,8 @@ jobs:
         run: for p in 8091 8092; do for f in sh_r1.glb sh_r1m.glb sh_rf1.glb shbowlact.js; do echo "$p $f $(curl -s -o /dev/null -w '%{http_code}' localhost:$p/vendor/$f?native-look=1)"; done; done
       - name: Main's natural motion and native look checks, on this branch
         run: node tests/natural-cricket-motion-browser.cjs && node tests/cricket-visual-profile-browser.cjs && node --test tests/cricket-native-look.test.mjs
+      - name: Kit close-ups on main and on this branch
+        run: node tests/players3d-shots.cjs http://localhost:8091 before kit && node tests/players3d-shots.cjs http://localhost:8092 after kit
       - name: Phone memory on main
         run: node tests/players3d-shots.cjs http://localhost:8091 before phone
       - name: Kit close-ups, every bowling action, phone memory on this branch

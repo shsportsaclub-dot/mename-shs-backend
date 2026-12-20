@@ -11,13 +11,28 @@ try{
  const status=await health.json();
  const build=String(status.commit||status.version||'local').slice(0,7);
  const stylePath=new URL('../public/main-live-reference.css',import.meta.url);
- const servedSource=source.replace('__SH_BUILD__',build).replace('</body>', '<script src="/external-watch-link.js" defer></script></body>').replace('</head>', '<style id="sh-main-live-reference">'+fs.readFileSync(stylePath,'utf8')+'</style><script>'+fs.readFileSync(new URL('../public/match-market-display.js',import.meta.url),'utf8')+'</script></head>');
+ const scripts=new Map();
+ const servedSource=source.replace('__SH_BUILD__',build).replace('</body>', '<script src="/external-watch-link.js" defer></script></body>').replace('</head>', '<style id="sh-main-live-reference">'+fs.readFileSync(stylePath,'utf8')+'</style><script>'+fs.readFileSync(new URL('../public/match-market-display.js',import.meta.url),'utf8')+'</script></head>').replace(/<script>([\s\S]*?)<\/script>/g,(tag,code)=>{
+  if(code.length<50000)return tag;
+  const path='/app-js/'+crypto.createHash('sha1').update(code).digest('hex').slice(0,20)+'.js';
+  scripts.set(path,crypto.createHash('sha256').update(code).digest('hex'));
+  return '<script src="'+path+'"></script>';
+ });
  const expectedServedHash=crypto.createHash('sha256').update(servedSource).digest('hex');
  const response=await fetch(base+'/?deployment-check='+Date.now(),{cache:'no-store',signal:AbortSignal.timeout(20000)});
  const html=await response.text();
  const actualHash=crypto.createHash('sha256').update(html).digest('hex');
  Object.assign(evidence,{healthStatus:health.status,appStatus:response.status,deployedCommit:status.commit||status.version||null,expectedServedSha256:expectedServedHash,actualAppSha256:actualHash,serverReportsAppHash:status.appSha256||null,exactHtmlMatch:actualHash===expectedServedHash,sourceHashMatch:status.appSha256===expectedHash,commitMatch:expected?status.commit===expected:null});
- evidence.productionVerified=health.ok&&status.ok===true&&response.ok&&evidence.exactHtmlMatch&&evidence.sourceHashMatch&&(!expected||evidence.commitMatch);
+ // The compact page can look right even if its hashed JS asset is stale or missing.
+ evidence.appScripts=await Promise.all([...scripts].map(async ([path,expectedSha256])=>{
+  try{
+   const r=await fetch(base+path,{cache:'no-store',signal:AbortSignal.timeout(20000)});
+   const sha256=crypto.createHash('sha256').update(Buffer.from(await r.arrayBuffer())).digest('hex');
+   return {path,status:r.status,expectedSha256,sha256,exactMatch:r.ok&&sha256===expectedSha256};
+  }catch(e){return {path,exactMatch:false,error:e.message};}
+ }));
+ evidence.externalScriptsMatch=evidence.appScripts.every(asset=>asset.exactMatch);
+ evidence.productionVerified=health.ok&&status.ok===true&&response.ok&&evidence.exactHtmlMatch&&evidence.sourceHashMatch&&evidence.externalScriptsMatch&&(!expected||evidence.commitMatch);
  if(!evidence.productionVerified)evidence.error='Live server does not match the expected build. A source-code push is not deployment proof.';
 }catch(e){evidence.error=e.message;}
 fs.mkdirSync('runtime-evidence',{recursive:true});

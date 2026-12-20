@@ -14,6 +14,8 @@ def sheet(name, rows, cell=(240, 150)):
     b = base64.b64encode(open(p, 'rb').read()).decode()
     for i in range(0, len(b), 3000): print(f'SHEET {name} {b[i:i+3000]}')
 sheet('kit', [('before', [f'{D}/p3d-after-kit-before-batter.png', f'{D}/p3d-after-kit-before-bowler.png']), ('after', [f'{D}/p3d-after-kit-after-batter.png', f'{D}/p3d-after-kit-after-bowler.png'])], (480, 300))
+cv = ['front', 'back', 'side', 'collar', 'hair', 'full']
+sheet('close', [(l, [f'{D}/p3d-{l}-close-{v}.png' for v in cv]) for l in ('before', 'after')], (320, 200))
 ids = sorted({os.path.basename(f).split('-')[3] for f in glob.glob(f'{D}/p3d-after-act-*.png')})
 ph = ['bound', 'coil', 'ffc', 'release', 'follow']
 for side in ('R', 'L'):
