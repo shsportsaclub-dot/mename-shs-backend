@@ -18,11 +18,11 @@ E = 'runtime-evidence/live-'
 for v in ['embed', 'only3d']:
     sheet('gear-' + v, [(l, [f'{E}{l}-{v}-drone.jpg', f'{E}{l}-{v}-batter.jpg']) for l in ['before', 'after']])
     sheet('idle-' + v, [(l, [f'{E}{l}-{v}-idle{i}.jpg' for i in range(6)]) for l in ['before', 'after']])
-    sheet('break-' + v, [('after', [f'{E}after-{v}-brk{i}.jpg' for i in range(4)] + [f'{E}after-{v}-back.jpg'])])
+    sheet('break-' + v, [('after', [f'{E}after-{v}-brk{i}.jpg' for i in range(4)] + [f'{E}after-{v}-back.jpg']), ('after', [f'{E}after-{v}-{n}.jpg' for n in ['huddle-a', 'huddle-b', 'hand']])])
     sheet('equip-' + v, [(l, [f'{E}{l}-{v}-eq-{n}.jpg' for n in ['stumps', 'bat-face', 'bat-back', 'ball']]) for l in ['before', 'after']])
 P = 'runtime-evidence/play-'
 for v in ['only3d', 'embed']:
-    for k in ['fast', 'off', 'leg']:
+    for k in ['fast', 'off', 'leg', 'unknown']:
         sheet(f'bowl-{k}-{v}', [(l + str(h), [f'{P}{l}-{v}-bowl-{k}-{i}.jpg' for i in range(h * 5, h * 5 + 5)]) for l in ['before', 'after'] for h in (0, 1)])
     sheet('run-' + v, [(l + str(h), [f'{P}{l}-{v}-run-{i}.jpg' for i in range(h * 5, h * 5 + 5)]) for l in ['before', 'after'] for h in (0, 1)])
     sheet('grip-' + v, [(l, [f'{P}{l}-{v}-{n}.jpg' for n in ['grip-a', 'grip-b', 'batter-full', 'teams']]) for l in ['before', 'after']])

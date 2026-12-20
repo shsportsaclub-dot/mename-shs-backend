@@ -11,7 +11,7 @@ const base = (process.argv[2] || 'http://localhost:8092').replace(/\/$/, '');
 const label = process.argv[3] || 'run';
 fs.mkdirSync('runtime-evidence', { recursive: true });
 const VARIANTS = { only3d: '/shb/game.html?mode=embed&faceid=1&motion=natural&look=natural', embed: '/shb/game.html?mode=embed' };
-const BOWLERS = [['fast', 'Pace Bowler One', 'Right-arm fast'], ['off', 'Spin Bowler Two', 'Right-arm offbreak'], ['leg', 'Wrist Bowler Three', 'Legbreak googly']];
+const BOWLERS = [['fast', 'Pace Bowler One', 'Right-arm fast'], ['off', 'Spin Bowler Two', 'Right-arm offbreak'], ['leg', 'Wrist Bowler Three', 'Legbreak googly'], ['unknown', 'Mystery Bowler Four', '']];
 
 async function run(b, key) {
   const p = await b.newPage({ viewport: { width: 800, height: 450 } }), errs = [];
@@ -38,7 +38,7 @@ async function run(b, key) {
   // A. bowling: each type, side-on frames through the run-up and delivery
   out.bowl = {};
   for (const [k, name, style] of BOWLERS) {
-    const r = await p.evaluate(([name, style, spin]) => { __waitIdle(); CRK.setBowlType(spin); CRK.setLook('bowl', null, null, name, { style }); __step(1.5); CRK.auto = true; CRK.target('0'); return CRK.bowlerProfile() }, [name, style, k !== 'fast']);
+    const r = await p.evaluate(([name, style, spin]) => { __waitIdle(); CRK.setBowlType(spin); CRK.setLook('bowl', null, null, name, style ? { style } : { style: '' }); __step(1.5); CRK.auto = true; CRK.target('0'); return CRK.bowlerProfile() }, [name, style, k === 'unknown' ? null : k !== 'fast']);
     out.bowl[k] = r;
     await p.evaluate(() => { CRK.bowl(); for (let i = 0; i < 60 * 30 && !(CRK.state().phase === 'runup' && CRK.bw && CRK.bw.go); i++) CRK.tick(1 / 60) });   /* he walks back to his mark first, then sets off */
     out.bowl[k].phase = await p.evaluate(() => CRK.state().phase);

@@ -65,6 +65,11 @@ async function run(b, key) {
     await p.evaluate(() => { CRK.setBreak('injury'); CRK.camModeSet('top') });
     for (let s = 0; s < 4; s++) { await p.evaluate(() => { for (let i = 0; i < 120; i++) CRK.tick(1 / 30) }); await shot('brk' + s) }
     out.inBreak = await homeDist();
+    await p.evaluate(() => { CRK.camModeSet('free'); CRK.aim([8.6, 1.6, -5.4], [5.2, 0.5, -8.4]) }); await shot('huddle-a');
+    await p.evaluate(() => { CRK.aim([-8.6, 1.6, -15.2], [-5.2, 0.5, -12.2]) }); await shot('huddle-b');
+    out.crouch = await p.evaluate(() => CRK.fielders.filter(f => f.rig && f.rig.mName === 'Crouch_Idle_Loop').length);
+    await p.evaluate(() => { const f = CRK.fielders[1], h = __wp(f.rig.b.armR[f.rig.b.armR.length - 1]); CRK.aim([h.x + 0.28, h.y + 0.05, h.z + 0.28], [h.x, h.y - 0.05, h.z]) }); await shot('hand');
+    await p.evaluate(() => CRK.camModeSet('top'));
     out.gearBreak = await p.evaluate(() => __gear());
     await p.evaluate(() => { CRK.setBreak(''); for (let i = 0; i < 30 * 25; i++) CRK.tick(1 / 30) });
     out.afterBreak = await homeDist(); await shot('back');
