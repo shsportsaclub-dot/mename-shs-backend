@@ -50,7 +50,9 @@ jobs:
           name: field-fx-evidence
           path: runtime-evidence/field-fx/
   live:
-    # what is deployed now: the dismissal scenes on the live site (read only; nothing is posted)
+    # what is deployed now: the dismissal scenes on the live site (read only; nothing is posted).
+    # Run by hand (workflow_dispatch) after a deploy: it tests the live site, not the branch, so it never gates a pull request.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     continue-on-error: true
