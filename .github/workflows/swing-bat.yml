@@ -35,11 +35,6 @@ jobs:
               rm -rf $dir/frames
             fi
           done
-      - name: Evidence dump (temporary)
-        if: always()
-        run: |
-          cd runtime-evidence/swing-modes
-          for f in *.png *.mp4 results.json; do [ -f "$f" ] || continue; echo "@@BEGIN $f"; base64 -w 60000 "$f"; echo "@@END $f"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
