@@ -1,0 +1,130 @@
+// Field changes, LED stumps, flame cannons and the way each dismissal is acted out, in the real 3D game page in a real browser.
+// The 3D clock is stepped by hand (60 steps a second), so every check lands at a known moment whatever the test machine's speed.
+// Evidence (screenshots, a run-out video strip, results JSON) goes to runtime-evidence/field-fx/.
+const { chromium } = require('playwright'), fs = require('node:fs'), path = require('node:path'), http = require('node:http'), assert = require('node:assert/strict');
+const ROOT = path.join(__dirname, '..', 'public'), OUT = path.join(__dirname, '..', 'runtime-evidence', 'field-fx'), PORT = 18972;
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.json': 'application/json', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' };
+const BOWL_POP = -18.9;
+
+(async () => {
+  fs.mkdirSync(path.join(OUT, 'frames'), { recursive: true });
+  const server = http.createServer((req, res) => {
+    const p = decodeURIComponent(new URL(req.url, 'http://x').pathname), f = path.join(ROOT, p);
+    if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.statusCode = 404; return res.end('{}'); }
+    res.setHeader('content-type', MIME[path.extname(f)] || 'application/octet-stream'); fs.createReadStream(f).pipe(res);
+  });
+  await new Promise(r => server.listen(PORT, '127.0.0.1', r));
+  const browser = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  const results = { scope: 'Real game page public/shb/game.html in Chromium (software GL), phone-sized window, clock stepped by hand', checks: [], dismissals: [], perf: null };
+  const errors = [];
+  const ctx = await browser.newContext({ viewport: { width: 412, height: 860 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36' });
+  const page = await ctx.newPage();
+  page.on('pageerror', e => errors.push(e.message));
+  const shot = async (name, cam) => { await page.evaluate(c => { window.DCAM = c || null; window.CRK.render(); }, cam || null); await page.screenshot({ path: path.join(OUT, name + '.png') }); };
+  const step = (sec) => page.evaluate(n => { for (let i = 0; i < n; i++) window.CRK.tick(1 / 60); }, Math.round(sec * 60));
+  const settle = () => page.evaluate(() => { const C = window.CRK; for (let i = 0; i < 2400 && (C.state().phase !== 'idle' || C.busy()); i++) C.tick(1 / 60); for (let i = 0; i < 900; i++) { C.tick(1 / 60); if (C.fielders.every(f => f.state === 'set' || Math.hypot(f.pos.x - f.home.x, f.pos.z - f.home.z) < 0.5)) break; } });
+  const TOP = [[0, 105, -9.9], [0, 0, -10.06], 62];
+  try {
+    await page.goto(`http://127.0.0.1:${PORT}/shb/game.html?sky=night`);
+    await page.waitForFunction(() => window.CRK && window.CRK.fieldPlan && !document.getElementById('load'), null, { timeout: 120000 });
+    await page.evaluate(() => { const C = window.CRK; C.manual = true; for (const id of ['autoNext', 'autoRep']) { const b = document.getElementById(id); if (b && b.getAttribute('aria-pressed') === 'true') b.click(); } C.setVoice(false); C.audio.set(false); C.wicketShow(true); });
+    await settle();
+
+    // ---------- 1. field by stage of the innings (ICC 28.7) and bowler type ----------
+    const plans = {};
+    for (const [name, st] of [['powerplay-pace', { fmt: 't20', overs: 20, balls: 3, spin: false }], ['middle-spin', { fmt: 't20', overs: 20, balls: 50, spin: true }], ['death-pace', { fmt: 't20', overs: 20, balls: 110, spin: false }], ['odi-middle-pace', { fmt: 'odi', overs: 50, balls: 120, spin: false }]]) {
+      await page.evaluate(s => window.CRK.setField(s), st);
+      const moving = await page.evaluate(() => window.CRK.fieldShow());
+      await step(2.2); await shot(`field-${name}-moving`);
+      await settle();
+      const p = await page.evaluate(() => window.CRK.fieldPlan());
+      plans[name] = p;
+      assert.ok(p.check.ok, name + ': ' + p.check.errors);
+      const wanted = { 'powerplay-pace': 2, 'middle-spin': 5, 'death-pace': 5, 'odi-middle-pace': 4 }[name];
+      assert.equal(p.maxOut, wanted, name + ' max outside');
+      assert.ok(p.check.outside <= wanted && p.check.legSide <= 5 && p.check.behindLeg <= 2, name + ' rules');
+      for (const f of p.fielders) assert.ok(Math.hypot(f.pos[0] - f.home[0], f.pos[1] - f.home[1]) < 1.0, `${name}: ${f.name} reached his spot`);
+      if (name === 'middle-spin') assert.ok(p.fielders[0].home[1] < 2, 'keeper up to the stumps for spin');
+      else assert.ok(p.fielders[0].home[1] > 8, 'keeper back for pace');
+      await shot(`field-${name}`, TOP);
+      results.checks.push({ name: 'field ' + name, stage: p.stage, maxOut: p.maxOut, outside: p.check.outside, legSide: p.check.legSide, behindSquareLeg: p.check.behindLeg, droneDuringChange: moving, fielders: p.fielders.map(f => f.name) });
+    }
+    assert.notDeepEqual(plans['powerplay-pace'].fielders.map(f => f.name), plans['death-pace'].fielders.map(f => f.name), 'powerplay and death fields differ');
+    // back to the 3D's own ball count for the dismissals
+    await page.evaluate(() => window.CRK.setField({ fmt: 't20', overs: 20, balls: 40, spin: false })); await settle();
+
+    // ---------- 2. LED stumps: every event its own pattern (bowler's end, close) ----------
+    const STUMPCAM = [[1.25, 0.85, -18.4], [0, 0.42, -20.12], 38];
+    const leds = {};
+    for (const k of ['wicket', 'four', 'six', 'noball', 'wide', 'over']) {
+      await page.evaluate(n => window.CRK.fx(n), k);
+      await step(k === 'wicket' ? 1.6 : 0.5);
+      const L = await page.evaluate(() => { const C = window.CRK, l = C.led(); return { bat: l.bat, bowl: l.bowl, s0: [0, 2, 4, 6].map(i => l.sample(0, i)), s1: [0, 3, 6].map(i => l.sample(1, i)) }; });
+      assert.equal(L.bowl, k, 'bowler-end stumps play ' + k); assert.equal(L.bat, k, 'striker-end stumps play ' + k);
+      assert.ok(L.s0.some(Boolean) || L.s1.some(Boolean), k + ' lights on');
+      leds[k] = L; await shot('led-' + k, STUMPCAM);
+      await step(7);
+    }
+    const sig = k => JSON.stringify(leds[k].s0.map(c => c && [c.r, c.g, c.b].map(v => Math.round(v * 4))));
+    assert.equal(new Set(Object.keys(leds).map(sig)).size, Object.keys(leds).length, 'every LED pattern looks different');
+    results.checks.push({ name: 'LED stumps patterns', patterns: Object.keys(leds), distinct: true });
+
+    // ---------- 3. flame cannons ----------
+    for (const [k, at, cam] of [['six', { x: 30, z: -62 }, [[0, 14, -10], [30, 6, -62], 55]], ['four', { x: -55, z: -20 }, [[0, 10, -10], [-55, 4, -20], 50]], ['wicket', null, [[0.5, 6.2, -42], [0, 3, 10], 44]]]) {
+      await page.evaluate(([n, a]) => window.CRK.fx(n, a || undefined), [k, at]);
+      await step(k === 'six' ? 0.9 : 0.6);
+      const P = await page.evaluate(() => window.CRK.pyro());
+      assert.ok(P.live > 20, k + ' flames in the air: ' + P.live);
+      await shot('fire-' + k, cam);
+      results.checks.push({ name: 'flame cannons ' + k, particles: P.live, jetsFired: P.fired });
+      await step(4);
+    }
+
+    // ---------- 4. each dismissal acted out its own way (ICC Laws 32-39) ----------
+    const KINDS = [['run-out', 'pads', 'flick', false], ['stumped', 'shortwide', 'leave', false], ['hit-wicket', 'bouncer', 'pull', false], ['bowled', 'yorker', 'leave', false], ['caught', 'full', 'straight', true], ['lbw', 'pads', 'leave', false]];
+    let frameN = 0; await page.exposeFunction('__grab', async () => { frameN++; await page.screenshot({ path: path.join(OUT, 'frames', String(frameN).padStart(4, '0') + '.jpg'), type: 'jpeg', quality: 72 }); });
+    for (const [how, del, sh, loft] of KINDS) {
+      await settle();
+      const r = await page.evaluate(async ([how, del, sh, loft]) => {
+        const C = window.CRK; window.DCAM = null; C.setDelivery(del); C.setShot(sh); C.setLofted(loft); C.auto = true; C.target('W'); C.wantHow(how);
+        for (let i = 0; i < 600 && C.state().phase === 'idle'; i++) { C.bowl(); C.tick(1 / 60); }
+        const o = { how, breakAt: null, batAtBreak: null, maxAdv: 0, runs: null, ledAtBreak: null, ledLater: null };
+        for (let i = 0; i < 1500 && C.state().phase !== 'dead'; i++) {
+          C.tick(1 / 60); o.maxAdv = Math.max(o.maxAdv, C.batAdv());
+          if (how === 'run-out' && C.state().phase === 'hit' && i % 3 === 0) { C.render(); await window.__grab(); }
+          const sa = C.stumpAct(); if (sa && sa.hit && o.breakAt == null) { o.breakAt = C.sim.t; o.batAtBreak = C.batPos(); o.runs = C.runsInfo(); }
+        }
+        const st = C.state(); o.result = st.dead && st.dead.how; o.ledAtBreak = C.led();
+        if (how === 'run-out') for (let i = 0; i < 70; i++) { C.tick(1 / 60); if (i % 3 === 0) { C.render(); await window.__grab(); } }
+        else for (let i = 0; i < 70; i++) C.tick(1 / 60);
+        o.ledLater = C.led(); return o;
+      }, [how, del, sh, loft]);
+      await shot('out-' + how);
+      results.dismissals.push(r);
+      const want = { 'run-out': /Run out/, stumped: /Stumped/, 'hit-wicket': /Hit wicket/, bowled: /Bowled|Played on/, caught: /Caught/, lbw: /LBW/ }[how];
+      assert.match(r.result || '', want, how + ' result ' + r.result);
+      if (how === 'run-out') { assert.ok(r.breakAt != null, 'run out: wicket put down by hand'); assert.equal(r.ledAtBreak.bowl, 'wicket', 'bowler-end LEDs fire at the break'); assert.ok(r.batAtBreak[2] > BOWL_POP + 0.6, 'striker short of his ground at the break: z ' + r.batAtBreak[2]); assert.ok(r.runs && r.runs.ro); }
+      if (how === 'stumped') { assert.ok(r.breakAt != null, 'stumped: keeper breaks the wicket'); assert.ok(r.maxAdv > 1.2, 'batter out of his ground: ' + r.maxAdv); assert.equal(r.ledAtBreak.bat, 'wicket'); }
+      if (how === 'hit-wicket' || how === 'bowled') assert.equal(r.ledAtBreak.bat, 'wicket', how + ' striker-end LEDs at the bails');
+      if (how === 'caught') assert.equal(r.ledAtBreak.bowl, 'wicket', 'caught: both ends light as the catch is held');
+      if (how === 'lbw') assert.equal(r.ledLater.bat, 'wicket', 'lbw: lights with the umpire\'s finger');
+    }
+
+    // ---------- 5. phone cost of the effects ----------
+    results.perf = await page.evaluate(() => { const C = window.CRK; window.DCAM = [[0.5, 6.2, -42], [0, 3, 10], 44]; C.fx('six', { x: 0, z: 55 }); C.fx('wicket');
+      const t0 = performance.now(); for (let i = 0; i < 120; i++) { C.tick(1 / 60); C.render(); } const ms = (performance.now() - t0) / 120; window.DCAM = null;
+      return { msPerFrameSoftwareGL: +ms.toFixed(1), particles: C.pyro().live, heapMB: performance.memory ? +(performance.memory.usedJSHeapSize / 1048576).toFixed(1) : null }; });
+    await shot('fire-six-tv-camera', [[0.5, 6.2, -42], [0, 3, 10], 44]);
+    assert.deepEqual(errors, [], 'no page errors');
+    results.ok = true;
+  } catch (e) {
+    results.ok = false; results.error = String(e && e.stack || e); results.pageErrors = errors;
+    try { await page.screenshot({ path: path.join(OUT, 'zz-failure.png') }); } catch (_) {}
+    console.error(e);
+  } finally {
+    fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify(results, null, 2));
+    console.log(JSON.stringify({ ok: results.ok, checks: results.checks.length, dismissals: results.dismissals.map(d => [d.how, d.result]), perf: results.perf, error: results.error }, null, 1));
+    await browser.close(); server.close();
+    process.exit(results.ok ? 0 : 1);
+  }
+})();
