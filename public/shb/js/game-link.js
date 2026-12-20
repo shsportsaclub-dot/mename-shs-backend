@@ -6,7 +6,7 @@
 import { Bridge, getRoom } from './bridge.js';
 import { createOverlay } from './overlay-view.js';
 import { cleanState, applyFeed } from './store.js';
-import { chennaiTeamKits } from '/vendor/shfixturekits.js';
+import { matchTeamKits } from '/vendor/shfixturekits.js?v=3';
 
 const q = new URLSearchParams(location.search);
 const BC = q.get('mode') === 'broadcast';
@@ -136,11 +136,15 @@ function embed(CRK) {
     CRK.setDelivery(m[0]); CRK.setShot(m[1]); CRK.setLofted(m[2]); CRK.auto = true; if (CRK.target) CRK.target(k); if (CRK.wantHow) CRK.wantHow(k === 'W' ? how : ''); CRK.bowl();
   }, 200);
   const col = c => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : null);
+  let tossFixture='', tossShown=false, ballReceived=false;
   addEventListener('message', e => {
     if (e.source !== window.parent) return;
     const d = e.data; if (!d || typeof d !== 'object') return;
     if (d.shb3d === 'teams') {
-      const fixtureKits = e.origin === location.origin ? chennaiTeamKits(d.fixture, d.A, d.B) : null;
+      const id=e.origin===location.origin && typeof d.fixture?.id==='string' ? d.fixture.id : '';
+      if(id && tossFixture!==id){tossFixture=id;tossShown=false;ballReceived=false;CRK.stopTossCloseup?.();}
+      if(e.origin===location.origin)CRK.setStatureFixture?.(id);
+      const fixtureKits = e.origin === location.origin ? matchTeamKits(d.fixture, d.A, d.B) : null;
       for (const k of ['A', 'B']) {
         const t = d[k]; if (!t) continue;
         if (typeof t.name === 'string' && t.name.trim()) CRK.teams[k].name = t.name.trim().slice(0, 18);
@@ -152,13 +156,17 @@ function embed(CRK) {
       CRK.applyTeams();
       // first team colours known: swap the stick players for the app's SH athletes (skinned body + SH kit), when the app serves them
       if (!embed.real && CRK.realPlayers) { embed.real = 1; const women = ['A', 'B'].some(k => /\bwomen\b|\bwomens\b|\(w\)|\bw$/i.test((d[k] && d[k].name) || '')); CRK.realPlayers({ base: '/vendor/', women }).catch(e => console.warn('SH athletes not available', e)); }
-    } else if (d.shb3d === 'ball' && K[String(d.k)]) { queue.push({ k: String(d.k), how: WK[d.how] ? String(d.how) : '' }); if (queue.length > 2) queue.splice(0, queue.length - 2); }
+    } else if (d.shb3d === 'tossCloseup' && e.origin===location.origin && tossFixture && d.id===tossFixture) {
+      if(d.remaining===0)CRK.stopTossCloseup?.();
+      else if(!tossShown&&!ballReceived&&Number.isFinite(d.remaining)&&d.remaining>0)
+        tossShown=!!CRK.tossCloseup?.(d.remaining);
+    } else if (d.shb3d === 'ball' && K[String(d.k)]) { ballReceived=true; CRK.stopTossCloseup?.(); queue.push({ k: String(d.k), how: WK[d.how] ? String(d.how) : '' }); if (queue.length > 2) queue.splice(0, queue.length - 2); }
     else if (d.shb3d === 'face' && CRK.faceNew) CRK.faceNew(String(d.name || '').slice(0, 80));   // a player's face was just saved: show it now
     else if (d.shb3d === 'sky' && CRK.setMood) CRK.setMood(String(d.sky));
     else if (d.shb3d === 'venue' && CRK.setVenue) CRK.setVenue(String(d.name || '').slice(0, 40));
-    else if (d.shb3d === 'look' && CRK.setLook && /^(bat|ns|bowl)$/.test(d.who)) CRK.setLook(d.who, /^#[0-9a-f]{6}$/i.test(d.skin) ? d.skin : null, /^#[0-9a-f]{6}$/i.test(d.hair) ? d.hair : null, String(d.name || '').slice(0, 60), d.meta && typeof d.meta === 'object' ? Object.fromEntries(['country', 'team', 'role', 'style', 'born'].map(k => [k, String(d.meta[k] || '').slice(0, 60)])) : null);
-    else if (d.shb3d === 'end' && CRK.matchEnd) CRK.matchEnd();
-    else if (d.shb3d === 'entry' && CRK.entry) CRK.entry();
+    else if (d.shb3d === 'look' && CRK.setLook && /^(bat|ns|bowl)$/.test(d.who)) { if(d.strictFace===true&&e.origin===location.origin) CRK.setMatchFace?.(d.who,d.playerId); CRK.setLook(d.who, /^#[0-9a-f]{6}$/i.test(d.skin) ? d.skin : null, /^#[0-9a-f]{6}$/i.test(d.hair) ? d.hair : null, String(d.name || '').slice(0, 60), d.meta && typeof d.meta === 'object' ? Object.fromEntries(['country', 'team', 'role', 'style', 'born'].map(k => [k, String(d.meta[k] || '').slice(0, 60)])) : null); }
+    else if (d.shb3d === 'end' && CRK.matchEnd) { ballReceived=true; CRK.stopTossCloseup?.(); CRK.matchEnd(); }
+    else if (d.shb3d === 'entry' && CRK.entry) { CRK.stopTossCloseup?.(); CRK.entry(); }
     else if (d.shb3d === 'bowlType' && CRK.setBowlType) CRK.setBowlType(!!d.spin);
     else if (d.shb3d === 'mute') { try { CRK.audio.set(false); CRK.setVoice(false); } catch (_) {} }
   });

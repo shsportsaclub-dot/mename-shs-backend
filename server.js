@@ -1,3 +1,7 @@
+import {createScorelineForwarder} from './scoreline-forwarder.mjs';
+import {createJsonOutbox,createPostgresOutbox} from './scoreline-outbox.mjs';
+import { reviewFeedUrl, reviewScoreFeed } from './scripts/review-live-feed.mjs';
+import {lockFace, lookupFace, playerKey} from './public/vendor/sh-live-face-id.js';
 import {externalCatalogue} from './external-watch.mjs';
 import {resolveLanguage, languageCatalog} from './media-studio/languages.mjs';
 import {prepareMedia, publishDecision, normalizeLanguage} from './media-studio/media-engine.mjs';
@@ -81,10 +85,12 @@ try { db = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); } catch {}
 const neon = createNeonQuery(DATABASE_URL);
 let neonTimer = null, neonOk = false;
 const saveDb = () => {
-  try { fs.writeFileSync(DATA_FILE, JSON.stringify(db)); } catch {}
-  if (!DATABASE_URL || !neonOk) return;
+  let localSaved = false;
+  try { fs.writeFileSync(DATA_FILE, JSON.stringify(db)); localSaved = true; } catch {}
+  if (!DATABASE_URL || !neonOk) return localSaved;
   clearTimeout(neonTimer);
   neonTimer = setTimeout(() => neon('insert into kv(k,v) values($1,$2) on conflict(k) do update set v=excluded.v', ['db', JSON.stringify(db)]).catch(e => console.error('db save failed', e.message)), 1500);
+  return localSaved;
 };
 const OCI = createOciLauncher({ db: () => db, save: () => saveDb(), env: E });
 setTimeout(() => OCI.start(), 60000);   // after the database has loaded
@@ -130,6 +136,37 @@ setInterval(async () => {
     S.seeded = 1; S.seen = S.seen.slice(-2000); S.list = S.list.slice(0, 50); saveDb();
   } catch {}
 }, 60e3);
+// THUMBNAIL ASSETS: the official team logos and league logo kept in public/logos, and a photo of each side's best-known player
+// (licensed Wikimedia photos via ppGet). Everything as PNG data URLs (the thumbnail renderer cannot read WebP).
+const LOGO_IDX = (() => { try { return JSON.parse(fs.readFileSync(path.join(HERE_DIR(), 'public/logos/index.json'), 'utf8')).logos || []; } catch { return []; } })();
+function HERE_DIR() { return path.dirname(new URL(import.meta.url).pathname); }
+const tnorm = x => String(x || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9 ]/g, ' ').replace(/\b(women|womens|men|mens|w)\b/g, ' ').replace(/\s+/g, ' ').trim();
+const STAR_NAMES = ['virat kohli','rohit sharma','shubman gill','jasprit bumrah','hardik pandya','suryakumar yadav','rishabh pant','ravindra jadeja','kl rahul','yashasvi jaiswal','abhishek sharma','shreyas iyer','sanju samson','mohammed siraj','kuldeep yadav','axar patel','smriti mandhana','harmanpreet kaur','jemimah rodrigues','shafali verma','richa ghosh','deepti sharma',
+ 'steve smith','pat cummins','mitchell starc','travis head','glenn maxwell','david warner','marnus labuschagne','josh hazlewood','adam zampa','mitchell marsh','cameron green','josh inglis','marcus stoinis','tim david','jake fraser-mcgurk','nathan lyon','usman khawaja','alex carey','matthew short','chris lynn','ashton agar','jhye richardson','ashton turner','sam konstas','beth mooney','ellyse perry','alyssa healy','meg lanning','ash gardner','annabel sutherland','phoebe litchfield','sophie molineux',
+ 'joe root','ben stokes','jos buttler','harry brook','jofra archer','mark wood','phil salt','liam livingstone','jonny bairstow','zak crawley','ben duckett','moeen ali','adil rashid','sam curran','jamie smith','nat sciver-brunt','heather knight','sophie ecclestone',
+ 'babar azam','mohammad rizwan','shaheen shah afridi','fakhar zaman','shadab khan','haris rauf','naseem shah','saim ayub','kane williamson','trent boult','rachin ravindra','devon conway','daryl mitchell','mitchell santner','glenn phillips','tim southee','kagiso rabada','quinton de kock','aiden markram','david miller','heinrich klaasen','anrich nortje','marco jansen','temba bavuma','rassie van der dussen','tristan stubbs',
+ 'rashid khan','mohammad nabi','rahmanullah gurbaz','fazalhaq farooqi','shakib al hasan','mushfiqur rahim','litton das','mustafizur rahman','wanindu hasaranga','kusal mendis','pathum nissanka','charith asalanka','nicholas pooran','andre russell','sunil narine','shimron hetmyer','shai hope','kieron pollard','jason holder','rovman powell','sikandar raza','paul stirling','lockie ferguson','faf du plessis','chris jordan','colin munro','james vince','lewis gregory','tom curran'];
+async function pngOf(file, size) { try { const sharp = (await import('sharp')).default; const b = await sharp(file).resize(size, size, { fit: 'inside', withoutEnlargement: false }).png().toBuffer(); return 'data:image/png;base64,' + b.toString('base64'); } catch { return ''; } }
+function logoFor(name) { const n = tnorm(name); if (!n) return null; const L = LOGO_IDX.find(l => (l.names || []).some(x => tnorm(x) === n)) || LOGO_IDX.find(l => { const f = tnorm(String(l.file).replace(/^\d+_[a-z0-9-]+_|\.(png|webp)$/g, '').replace(/-/g, ' ')); return f && f === n; }); return L ? path.join(HERE_DIR(), 'public/logos', L.file) : null; }
+function leagueFor(m) {
+  const x = tnorm((m.series || '') + ' ' + (m.teams || []).map(t => t.name).join(' ')), w = /\bwomen|wbbl\b/i.test((m.series || '') + ' ' + (m.teams || []).map(t => t.name).join(' '));
+  const F = [[/big bash|\bbbl\b|scorchers|sixers|adelaide strikers|brisbane heat|hurricanes|renegades|melbourne stars|sydney thunder/, w ? 'league-wbbl.webp' : 'league-bbl.webp'], [/indian premier|\bipl\b|super kings|mumbai indians|royal challengers|knight riders|sunrisers hyderabad|rajasthan royals|delhi capitals|punjab kings|lucknow super|gujarat titans/, 'league-ipl.webp'], [/bangladesh premier|\bbpl\b/, 'league-bpl.webp'], [/\bilt20\b|international league t20|desert vipers|gulf giants|mi emirates|sharjah warriors|dubai capitals/, 'league-ilt20.webp']];
+  for (const [r, f] of F) if (r.test(x)) return path.join(HERE_DIR(), 'public/logos', f); return null;
+}
+const thumbStarCache = new Map();
+async function thumbAssets(m) {
+  const [a, b] = m.teams || [], out = { league: '', logos: ['', ''], stars: [null, null] };
+  const lf = leagueFor(m); if (lf) out.league = await pngOf(lf, 360);
+  for (const [i, t] of [[0, a], [1, b]]) { const f = logoFor(t && t.name); if (f) out.logos[i] = await pngOf(f, 300); }
+  let sq = thumbStarCache.get(m.id); if (!sq) { try { sq = await YKP.squad(m.id); } catch { sq = null; } if (sq) thumbStarCache.set(m.id, sq); if (thumbStarCache.size > 60) thumbStarCache.clear(); }
+  for (const [i, t] of [[0, a], [1, b]]) {
+    const team = (sq || []).find(s2 => tnorm(s2.teamName) === tnorm(t && t.name)) || (sq || [])[i]; if (!team) continue;
+    const rank = p => { const k = STAR_NAMES.indexOf(String(p.name || '').toLowerCase().trim()); return k >= 0 ? k : /captain/i.test(p.role || '') && !/vice/i.test(p.role || '') ? 500 : 9999; };
+    const cand = (team.players || []).filter(p => p.name && rank(p) < 9999).sort((x, y) => rank(x) - rank(y)).slice(0, 3);
+    for (const p of cand) { try { const r = await ppGet(p.name); if (r && r.ok && r.bytes) { const sharp = (await import('sharp')).default; const b2 = await sharp(r.bytes).resize(420, 420, { fit: 'cover', position: 'attention' }).jpeg({ quality: 86 }).toBuffer(); out.stars[i] = { name: p.name, img: 'data:image/jpeg;base64,' + b2.toString('base64') }; break; } } catch {} }
+  }
+  return out;
+}
 const YTP = createYtPlanner({ db: () => db, save: () => saveDb(), env: E, accessToken: () => YTL.accessToken(), liveMatches: () => liveMatches(), background: k => VLBG.get(k), art: (() => {   // match-poster artwork (free Pollinations picture), kept on disk and in memory
     const dir = path.join(path.dirname(DATA_FILE), 'yt-art'), mem = new Map();
     return async (prompt, seed) => { const k = crypto.createHash('md5').update(prompt + '|' + seed).digest('hex').slice(0, 16), f = path.join(dir, k + '.img');
@@ -139,7 +176,7 @@ const YTP = createYtPlanner({ db: () => db, save: () => saveDb(), env: E, access
       if (!r || !r.ok || !r.bytes || r.bytes.length < 20000 || !/^(\xff|\x89)/.test(r.bytes.slice(0, 1).toString('latin1'))) return null;
       try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(f, r.bytes); } catch {}
       const v = { mime: r.bytes[0] === 0x89 ? 'image/png' : 'image/jpeg', bytes: r.bytes }; mem.set(k, v); if (mem.size > 40) mem.delete(mem.keys().next().value); return v; };
-  })(), base: 'https://scoring-heroes-api.onrender.com',
+  })(), base: 'https://scoring-heroes-api.onrender.com', assets: m => thumbAssets(m),
   streamerAlive: () => !db.ytPaused && (Date.now() - (db.ytSeen || 0) < 24 * 36e5 || !!OCI.status().created) });   // paused by the admin: no new lives listed
 setTimeout(() => YTP.start(), 60000);
 const YT_CLEANUP_PAGE = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Old empty YouTube lives</title>
@@ -183,6 +220,20 @@ if (DATABASE_URL) {
     if (r.rows && r.rows[0]) db = JSON.parse(r.rows[0].v); else await neon('insert into kv(k,v) values($1,$2)', ['db', JSON.stringify(db)]);
     neonOk = true; console.log('Database connected: accounts and shared data are durable');
   } catch (e) { console.error('DATABASE_URL set but not usable, using the local file only:', e.message); }
+}
+const scorelineStore = neonOk
+  ? createPostgresOutbox(createNeonQuery(DATABASE_URL, { timeoutMs: 2000 }))
+  : (!DATABASE_URL && !E.RENDER && !E.RENDER_SERVICE_ID ? createJsonOutbox(DATA_FILE + '.scoreline-outbox.json') : null);
+const scorelineForwarder = createScorelineForwarder({env:E,store:scorelineStore});
+// Do not wait for the network delivery in the scorer. Limit the impact of a
+// degraded outbox: the scorer's own save and response remain authoritative.
+function queueScoreline(id,source,data,balls) {
+  const persisted=scorelineForwarder.enqueue(id,source,data,balls);
+  let timer;
+  return Promise.race([persisted,new Promise(resolve=>{
+    timer=setTimeout(()=>resolve(false),2500);
+    timer.unref?.();
+  })]).finally(()=>clearTimeout(timer));
 }
 db.users = db.users || {}; db.shared = db.shared || {};
 db.providerKeys = db.providerKeys || {};
@@ -1469,8 +1520,23 @@ routes['GET /api/avatar-face/has'] = async (req, body) => {
 // face check: the admin looks at the face on the 3D player; if it is right he locks it (kept for ever), if not he scans again
 routes['POST /api/avatar-face/lock'] = async (req, body) => {
   const s = grUser(req); if (!s || s.u.role !== 'admin') return [403, { ok: false, error: 'Admins only' }];
-  const f = db.faceTex && db.faceTex[faceKey(String(body.name || '').trim().slice(0, 80))]; if (!f) return [404, { ok: false, error: 'No face saved for this player yet' }];
-  if (body.lock === false) delete f.locked; else { f.locked = 1; f.lockedAt = Date.now(); f.lockedBy = s.phone; } saveDb(); return [200, { ok: true, locked: !!f.locked }];
+  const k = faceKey(String(body.name || '').trim().slice(0, 80)), f = db.faceTex && db.faceTex[k];
+  if (!f) return [404, { ok: false, error: 'No face saved for this player yet' }];
+  const id = playerKey(body.playerId), binding = Boolean(body.playerId);
+  if (binding && !id) return [400, { ok:false, error:'A stable provider player ID is required' }];
+  if (body.lock === false) {
+    delete f.locked;
+    for (const [id, ref] of Object.entries(db.faceByPlayerId || {})) if (ref.record === k) delete db.faceByPlayerId[id];
+  } else {
+    const old={locked:f.locked,lockedAt:f.lockedAt,lockedBy:f.lockedBy};
+    f.locked = 1; f.lockedAt = Date.now(); f.lockedBy = s.phone;
+    if (binding && !lockFace(db,id,k)) {
+      for (const [field,value] of Object.entries(old)) if (value === undefined) delete f[field]; else f[field]=value;
+      return [409, {ok:false,error:'This face already belongs to another player ID. Check the correct squad record.'}];
+    }
+  }
+  saveDb(); return [200, { ok:true, locked:!!f.locked, playerId:binding&&lookupFace(db,id)?id:null }];
+
 };
 // Motion Studio: actions recorded on a phone (bowling, batting, fielding, any sport) turned into 3D motion in the admin's browser
 const MOTIONS = createMotionLibrary({ db: () => db, save: () => saveDb(), neon: (...a) => neon(...a), neonOk: () => neonOk, dataFile: DATA_FILE });
@@ -2918,6 +2984,19 @@ http.createServer(async (req, res) => {
     res.end(code === 204 ? '' : typeof obj === 'string' ? obj : JSON.stringify(obj));
   };
   if (req.method === 'OPTIONS') return out(204);
+  if (E.SH_READONLY_REVIEW === '1') {
+    res.setHeader('X-Robots-Tag','noindex, nofollow, noarchive');
+    if (req.method !== 'GET' && req.method !== 'HEAD') return out(405,{ok:false,error:'Read-only 3D review'});
+    if (req.method === 'GET' && (path==='/api/live'||path==='/api/cric')) {
+      const u=new URL(req.url,'http://x'), target=reviewFeedUrl(path,u.searchParams);
+      if(!target)return out(400,{ok:false,error:'Unsupported public score request'});
+      const data=await reviewScoreFeed(target);
+      if(!data)return out(503,{ok:false,error:'Public match feed unavailable'});
+      res.setHeader('X-SH-Review-Feed',data.stale?'public-score-cache':'public-score-live');
+      return out(200,data.json);
+    }
+  }
+
   if (req.method === 'GET' && path === '/api/shared-stream') {   // live push: viewers hear about a saved match the moment the scorer's save lands
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform', connection: 'keep-alive', 'x-accel-buffering': 'no', 'access-control-allow-origin': allow(origin), vary: 'origin' });
     res.write('retry: 2000\n\n'); sseClients.add(res); req.on('close', () => sseClients.delete(res)); return;
@@ -2985,9 +3064,11 @@ http.createServer(async (req, res) => {
     res.writeHead(200, { 'content-type': 'model/gltf-binary', 'cache-control': 'public, max-age=2592000', 'access-control-allow-origin': '*' }); return res.end(fs.readFileSync(file));
   }
   if (req.method === 'GET' && path === '/api/avatar-face') {   // the user's own face for his 3D avatar (only users who uploaded one)
-    const fk = faceKey(String(new URL(req.url, 'http://x').searchParams.get('name') || '').trim().slice(0, 80)), f = db.faceTex && db.faceTex[fk];
+    const q = new URL(req.url, 'http://x').searchParams;
+    const fk = faceKey(String(q.get('name') || '').trim().slice(0, 80));
+    const f = q.has('playerId') ? lookupFace(db, q.get('playerId')) : db.faceTex && db.faceTex[fk];
     const m = f && /^data:image\/jpeg;base64,(.+)$/.exec(f.img); if (!m) return out(404, { ok: false });
-    res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*', 'access-control-expose-headers': 'x-face-fit', ...(f.fit ? { 'x-face-fit': JSON.stringify(f.fit) } : {}) }); return res.end(Buffer.from(m[1], 'base64'));
+    res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*', 'access-control-expose-headers': 'x-face-fit, x-face-revision', 'x-face-revision': String(f.t||0)+':'+String(f.lockedAt||0), ...(f.fit ? { 'x-face-fit': JSON.stringify(f.fit) } : {}) }); return res.end(Buffer.from(m[1], 'base64'));
   }
   if (req.method === 'GET' && path === '/api/player-pic') {   // player picture agent for the broadcast: admin photo -> AI avatar -> licensed Wikimedia photo; 404 = the page draws its own figure
     const name = String(new URL(req.url, 'http://x').searchParams.get('name') || '').trim().slice(0, 80), fk = faceKey(name);
@@ -3056,7 +3137,7 @@ http.createServer(async (req, res) => {
         url: f.url, type: f.type === 'mp4' ? 'video/mp4' : 'application/vnd.apple.mpegurl' }));
     return out(200, { ok: true, matchId, territory, feeds, reason: feeds.length ? null : 'No authorized stream configured for this match and territory' });
   }
-  if (req.method === 'GET' && (/^\/vendor\/(three\.core\.js|three\.module\.js|GLTFLoader\.js|SkeletonUtils\.js|BufferGeometryUtils\.js|shdress\.js|shfixturekits\.js|shnative-look\.js|shbowlact\.js|shface\.js|shface3d\.js|sh-helmet\.js|sh-pads\.js|sh-pad-front\.webp|sh-pad-back\.webp|sh-pad-strap\.webp|shstadium\.js|shbody\.js|shbat\.js|shbatplay\.js|shplay3d\.js|batting-master\.js|shglyph\.js|shfx3d\.js|shea\.js|shout\.js|Xbot\.glb|sh_(?:p[1-9]|f[1-3]|anim)\.glb)$/.test(path) ||
+  if (req.method === 'GET' && (/^\/vendor\/(three\.core\.js|three\.module\.js|GLTFLoader\.js|SkeletonUtils\.js|BufferGeometryUtils\.js|shdress\.js|shfixturekits\.js|sh-live-face-id\.js|sh-live-stature\.js|sh-bat-grip\.js|shnative-look\.js|shmatch-fit\.js|shtoss-closeup\.js|sh-toss-crest\.webp|shbowlact\.js|shface\.js|shface3d\.js|sh-helmet\.js|sh-pads\.js|sh-pad-front\.webp|sh-pad-back\.webp|sh-pad-strap\.webp|shstadium\.js|shbody\.js|shbat\.js|shbatplay\.js|shplay3d\.js|batting-master\.js|shglyph\.js|shfx3d\.js|shea\.js|shout\.js|Xbot\.glb|sh_(?:p[1-9]|f[1-3]|anim)\.glb)$/.test(path) ||
       (/^\/vendor\/sh_(?:r[1-9]|rf[1-3])m?\.glb$/.test(path) &&
        new URL(req.url, 'http://x').searchParams.get('native-look') === '1'))) {   // 3D engine and the animated human model used by the game streams
     try {
@@ -3195,12 +3276,12 @@ http.createServer(async (req, res) => {
   }
   if (req.method === 'GET' && path === '/api/yt/plan') return out(200, { ...YTP.status(), paused: !!db.ytPaused, streamer: (db.ytBeat && db.ytBeat.st) || null, pages: [...vlHealth.values()].filter(v => Date.now() - v.at < 5 * 60e3) });   // streamer report: picture health of each stream (black / frozen / drawing mode)
   if (req.method === 'GET' && path === '/api/yt/thumb') {   // preview of a match thumbnail (PNG)
-    const q = new URL(req.url, 'http://x').searchParams, d = await liveMatches(), m = ((d && d.matches) || []).find(x => String(x.id) === String(q.get('id'))) || ((d && d.matches) || [])[0];
+    const q = new URL(req.url, 'http://x').searchParams, d = await liveMatches().catch(() => null), m = ((d && d.matches) || []).find(x => String(x.id) === String(q.get('id'))) || ((d && d.matches) || [])[0];
     const img = m && await YTP.thumbnail(m, ['te', 'hi'].includes(q.get('lang')) ? q.get('lang') : 'en').catch(() => null);
     if (!img) return out(404, { ok: false });
     res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store' }); return res.end(img);
   }
-  if (req.method === 'GET' && path === '/api/yt/words') { const q = new URL(req.url, 'http://x').searchParams, d = await liveMatches(), m = ((d && d.matches) || []).find(x => String(x.id) === String(q.get('id'))) || ((d && d.matches) || [])[0]; return out(200, m ? YTP.words(m, q.get('lang') || 'en') : {}); }
+  if (req.method === 'GET' && path === '/api/yt/words') { const q = new URL(req.url, 'http://x').searchParams, d = await liveMatches().catch(() => null), m = ((d && d.matches) || []).find(x => String(x.id) === String(q.get('id'))) || ((d && d.matches) || [])[0]; return out(200, m ? YTP.words(m, q.get('lang') || 'en') : {}); }
   if (req.method === 'GET' && path === '/api/vl-tts') {   // commentator voice for one line (Gemini TTS, cached); {ok:false} = the page uses the device voice
     const q = new URL(req.url, 'http://x').searchParams;
     if (limited('vlt:' + (req.socket.remoteAddress || ''), 1500, 36e5)) return out(429, { ok: false });
@@ -3419,7 +3500,11 @@ http.createServer(async (req, res) => {
     if (col === 'matches') { try { matchAlerts(id, cur && cur.data && cur.data.m, b.data && b.data.m, b.data && b.data.teams, bag[id].owner, part || []);
       const mm = b.data && b.data.m, tn = x => String(((b.data.teams || {})[x] || {}).name || 'Team').slice(0, 40);
       if (mm && mm.status !== 'done') for (const ph of (part || [])) if (ph !== bag[id].owner && !prevPart.includes(ph)) pushTo(ph, { title: 'You are in a match', body: tn(mm.a) + ' v ' + tn(mm.b), url: '/?match=' + id }).catch(() => {}); } catch { /* alerts never block a save */ } }
-    saveDb(); sseSend({ col, id, updated: bag[id].updated }); return out(200, { ok: true, updated: bag[id].updated });
+    const localSaved = saveDb();
+    const updated = bag[id].updated;
+    sseSend({ col, id, updated });
+    if (col === 'matches' && (localSaved || neonOk)) await queueScoreline(id,'shared',bag[id].data,db.wbb?.[id]);
+    return out(200, { ok: true, updated });
   }
   if (path.startsWith('/api/teamreq/')) {   // join requests: a signed-in person asks to join a published team; only the team owner (or an admin) reads and answers them
     const [, , , tid, rid] = path.split('/');
@@ -3478,7 +3563,10 @@ http.createServer(async (req, res) => {
     if (limited('wbb:' + phone, 600, 36e5)) return out(429, { ok: false, error: 'Too many balls, slow down' });
     let raw = ''; for await (const c of req) { raw += c; if (raw.length > 4000) return out(413, { ok: false, error: 'Too large' }); }
     let b; try { b = raw ? JSON.parse(raw) : {}; } catch { return out(400, { ok: false, error: 'Bad body' }); }
-    if (req.method === 'DELETE' || b.undo) { const last = list[list.length - 1]; if (!last) return out(404, { ok: false, error: 'No ball to undo' }); list.pop(); saveDb(); return out(200, { ok: true, balls: list, n: list.length }); }
+    if (req.method === 'DELETE' || b.undo) { const last = list[list.length - 1]; if (!last) return out(404, { ok: false, error: 'No ball to undo' }); list.pop();
+      const localSaved=saveDb(), result={ok:true,balls:list.slice(),n:list.length};
+      if(localSaved||neonOk)await queueScoreline(mid,'wbb',db.shared.matches?.[mid]?.data,list);
+      return out(200,result); }
     const x = (b.ball && typeof b.ball === 'object') ? b.ball : b, str = (v, n) => String(v == null ? '' : v).replace(/[<>]/g, '').trim().slice(0, n);
     const runs = Math.round(+x.runs), bat = Math.round(+(x.bat ?? x.runs)), over = Math.round(+x.over), ball = Math.round(+x.ball), kind = ['legal', 'wd', 'nb'].includes(x.kind) ? x.kind : 'legal';
     if (!isFinite(runs) || runs < 0 || runs > 12 || !isFinite(bat) || bat < 0 || bat > 7 || !isFinite(over) || over < 0 || over > 999 || !isFinite(ball) || ball < 1 || ball > 6) return out(400, { ok: false, error: 'Bad ball' });
@@ -3486,8 +3574,10 @@ http.createServer(async (req, res) => {
     const rec = { n: list.length + 1, inning: str(x.inning, 80), over, ball, runs, bat, kind, wicket: !!x.wicket, out: str(x.out, 60), batsman: str(x.batsman, 60), ns: str(x.ns, 60), ex: ['b', 'lb'].includes(x.ex) ? x.ex : '', bowler: str(x.bowler, 60), at: Date.now(), by: u.name || phone.slice(-4) };
     if (x.ang && isFinite(+x.ang.a) && isFinite(+x.ang.d) && Math.abs(+x.ang.a) <= 7 && +x.ang.d >= 0 && +x.ang.d <= 1.1) rec.ang = { a: +(+x.ang.a).toFixed(3), d: +(+x.ang.d).toFixed(2) };
     if (['Drive','Cut','Pull','Sweep','Flick','Defence','Glance','Hook','Upper cut','Other'].includes(x.shot)) rec.shot = x.shot;
-    list.push(rec); saveDb();
-    return out(200, { ok: true, balls: list, n: list.length });
+    list.push(rec);
+    const localSaved=saveDb(), result={ok:true,balls:list.slice(),n:list.length};
+    if(localSaved||neonOk)await queueScoreline(mid,'wbb',db.shared.matches?.[mid]?.data,list);
+    return out(200,result);
   }
   if (path.startsWith('/api/offers/')) {   // marketplace offers: a signed-in buyer offers on a published listing; only the seller (or an admin) reads all and answers
     const [, , , lid, oid] = path.split('/');

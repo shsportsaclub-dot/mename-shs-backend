@@ -1,5 +1,5 @@
 const __np=async(b,o)=>{const p=await b.newPage(o);await p.addInitScript(()=>{window.__legacyLive=1;document.addEventListener('DOMContentLoaded',()=>{const s=document.createElement('style');s.textContent='html{scroll-behavior:auto!important}';document.head.appendChild(s)})});return p};
-// Synthetic acceptance: auction allocation, reduced powerplay, DLS target and authorized video UI.
+// Synthetic acceptance: auction allocation, reduced powerplay, DLS target and score-only provider match center.
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -47,8 +47,8 @@ const fs = require('node:fs');
    o.target=document.querySelector('.cx3r')?.innerText;
    o.chase=document.querySelector('.lc-line')?.innerText;o.phases=[...document.querySelectorAll('.lc-box')].map(x=>x.textContent).find(t=>t.includes('Innings phases'))||'';
    S.streams={w123:'https://www.youtube.com/live/AAAAAAAAAAA'};UI.streams={};
-   o.external=streamCard('w123',true);o.own=embedHTML('https://www.youtube.com/live/AAAAAAAAAAA','m'+m.id);
-   S.user={id:'fan',role:'user',kind:'Fan'};o.fanVideo=streamCard('w123',true);o.emptyVideo=streamCard('w999',true);
+   o.staffStreamSettings=streamCard('w123',true);o.own=embedHTML('https://www.youtube.com/live/AAAAAAAAAAA','m'+m.id);
+   S.user={id:'fan',role:'user',kind:'Fan'};o.fanWithSavedLink=streamCard('w123',true);o.fanWithoutSavedLink=streamCard('w999',true);
    show();o.fit=document.documentElement.scrollWidth<=innerWidth;return o;
   });
   assert.equal(result.mode,'money');assert.equal(result.currency,'INR');assert(result.missingPhotoRejected&&result.photo);
@@ -60,13 +60,18 @@ const fs = require('node:fs');
   assert.match(result.after,/AFTER POWERPLAY/);assert.match(result.after,/max 5 fielders/);
   assert.match(result.penalty,/max 4 fielders/);assert(result.customNoICC);
   assert.match(result.phases,/0\.0–6\.0/);assert.match(result.phases,/0\.0–1\.3/);assert.match(result.target,/50/);assert.match(result.chase,/49 run/);
-  assert.match(result.external,/AAAAAAAAAAA/);assert(!/class="swlogo"|class="swbug"/.test(result.external));
-  assert.match(result.own,/class="swlogo"/);assert.match(result.fanVideo,/AAAAAAAAAAA/);
-  assert(!/data-f="stream4"/.test(result.fanVideo));assert.match(result.emptyVideo,/channel\/UCEZj3e0XMZJmOQ7VteUM7Vg/);assert(result.fit);
+  assert.match(result.staffStreamSettings,/data-f="stream4"/,'Staff can still manage provider stream links');
+  assert.match(result.staffStreamSettings,/AAAAAAAAAAA/,'Saved link stays available to staff');
+  assert.doesNotMatch(result.staffStreamSettings,/<(?:iframe|video)\b|class="sw(?:logo|bug)"/i,'Staff settings must not embed a player');
+  assert.match(result.own,/class="swlogo"/,'Owned match embed retains its brand');
+  // The positive 3D View stream cases are covered by three-d-view-only.cjs in this workflow.
+  assert.equal(result.fanWithSavedLink,'','Provider scores must not load even a saved video link');
+  assert.equal(result.fanWithoutSavedLink,'','Provider scores must not fall back to the channel stream');
+  assert(result.fit);
   assert.deepEqual(errors,[]);
   await page.screenshot({path:`runtime-evidence/master-gap-${width}.png`,fullPage:true});
   evidence.push({width,passed:true,fixture:'synthetic',...result,persisted:undefined});await page.close();
  }
  fs.writeFileSync('runtime-evidence/master-gap.json',JSON.stringify(evidence,null,2));
- await browser.close();console.log('PASS: Money/Points auction, photo, purse safety, exact powerplay, revised target, authorized streams at 320/412/1280');
+ await browser.close();console.log('PASS: Money/Points auction, photo, purse safety, exact powerplay, revised target, score-only provider match center at 320/412/1280');
 })().catch(e=>{console.error(e);process.exit(1)});
