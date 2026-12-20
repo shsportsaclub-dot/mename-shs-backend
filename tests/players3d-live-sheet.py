@@ -22,7 +22,10 @@ for v in ['embed', 'only3d']:
     sheet('equip-' + v, [(l, [f'{E}{l}-{v}-eq-{n}.jpg' for n in ['stumps', 'bat-face', 'bat-back', 'ball']]) for l in ['before', 'after']])
 P = 'runtime-evidence/play-'
 for v in ['only3d', 'embed']:
-    for k in ['fast', 'off', 'leg', 'unknown']:
+    for k in ['fast', 'medium', 'off', 'leg', 'unknown']:
         sheet(f'bowl-{k}-{v}', [(l + str(h), [f'{P}{l}-{v}-bowl-{k}-{i}.jpg' for i in range(h * 5, h * 5 + 5)]) for l in ['before', 'after'] for h in (0, 1)])
     sheet('run-' + v, [(l + str(h), [f'{P}{l}-{v}-run-{i}.jpg' for i in range(h * 5, h * 5 + 5)]) for l in ['before', 'after'] for h in (0, 1)])
     sheet('grip-' + v, [(l, [f'{P}{l}-{v}-{n}.jpg' for n in ['grip-a', 'grip-b', 'batter-full', 'teams']]) for l in ['before', 'after']])
+R = 'runtime-evidence/proto-'
+sheet('proto-head', [(v.upper() + ' ' + ('now' if v == 'a' else 'proto'), [f'{R}{v}-head{i}.jpg' for i in range(6)]) for v in ['a', 'b']])
+sheet('proto-group', [(v.upper() + ' ' + ('now' if v == 'a' else 'proto'), [f'{R}{v}-group{i}.jpg' for i in range(6)]) for v in ['a', 'b']])

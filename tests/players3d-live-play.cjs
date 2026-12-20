@@ -11,7 +11,7 @@ const base = (process.argv[2] || 'http://localhost:8092').replace(/\/$/, '');
 const label = process.argv[3] || 'run';
 fs.mkdirSync('runtime-evidence', { recursive: true });
 const VARIANTS = { only3d: '/shb/game.html?mode=embed&faceid=1&motion=natural&look=natural', embed: '/shb/game.html?mode=embed' };
-const BOWLERS = [['fast', 'Pace Bowler One', 'Right-arm fast'], ['off', 'Spin Bowler Two', 'Right-arm offbreak'], ['leg', 'Wrist Bowler Three', 'Legbreak googly'], ['unknown', 'Mystery Bowler Four', '']];
+const BOWLERS = [['fast', 'Pace Bowler One', 'Right-arm fast'], ['off', 'Spin Bowler Two', 'Right-arm offbreak'], ['leg', 'Wrist Bowler Three', 'Legbreak googly'], ['medium', 'Medium Bowler Five', 'Right-arm medium'], ['unknown', 'Mystery Bowler Four', '']];
 
 async function run(b, key) {
   const p = await b.newPage({ viewport: { width: 800, height: 450 } }), errs = [];
