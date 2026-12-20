@@ -446,7 +446,7 @@ export function createBrain(key, sp, opt) {
   B.cam = function () {
     const b = ball(), dtc = camS.t == null ? 1 / 60 : clamp(clock - camS.t, 0, .5); camS.t = clock;
     const ease = r => 1 - Math.pow(1 - r, dtc * 60);   /* same camera speed on a fast phone and a slow computer */
-    if (key === 'football') { const f = E.camFocus || b, tx = clamp(f.x, -L * .33, L * .33); if (Math.abs(tx - camS.x) > (E.camFocus ? 2 : 7)) camS.x += (tx - camS.x) * ease(.04); const z = E.camFocus ? -27 : -31; return { x: camS.x * .9, y: E.camFocus ? 13 : 15, z, lx: camS.x * .9, ly: 0, lz: E.camFocus ? clamp(E.camFocus.z * .25 + 3, -4, 12) : 3 }; }
+    if (key === 'football') { const f = E.camFocus || b, lim = E.camFocus ? L * .4 : L * .33, tx = clamp(f.x, -lim, lim);   /* a goal or penalty: the goal mouth comes fully into the picture */ if (Math.abs(tx - camS.x) > (E.camFocus ? 2 : 7)) camS.x += (tx - camS.x) * ease(.04); const z = E.camFocus ? -27 : -31; return { x: camS.x * .9, y: E.camFocus ? 13 : 15, z, lx: camS.x * .9, ly: 0, lz: E.camFocus ? clamp(E.camFocus.z * .25 + 3, -4, 12) : 3 }; }
     if (key === 'kabaddi') { const r = KB.cur, tx = r ? clamp(r.x * .45, -2, 2) : 0; camS.x += (tx - camS.x) * ease(.03); return { x: camS.x, y: 7.2, z: -11.5, lx: camS.x, ly: .6, lz: .8 }; }
     if (key === 'vb' || key === 'vbb') return { x: 0, y: beach ? 7 : 8, z: beach ? -14 : -16, lx: 0, ly: 1, lz: 0 };
     return { x: -(L / 2 + 5.5), y: 5.2, z: 0, lx: 1.5, ly: .6, lz: 0 };
