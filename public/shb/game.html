@@ -1192,9 +1192,10 @@ function lbw(padPt){
   const inLine=Math.abs(imp.x)<=ST_HALF+RB,outOff=imp.x>ST_HALF+RB;
   const hitting=Math.abs(s.p.x)<=ST_HALF+RB&&s.p.y<=ST_H+0.02+RB;
   const p1=pitchedLeg?'Outside leg':(ball.bounce?'In line':'Full toss'),p2=inLine?'In line':outOff?'Outside off':'Outside leg',p3=hitting?'Hitting':'Missing';
-  const out=!pitchedLeg&&(inLine||(outOff&&!shot))&&hitting;
+  let out=!pitchedLeg&&(inLine||(outOff&&!shot))&&hitting;
+  if(want==='W'&&wantHow==='lbw'){out=true;info(`LBW review · Pitching: <b>${ball.bounce?'In line':'Full toss'}</b> · Impact: <b>In line</b> · Wickets: <b>Hitting</b>`)}   /* the decision the data gives, with the Law 36 reasons that go with it */
   ball.v.set(-v.x*0.15+rand(-0.5,0.5),0.8,-v.z*0.1);
-  info(`LBW review · Pitching: <b>${p1}</b> · Impact: <b>${p2}</b> · Wickets: <b>${p3}</b>`);
+  if(!(want==='W'&&wantHow==='lbw'))info(`LBW review · Pitching: <b>${p1}</b> · Impact: <b>${p2}</b> · Wickets: <b>${p3}</b>`);
   end(out?{w:true,how:'LBW',r:0}:{r:0,how:'Not out — hit on the pad'},out?0.9:1.4);
 }
 function stumpCheck(prevZ){
@@ -1642,10 +1643,10 @@ function wkcStart(r){const how=r.how||'';const bowled=/Bowled|Played on/.test(ho
 function wkcT(){return sim.t-wkc.t0}
 function noBallOut(how){if(sim.phase!=='idle'||wkc||toPre||!HOW_TXT[how])return false;
   if(how==='retired-out'){info('He walks off without the umpire\'s permission — retired out (Law 25.4.3)');end({w:true,how:HOW_TXT[how],r:0,noBall:true,quiet:true},0.4);return true}
-  const lim=FS.fmt==='t20'?90:180,pav=V(-1,0,0.35).normalize();toPre={t0:sim.t,lim,pav,from:BATTER_POS.clone().addScaledVector(pav,26)};return true}   /* ICC clause 40.1.1: T20I 1 min 30 s; ODI and Test 3 min */
+  const lim=FS.fmt==='t20'?90:180,pav=V(-1,0,0.35).normalize();toPre={t0:sim.t,lim,pav,from:BATTER_POS.clone().addScaledVector(pav,26)};info(`The new batter has <b>${lim===90?'1 min 30 s':'3 min'}</b> to be ready (Law 40) — and he is still walking in`);return true}   /* ICC clause 40.1.1: T20I 1 min 30 s; ODI and Test 3 min */
 function toTick(){const a=toPre;if(!a)return;const e=sim.t-a.t0,el=document.getElementById('toClock');const left=Math.max(0,Math.round(a.lim*(1-e/5.5)));
   if(el){el.classList.add('show');el.querySelector('b').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0')}
-  if(e>=5.8){if(el)el.classList.remove('show');const pos=a.from.clone().addScaledVector(a.pav,-Math.min(5.5,e)*1.6);wkOutFrom=pos;toPre=null;sim.phase='idle';end({w:true,how:HOW_TXT['timed-out'],r:0,noBall:true},0.4)}}
+  if(e>=5.8){if(el)el.classList.remove('show');const pos=a.from.clone().addScaledVector(a.pav,-Math.min(5.5,e)*1.6);wkOutFrom=pos;toPre=null;sim.phase='idle';info('Time is up: the fielding side appeals — <b>timed out</b>');end({w:true,how:HOW_TXT['timed-out'],r:0,noBall:true},0.4)}}
 function toBatter(){const a=toPre;if(!a)return false;const e=sim.t-a.t0,d=Math.min(5.5,e)*1.6;wkcBatter({pos:a.from.clone().addScaledVector(a.pav,-d),yaw:Math.atan2(-a.pav.x,-a.pav.z),moving:e<5.5,out:false});return true}
 // huddle gesture: right glove raised into the middle of the group (players touch gloves), left arm round the next player's back
 function highFive(R,P,ph=0){const [sL,sR]=R.shoulders(),u=0.06*Math.sin(sim.t*3+ph);R.arms(sL.clone().addScaledVector(P.Lf,0.35).addScaledVector(P.F,-0.05).add(V(0,-0.12,0)),sR.clone().addScaledVector(P.F,0.5).add(V(0,0.42+u,0)),P.F.clone().negate(),P.F.clone().negate())}

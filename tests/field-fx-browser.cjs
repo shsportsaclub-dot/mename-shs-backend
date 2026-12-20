@@ -121,11 +121,11 @@ const BOWL_POP = -18.9;
           if (how === 'run-out' && C.state().phase === 'hit' && i % 3 === 0) { C.render(); await window.__grab(); }
           const sa = C.stumpAct && C.stumpAct(); if (sa && sa.hit && o.breakAt == null) { o.breakAt = C.sim.t; o.batAtBreak = C.batPos(); o.runs = C.runsInfo(); }
           if (C.catcher && !o.catcher) o.catcher = C.catcher();
-          if (['obstructing', 'handled', 'hit-twice', 'caught', 'caught-keeper', 'caught-bowler'].includes(how) && C.state().phase !== 'idle' && i % 3 === 0 && o.shots.length < 120) { C.render(); await window.__grab2(how); o.shots.push(i); }
+          if (['obstructing', 'handled', 'hit-twice', 'caught', 'caught-keeper', 'caught-bowler'].includes(how) && !['idle', 'runup'].includes(C.state().phase) && i % 2 === 0 && o.shots.length < 120) { C.render(); await window.__grab2(how); o.shots.push(i); }
         }
         const st = C.state(); o.result = st.dead && st.dead.how; o.ledAtBreak = C.led();
         if (how === 'run-out') for (let i = 0; i < 70; i++) { C.tick(1 / 60); if (i % 3 === 0) { C.render(); await window.__grab(); } }
-        else for (let i = 0; i < 70; i++) C.tick(1 / 60);
+        else for (let i = 0; i < 110; i++) { C.tick(1 / 60); if (['obstructing', 'handled', 'hit-twice', 'caught', 'caught-keeper', 'caught-bowler'].includes(how) && i % 3 === 0) { C.render(); await window.__grab2(how); } }
         o.ledLater = C.led(); return o;
       }, [how, del, sh, loft]);
       await shot('out-' + tag);
