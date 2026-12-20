@@ -1257,9 +1257,11 @@ function styleGuess(name){const n=String(name||'').trim().toLowerCase();if(!n)re
     if(v>=118)pc+=2;else if(v>=60&&v<=98)sp+=2}
   return sp>=2&&sp>pc?true:pc>=2&&pc>sp?false:null}
 /* the 3D captain's field: stage of the innings (ICC 28.7 powerplay / after), format and the bowler's style go to the 3D ground with each ball */
-const FPOST={k:''};function fieldPost(I,bw){try{const t=I&&I.totals||{},ov=+t.o||0,balls=Math.floor(ov)*6+Math.round((ov%1)*10),mt=String(S.m&&(S.m.matchType||S.m.type)||'t20').toLowerCase();
+/* the striker's batting hand from his provider profile ("Left Handed Bat"): the 3D batter takes guard left-handed and the captain mirrors the field (leg side and off side swap) */
+const BHND={};async function batHand(p){if(!p||!p.id||BHND[p.id]!==undefined)return;BHND[p.id]=null;const d=await profileOf(p.id);const st=String(d&&(d.battingStyle||d.batting_style)||'');BHND[p.id]=/left/i.test(st)?true:/right/i.test(st)?false:null}
+const FPOST={k:''};function fieldPost(I,bw,sb){try{const t=I&&I.totals||{},ov=+t.o||0,balls=Math.floor(ov)*6+Math.round((ov%1)*10),mt=String(S.m&&(S.m.matchType||S.m.type)||'t20').toLowerCase();
   const fmt=/odi|list a|\b50\b/.test(mt)?'odi':/test|first.class/.test(mt)?'test':'t20',overs=fmt==='odi'?50:fmt==='test'?90:20,st=bw&&bw.bowler&&BSTY[bw.bowler.id]||'';
-  const m={shb3d:'field',fmt,overs,balls,style:String(st||''),spin:CU.spin==null?null:!!CU.spin},k=JSON.stringify(m);if(k===FPOST.k)return;FPOST.k=k;sh3dPost(m)}catch(e){}}
+  const m={shb3d:'field',fmt,overs,balls,style:String(st||''),spin:CU.spin==null?null:!!CU.spin,lh:!!(sb&&BHND[sb.id])},k=JSON.stringify(m);if(k===FPOST.k)return;FPOST.k=k;sh3dPost(m)}catch(e){}}
 function ribTicker(I,at,bw,lb,batSide,T2){
   if(batSide<0||!I){document.body.classList.remove('r2on');return}
   document.body.classList.add('r2on');
@@ -1272,7 +1274,7 @@ function ribTicker(I,at,bw,lb,batSide,T2){
   setH(box(bowlK),bw?`<div class="rw"><span class="nmx">${nm(bw.bowler.name)}</span><span class="fig">${bw.w}-${bw.r}<small>(${bw.o})</small></span></div><div class="rw"><span class="ovc">${ovc}</span></div>`:`<div class="rw"><span class="nmx">${esc(String((T2[1-batSide]||{}).name||'').toUpperCase())}</span></div><div class="rw"><span class="nmx" style="font-size:.7em;opacity:.8">FIELDING</span></div>`);
   {let sb=$('rsub');if(!sb){sb=document.createElement('div');sb.id='rsub';$('rib').appendChild(sb)}   // info strip (need X off Y / projected), like broadcast tickers
    const eq=(($('eqn')||{}).textContent||'').trim(),crr='CRR '+(+I.totals.rr||0).toFixed(2);setH(sb,`<span>${esc(crr)}</span>${eq?`<b>${esc(eq.toUpperCase())}</b>`:''}`)}
-  bowlStyle(bw).then(()=>fieldPost(I,bw));fieldPost(I,bw);
+  {const sb=at[0]&&at[0].batsman;Promise.all([bowlStyle(bw),batHand(sb)]).then(()=>fieldPost(I,bw,sb));fieldPost(I,bw,sb)}
   {const ns=at[1],ws=[['bat',at[0]&&at[0].batsman],['ns',ns&&ns.batsman],['bowl',bw&&bw.bowler]];for(const [who,p] of ws)lookFor(who,p||null)}
   CU.at=at;CU.bw=bw;CU.ovc=ovc;CU.I=I;CU.batT=(T2[batSide]||{}).name||'';CU.bowlT=(T2[1-batSide]||{}).name||'';
   if(CU.who&&!($('cu')||{}).className)cuShow(CU.who);
