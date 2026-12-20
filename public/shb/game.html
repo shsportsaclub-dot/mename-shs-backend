@@ -36,6 +36,15 @@ body.bc #bcov{display:block}
 @keyframes pyWk{0%{opacity:0}20%{opacity:1}45%{opacity:.25}65%{opacity:.9}100%{opacity:0}}
 </style>
 <div id="pyfx"></div>
+<!-- SH field map: shown while the field changes, so the viewer sees where every fielder goes (own design: navy disc, gold movers, ring count) -->
+<style>
+#fmap{position:fixed;right:10px;top:22%;width:128px;z-index:5;pointer-events:none;opacity:0;transform:translateX(16px);transition:opacity .35s,transform .35s;font:700 10px/1.15 "Barlow Condensed",system-ui,sans-serif;color:#fff;text-align:center;letter-spacing:.04em}
+#fmap.show{opacity:1;transform:none}
+#fmap canvas{width:128px;height:128px;display:block;border-radius:50%;box-shadow:0 6px 18px rgba(0,0,0,.45)}
+#fmap b{display:block;margin-top:4px;padding:2px 6px;border-radius:6px;background:rgba(8,14,40,.82);text-transform:uppercase}
+#fmap i{display:block;font-style:normal;color:#fbbf24;margin-top:2px}
+</style>
+<div id="fmap"><canvas width="256" height="256"></canvas><b id="fmapT">Field</b><i id="fmapS"></i></div>
 <style>
 #stage{position:fixed;inset:0}
 #stage canvas{display:block;width:100%;height:100%}
@@ -647,13 +656,31 @@ function fieldNext(init){const p=planField(fieldInput(init)),K=fielders[0],rest=
   rest.forEach((f,i)=>{const sp=p.fielders[m[i]];if(!sp)return;const h=V(sp.x,0,sp.z);if(h.distanceTo(f.home)>3)moved++;f.home.copy(h);f.kind=sp.k==='c'?'c':undefined;f.react=f.kind?0.18:0.55;nameSpot(f,sp.name)});
   if(init){for(const f of fielders){f.pos.copy(f.home)}}
   FS.plan=p;const key=p.fielders.map(f=>f.name).join('|')+p.keeper.z;if(!init&&key!==FS.key&&moved)FS.show=sim.t+7;FS.key=key;return p}
-fieldNext(true);
+fieldNext(true);FS.show=9;   /* the opening field is shown too */
 // after every ball: the captain reads the game (ICC 28.7 stages come from the ball count; pressure from dots, boundaries and wickets)
 function fieldAfter(r){   /* with live data the ball count comes from the broadcast (setField); on its own the 3D counts its own balls */
   if(r.w){FS.newBat=6;FS.dots=0}else{if(FS.newBat>0)FS.newBat--;FS.dots=r.r?0:FS.dots+1}
   if(!r.w&&r.r>=4){FS.bThis++;const a=Math.atan2(ball.p.x,-ball.p.z)*180/Math.PI;FS.plugs.push(Math.round(a))}
   if(FS.balls==null){const n=score.balls;if(n>0&&n%6===0&&n!==FS.lastOver){FS.lastOver=n;overEnd()}}}
 function overEnd(){FS.overDone=true;FS.bThis=0;FS.plugs=[]}
+// field map: navy ground, the 30-yard area (ICC shape: two semicircles joined by straight lines), the pitch, every fielder;
+// gold = walking to a new place, white = in place, blue = keeper. Drawn the way the TV camera sees the ground (striker at the top).
+let fmapOn=false;
+function fmapTick(){const el=document.getElementById('fmap');if(!el)return;const on=FS.show>sim.t&&sim.phase==='idle'&&!wkc&&!ent;if(on!==fmapOn){fmapOn=on;el.classList.toggle('show',on)}if(!on)return;
+  const c=el.querySelector('canvas'),g=c.getContext('2d'),W=c.width,R=W/2-6,k=R/BOUNDARY,X=x=>W/2-x*k,Y=z=>W/2-(z-CENTER.z)*k;
+  g.clearRect(0,0,W,W);g.fillStyle='#0b1d4a';g.beginPath();g.arc(W/2,W/2,R+4,0,7);g.fill();g.fillStyle='#14652f';g.beginPath();g.arc(W/2,W/2,R,0,7);g.fill();
+  g.strokeStyle='rgba(255,255,255,.85)';g.lineWidth=2;g.beginPath();g.arc(W/2,W/2,R,0,7);g.stroke();
+  g.setLineDash([5,5]);g.strokeStyle='rgba(255,255,255,.6)';g.beginPath();const r=CIRCLE*k;g.arc(X(0),Y(0),r,Math.PI,0,true);g.lineTo(X(-CIRCLE),Y(BOWL_STUMPS));g.arc(X(0),Y(BOWL_STUMPS),r,0,Math.PI,false);g.closePath();g.stroke();g.setLineDash([]);
+  g.fillStyle='#e8d9a8';g.fillRect(X(1.5),Y(0),3*k,-BOWL_STUMPS*k);
+  const dot=(x,z,col,rad)=>{g.fillStyle=col;g.beginPath();g.arc(X(x),Y(z),rad,0,7);g.fill();g.strokeStyle='rgba(0,0,0,.55)';g.lineWidth=1.5;g.stroke()};
+  for(const f of fielders){const mv=f.homing&&f.pos.distanceTo(f.home)>1;if(mv){g.strokeStyle='rgba(251,191,36,.8)';g.setLineDash([3,3]);g.beginPath();g.moveTo(X(f.pos.x),Y(f.pos.z));g.lineTo(X(f.home.x),Y(f.home.z));g.stroke();g.setLineDash([]);dot(f.home.x,f.home.z,'rgba(251,191,36,.35)',4)}
+    dot(f.pos.x,f.pos.z,f.kind==='k'?'#60a5fa':mv?'#fbbf24':'#ffffff',6)}
+  dot(BATTER_POS.x,BATTER_POS.z,'#f43f5e',5);
+  const p=FS.plan;if(p){const st=document.getElementById('fmapT'),ss=document.getElementById('fmapS');const t=`${p.stage} · ${p.check.outside}/${p.maxOut} out`,u=(p.type==='spin'?'Spin':'Pace')+' · '+({attack:'Attacking',balanced:'Balanced',defend:'Saving runs'}[p.plan]||'');if(st.textContent!==t)st.textContent=t;if(ss.textContent!==u)ss.textContent=u}}
+// the captain (the bowler at his mark) waves the fielder who is moving furthest to his new place
+function fieldPoint(R){if(!(FS.show>sim.t)||sim.phase!=='idle')return;let best=null,bd=4;for(const f of fielders){if(!f.homing)continue;const d=f.pos.distanceTo(f.home);if(d>bd){bd=d;best=f}}if(!best)return;
+  const [,sR]=R.shoulders(),dir=V(best.home.x-sR.x,0,best.home.z-sR.z);if(dir.lengthSq()<1)return;dir.normalize();const wave=Math.sin(sim.t*5)*0.08;
+  R.arms(R.hand('armL'),sR.clone().addScaledVector(dir,0.64).add(V(0,0.14+wave,0)),V(0,-1,0),V(0,-1,0).addScaledVector(dir,-0.4))}
 // stumps broken by hand / batter out of his ground (run out, stumped) and a few effects queued against match time
 let stumpAct=null,batAdv=0,wkOutFrom=null;const FXQ=[];
 function fxAt(dt,fn){FXQ.push({t:sim.t+dt,fn})}
@@ -891,7 +918,7 @@ function resetBall(){
   bs.state='stance';bs.plan=null;bs.committed=null;bs.from=mk(bs.P);bs.t0=sim.t;swingMod.pow=1;swingMod.loft=false;
   chase=null;hold=null;throwInfo=null;deadInfo=null;lastHit=null;replay.rec=false;replay.pending=null;
   resetStumps(stumpsBat);resetStumps(stumpsBowl);stumpAct=null;batAdv=0;wkOutFrom=null;fieldNext();
-  if(FS.overDone){FS.overDone=false;for(const S of [stumpsBat,stumpsBowl])S.led.play('over')}   /* end of the over: both sets breathe navy and red while the field changes */
+  if(FS.overDone){FS.overDone=false;FS.show=Math.max(FS.show,sim.t+7);for(const S of [stumpsBat,stumpsBowl])S.led.play('over')}   /* end of the over: both sets breathe navy and red while the field changes */
   fielders.forEach(f=>{const L=f.pos.distanceTo(f.home);if(L<(f.kind==='k'?0.04:0.3)){f.pos.copy(f.home);f.state='set';f.homing=false}else{f.state='walk';f.homing=true;f.target=f.home.clone();f.jog=L>40?6.2:L>18?4.6:L>6?3.0:1.5}});bowler.state='set';   /* a long change of position (fine leg to long-off) is a steady run, not a stroll */
   $('bowl').disabled=false;bw.done=false;
 }
@@ -1018,7 +1045,7 @@ function bowlerToMark(R,dt){const m=markPos(),d=m.clone().sub(bowler.pos);d.y=0;
   if(L>0.3){const sp=L>6?4.0:1.4;bowler.yaw=turnTo(bowler.yaw||0,Math.atan2(d.x,d.z),6*dt);bowler.pos.addScaledVector(d,Math.min(1,sp*dt/L));
     if(!mocRun(R,bowler,sp,dt,bowler.pos,bowler.yaw)){bowler.ph=(bowler.ph||0)+sp*dt*1.9;const P=runPose(bowler.pos,bowler.yaw,bowler.ph,NATURAL_LOOK?(sp>3?.65:.35):(sp>3?1:.5));if(NATURAL_LOOK)P.groundWalk=true;R.body(P);hangArms(R,P,sp>3?1:0.45,bowler.ph)}return false}
   bowler.pos.copy(m);{const y=bowler.yaw||0;bowler.yaw=turnTo(Math.atan2(Math.sin(y),Math.cos(y)),0,4*dt)}
-  if(!(MOC.ok&&R.anim('Idle_Loop',sim.t*0.9,bowler.pos,bowler.yaw))){const P=idlePose(bowler.pos,bowler.yaw);R.body(P);hangArms(R,P)}return Math.abs(bowler.yaw)<0.12}
+  if(!(MOC.ok&&R.anim('Idle_Loop',sim.t*0.9,bowler.pos,bowler.yaw))){const P=idlePose(bowler.pos,bowler.yaw);R.body(P);hangArms(R,P)}fieldPoint(R);return Math.abs(bowler.yaw)<0.12}
 // ---- match mood by local time (same hours as the live player's sky): day 7-16, dusk 16-18, night otherwise ----
 const MOODS={day:{bg:0x9cc8f0,fog:[160,300],hemi:[0xffffff,0x3a5a2a,1.35],sun:[0xfff4e0,2.9,[9,28,8]],lamp:0x8a94a3,crowd:.25,exp:1.0,city:0xffffff},
   dusk:{bg:0x4a3352,fog:[130,260],hemi:[0xffd6b0,0x2a2a20,1.0],sun:[0xff9d5c,1.7,[-24,12,-30]],lamp:0xfff1c2,crowd:.45,exp:1.05,city:0x9a8aa0},
@@ -1526,7 +1553,7 @@ function tick(rdt){
   if(!ball.held&&!hold&&ball.mode!=='throw'&&sim.phase!=='idle')trailAdd(ball.p,ball.hit);
   for(const f of fielders)fielderMove(f,dt);
   extras.forEach((e,i)=>{e.rig.gripR=0.3;if(!(MOC.ok&&e.rig.anim('Idle_Loop',sim.t*0.9+i*1.7,e.pos,e.yaw))){const P=idlePose(e.pos,e.yaw,e.ns?0.1:0);e.rig.body(P);hangArms(e.rig,P)}e.rig.look(gazeAt(e.pos))});nsTick(dt);sideTick(dt);runTick();umpSignal();
-  tickStumps(stumpsBat,dt);tickStumps(stumpsBowl,dt);stumpsBat.led.tick(dt);stumpsBowl.led.tick(dt);pyroTick(dt);fxQTick();brkTick();adsTick(dt);
+  tickStumps(stumpsBat,dt);tickStumps(stumpsBowl,dt);stumpsBat.led.tick(dt);stumpsBowl.led.tick(dt);pyroTick(dt);fxQTick();brkTick();fmapTick();adsTick(dt);
   updateCam(Math.min(rdt,0.05));recFrame();
   if(replay.pending&&sim.phase==='dead'&&sim.t>=replay.pending){startReplay();return}
   if(sim.phase==='dead'&&deadInfo&&deadInfo.r>=4&&!wkc&&bw.rel&&!MOC.ok&&!bw.fd){const R=bowler.rig;const P=idlePose(bowler.pos,Math.PI*0.9,0);R.body(P);const [sL,sR]=R.shoulders(),hp=wp(R.b.hips);R.arms(hp.clone().addScaledVector(P.Lf,0.24).add(V(0,0.02,0)),hp.clone().addScaledVector(P.Lf,-0.24).add(V(0,0.02,0)),P.Lf.clone(),P.Lf.clone().negate())}   // bowler: hands on hips after a boundary, where he stands (with motion capture he plays his own upset / shrug instead, see bowlReact)

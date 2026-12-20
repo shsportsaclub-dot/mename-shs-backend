@@ -7,7 +7,7 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
 const BOWL_POP = -18.9;
 
 (async () => {
-  fs.mkdirSync(path.join(OUT, 'frames'), { recursive: true });
+  fs.mkdirSync(path.join(OUT, 'frames'), { recursive: true }); fs.mkdirSync(path.join(OUT, 'fframes'), { recursive: true });
   const server = http.createServer((req, res) => {
     const p = decodeURIComponent(new URL(req.url, 'http://x').pathname), f = path.join(ROOT, p);
     if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.statusCode = 404; return res.end('{}'); }
@@ -36,6 +36,8 @@ const BOWL_POP = -18.9;
       await page.evaluate(s => window.CRK.setField(s), st);
       const moving = await page.evaluate(() => window.CRK.fieldShow());
       await step(2.2); await shot(`field-${name}-moving`);
+      if (name === 'death-pace') { const fm = await page.evaluate(() => document.getElementById('fmap').classList.contains('show')); assert.ok(fm, 'field map on screen while the field changes');
+        for (let i = 0; i < 70; i++) { await page.evaluate(() => { const C = window.CRK; for (let j = 0; j < 4; j++) C.tick(1 / 60); C.render(); }); await page.screenshot({ path: path.join(OUT, 'fframes', String(i + 1).padStart(4, '0') + '.jpg'), type: 'jpeg', quality: 72 }); } }
       await settle();
       const p = await page.evaluate(() => window.CRK.fieldPlan());
       plans[name] = p;
