@@ -168,6 +168,7 @@ function embed(CRK) {
     else if (d.shb3d === 'end' && CRK.matchEnd) { ballReceived=true; CRK.stopTossCloseup?.(); CRK.matchEnd(); }
     else if (d.shb3d === 'entry' && CRK.entry) { CRK.stopTossCloseup?.(); CRK.entry(); }
     else if (d.shb3d === 'bowlType' && CRK.setBowlType) CRK.setBowlType(!!d.spin);
+    else if (d.shb3d === 'brk' && CRK.setBreak) CRK.setBreak(String(d.kind || '').slice(0, 12));   // a stoppage on the live page (injury, drinks, review, rain…): fielders gather; '' = play on
     else if (d.shb3d === 'mute') { try { CRK.audio.set(false); CRK.setVoice(false); } catch (_) {} }
   });
   window.SHB = { queue, embed: true };

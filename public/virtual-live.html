@@ -911,6 +911,7 @@ const ST_TGT={en:(t,n)=>`Target ${t}`+(n?` · needs ${n}`:''),hi:(t,n)=>`लक�
 function stateKind(L){if(!L||typeof L!=='object'||/finish|complete|result/i.test(String(L.state||'')))return '';const a=[L.code,L.text,L.pause,L.event,L.mstatus].map(x=>String(x||'').toLowerCase().replace(/_/g,' ')).join(' | ');
   for(const [k,rx] of ST_KIND)if(rx.test(a))return k;return L.brk?'brk':''}
 function stateCard(L){const k=stateKind(L),now=Date.now(),old=S.stKind||'';S.stKind=k;
+  try{if(typeof sh3dPost==='function')sh3dPost({shb3d:'brk',kind:k==='players'?'':k})}catch(e){}   /* the 3D ground shows the stoppage too: fielders walk in and stand in small groups, then go back when play restarts */
   if(old==='review'&&k!=='review'&&S.rv)setTimeout(()=>tuEnd(L),DELAY);          // the review is over: show the verdict
   if(!k){S.stKey='';if(FS.k&&FS.k!=='rev')setTimeout(()=>{if(!S.stKind&&FS.k!=='rev')fsHide()},DELAY);return}
   const key=k+'|'+(L.innings||'')+'|'+String(L.text||L.pause||'');
