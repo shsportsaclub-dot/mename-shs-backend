@@ -1245,7 +1245,17 @@ const BSTY={};   // bowling style per bowler id (provider player profile): spin 
 const PINF={};function profileOf(id){if(!id)return Promise.resolve(null);return PINF[id]||(PINF[id]=J('/api/cric?ep=players_info&id='+encodeURIComponent(id)).then(j=>j&&j.ok&&j.data||null).catch(()=>null))}   /* provider player profile, fetched once */
 async function bowlStyle(bw){const p=bw&&bw.bowler;if(!p||!p.id)return;let st=BSTY[p.id];
   if(st===undefined){BSTY[p.id]=null;const d=await profileOf(p.id);BSTY[p.id]=String(d&&(d.bowlingStyle||d.bowling_style)||'');st=BSTY[p.id]}
-  if(st==null)return;const spin=/spin|break|orthodox|googly|chinaman|wrist|finger/i.test(st);if(spin!==CU.spin){try{sh3dPost({shb3d:'bowlType',spin});CU.spin=spin}catch(e){}}}
+  if(st==null)return;const spin=st?/spin|break|orthodox|googly|chinaman|wrist|finger/i.test(st):styleGuess(p.name);   /* no style in his profile: read it from his own deliveries, else neutral (null) */
+  if(spin!==CU.spin){try{sh3dPost({shb3d:'bowlType',spin});CU.spin=spin}catch(e){}}}
+/* a bowler with no bowling style in his profile: the words and speeds of his own deliveries tell spin from pace (flight, turn, googly / bouncer, yorker, 130 km/h).
+   Two clear signs one way are needed; until then the 3D bowler gets a neutral medium-pace run-up, never a guessed fast one. */
+const SPIN_RX=/\b(spin|spinner|flight(ed)?|toss(ed)? up|loop|turn(s|ed|ing)?|spun|rips?|drift(s|ed)?|googly|doosra|carrom|slider|arm[- ]ball|off[- ]?break|leg[- ]?break|wrong[- ]?'?un|top[- ]?spinner|quicker one|darted)\b/i,
+  PACE_RX=/\b(bouncer|yorker|short[- ]ball|seam(ed|ing)?|swing(s|ing)?|outswinger|inswinger|nip(s|ped)? back|pace|quick|express|hurries|bumper|cutter)\b/i;
+function styleGuess(name){const n=String(name||'').trim().toLowerCase();if(!n)return null;let sp=0,pc=0;
+  for(const b of S.balls||[]){if(String(b.bowler||'').trim().toLowerCase()!==n)continue;const t=String(b.text||b.commentary||b.comm||b.desc||'');
+    if(SPIN_RX.test(t))sp++;if(PACE_RX.test(t))pc++;const v=+(b.speed||b.kph||b.ball_speed||0)||(+(t.match(/(\d{2,3}(?:\.\d)?)\s?(?:km\/?h|kph|kmph)/i)||[])[1]||0);
+    if(v>=118)pc+=2;else if(v>=60&&v<=98)sp+=2}
+  return sp>=2&&sp>pc?true:pc>=2&&pc>sp?false:null}
 /* the 3D captain's field: stage of the innings (ICC 28.7 powerplay / after), format and the bowler's style go to the 3D ground with each ball */
 const FPOST={k:''};function fieldPost(I,bw){try{const t=I&&I.totals||{},ov=+t.o||0,balls=Math.floor(ov)*6+Math.round((ov%1)*10),mt=String(S.m&&(S.m.matchType||S.m.type)||'t20').toLowerCase();
   const fmt=/odi|list a|\b50\b/.test(mt)?'odi':/test|first.class/.test(mt)?'test':'t20',overs=fmt==='odi'?50:fmt==='test'?90:20,st=bw&&bw.bowler&&BSTY[bw.bowler.id]||'';

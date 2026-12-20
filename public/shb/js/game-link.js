@@ -168,7 +168,7 @@ function embed(CRK) {
     else if (d.shb3d === 'look' && CRK.setLook && /^(bat|ns|bowl)$/.test(d.who)) { if(d.strictFace===true&&e.origin===location.origin) CRK.setMatchFace?.(d.who,d.playerId); CRK.setLook(d.who, /^#[0-9a-f]{6}$/i.test(d.skin) ? d.skin : null, /^#[0-9a-f]{6}$/i.test(d.hair) ? d.hair : null, String(d.name || '').slice(0, 60), d.meta && typeof d.meta === 'object' ? Object.fromEntries(['country', 'team', 'role', 'style', 'born'].map(k => [k, String(d.meta[k] || '').slice(0, 60)])) : null); }
     else if (d.shb3d === 'end' && CRK.matchEnd) { ballReceived=true; CRK.stopTossCloseup?.(); CRK.matchEnd(); }
     else if (d.shb3d === 'entry' && CRK.entry) { CRK.stopTossCloseup?.(); CRK.entry(); }
-    else if (d.shb3d === 'bowlType' && CRK.setBowlType) CRK.setBowlType(!!d.spin);
+    else if (d.shb3d === 'bowlType' && CRK.setBowlType) CRK.setBowlType(d.spin == null ? null : !!d.spin);   // null = his style is not known yet: neutral run-up
     else if (d.shb3d === 'brk' && CRK.setBreak) CRK.setBreak(String(d.kind || '').slice(0, 12));   // a stoppage on the live page (injury, drinks, review, rain…): fielders gather; '' = play on
     else if (d.shb3d === 'field' && CRK.setField) CRK.setField({ fmt: /^(t20|odi|test)$/.test(d.fmt) ? d.fmt : 't20', overs: +d.overs || 20, balls: Number.isFinite(+d.balls) ? Math.max(0, +d.balls) : null, style: String(d.style || '').slice(0, 40), spin: d.spin == null ? null : !!d.spin, lh: !!d.lh, rrr: +d.rrr || 0, crr: +d.crr || 0, newBatter: !!d.newBatter });
     else if (d.shb3d === 'mute') { try { CRK.audio.set(false); CRK.setVoice(false); } catch (_) {} }
