@@ -131,6 +131,37 @@ setInterval(async () => {
     S.seeded = 1; S.seen = S.seen.slice(-2000); S.list = S.list.slice(0, 50); saveDb();
   } catch {}
 }, 60e3);
+// THUMBNAIL ASSETS: the official team logos and league logo kept in public/logos, and a photo of each side's best-known player
+// (licensed Wikimedia photos via ppGet). Everything as PNG data URLs (the thumbnail renderer cannot read WebP).
+const LOGO_IDX = (() => { try { return JSON.parse(fs.readFileSync(path.join(HERE_DIR(), 'public/logos/index.json'), 'utf8')).logos || []; } catch { return []; } })();
+function HERE_DIR() { return path.dirname(new URL(import.meta.url).pathname); }
+const tnorm = x => String(x || '').toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9 ]/g, ' ').replace(/\b(women|womens|men|mens|w)\b/g, ' ').replace(/\s+/g, ' ').trim();
+const STAR_NAMES = ['virat kohli','rohit sharma','shubman gill','jasprit bumrah','hardik pandya','suryakumar yadav','rishabh pant','ravindra jadeja','kl rahul','yashasvi jaiswal','abhishek sharma','shreyas iyer','sanju samson','mohammed siraj','kuldeep yadav','axar patel','smriti mandhana','harmanpreet kaur','jemimah rodrigues','shafali verma','richa ghosh','deepti sharma',
+ 'steve smith','pat cummins','mitchell starc','travis head','glenn maxwell','david warner','marnus labuschagne','josh hazlewood','adam zampa','mitchell marsh','cameron green','josh inglis','marcus stoinis','tim david','jake fraser-mcgurk','nathan lyon','usman khawaja','alex carey','matthew short','chris lynn','ashton agar','jhye richardson','ashton turner','sam konstas','beth mooney','ellyse perry','alyssa healy','meg lanning','ash gardner','annabel sutherland','phoebe litchfield','sophie molineux',
+ 'joe root','ben stokes','jos buttler','harry brook','jofra archer','mark wood','phil salt','liam livingstone','jonny bairstow','zak crawley','ben duckett','moeen ali','adil rashid','sam curran','jamie smith','nat sciver-brunt','heather knight','sophie ecclestone',
+ 'babar azam','mohammad rizwan','shaheen shah afridi','fakhar zaman','shadab khan','haris rauf','naseem shah','saim ayub','kane williamson','trent boult','rachin ravindra','devon conway','daryl mitchell','mitchell santner','glenn phillips','tim southee','kagiso rabada','quinton de kock','aiden markram','david miller','heinrich klaasen','anrich nortje','marco jansen','temba bavuma','rassie van der dussen','tristan stubbs',
+ 'rashid khan','mohammad nabi','rahmanullah gurbaz','fazalhaq farooqi','shakib al hasan','mushfiqur rahim','litton das','mustafizur rahman','wanindu hasaranga','kusal mendis','pathum nissanka','charith asalanka','nicholas pooran','andre russell','sunil narine','shimron hetmyer','shai hope','kieron pollard','jason holder','rovman powell','sikandar raza','paul stirling','lockie ferguson','faf du plessis','chris jordan','colin munro','james vince','lewis gregory','tom curran'];
+async function pngOf(file, size) { try { const sharp = (await import('sharp')).default; const b = await sharp(file).resize(size, size, { fit: 'inside', withoutEnlargement: false }).png().toBuffer(); return 'data:image/png;base64,' + b.toString('base64'); } catch { return ''; } }
+function logoFor(name) { const n = tnorm(name); if (!n) return null; const L = LOGO_IDX.find(l => (l.names || []).some(x => tnorm(x) === n)) || LOGO_IDX.find(l => { const f = tnorm(String(l.file).replace(/^\d+_[a-z0-9-]+_|\.(png|webp)$/g, '').replace(/-/g, ' ')); return f && f === n; }); return L ? path.join(HERE_DIR(), 'public/logos', L.file) : null; }
+function leagueFor(m) {
+  const x = tnorm((m.series || '') + ' ' + (m.teams || []).map(t => t.name).join(' ')), w = /\bwomen|wbbl\b/i.test((m.series || '') + ' ' + (m.teams || []).map(t => t.name).join(' '));
+  const F = [[/big bash|\bbbl\b|scorchers|sixers|adelaide strikers|brisbane heat|hurricanes|renegades|melbourne stars|sydney thunder/, w ? 'league-wbbl.webp' : 'league-bbl.webp'], [/indian premier|\bipl\b|super kings|mumbai indians|royal challengers|knight riders|sunrisers hyderabad|rajasthan royals|delhi capitals|punjab kings|lucknow super|gujarat titans/, 'league-ipl.webp'], [/bangladesh premier|\bbpl\b/, 'league-bpl.webp'], [/\bilt20\b|international league t20|desert vipers|gulf giants|mi emirates|sharjah warriors|dubai capitals/, 'league-ilt20.webp']];
+  for (const [r, f] of F) if (r.test(x)) return path.join(HERE_DIR(), 'public/logos', f); return null;
+}
+const thumbStarCache = new Map();
+async function thumbAssets(m) {
+  const [a, b] = m.teams || [], out = { league: '', logos: ['', ''], stars: [null, null] };
+  const lf = leagueFor(m); if (lf) out.league = await pngOf(lf, 360);
+  for (const [i, t] of [[0, a], [1, b]]) { const f = logoFor(t && t.name); if (f) out.logos[i] = await pngOf(f, 300); }
+  let sq = thumbStarCache.get(m.id); if (!sq) { try { sq = await YKP.squad(m.id); } catch { sq = null; } if (sq) thumbStarCache.set(m.id, sq); if (thumbStarCache.size > 60) thumbStarCache.clear(); }
+  for (const [i, t] of [[0, a], [1, b]]) {
+    const team = (sq || []).find(s2 => tnorm(s2.teamName) === tnorm(t && t.name)) || (sq || [])[i]; if (!team) continue;
+    const rank = p => { const k = STAR_NAMES.indexOf(String(p.name || '').toLowerCase().trim()); return k >= 0 ? k : /captain/i.test(p.role || '') && !/vice/i.test(p.role || '') ? 500 : 9999; };
+    const cand = (team.players || []).filter(p => p.name && rank(p) < 9999).sort((x, y) => rank(x) - rank(y)).slice(0, 3);
+    for (const p of cand) { try { const r = await ppGet(p.name); if (r && r.ok && r.bytes) { const sharp = (await import('sharp')).default; const b2 = await sharp(r.bytes).resize(420, 420, { fit: 'cover', position: 'attention' }).jpeg({ quality: 86 }).toBuffer(); out.stars[i] = { name: p.name, img: 'data:image/jpeg;base64,' + b2.toString('base64') }; break; } } catch {} }
+  }
+  return out;
+}
 const YTP = createYtPlanner({ db: () => db, save: () => saveDb(), env: E, accessToken: () => YTL.accessToken(), liveMatches: () => liveMatches(), background: k => VLBG.get(k), art: (() => {   // match-poster artwork (free Pollinations picture), kept on disk and in memory
     const dir = path.join(path.dirname(DATA_FILE), 'yt-art'), mem = new Map();
     return async (prompt, seed) => { const k = crypto.createHash('md5').update(prompt + '|' + seed).digest('hex').slice(0, 16), f = path.join(dir, k + '.img');
@@ -140,7 +171,7 @@ const YTP = createYtPlanner({ db: () => db, save: () => saveDb(), env: E, access
       if (!r || !r.ok || !r.bytes || r.bytes.length < 20000 || !/^(\xff|\x89)/.test(r.bytes.slice(0, 1).toString('latin1'))) return null;
       try { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(f, r.bytes); } catch {}
       const v = { mime: r.bytes[0] === 0x89 ? 'image/png' : 'image/jpeg', bytes: r.bytes }; mem.set(k, v); if (mem.size > 40) mem.delete(mem.keys().next().value); return v; };
-  })(), base: 'https://scoring-heroes-api.onrender.com',
+  })(), base: 'https://scoring-heroes-api.onrender.com', assets: m => thumbAssets(m),
   streamerAlive: () => !db.ytPaused && (Date.now() - (db.ytSeen || 0) < 24 * 36e5 || !!OCI.status().created) });   // paused by the admin: no new lives listed
 setTimeout(() => YTP.start(), 60000);
 const YT_CLEANUP_PAGE = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Old empty YouTube lives</title>
@@ -3207,12 +3238,12 @@ http.createServer(async (req, res) => {
   }
   if (req.method === 'GET' && path === '/api/yt/plan') return out(200, { ...YTP.status(), paused: !!db.ytPaused, streamer: (db.ytBeat && db.ytBeat.st) || null, pages: [...vlHealth.values()].filter(v => Date.now() - v.at < 5 * 60e3) });   // streamer report: picture health of each stream (black / frozen / drawing mode)
   if (req.method === 'GET' && path === '/api/yt/thumb') {   // preview of a match thumbnail (PNG)
-    const q = new URL(req.url, 'http://x').searchParams, d = await liveMatches(), m = ((d && d.matches) || []).find(x => String(x.id) === String(q.get('id'))) || ((d && d.matches) || [])[0];
+    const q = new URL(req.url, 'http://x').searchParams, d = await liveMatches().catch(() => null), m = ((d && d.matches) || []).find(x => String(x.id) === String(q.get('id'))) || ((d && d.matches) || [])[0];
     const img = m && await YTP.thumbnail(m, ['te', 'hi'].includes(q.get('lang')) ? q.get('lang') : 'en').catch(() => null);
     if (!img) return out(404, { ok: false });
     res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'no-store' }); return res.end(img);
   }
-  if (req.method === 'GET' && path === '/api/yt/words') { const q = new URL(req.url, 'http://x').searchParams, d = await liveMatches(), m = ((d && d.matches) || []).find(x => String(x.id) === String(q.get('id'))) || ((d && d.matches) || [])[0]; return out(200, m ? YTP.words(m, q.get('lang') || 'en') : {}); }
+  if (req.method === 'GET' && path === '/api/yt/words') { const q = new URL(req.url, 'http://x').searchParams, d = await liveMatches().catch(() => null), m = ((d && d.matches) || []).find(x => String(x.id) === String(q.get('id'))) || ((d && d.matches) || [])[0]; return out(200, m ? YTP.words(m, q.get('lang') || 'en') : {}); }
   if (req.method === 'GET' && path === '/api/vl-tts') {   // commentator voice for one line (Gemini TTS, cached); {ok:false} = the page uses the device voice
     const q = new URL(req.url, 'http://x').searchParams;
     if (limited('vlt:' + (req.socket.remoteAddress || ''), 1500, 36e5)) return out(429, { ok: false });
