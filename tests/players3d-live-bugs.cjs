@@ -57,6 +57,12 @@ async function run(b, key) {
     for (const fr of seq) { const a = fr.find(x => x[0] === n)[1]; a.forEach((v, i) => { if (a0[i]) mx = Math.max(mx, Math.hypot(v[0] - a0[i][0], v[1] - a0[i][1], v[2] - a0[i][2])) }) }
     motion[n] = +mx.toFixed(3) }
   out.motion = motion; out.frozen = Object.entries(motion).filter(([, v]) => v < 0.02).map(([n]) => n);
+  // the striker between balls over 20 s: where his hips are and what drives him (settle routine, stance, entry, ...)
+  out.batIdle = await p.evaluate(() => { const L = []; for (let k = 0; k < 40; k++) { for (let i = 0; i < 30; i++) CRK.tick(1 / 60);
+      const h = __wp(CRK.batterRig().b.hips), d = CRK.batDbg ? CRK.batDbg() : {}; L.push([+h.x.toFixed(2), +h.z.toFixed(2), d.settle ? 1 : 0, d.idleT, d.phase, d.bs, d.ent ? 'ent' : '', d.wkc ? 'wkc' : '', d.kitted ? 'k' : 'nok', d.replay ? 'rep' : '', d.matchOver ? 'over' : ''].join(' ')) } return L });
+  // photos of the striker through one between-ball gap, from a fixed camera (the view that used to leave him frozen)
+  await p.evaluate(() => { const h = __wp(CRK.batterRig().b.hips); CRK.aim([h.x - 4.2, 1.9, h.z - 6.5], [h.x + 0.3, 0.9, h.z]) });
+  for (let s = 0; s < 6; s++) { await shot('batgap' + s); await p.evaluate(() => { for (let i = 0; i < 40; i++) CRK.tick(1 / 30) }) }
   out.moc = await p.evaluate(() => Object.keys(CRK.mocClips() || {}).length);
   // ---- 3. a stoppage (injury break): fielders walk in and gather, then go back
   out.hasBreak = await p.evaluate(() => typeof CRK.setBreak === 'function');
