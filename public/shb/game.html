@@ -1132,7 +1132,7 @@ function onBatContact(loc,tAt,bq){
   const ms=Math.round(dl*1000);const tl=!plan?'No shot played':Math.abs(ms)<=20?'<b>Perfect timing</b>':ms>0?`Early by <b>${ms} ms</b>`:`Late by <b>${-ms} ms</b>`;
   if(/edge/i.test(txt))audio.edge();else audio.bat(key==='defend'||!sh?0.45:0.7+0.5*q);
   info(`${txt} · ${tl} · ${Math.round(spd*3.6)} km/h off the bat`);
-  sim.phase='hit';lastHit={key,spd};planChase();if(want!=null&&/^[123]$/.test(want))runsStart(+want);if(want!=null&&want!=='W'&&chase&&chase.air)chase.catchOk=false;if(want==='W'&&/^caught/.test(wantHow)&&chase&&chase.air)chase.catchOk=true;if(want==='W'&&wantHow==='run-out'&&!runs){runsStart(1);runs.t0+=0.8;runs.ro=true;   /* Law 38: yes-no-yes, a late start */
+  sim.phase='hit';lastHit={key,spd};planChase();if(want!=null&&/^[123]$/.test(want))runsStart(+want);if(want!=null&&want!=='W'&&chase&&chase.air)chase.catchOk=false;if(want==='W'&&/^caught/.test(wantHow)&&chase&&chase.air)chase.catchOk=true;if(want==='W'&&wantHow==='run-out'&&!runs){runsStart(1);runs.ro=true;   /* Law 38: they set off for a run the throw beats */
     if(!(chase&&chase.f===bowler)){bowler.state='tostumps';bowler.target=V(-0.15,0,BOWL_STUMPS-0.6)}}
   if(want==='W'&&wantHow==='hit-wicket')fxAt(0.22,()=>{if(sim.phase!=='hit')return;breakStumps(stumpsBat,V(0.35,0,2.2),-0.02);end({w:true,how:'Hit wicket',r:0},0.8)});   /* Law 35: back foot / bat into the stumps on the pull */
 }

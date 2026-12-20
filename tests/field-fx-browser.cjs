@@ -20,10 +20,10 @@ const BOWL_POP = -18.9;
   const ctx = await browser.newContext({ viewport: { width: 412, height: 860 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36' });
   const page = await ctx.newPage();
   page.on('pageerror', e => errors.push(e.message));
-  const shot = async (name, cam) => { await page.evaluate(c => { window.DCAM = c || null; window.CRK.render(); }, cam || null); await page.screenshot({ path: path.join(OUT, name + '.png') }); };
+  const shot = async (name, cam) => { await page.evaluate(c => { window.DCAM = c || null; window.CRK.tick(1 / 600); window.CRK.render(); }, cam || null); await page.screenshot({ path: path.join(OUT, name + '.png') }); };
   const step = (sec) => page.evaluate(n => { for (let i = 0; i < n; i++) window.CRK.tick(1 / 60); }, Math.round(sec * 60));
   const settle = () => page.evaluate(() => { const C = window.CRK; for (let i = 0; i < 2400 && (C.state().phase !== 'idle' || C.busy()); i++) C.tick(1 / 60); for (let i = 0; i < 2400; i++) { C.tick(1 / 60); if (C.fielders.every(f => f.state === 'set' || Math.hypot(f.pos.x - f.home.x, f.pos.z - f.home.z) < 0.5)) break; } });
-  const TOP = [[0, 105, -9.9], [0, 0, -10.06], 62];
+  const TOP = [[0, 175, -9.9], [0, 0, -10.06], 62];
   try {
     await page.goto(`http://127.0.0.1:${PORT}/shb/game.html?sky=night`);
     await page.waitForFunction(() => window.CRK && window.CRK.fieldPlan && !document.getElementById('load'), null, { timeout: 120000 });
@@ -103,7 +103,7 @@ const BOWL_POP = -18.9;
       results.dismissals.push(r);
       const want = { 'run-out': /Run out/, stumped: /Stumped/, 'hit-wicket': /Hit wicket/, bowled: /Bowled|Played on/, caught: /Caught/, lbw: /LBW/ }[how];
       assert.match(r.result || '', want, how + ' result ' + r.result);
-      if (how === 'run-out') { assert.ok(r.breakAt != null, 'run out: wicket put down by hand'); assert.equal(r.ledAtBreak.bowl, 'wicket', 'bowler-end LEDs fire at the break'); assert.ok(r.batAtBreak[2] > BOWL_POP + 0.6, 'striker short of his ground at the break: z ' + r.batAtBreak[2]); assert.ok(r.runs && r.runs.ro); }
+      if (how === 'run-out') { assert.ok(r.breakAt != null, 'run out: wicket put down by hand'); assert.equal(r.ledAtBreak.bowl, 'wicket', 'bowler-end LEDs fire at the break'); assert.ok(r.batAtBreak[2] > BOWL_POP + 0.6 && r.batAtBreak[2] < BOWL_POP + 6, 'striker short of his ground at the break, but near it: z ' + r.batAtBreak[2]); assert.ok(r.runs && r.runs.ro); }
       if (how === 'stumped') { assert.ok(r.breakAt != null, 'stumped: keeper breaks the wicket'); assert.ok(r.maxAdv > 1.2, 'batter out of his ground: ' + r.maxAdv); assert.equal(r.ledAtBreak.bat, 'wicket'); }
       if (how === 'hit-wicket' || how === 'bowled') assert.equal(r.ledAtBreak.bat, 'wicket', how + ' striker-end LEDs at the bails');
       if (how === 'caught') assert.equal(r.ledAtBreak.bowl, 'wicket', 'caught: both ends light as the catch is held');
