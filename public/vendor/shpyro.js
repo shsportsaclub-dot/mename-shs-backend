@@ -6,6 +6,19 @@
 //   over / custom : fire(i, power, delay) any single jet
 // Usage: const pyro = createPyro(THREE, scene, { center:[x,z], radius, count:16, lite }); pyro.six({x,z}); pyro.tick(dt) each frame.
 
+let FLAME = null;
+function flameTex(THREE) {
+  if (FLAME) return FLAME;
+  const c = document.createElement('canvas'); c.width = 64; c.height = 256; const g = c.getContext('2d');
+  const v = g.createLinearGradient(0, 256, 0, 0);
+  v.addColorStop(0, 'rgba(255,255,240,1)'); v.addColorStop(0.18, 'rgba(255,220,90,1)'); v.addColorStop(0.45, 'rgba(255,120,20,.95)'); v.addColorStop(0.75, 'rgba(220,40,10,.6)'); v.addColorStop(1, 'rgba(120,10,0,0)');
+  g.fillStyle = v; g.fillRect(0, 0, 64, 256);
+  // narrow it into a tongue of flame: fade the sides, more at the top
+  const id = g.getImageData(0, 0, 64, 256), d = id.data;
+  for (let y = 0; y < 256; y++) { const top = 1 - y / 256, half = 32 * (0.35 + 0.65 * (1 - top * 0.75)); for (let x = 0; x < 64; x++) { const e = Math.max(0, 1 - Math.abs(x - 31.5) / half), i = (y * 64 + x) * 4; d[i + 3] = d[i + 3] * Math.pow(e, 0.8); } }
+  g.putImageData(id, 0, 0); FLAME = new THREE.CanvasTexture(c); return FLAME;
+}
+
 export function createPyro(THREE, scene, opt = {}) {
   const cx = (opt.center || [0, -10])[0], cz = (opt.center || [0, -10])[1], R = opt.radius || 66, N = opt.count || 16, lite = !!opt.lite;
   const MAX = opt.max || (lite ? 420 : 760), G = -3.2;
@@ -19,7 +32,11 @@ export function createPyro(THREE, scene, opt = {}) {
     const h = new THREE.Mesh(hg, hm); h.position.y = 0.275; c.add(h);
     const n = new THREE.Mesh(ng, nm); n.position.y = 0.8; c.add(n);
     const p = new THREE.Mesh(pg, pm); p.position.set(0.3, 0.6, 0); c.add(p);
-    c.position.set(x, 0, z); c.rotation.y = -th; group.add(c); cannons.push({ th, x, z, y: 1.05, jobs: [] });
+    c.position.set(x, 0, z); c.rotation.y = -th; group.add(c);
+    // the jet itself: a tall flame column that always faces the camera, grown from the nozzle while the jet burns
+    const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameTex(THREE), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: 0 }));
+    fl.center.set(0.5, 0.02); fl.position.set(x, 1.0, z); fl.visible = false; fl.renderOrder = 5; group.add(fl);
+    cannons.push({ th, x, z, y: 1.05, jobs: [], fl, heat: 0 });
   }
   // particle pool
   const pos = new Float32Array(MAX * 3), life = new Float32Array(MAX), seed = new Float32Array(MAX), vel = new Float32Array(MAX * 3), age = new Float32Array(MAX), span = new Float32Array(MAX), size = new Float32Array(MAX);
@@ -42,13 +59,13 @@ export function createPyro(THREE, scene, opt = {}) {
   const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = 4; group.add(pts);
   let head = 0, t = 0, fired = 0;
   const emit = (c, power) => {
-    const k = Math.round((lite ? 2 : 3) * (0.7 + 0.6 * power));
+    const k = Math.round((lite ? 4 : 6) * (0.7 + 0.6 * power));
     for (let n = 0; n < k; n++) {
       const i = head; head = (head + 1) % MAX;
       pos[i * 3] = c.x + (Math.random() - 0.5) * 0.25; pos[i * 3 + 1] = c.y; pos[i * 3 + 2] = c.z + (Math.random() - 0.5) * 0.25;
       const up = (11 + Math.random() * 5) * power, sp = 0.9;
       vel[i * 3] = (Math.random() - 0.5) * sp; vel[i * 3 + 1] = up; vel[i * 3 + 2] = (Math.random() - 0.5) * sp;
-      age[i] = 0; span[i] = 0.75 + Math.random() * 0.55; size[i] = (lite ? 2.2 : 1.8) + Math.random() * 1.2; life[i] = 0;
+      age[i] = 0; span[i] = 0.75 + Math.random() * 0.55; size[i] = (lite ? 3.6 : 3.2) + Math.random() * 2.2; life[i] = 0;
     }
   };
   const api = {
@@ -66,6 +83,10 @@ export function createPyro(THREE, scene, opt = {}) {
     tick(dt) {
       t += dt;
       for (const c of cannons) {
+        const on = c.jobs.some(j => t >= j.at), pw = on ? Math.max(...c.jobs.filter(j => t >= j.at).map(j => j.power)) : 0;
+        c.heat = on ? Math.min(1, c.heat + dt * 9) : Math.max(0, c.heat - dt * 3.2);
+        if (c.heat > 0.01) { const fl = Math.sin(t * 31 + c.th * 7) * 0.08 + Math.sin(t * 17 + c.th) * 0.06, h = (7.5 + 2.5 * pw) * c.heat * (1 + fl);
+          c.fl.visible = true; c.fl.scale.set(2.1 + 0.4 * c.heat + fl, h, 1); c.fl.material.opacity = Math.min(1, c.heat * 1.1); } else c.fl.visible = false;
         if (!c.jobs.length) continue;
         for (const j of c.jobs) { if (t < j.at) continue; j.acc += dt; while (j.acc > 1 / 60) { j.acc -= 1 / 60; emit(c, j.power); } }
         c.jobs = c.jobs.filter(j => t < j.end);
