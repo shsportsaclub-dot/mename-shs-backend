@@ -1566,6 +1566,8 @@ function tick(rdt){
           if(!(want==='W'&&wantHow==='stumped')&&padCheck(loc))break;
           if(!(want==='W'&&wantHow==='stumped')&&stumpCheck(pz))break;
           const k=fielders[0];if(want==='W'&&wantHow==='stumped'&&ball.p.z>=k.pos.z-0.45&&!stumpAct){hold={f:k,wind:false,t:sim.t,keep:true};ball.v.set(0,0,0);stumpAct={f:k,S:stumpsBat,t0:sim.t+0.06,how:'Stumped'};info('Beaten! Out of his ground…');break}
+          if(want==='W'&&(wantHow==='run-out'||wantHow==='obstructing')&&ball.p.z>=k.pos.z-0.4&&!runs){hold={f:k,wind:false,t:sim.t};ball.v.set(0,0,0);sim.phase='hit';hitT=sim.t;lastHit=null;runsStart(1);runs.t0=sim.t+0.2;runs.ro=true;runs.obs=wantHow==='obstructing';
+            bowler.state='tostumps';bowler.target=V(-0.15,0,BOWL_STUMPS-0.6);info('Beaten — they set off for a bye; the keeper throws to the bowler\'s end');break}   /* a missed ball can still be a run out: the bye, the keeper's throw */
           if(ball.p.z>=k.pos.z-0.4){hold={f:k,wind:false,t:sim.t};ball.v.set(0,0,0);end({r:0,how:'dot'},0.5);info(ui.info.innerHTML+missText()+' · Taken by the keeper');break}
         }else if(sim.phase==='hit'){
           if(!twice&&stumpCheck(pz))break;
