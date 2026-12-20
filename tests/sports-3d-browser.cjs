@@ -24,6 +24,7 @@ const SPORTS=[
    const v=/\/vendor\/([\w.\-\/]+?)(\?.*)?$/.exec(u);if(v&&fs.existsSync('public/vendor/'+v[1]))return r.fulfill({contentType:MIME(v[1]),headers:{'access-control-allow-origin':'*'},body:fs.readFileSync('public/vendor/'+v[1])});
    if(/\/api\/shared\/sports\//.test(u))return r.fulfill({contentType:'application/json',body:JSON.stringify({ok:true,item:{data:{m,teams,players:[]}}})});
    return r.fulfill({contentType:'application/json',body:'{"ok":false}'})});
+  await p.addInitScript(()=>{window.SH_SG_DTMAX=.34});   /* software 3D draws a few frames a second: let the game clock keep real time */
   await p.goto('file://'+process.cwd()+'/app-index.html?scene=sgame&mid=x1#overlay');
   await p.waitForFunction('window.shx&&(shx.ready||shx.fail)',null,{timeout:90000});
   await p.waitForFunction('window.shx&&shx.envOk',null,{timeout:180000,polling:1000}).catch(()=>{});
@@ -41,7 +42,8 @@ const SPORTS=[
   ok(pos0.some((q,i)=>Math.hypot(q[0]-pos1[i][0],q[1]-pos1[i][1])>.02)||!hasBrain,S.k+' players move between moments');
   for(const [mi,fn] of S.moments.entries()){fn(m);
    const t0=Date.now();await p.waitForFunction(()=>UI.sgst.playing,null,{timeout:15000}).catch(()=>{});
-   let n=0;while(Date.now()-t0<(hasBrain?40000:12000)){await shot('m'+mi);n++;const busy=await p.evaluate(()=>UI.sgst.playing||UI.sgst.queue.length);if(!busy&&Date.now()-t0>4000)break;await p.waitForTimeout(350)}
+   let n=0,last=-9;while(Date.now()-t0<240000){const g=await p.evaluate(()=>({busy:UI.sgst.playing||UI.sgst.queue.length,t:UI.sgst.e.t}));if(g.t-last>=1.1&&n<14){await shot('m'+mi);n++;last=g.t}if(!g.busy&&Date.now()-t0>4000)break;await p.waitForTimeout(250)}
+   const fps=await p.evaluate(()=>new Promise(r=>{let n=0;const t0=performance.now();(function f(){n++;if(performance.now()-t0<2000)requestAnimationFrame(f);else r(n/2)})()}));console.log('  fps',fps);
    ok(!(await p.evaluate(()=>UI.sgst.playing)),S.k+' moment '+mi+' finished ('+n+' frames)')}
   if(hasBrain){const seen=await p.evaluate(()=>UI.sgst.fxSeen||[]);ok(seen.length>0,S.k+' effects fired '+[...new Set(seen)].join(','))}
   if(S.k==='kabaddi')ok(await p.evaluate(()=>!!UI.sgst.e.ball.hidden),'kabaddi has no ball');

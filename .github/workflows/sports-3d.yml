@@ -15,7 +15,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --package-lock=false playwright@1.61.1
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium && sudo apt-get install -y -qq ffmpeg >/dev/null
       - name: Sport rules and scenes (node)
         run: node --test tests/sports-play.test.mjs
       - name: Flat sports stream still works (no WebGL)
