@@ -163,7 +163,7 @@ body.bowlOn #shots{display:none}body.bowlOn #bowl,body.bowlOn #delivery{opacity:
     const bwRead = (big, small) => { $('bwRead').innerHTML = `${big}<small>${small}</small>`; };
     const bowlB = $('bowlPhoneBtn');
     let bOn = false, bSrc = null, ref = null, aim = { x: AIM.x0, z: AIM.z0 }, motionN = 0, was = { autoNext: null, autoT: null }, lastBall = null;
-    const showAim = () => CRK.aim(aim.x, aim.z, bOn && CRK.state().phase === 'idle');   // the ring shows while no ball is in play
+    const showAim = () => CRK.aimRing(aim.x, aim.z, bOn && CRK.state().phase === 'idle');   // the ring shows while no ball is in play
     const bd = new BowlDetector({
       onAim: up => { if (!ref) ref = up.slice(); aim = aimFromTilt(up, ref); showAim(); },
       onStart: () => bwRead('Bowling…', ''),
@@ -175,7 +175,7 @@ body.bowlOn #shots{display:none}body.bowlOn #bowl,body.bowlOn #delivery{opacity:
       const band = CRK.band(), d = deliveryFromBowl(b, aim, band);
       CRK.bowlMod.next = { x: d.x, z: d.z, k: d.k, sw: d.sw, seam: d.seam, name: d.name };
       lastBall = { ...d, peak: Math.round(b.peak), twist: Math.round(b.twist) };
-      CRK.aim(aim.x, aim.z, false); CRK.bowl();
+      CRK.aimRing(aim.x, aim.z, false); CRK.bowl();
       $('bwPace').innerHTML = `${Math.round(d.k)}<small>km/h</small>`;
       const move = band.spin ? (Math.abs(b.twist) > 60 ? 'big turn' : 'some turn') : (Math.abs(d.sw) > 0.25 ? (d.sw > 0 ? 'swing one way' : 'swing the other way') : 'straight');
       bwRead(d.name, `${move}${d.wild ? ' · flat out, less control' : ''}`);
@@ -231,7 +231,7 @@ body.bowlOn #shots{display:none}body.bowlOn #bowl,body.bowlOn #delivery{opacity:
     function bowlDisable() {
       bOn = false; bowlB.setAttribute('aria-pressed', 'false'); hud.classList.remove('on', 'live'); document.body.classList.remove('bowlOn');
       if (bSrc === 'motion') window.removeEventListener('devicemotion', onMotion);
-      bSrc = null; CRK.aim(0, 0, false); CRK.bowlMod.next = null;
+      bSrc = null; CRK.aimRing(0, 0, false); CRK.bowlMod.next = null;
       const an = $('autoNext'); if (an && was.autoNext && an.getAttribute('aria-pressed') !== 'true') an.click();
       if (was.autoT === false) { CRK.auto = false; const at = $('autoT'); if (at) at.setAttribute('aria-pressed', 'false'); }
     }
