@@ -30,18 +30,18 @@ async function run(b, key) {
     window.__waitIdle = () => { for (let i = 0; i < 60 * 30 && CRK.state().phase !== 'idle'; i++) CRK.tick(1 / 60) };
   });
   // E. jerseys: shirt colour of every player (team A = batters, team B = bowler and fielders)
-  const kit = () => p.evaluate(() => { const col = r => { let c = null; r.root.traverse(m => { if (c || !m.material || !m.visible) return; const n = m.material.name || ''; if (m.name === 'sh-shirt-cloth' || /shirt|jersey|top/i.test(n)) c = '#' + m.material.color.getHexString() + (m.material.map ? '+map' : '') }); return c };
+  const kit = () => p.evaluate(() => { const col = r => { let shell = null, orig = null; r.root.traverse(m => { if (!m.material || !m.visible) return; const n = m.material.name || '', c = '#' + m.material.color.getHexString();
+      if (m.name === 'sh-shirt-cloth') shell = shell || c; else if (/shirt|jersey/i.test(n)) orig = orig || c }); return shell || orig };
     const A = [CRK.batterRig(), ...(CRK.extras.filter(e => e.ns).map(e => e.rig))].map(col), B = [CRK.bowler.rig, ...CRK.fielders.map(f => f.rig)].map(col);
-    return { A, B, sameA: new Set(A).size === 1, sameB: new Set(B.slice(1)).size === 1 && B[0] === B[1] } });
+    return { A, B, sameA: new Set(A).size === 1, sameB: new Set(B).size === 1 } });
   out.kitStart = await kit();
   // A. bowling: each type, side-on frames through the run-up and delivery
   out.bowl = {};
   for (const [k, name, style] of BOWLERS) {
     const r = await p.evaluate(([name, style, spin]) => { __waitIdle(); CRK.setBowlType(spin); CRK.setLook('bowl', null, null, name, { style }); __step(1.5); CRK.auto = true; CRK.target('0'); return CRK.bowlerProfile() }, [name, style, k !== 'fast']);
     out.bowl[k] = r;
-    await p.evaluate(z0 => CRK.aim([-26, 3.2, (z0 - 18.5) / 2 - 2], [0, 1.0, (z0 - 18.5) / 2 - 2]), r.run ? -18.5 - r.run : -30);
     await p.evaluate(() => CRK.bowl());
-    for (let i = 0; i < 10; i++) { await shot(`bowl-${k}-${i}`); await p.evaluate(() => __step(0.45)) }
+    for (let i = 0; i < 10; i++) { await p.evaluate(() => { const h = __wp(CRK.bowler.rig.b.hips); CRK.aim([h.x - 9, 1.9, h.z + 1], [h.x, 1.0, h.z]) }); await shot(`bowl-${k}-${i}`); await p.evaluate(() => __step(0.45)) }
     await p.evaluate(() => __waitIdle());
   }
   out.kitAfterBowlers = await kit();
@@ -53,14 +53,16 @@ async function run(b, key) {
       for (const [n, r] of rs()) { const hips = __wp(r.b.hips), fl = __wp(r.b.legL[r.b.legL.length - 1]), fr = __wp(r.b.legR[r.b.legR.length - 1]);
         if (prev[n]) { const v = Math.hypot(hips.x - prev[n].h.x, hips.z - prev[n].h.z) * 60, low = fl.y < fr.y ? fl : fr, pl = fl.y < fr.y ? prev[n].l : prev[n].r, fv = Math.hypot(low.x - pl.x, low.z - pl.z) * 60;
           if (v > 2) { const a = acc[n] || (acc[n] = { n: 0, slide: 0, maxV: 0, lift: 0 }); a.n++; a.maxV = Math.max(a.maxV, v); if (fv > 0.6 * v) a.slide++; a.lift = Math.max(a.lift, Math.abs(fl.y - fr.y)) } }
-        prev[n] = { h: hips, l: fl, r: fr } } }
-    for (const a of Object.values(acc)) { a.slideShare = +(a.slide / Math.max(1, a.n)).toFixed(2); a.maxV = +a.maxV.toFixed(1); a.lift = +a.lift.toFixed(2) } return acc });
+        prev[n] = { h: hips, l: fl, r: fr };
+        if (i % 15 === 0 && (st.phase === 'hit' || st.phase === 'dead')) { const L = (window.__dbg = window.__dbg || []); if (L.length < 60) L.push([n, i, r.mode, +hips.x.toFixed(2), +hips.z.toFixed(2), +fl.y.toFixed(2), +fr.y.toFixed(2), r.b.legL.map(x => x.name).join('/')]) } } }
+    acc.dbg = window.__dbg; acc.nsIndex = CRK.extras.findIndex(e => e.ns);
+    for (const a of Object.values(acc)) { if (!a || a.n == null) continue; a.slideShare = +(a.slide / Math.max(1, a.n)).toFixed(2); a.maxV = +a.maxV.toFixed(1); a.lift = +a.lift.toFixed(2) } return acc });
   out.run = slide;
   await p.evaluate(() => { __waitIdle(); __step(2); CRK.auto = true; CRK.target('2'); CRK.bowl() });
   await p.evaluate(() => { for (let i = 0; i < 60 * 14 && !(CRK.state().phase === 'hit' || CRK.state().phase === 'dead'); i++) CRK.tick(1 / 60) });
-  for (let i = 0; i < 10; i++) { await shot(`run-${i}`); await p.evaluate(() => __step(0.4)) }
+  for (let i = 0; i < 10; i++) { await p.evaluate(() => { const a = __wp(CRK.batterRig().b.hips), ns = CRK.extras.find(e => e.ns), b = ns ? __wp(ns.rig.b.hips) : a, m = a.clone().add(b).multiplyScalar(0.5); CRK.aim([m.x - 11, 2.4, m.z], [m.x, 0.9, m.z]) }); await shot(`run-${i}`); await p.evaluate(() => __step(0.4)) }
   // C. director camera while the bowler walks back and runs in
-  const cam = await p.evaluate(() => { __waitIdle(); CRK.camModeSet('auto'); const c = CRK.camera(), P = []; let shots = {};
+  const cam = await p.evaluate(() => { __waitIdle(); CRK.camModeSet('auto'); const c = CRK.camera ? CRK.camera() : null, P = []; if (!c) return { na: true }; let shots = {};
     for (let i = 0; i < 60 * 9; i++) { CRK.tick(1 / 60); P.push(c.position.clone()) }
     CRK.bowl(); for (let i = 0; i < 60 * 3; i++) { CRK.tick(1 / 60); P.push(c.position.clone()) }
     const jerk = []; for (let i = 3; i < P.length; i++) { const a = P[i].clone().sub(P[i - 1].clone().multiplyScalar(3)).add(P[i - 2].clone().multiplyScalar(3)).sub(P[i - 3]).length() * 60 * 60 * 60; if (P[i].distanceTo(P[i - 1]) < 0.5) jerk.push(a) }

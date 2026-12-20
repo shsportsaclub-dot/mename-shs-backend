@@ -23,6 +23,6 @@ for v in ['embed', 'only3d']:
 P = 'runtime-evidence/play-'
 for v in ['only3d', 'embed']:
     for k in ['fast', 'off', 'leg']:
-        sheet(f'bowl-{k}-{v}', [(l, [f'{P}{l}-{v}-bowl-{k}-{i}.jpg' for i in range(10)]) for l in ['before', 'after']])
-    sheet('run-' + v, [(l, [f'{P}{l}-{v}-run-{i}.jpg' for i in range(10)]) for l in ['before', 'after']])
+        sheet(f'bowl-{k}-{v}', [(l + str(h), [f'{P}{l}-{v}-bowl-{k}-{i}.jpg' for i in range(h * 5, h * 5 + 5)]) for l in ['before', 'after'] for h in (0, 1)])
+    sheet('run-' + v, [(l + str(h), [f'{P}{l}-{v}-run-{i}.jpg' for i in range(h * 5, h * 5 + 5)]) for l in ['before', 'after'] for h in (0, 1)])
     sheet('grip-' + v, [(l, [f'{P}{l}-{v}-{n}.jpg' for n in ['grip-a', 'grip-b', 'batter-full', 'teams']]) for l in ['before', 'after']])
