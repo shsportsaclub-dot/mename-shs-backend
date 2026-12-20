@@ -855,6 +855,8 @@ async function reelsDay(date) {
       lines: [{ text: 'Three big cricket results you need to know.' }, ...it.map((x, k) => ({ text: `Number ${3 - k}. ${x.headline}. ${x.sub}.`, beat: 'item' + k }))].map(l => ({ ...l, say: say(l.text) })),
       sources: ['Scoring Heroes live match data'], youtube: { title: `3 big cricket results | ${lab} #Shorts #cricket #viral`, description: it.map((x, k) => `${3 - k}) ${x.headline}: ${x.sub}`).join('\n') + '\nLive scores on the Scoring Heroes app.\n#Shorts #cricket #CricketNews #viral' } });
   }
+  // one Scoring Heroes app reel every day (reels/app_pool.json, a different app feature each day, in turn)
+  try { const pool = JSON.parse(fs.readFileSync(path.join(HERE_DIR(), 'reels/app_pool.json'), 'utf8')).reels || []; if (pool.length) { const n = Math.floor(Date.parse(date + 'T00:00:00Z') / 864e5); const r = pool[((n % pool.length) + pool.length) % pool.length]; reels.push({ ...r, id: r.id + '-' + date.replace(/-/g, '') }); } } catch {}
   return { date, date_label: lab, handle: '@shsportsclub.', reels };
 }
 routes['GET /api/logo/wiki'] = async (req, body) => { const v = await wikiLogo(String(body.k || '')); if (!v) return [404, { ok: false }]; return [200, { ok: true, png: v }]; };
