@@ -1,3 +1,5 @@
+import {createScorelineForwarder} from './scoreline-forwarder.mjs';
+import {createJsonOutbox,createPostgresOutbox} from './scoreline-outbox.mjs';
 import { reviewFeedUrl, reviewScoreFeed } from './scripts/review-live-feed.mjs';
 import {lockFace, lookupFace, playerKey} from './public/vendor/sh-live-face-id.js';
 import {externalCatalogue} from './external-watch.mjs';
@@ -82,10 +84,12 @@ try { db = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); } catch {}
 const neon = createNeonQuery(DATABASE_URL);
 let neonTimer = null, neonOk = false;
 const saveDb = () => {
-  try { fs.writeFileSync(DATA_FILE, JSON.stringify(db)); } catch {}
-  if (!DATABASE_URL || !neonOk) return;
+  let localSaved = false;
+  try { fs.writeFileSync(DATA_FILE, JSON.stringify(db)); localSaved = true; } catch {}
+  if (!DATABASE_URL || !neonOk) return localSaved;
   clearTimeout(neonTimer);
   neonTimer = setTimeout(() => neon('insert into kv(k,v) values($1,$2) on conflict(k) do update set v=excluded.v', ['db', JSON.stringify(db)]).catch(e => console.error('db save failed', e.message)), 1500);
+  return localSaved;
 };
 const OCI = createOciLauncher({ db: () => db, save: () => saveDb(), env: E });
 setTimeout(() => OCI.start(), 60000);   // after the database has loaded
@@ -215,6 +219,20 @@ if (DATABASE_URL) {
     if (r.rows && r.rows[0]) db = JSON.parse(r.rows[0].v); else await neon('insert into kv(k,v) values($1,$2)', ['db', JSON.stringify(db)]);
     neonOk = true; console.log('Database connected: accounts and shared data are durable');
   } catch (e) { console.error('DATABASE_URL set but not usable, using the local file only:', e.message); }
+}
+const scorelineStore = neonOk
+  ? createPostgresOutbox(createNeonQuery(DATABASE_URL, { timeoutMs: 2000 }))
+  : (!DATABASE_URL && !E.RENDER && !E.RENDER_SERVICE_ID ? createJsonOutbox(DATA_FILE + '.scoreline-outbox.json') : null);
+const scorelineForwarder = createScorelineForwarder({env:E,store:scorelineStore});
+// Do not wait for the network delivery in the scorer. Limit the impact of a
+// degraded outbox: the scorer's own save and response remain authoritative.
+function queueScoreline(id,source,data,balls) {
+  const persisted=scorelineForwarder.enqueue(id,source,data,balls);
+  let timer;
+  return Promise.race([persisted,new Promise(resolve=>{
+    timer=setTimeout(()=>resolve(false),2500);
+    timer.unref?.();
+  })]).finally(()=>clearTimeout(timer));
 }
 db.users = db.users || {}; db.shared = db.shared || {};
 db.providerKeys = db.providerKeys || {};
@@ -3439,7 +3457,11 @@ http.createServer(async (req, res) => {
     if (col === 'matches') { try { matchAlerts(id, cur && cur.data && cur.data.m, b.data && b.data.m, b.data && b.data.teams, bag[id].owner, part || []);
       const mm = b.data && b.data.m, tn = x => String(((b.data.teams || {})[x] || {}).name || 'Team').slice(0, 40);
       if (mm && mm.status !== 'done') for (const ph of (part || [])) if (ph !== bag[id].owner && !prevPart.includes(ph)) pushTo(ph, { title: 'You are in a match', body: tn(mm.a) + ' v ' + tn(mm.b), url: '/?match=' + id }).catch(() => {}); } catch { /* alerts never block a save */ } }
-    saveDb(); sseSend({ col, id, updated: bag[id].updated }); return out(200, { ok: true, updated: bag[id].updated });
+    const localSaved = saveDb();
+    const updated = bag[id].updated;
+    sseSend({ col, id, updated });
+    if (col === 'matches' && (localSaved || neonOk)) await queueScoreline(id,'shared',bag[id].data,db.wbb?.[id]);
+    return out(200, { ok: true, updated });
   }
   if (path.startsWith('/api/teamreq/')) {   // join requests: a signed-in person asks to join a published team; only the team owner (or an admin) reads and answers them
     const [, , , tid, rid] = path.split('/');
@@ -3498,7 +3520,10 @@ http.createServer(async (req, res) => {
     if (limited('wbb:' + phone, 600, 36e5)) return out(429, { ok: false, error: 'Too many balls, slow down' });
     let raw = ''; for await (const c of req) { raw += c; if (raw.length > 4000) return out(413, { ok: false, error: 'Too large' }); }
     let b; try { b = raw ? JSON.parse(raw) : {}; } catch { return out(400, { ok: false, error: 'Bad body' }); }
-    if (req.method === 'DELETE' || b.undo) { const last = list[list.length - 1]; if (!last) return out(404, { ok: false, error: 'No ball to undo' }); list.pop(); saveDb(); return out(200, { ok: true, balls: list, n: list.length }); }
+    if (req.method === 'DELETE' || b.undo) { const last = list[list.length - 1]; if (!last) return out(404, { ok: false, error: 'No ball to undo' }); list.pop();
+      const localSaved=saveDb(), result={ok:true,balls:list.slice(),n:list.length};
+      if(localSaved||neonOk)await queueScoreline(mid,'wbb',db.shared.matches?.[mid]?.data,list);
+      return out(200,result); }
     const x = (b.ball && typeof b.ball === 'object') ? b.ball : b, str = (v, n) => String(v == null ? '' : v).replace(/[<>]/g, '').trim().slice(0, n);
     const runs = Math.round(+x.runs), bat = Math.round(+(x.bat ?? x.runs)), over = Math.round(+x.over), ball = Math.round(+x.ball), kind = ['legal', 'wd', 'nb'].includes(x.kind) ? x.kind : 'legal';
     if (!isFinite(runs) || runs < 0 || runs > 12 || !isFinite(bat) || bat < 0 || bat > 7 || !isFinite(over) || over < 0 || over > 999 || !isFinite(ball) || ball < 1 || ball > 6) return out(400, { ok: false, error: 'Bad ball' });
@@ -3506,8 +3531,10 @@ http.createServer(async (req, res) => {
     const rec = { n: list.length + 1, inning: str(x.inning, 80), over, ball, runs, bat, kind, wicket: !!x.wicket, out: str(x.out, 60), batsman: str(x.batsman, 60), ns: str(x.ns, 60), ex: ['b', 'lb'].includes(x.ex) ? x.ex : '', bowler: str(x.bowler, 60), at: Date.now(), by: u.name || phone.slice(-4) };
     if (x.ang && isFinite(+x.ang.a) && isFinite(+x.ang.d) && Math.abs(+x.ang.a) <= 7 && +x.ang.d >= 0 && +x.ang.d <= 1.1) rec.ang = { a: +(+x.ang.a).toFixed(3), d: +(+x.ang.d).toFixed(2) };
     if (['Drive','Cut','Pull','Sweep','Flick','Defence','Glance','Hook','Upper cut','Other'].includes(x.shot)) rec.shot = x.shot;
-    list.push(rec); saveDb();
-    return out(200, { ok: true, balls: list, n: list.length });
+    list.push(rec);
+    const localSaved=saveDb(), result={ok:true,balls:list.slice(),n:list.length};
+    if(localSaved||neonOk)await queueScoreline(mid,'wbb',db.shared.matches?.[mid]?.data,list);
+    return out(200,result);
   }
   if (path.startsWith('/api/offers/')) {   // marketplace offers: a signed-in buyer offers on a published listing; only the seller (or an admin) reads all and answers
     const [, , , lid, oid] = path.split('/');
