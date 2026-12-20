@@ -145,6 +145,84 @@ const BOWL_POP = -18.9;
       if (how === 'lbw') assert.equal(r.ledLater.bat, 'wicket', 'lbw: lights with the umpire\'s finger');
     }
 
+    // ---------- 6. left-handed batter: mirrored stance, grip, shots and running; the field mirrored for him (ICC 28.4: leg side max 5, max 2 behind square) ----------
+    if (!LIVE) {
+      const handWait = () => page.evaluate(() => { const C = window.CRK; for (let i = 0; i < 1500 && C.hand().pend != null; i++) C.tick(1 / 60); for (let i = 0; i < 1500 && C.batDbg().settle; i++) C.tick(1 / 60); });
+      const FRONT = [[0.0, 1.55, -7.2], [0, 1.0, -1.3], 34], BEHIND = [[0, 1.9, 6.5], [0, 1.0, -1.3], 30], SIDE = [[-6.5, 1.5, -1.6], [0, 1.0, -1.3], 36];
+      await page.evaluate(() => { const C = window.CRK; C.target(null); C.wantHow(''); C.setField({ fmt: 't20', overs: 20, balls: 40, spin: false, lh: false }); }); await settle(); await handWait(); await step(0.5);
+      const rh = await page.evaluate(() => ({ hand: window.CRK.hand(), plan: window.CRK.fieldPlan(), bat: window.CRK.batPos() }));
+      assert.equal(rh.hand.lh, false, 'right-hander first');
+      for (const [n, c] of [['front', FRONT], ['behind', BEHIND], ['side', SIDE]]) await shot('hand-rhb-' + n, c);
+      await shot('hand-rhb-field', TOP);
+      await page.evaluate(() => window.CRK.setField({ fmt: 't20', overs: 20, balls: 40, spin: false, lh: true }));
+      const moving = await page.evaluate(() => window.CRK.fieldShow());
+      await settle(); await handWait(); await step(0.5);
+      const lh = await page.evaluate(() => ({ hand: window.CRK.hand(), plan: window.CRK.fieldPlan(), bat: window.CRK.batPos(), state: window.CRK.batDbg() }));
+      assert.equal(lh.hand.lh, true, 'left-hander on strike ' + JSON.stringify(lh.hand));
+      assert.equal(lh.hand.mir, true, 'drawn as a left-hander in his stance ' + JSON.stringify(lh.hand) + JSON.stringify(lh.state));
+      assert.ok(lh.hand.at[0] > 0.3 && rh.hand.at[0] < -0.3, 'he takes guard on the other side of the stumps: ' + lh.hand.at + ' / ' + rh.hand.at);
+      assert.ok(lh.bat[0] > 0 && rh.bat[0] < 0, 'his body is there too: ' + lh.bat + ' / ' + rh.bat);
+      assert.ok(lh.plan.check.ok, 'LHB field legal: ' + lh.plan.check.errors);
+      assert.ok(lh.plan.check.legSide <= 5 && lh.plan.check.behindLeg <= 2, 'LHB leg-side limits');
+      const byName = Object.fromEntries(rh.plan.fielders.map(f => [f.name, f.home]));
+      let mirrored = 0; for (const f of lh.plan.fielders) { const r = byName[f.name]; if (r && Math.abs(f.home[0] + r[0]) < 0.8 && Math.abs(f.home[1] - r[1]) < 0.8) mirrored++; }
+      assert.ok(mirrored >= 9, 'field is the right-hander\'s field in a mirror: ' + mirrored + ' of 10');
+      assert.ok(Math.sign(lh.plan.fielders[0].home[0]) !== Math.sign(rh.plan.fielders[0].home[0]) || Math.abs(lh.plan.fielders[0].home[0]) < 0.2, 'keeper on his side');
+      const slips = lh.plan.fielders.filter(f => /slip|gully/i.test(f.name));
+      for (const f of slips) assert.ok(f.home[0] < 0, 'LHB ' + f.name + ' on the off side (x<0): ' + f.home);
+      for (const [n, c] of [['front', FRONT], ['behind', BEHIND], ['side', SIDE]]) await shot('hand-lhb-' + n, c);
+      await shot('hand-lhb-field', TOP);
+      results.checks.push({ name: 'left-handed batter', fieldMovedOnChange: moving, guardRHB: rh.hand.at, guardLHB: lh.hand.at, mirroredSpots: mirrored, legSide: lh.plan.check.legSide, behindSquareLeg: lh.plan.check.behindLeg, slipsLHB: slips.map(f => [f.name, f.home]), keeperLHB: lh.plan.fielders[0].home });
+      // his strokes: the same stroke goes to the other side of the ground; the ball lines are set against him (outside off is x<0)
+      const strokes = [];
+      for (const [hand, del, sh] of [[true, 'full', 'cover'], [true, 'bouncer', 'pull'], [true, 'shortwide', 'cut'], [false, 'full', 'cover'], [false, 'bouncer', 'pull']]) {
+        await page.evaluate(l => window.CRK.setField({ fmt: 't20', overs: 20, balls: 40, spin: false, lh: l }), hand); await settle(); await handWait();
+        const r = await page.evaluate(async ([del, sh, hand]) => {
+          const C = window.CRK; window.DCAM = null; C.target(null); C.wantHow(''); C.setDelivery(del); C.setShot(sh); C.setLofted(false); C.auto = true;
+          for (let i = 0; i < 600 && C.state().phase === 'idle'; i++) { C.bowl(); C.tick(1 / 60); }
+          const o = { hand, del, sh, line: C.bw.del.x, v: null, info: '', mirDuring: null, phases: {}, frames: 0 };
+          for (let i = 0; i < 1500 && C.state().phase !== 'dead'; i++) { C.tick(1 / 60); const ph = C.state().phase; o.phases[ph] = (o.phases[ph] || '') + (C.hand().mir ? 'M' : '-').slice(0, 1); if (ph === 'delivery' && o.mirDuring !== false) o.mirDuring = C.hand().mir;
+            if (C.state().phase === 'hit' && !o.v) { o.v = C.ball.v.toArray().map(x => +x.toFixed(2)); o.info = C.state().info; }
+            if (hand && sh === 'cover' && !['idle', 'runup'].includes(C.state().phase) && i % 2 === 0 && o.frames < 70) { window.DCAM = [[0.0, 1.7, -8.5], [0.2, 0.9, -1.3], 38]; C.render(); await window.__grab2('lhb-cover'); o.frames++; } }
+          window.DCAM = null; return o; }, [del, sh, hand]);
+        strokes.push(r);
+      }
+      results.checks.push({ name: 'left-hander strokes', strokes });
+      for (const r of strokes) {
+        assert.ok(r.hand ? r.line < 0.35 : r.line > -0.35, 'ball line set against the batter ' + JSON.stringify(r));
+        if (r.hand) assert.equal(r.mirDuring, true, 'left-hander through the delivery');
+        if (!r.v || /edge|Blocked|defence/i.test(r.info)) continue;   // an edge or a block flies where the bat face sends it
+        const offSide = r.hand ? r.v[0] < 0 : r.v[0] > 0;
+        if (r.sh === 'cover' || r.sh === 'cut') assert.ok(offSide, `${r.hand ? 'LHB' : 'RHB'} ${r.sh} goes to the off side: ${JSON.stringify(r)}`);
+        if (r.sh === 'pull') assert.ok(!offSide, `${r.hand ? 'LHB' : 'RHB'} pull goes to the leg side: ${JSON.stringify(r)}`);
+      }
+      // a run and a dismissal for the left-hander: running lane, the field and the out on his side
+      await page.evaluate(() => window.CRK.setField({ fmt: 't20', overs: 20, balls: 40, spin: false, lh: true })); await settle(); await handWait();
+      const run = await page.evaluate(async () => { const C = window.CRK; window.DCAM = null; C.setDelivery('good'); C.setShot('straight'); C.auto = true; C.target('2'); C.wantHow('');
+        for (let i = 0; i < 600 && C.state().phase === 'idle'; i++) { C.bowl(); C.tick(1 / 60); }
+        const o = { xs: [], result: null }; for (let i = 0; i < 1200 && C.state().phase !== 'dead'; i++) { C.tick(1 / 60); const ri = C.runsInfo(); if (ri && i % 20 === 0) { const b = C.batPos(); o.xs.push(b[0]); } }
+        o.result = C.state().dead; C.target(null); return o; });
+      assert.ok(run.xs.length > 3 && run.xs.every(x => x > 0.2), 'left-hander runs on his side of the pitch: ' + run.xs);
+      results.checks.push({ name: 'left-hander running', xs: run.xs, result: run.result });
+      for (const [how, del, sh] of [['caught-keeper', 'shortwide', 'cut'], ['lbw', 'pads', 'leave'], ['stumped', 'shortwide', 'leave']]) {
+        await settle();
+        const r = await page.evaluate(async ([how, del, sh]) => { const C = window.CRK; window.DCAM = null; C.setDelivery(del); C.setShot(sh); C.setLofted(false); C.auto = true; C.target('W'); C.wantHow(how);
+          for (let i = 0; i < 600 && C.state().phase === 'idle'; i++) { C.bowl(); C.tick(1 / 60); }
+          const o = { how, catcher: null, n: 0 }; for (let i = 0; i < 1500 && C.state().phase !== 'dead'; i++) { C.tick(1 / 60); if (C.catcher && !o.catcher) o.catcher = C.catcher();
+            if (!['idle', 'runup'].includes(C.state().phase) && i % 2 === 0 && o.n < 100) { C.render(); await window.__grab2('lhb-' + how); o.n++; } }
+          o.result = C.state().dead && C.state().dead.how; o.hand = C.hand(); o.keeper = C.fielders[0].home.toArray().map(v => +v.toFixed(2)); C.target(null); C.wantHow(''); return o; }, [how, del, sh]);
+        await shot('out-lhb-' + how);
+        results.dismissals.push({ ...r, lh: true });
+        assert.match(r.result || '', { 'caught-keeper': /Caught/, lbw: /LBW/, stumped: /Stumped/ }[how], 'LHB ' + how + ': ' + r.result);
+        if (how === 'stumped') assert.ok(r.keeper[0] < 0, 'keeper up on the left-hander\'s off side: ' + r.keeper);
+      }
+      // strike back to a right-hander: everything flips back
+      await page.evaluate(() => window.CRK.setField({ fmt: 't20', overs: 20, balls: 40, spin: false, lh: false })); await settle(); await handWait(); await step(0.5);
+      const back = await page.evaluate(() => ({ hand: window.CRK.hand(), plan: window.CRK.fieldPlan() }));
+      assert.equal(back.hand.lh, false); assert.equal(back.hand.mir, false); assert.ok(back.plan.check.ok);
+      await shot('hand-rhb-again-front', FRONT);
+    }
+
     // ---------- 5. phone cost of the effects ----------
     if (!LIVE) results.perf = await page.evaluate(() => { const C = window.CRK; window.DCAM = [[0.5, 6.2, -42], [0, 3, 10], 44]; C.fx('six', { x: 0, z: 55 }); C.fx('wicket');
       const t0 = performance.now(); for (let i = 0; i < 120; i++) { C.tick(1 / 60); C.render(); } const ms = (performance.now() - t0) / 120; window.DCAM = null;
