@@ -98,6 +98,7 @@ wait().then(CRK => {
 //   {shb3d:'entry'}   innings start: umpires, fielding side and openers walk out
 //   {shb3d:'face', name}   that player's face was just saved: repaint his head
 //   {shb3d:'bowlType', spin:true|false}   batter: helmet against pace, cap or bare head against spin
+//   {shb3d:'field', fmt:'t20'|'odi'|'test', overs, balls, style, spin, lh, rrr, crr, newBatter}   the captain's field: ICC 28.7 stage from the ball count, bowler type, batter's hand, match situation
 //   {shb3d:'ball', k:'4'|'6'|'W'|'wd'|'nb'|'0'|'1'|'2'|'3', how?:'bowled'|'caught'|'caught-keeper'|'caught-bowler'|'lbw'|'stumped'|'run-out'|'hit-wicket'}
 //     how = the provider's dismissal, so each kind of out is acted out its own way (a catch is taken, an lbw hits the pad, a stumping breaks the stumps)
 function embed(CRK) {
@@ -118,7 +119,7 @@ function embed(CRK) {
   const WK = { bowled: [['yorker', 'leave', false], ['full', 'leave', false]], lbw: [['pads', 'leave', false]],
     caught: [['full', 'straight', true], ['bouncer', 'pull', true], ['pads', 'flick', true], ['full', 'cover', true]],
     'caught-keeper': [['shortwide', 'cut', false], ['good', 'defend', false]], 'caught-bowler': [['good', 'straight', false]],
-    stumped: [['good', 'leave', false]], 'run-out': [['pads', 'flick', false], ['full', 'cover', false]], 'hit-wicket': [['bouncer', 'pull', false]] };
+    stumped: [['shortwide', 'leave', false]], 'run-out': [['pads', 'flick', false], ['full', 'cover', false]], 'hit-wicket': [['bouncer', 'pull', false]] };
   const lastPick = {};
   const pick = (k, how) => { const L = (k === 'W' && WK[how]) || K[k]; k = k === 'W' && WK[how] ? 'W' + how : k; if (L.length < 2) return L[0]; let i; do { i = Math.floor(Math.random() * L.length); } while (i === lastPick[k]); lastPick[k] = i; return L[i]; };
   const queue = [];
@@ -168,6 +169,7 @@ function embed(CRK) {
     else if (d.shb3d === 'end' && CRK.matchEnd) { ballReceived=true; CRK.stopTossCloseup?.(); CRK.matchEnd(); }
     else if (d.shb3d === 'entry' && CRK.entry) { CRK.stopTossCloseup?.(); CRK.entry(); }
     else if (d.shb3d === 'bowlType' && CRK.setBowlType) CRK.setBowlType(!!d.spin);
+    else if (d.shb3d === 'field' && CRK.setField) CRK.setField({ fmt: /^(t20|odi|test)$/.test(d.fmt) ? d.fmt : 't20', overs: +d.overs || 20, balls: Number.isFinite(+d.balls) ? Math.max(0, +d.balls) : null, style: String(d.style || '').slice(0, 40), spin: d.spin == null ? null : !!d.spin, lh: !!d.lh, rrr: +d.rrr || 0, crr: +d.crr || 0, newBatter: !!d.newBatter });
     else if (d.shb3d === 'mute') { try { CRK.audio.set(false); CRK.setVoice(false); } catch (_) {} }
   });
   window.SHB = { queue, embed: true };
