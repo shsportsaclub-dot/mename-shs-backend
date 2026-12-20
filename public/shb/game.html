@@ -253,8 +253,9 @@ const D2R=Math.PI/180;
 const NATURAL_MOTION=new URLSearchParams(location.search).get('motion')==='natural';
 const NATURAL_LOOK=new URLSearchParams(location.search).get('look')==='natural';
 const IDENTITY_FACES=new URLSearchParams(location.search).get('faceid')==='1';
-/* prototype B (?proto=b): the 'life' layer, natural glances and listening nods ported from 3DHumanAvatar (Apache-2.0); off for the live game unless asked */
-let LIFE=null;const PROTO=new URLSearchParams(location.search).get('proto');function setProto(v){if(v==='b'){if(!LIFE)import('/vendor/shlife.js?v=1').then(m=>{LIFE=m.createLife(THREE)}).catch(e=>console.warn('life layer',e))}else LIFE=null}if(PROTO)setProto(PROTO);
+/* the 'life' layer (version B): natural glances and listening nods ported from 3DHumanAvatar (Apache-2.0) */
+let LIFE=null;const PROTO=new URLSearchParams(location.search).get('proto')||'b';   /* the owner chose B (Dec 20): on by default; ?proto=a shows the players without it */
+function setProto(v){if(v==='b'){if(!LIFE)import('/vendor/shlife.js?v=1').then(m=>{LIFE=m.createLife(THREE)}).catch(e=>console.warn('life layer',e))}else LIFE=null}setProto(PROTO);
 
 // ---- ICC dimensions (metres) ----
 const G=9.81, RB=0.036, KD=0.0042;

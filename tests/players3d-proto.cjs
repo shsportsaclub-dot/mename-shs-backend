@@ -9,7 +9,7 @@ const URL = '/shb/game.html?mode=embed&faceid=1&motion=natural&look=natural';
 async function run(b, v) {
   const p = await b.newPage({ viewport: { width: 800, height: 450 } }), errs = [];
   p.on('pageerror', e => errs.push(e.message));
-  await p.goto(base + URL + (v === 'b' ? '&proto=b' : ''), { waitUntil: 'load', timeout: 120000 });
+  await p.goto(base + URL + (v === 'b' ? '&proto=b' : '&proto=a'), { waitUntil: 'load', timeout: 120000 });
   await p.waitForFunction(() => window.CRK && window.__shbShot && !document.getElementById('load'), null, { timeout: 120000 });
   await p.evaluate(() => { CRK.teams.A.col = '#c8102e'; CRK.teams.B.col = '#1d4ed8'; CRK.applyTeams() });
   const real = await p.evaluate(async () => { try { await CRK.realPlayers({ base: '/vendor/' }); return 'ok' } catch (e) { return 'fail ' + e.message } });

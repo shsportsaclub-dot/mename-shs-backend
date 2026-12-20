@@ -1,4 +1,4 @@
-// Scoring Heroes "life" layer (prototype B, off unless the page is opened with ?proto=b).
+// Scoring Heroes "life" layer (version B, chosen by the owner on Dec 20; on by default, ?proto=a turns it off).
 // Natural gaze and listening nods for the 3D players. The timing logic is a JavaScript port of
 // glance_planner.py and the listening rule of gesture_planner.py from 3DHumanAvatar
 // (https://github.com/k5s9fczcr7-wq/3DHumanAvatar), Copyright 2026 The 3DHumanAvatar Authors,
