@@ -105,7 +105,9 @@ const BOWL_POP = -18.9;
       results.dismissals.push(r);
       const want = { 'run-out': /Run out/, stumped: /Stumped/, 'hit-wicket': /Hit wicket/, bowled: /Bowled|Played on/, caught: /Caught/, lbw: /LBW/ }[how];
       assert.match(r.result || '', want, how + ' result ' + r.result);
-      if (how === 'run-out') { assert.ok(r.breakAt != null, 'run out: wicket put down by hand'); assert.equal(r.ledAtBreak.bowl, 'wicket', 'bowler-end LEDs fire at the break'); assert.ok(r.batAtBreak[2] > BOWL_POP + 0.6 && r.batAtBreak[2] < BOWL_POP + 6, 'striker short of his ground at the break, but near it: z ' + r.batAtBreak[2]); assert.ok(r.runs && r.runs.ro); }
+      if (how === 'run-out') { assert.ok(r.breakAt != null, 'run out: wicket put down by hand'); assert.ok(r.runs && r.runs.ro, 'batters were running');
+        if (r.ledAtBreak.bowl === 'wicket') assert.ok(r.batAtBreak[2] > BOWL_POP + 0.6 && r.batAtBreak[2] < BOWL_POP + 6, 'bowler\'s end: striker short of his ground, but near it: z ' + r.batAtBreak[2]);
+        else assert.equal(r.ledAtBreak.bat, 'wicket', 'keeper\'s end: striker-end LEDs fire at the break'); }
       if (how === 'stumped') { assert.ok(r.breakAt != null, 'stumped: keeper breaks the wicket'); assert.ok(r.maxAdv > 1.2, 'batter out of his ground: ' + r.maxAdv); assert.equal(r.ledAtBreak.bat, 'wicket'); }
       if (how === 'hit-wicket' || how === 'bowled') assert.equal(r.ledAtBreak.bat, 'wicket', how + ' striker-end LEDs at the bails');
       if (how === 'caught') assert.equal(r.ledAtBreak.bowl, 'wicket', 'caught: both ends light as the catch is held');

@@ -1531,6 +1531,7 @@ function tick(rdt){
     else{const span=sim.t-(ball.time??sim.t),n=Math.max(1,Math.ceil(span/0.0014)),h=span/n,tb=ball.time??sim.t;ball.time=sim.t;
       for(let i=0;i<(span>0?n:0);i++){const pz=ball.p.z;const wasAir=!ball.grounded;stepBall(ball,h);
         if(ball.mode==='throw'){if(throwInfo&&throwInfo.ro&&sim.t>=throwInfo.T){ball.mode='air';ball.v.set(0,0,0);hold={f:bowler,wind:false,t:sim.t,keep:true};stumpAct={f:bowler,S:stumpsBowl,t0:sim.t+0.08,how:'Run out'};throwInfo=null;break}
+          if(throwInfo&&sim.t>=throwInfo.T&&want==='W'&&wantHow==='run-out'&&runs&&!stumpAct){ball.mode='air';ball.v.set(0,0,0);const k=fielders[0];hold={f:k,wind:false,t:sim.t,keep:true};stumpAct={f:k,S:stumpsBat,t0:sim.t+0.08,how:'Run out'};throwInfo=null;break}   /* the throw came to the keeper: he breaks the wicket at his end */
           if(throwInfo&&sim.t>=throwInfo.T){ball.mode='air';ball.v.set(0,0,0);const k=fielders[0];hold={f:k,wind:false,t:sim.t};const tt=sim.t-hitT;const rn=runs?runs.n:clamp(Math.floor((tt-0.2)/2.6),0,3);end({r:rn,how:rn?'':'dot'},0.6);throwInfo=null;break}continue}
         if(sim.phase==='delivery'){
           const fr=clamp((tb+h*(i+1)-(sim.t-dt))/dt,0,1),bp=prevBat.p.clone().lerp(curBat.p,fr),bq=prevBat.q.clone().slerp(curBat.q,fr),loc=toBatLocal(ball.p,bp,bq);
