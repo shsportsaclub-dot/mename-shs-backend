@@ -35,7 +35,7 @@ jobs:
       - run: npm install --no-save --package-lock=false playwright@1.61.1
       - run: npx playwright install --with-deps chromium && sudo apt-get install -y -qq ffmpeg >/dev/null
       - name: ${{ matrix.sport }} in 3D, phone-size frames
-        run: SG_PROBE=1 node tests/sports-3d-browser.cjs runtime-evidence/sports3d ${{ matrix.sport }}
+        run: node tests/sports-3d-browser.cjs runtime-evidence/sports3d ${{ matrix.sport }}
       - name: Contact sheet and clip (also printed into the log)
         if: always()
         run: pip install --quiet pillow && python3 tests/sports-3d-sheet.py runtime-evidence/sports3d

@@ -25,7 +25,6 @@ const SPORTS=[
    if(/\/api\/shared\/sports\//.test(u))return r.fulfill({contentType:'application/json',body:JSON.stringify({ok:true,item:{data:{m,teams,players:[]}}})});
    return r.fulfill({contentType:'application/json',body:'{"ok":false}'})});
   await p.addInitScript(()=>{window.SH_SG_DTMAX=.34;window.SH_SG_RES=.5});
-  if(process.env.SG_PROBE)await p.addInitScript(()=>{const f=CanvasRenderingContext2D.prototype.createLinearGradient;CanvasRenderingContext2D.prototype.createLinearGradient=function(){try{const T=window.top,k=[window===T?'top':'frame:'+location.search.slice(0,40),this.canvas.id||'-',this.canvas.isConnected?'in':'out',this.canvas.width,!!(window.shx&&shx.envOk),!!(window.shx&&shx.on&&shx.on())].join('|');T.__pc=T.__pc||{};T.__pc[k]=(T.__pc[k]||0)+1;if(window.shx&&shx.envOk&&this.canvas.id==='sgc'){T.__pr=T.__pr||[];if(T.__pr.length<20)T.__pr.push(Math.round(performance.now())+' '+(new Error('v')).stack.split('\n').slice(1,6).join(' / '))}}catch(e){}return f.apply(this,arguments)}});
   await p.goto('file://'+process.cwd()+'/app-index.html?scene=sgame&mid=x1#overlay');
   await p.waitForFunction('window.shx&&(shx.ready||shx.fail)',null,{timeout:90000});
   await p.waitForFunction('window.shx&&shx.envOk',null,{timeout:180000,polling:1000}).catch(()=>{});
@@ -47,7 +46,6 @@ const SPORTS=[
   const cdp=await p.context().newCDPSession(p);
   cdp.on('Page.screencastFrame',async f=>{try{if(rec&&Date.now()-lastSave>700){lastSave=Date.now();fs.writeFileSync(path.join(OUT,`${S.k}-${String(fi++).padStart(3,'0')}-${tagNow}.jpg`),Buffer.from(f.data,'base64'))}await cdp.send('Page.screencastFrameAck',{sessionId:f.sessionId})}catch(e){}});
   await cdp.send('Page.startScreencast',{format:'jpeg',quality:75,maxWidth:640,maxHeight:360,everyNthFrame:1});
-  if(process.env.SG_PROBE){for(let i=0;i<12;i++){await p.waitForTimeout(400);console.log('  probe',JSON.stringify(await p.evaluate(()=>({c:[...document.querySelectorAll('canvas')].map(c=>[c.id,c.style.zIndex,getComputedStyle(c).display,c.parentNode&&c.parentNode.className,c.isConnected]),on:shx.on(),env:shx.envOk,cam:UI.sgst.e.cam,pc:window.__pc,pr:(window.__pr||[]).splice(0)}))))}}
   let bad=0;rec=true;await p.waitForTimeout(2500);bad+=await upright('idle');
   const pos0=await p.evaluate(()=>UI.sgst.e.pl.flat().map(q=>[q.x,q.z]));await p.waitForTimeout(2500);
   const pos1=await p.evaluate(()=>UI.sgst.e.pl.flat().map(q=>[q.x,q.z]));
@@ -58,7 +56,6 @@ const SPORTS=[
    const g=await p.evaluate(()=>UI.sgst.e.t);console.log('  moment',mi,'took',((Date.now()-t0)/1000).toFixed(0),'s, game',(g-s0).toFixed(1),'s');
    ok(!(await p.evaluate(()=>UI.sgst.playing)),S.k+' moment '+mi+' finished')}
   await p.waitForTimeout(2000);rec=false;await cdp.send('Page.stopScreencast').catch(()=>{});
-  if(process.env.SG_PROBE)console.log('  probe end',JSON.stringify(await p.evaluate(()=>({pc:window.__pc,fr:[...document.querySelectorAll('iframe')].map(f=>f.src.slice(0,80)),pr:window.__pr,c:[...document.querySelectorAll('canvas')].map(c=>[c.id,c.width,c.height,c.style.cssText.slice(0,80),c.parentNode&&c.parentNode.className])}))));
   ok(bad===0,S.k+' players stay upright ('+bad+' frames with someone lying where he should stand)');
   if(hasBrain){const seen=await p.evaluate(()=>UI.sgst.fxSeen||[]);ok(seen.length>0,S.k+' effects fired '+[...new Set(seen)].join(','))}
   if(S.k==='kabaddi')ok(await p.evaluate(()=>!!UI.sgst.e.ball.hidden),'kabaddi has no ball');
