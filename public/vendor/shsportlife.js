@@ -114,7 +114,7 @@ export function createSportLife(T, opt) {
   const ALL = ['LeftFoot', 'RightFoot', 'LeftToeBase', 'RightToeBase', 'LeftLeg', 'RightLeg', 'LeftHand', 'RightHand', 'Head', 'HeadTop_End', 'Hips', 'LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm'];
   const lowestAll = H => { if (!H.allB) H.allB = ALL.map(n => H.root.getObjectByName('mixamorig' + n)).filter(Boolean); let m = 9; for (const b of H.allB) { b.getWorldPosition(v); m = Math.min(m, v.y - (/Foot|Leg|Arm|Hips/.test(b.name) ? .07 : .02)); } return m - H.g.position.y; };
   function pose(H, o, dt) {
-    const B = H.bn; if (!B) return;
+    const B = H.bn; if (!B) return; H.spO = o;
     if (!H.spInit) { H.spInit = 1; H.toeL = H.root.getObjectByName('mixamorigLeftToeBase'); H.toeR = H.root.getObjectByName('mixamorigRightToeBase');
       /* players do not all breathe in step: start each idle clip at its own place */
       try { const a = H.acts.idle; a.time = Math.random() * a.getClip().duration; H.acts.walk.time = Math.random(); H.acts.run.time = Math.random() * .7; } catch (e) {} }

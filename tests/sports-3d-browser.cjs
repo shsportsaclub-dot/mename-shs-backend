@@ -35,16 +35,22 @@ const SPORTS=[
   /* live score bar at the bottom, home left, away right, team colours */
   const bar=await p.evaluate(()=>{const e=document.getElementById('sgsb');if(!e)return null;const r=e.getBoundingClientRect(),h=e.querySelector('.tm.h').getBoundingClientRect(),a=e.querySelector('.tm.a').getBoundingClientRect();return{bottom:innerHeight-r.bottom,top:r.top,h:h.left,a:a.left,hc:getComputedStyle(e.querySelector('.tm.h')).getPropertyValue('--c').trim()}});
   ok(bar&&bar.bottom<20&&bar.top>innerHeightGuess(360)&&bar.h<bar.a&&/c62828/i.test(bar.hc),S.k+' score bar at the bottom, home left '+JSON.stringify(bar));
+
+  /* players stay on their feet unless the action lays them down (dive, fall, ankle hold, slide, sitting) */
+  const upright=async(tag)=>{const r=await p.evaluate(()=>{const out=[],v=new shx.T.Vector3();for(const[id,H]of shx.gm){if(!H.g.visible)continue;const o=H.spO||{};H.bn.hd.getWorldPosition(v);const hy=v.y;H.bn.hp.getWorldPosition(v);const py=v.y;
+     if(!/dive|fall|ankle|slide|sit/.test(o.act||'')&&(hy<py+.25||py<.35||py>1.6))out.push({id,act:o.act,at:+(o.at||0).toFixed(2),head:+hy.toFixed(2),hips:+py.toFixed(2),rootY:+H.root.position.y.toFixed(2),rot:[H.root.rotation.x,H.root.rotation.z].map(x=>+x.toFixed(2)),w:Object.fromEntries(Object.entries(H.w||{}).map(([k,x])=>[k,+x.toFixed(2)])),sp:+(H.sp||0).toFixed(2)})}return out});
+   if(r.length)console.log('  not upright',tag,JSON.stringify(r.slice(0,4)));return r.length};
   let fi=0;const shot=async(tag)=>{try{await p.screenshot({path:path.join(OUT,`${S.k}-${String(fi++).padStart(3,'0')}-${tag}.jpg`),type:'jpeg',quality:80,timeout:90000})}catch(e){console.log('  screenshot skipped',tag,e.message.split('\n')[0])}};
-  await shot('idle');
+  let bad=0;await shot('idle');bad+=await upright('idle');
   const pos0=await p.evaluate(()=>UI.sgst.e.pl.flat().map(q=>[q.x,q.z]));await p.waitForTimeout(2500);
   const pos1=await p.evaluate(()=>UI.sgst.e.pl.flat().map(q=>[q.x,q.z]));
   ok(pos0.some((q,i)=>Math.hypot(q[0]-pos1[i][0],q[1]-pos1[i][1])>.02)||!hasBrain,S.k+' players move between moments');
   for(const [mi,fn] of S.moments.entries()){fn(m);
    const t0=Date.now();await p.waitForFunction(()=>UI.sgst.playing,null,{timeout:15000}).catch(()=>{});
-   let n=0,last=-9,w0=Date.now(),s0=await p.evaluate(()=>UI.sgst.e.t);while(Date.now()-t0<240000){const g=await p.evaluate(()=>({busy:UI.sgst.playing||UI.sgst.queue.length,t:UI.sgst.e.t}));if(g.t-last>=1.1&&n<14){await shot('m'+mi);n++;last=g.t}if(!g.busy&&Date.now()-t0>4000)break;await p.waitForTimeout(250)}
+   let n=0,last=-9,w0=Date.now(),s0=await p.evaluate(()=>UI.sgst.e.t);while(Date.now()-t0<240000){const g=await p.evaluate(()=>({busy:UI.sgst.playing||UI.sgst.queue.length,t:UI.sgst.e.t}));if(g.t-last>=1.1&&n<14){await shot('m'+mi);n++;last=g.t;bad+=await upright('m'+mi)}if(!g.busy&&Date.now()-t0>4000)break;await p.waitForTimeout(250)}
    const fps=await p.evaluate(()=>new Promise(r=>{let n=0;const t0=performance.now();(function f(){n++;if(performance.now()-t0<2000)requestAnimationFrame(f);else r(n/2)})()}));console.log('  fps',fps,'game seconds per real second',((await p.evaluate(()=>UI.sgst.e.t))-s0)/((Date.now()-w0)/1000));
    ok(!(await p.evaluate(()=>UI.sgst.playing)),S.k+' moment '+mi+' finished ('+n+' frames)')}
+  ok(bad===0,S.k+' players stay upright ('+bad+' frames with someone lying where he should stand)');
   if(hasBrain){const seen=await p.evaluate(()=>UI.sgst.fxSeen||[]);ok(seen.length>0,S.k+' effects fired '+[...new Set(seen)].join(','))}
   if(S.k==='kabaddi')ok(await p.evaluate(()=>!!UI.sgst.e.ball.hidden),'kabaddi has no ball');
   ok(!errs.length,S.k+' no page errors '+errs.slice(0,3).join(' | '));
