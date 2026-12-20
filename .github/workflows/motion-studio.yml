@@ -1,0 +1,70 @@
+name: Motion Studio
+on:
+  push:
+    branches: ['feat/motion-studio-**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  studio:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - name: Solver, baked clip, ICC reading and library tests
+        run: node --test tests/motion-studio.test.mjs
+      - run: npm install --no-save --package-lock=false playwright@1.61.1
+      - run: npx playwright install --with-deps chromium
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - name: Free licensed real cricket clips for the test (CC BY-SA, Wikimedia Commons; used in this run only, never stored in the repo)
+        continue-on-error: true
+        run: |
+          mkdir -p clips runtime-evidence/motion
+          UA="ScoringHeroesCI/1.0 (test run)"
+          get() {   # $1 = file title on Commons, $2 = short name
+            url=$(curl -fsG -A "$UA" "https://commons.wikimedia.org/w/api.php" --data-urlencode "action=query" --data-urlencode "titles=File:$1" --data-urlencode "prop=imageinfo" --data-urlencode "iiprop=url" --data-urlencode "format=json" | jq -r '.query.pages[].imageinfo[0].url // empty')
+            [ -n "$url" ] || { echo "no $1"; return; }
+            curl -fsL -A "$UA" -o "clips/$2.src" "$url" && ffmpeg -y -loglevel error -i "clips/$2.src" -t 8 -vf "scale='min(1280,iw)':-2" -an -c:v libvpx-vp9 -b:v 3M "clips/$2.webm" && echo "$2|$1" >> runtime-evidence/motion/clip-sources.txt
+          }
+          set +e
+          get "Epping_Foresters_CC_v_London_Serendib_CC_at_Epping,_Essex,_England_064.webm" real-epping
+          get "East_Herts_Cavaliers_CC_v_Old_Victorians_CC_at_Chingford,_Essex,_England_042.webm" real-chingford
+          get "North_London_CC_v_Acton_CC_at_Crouch_End,_Haringey,_London,_England_Video_2.webm" real-crouchend
+          ls -la clips || true
+      - name: Start the server (empty data, one CI admin)
+        run: |
+          mkdir -p /tmp/msd
+          echo '{"users":{"9000000001":{"phone":"9000000001","role":"admin","name":"CI admin"}},"shared":{}}' > /tmp/msd/data.json
+          SESSION_SECRET=ci-motion-secret DATA_FILE=/tmp/msd/data.json PORT=8095 nohup node server.js > server.log 2>&1 &
+          for i in $(seq 1 60); do curl -fs localhost:8095/health >/dev/null && break; sleep 1; done
+          curl -fs localhost:8095/api/motions
+      - name: Phone browser run (test video with known motion, real clips, save, 3D match bowler)
+        run: |
+          TOK=$(node -e "const c=require('crypto');const b=Buffer.from(JSON.stringify({p:'9000000001',e:Date.now()+864e5,i:Date.now()})).toString('base64url');console.log(b+'.'+c.createHmac('sha256','ci-motion-secret').update(b).digest('base64url'))")
+          V=""; for f in clips/*.webm; do [ -f "$f" ] || continue; n=$(basename "$f" .webm)
+            case "$n" in real-chingford) P="0.92;0.45";; real-epping) P="0.28;0.30";; real-crouchend) P="0.88;0.42";; *) P="";; esac
+            V="$V$n|$f|bowl-fast||$P,"; done
+          MS_VIDEOS="$V" node tests/motion-studio-e2e.cjs http://localhost:8095 "$TOK"
+      - name: Evidence pictures into the log (small JPEGs, base64, for reviewers without artifact access)
+        if: always()
+        run: |
+          cd runtime-evidence/motion 2>/dev/null || exit 0
+          cat report.json 2>/dev/null || true
+          for f in *.png; do [ -f "$f" ] || continue; ffmpeg -y -loglevel error -i "$f" -vf "scale='min(640,iw)':-2" -q:v 6 "/tmp/${f%.png}.jpg" && { echo "=====IMG $f"; base64 -w0 "/tmp/${f%.png}.jpg"; echo; echo "=====END"; }; done
+      - name: Server log
+        if: always()
+        run: tail -n 80 server.log || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: motion-studio-evidence
+          path: |
+            runtime-evidence/motion/*.png
+            runtime-evidence/motion/*.json
+            runtime-evidence/motion/*.txt
+            runtime-evidence/motion/*.webm
+          retention-days: 7

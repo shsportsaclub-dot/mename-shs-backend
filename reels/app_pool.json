@@ -1,0 +1,675 @@
+{
+ "reels": [
+  {
+   "id": "app-every-over",
+   "type": "tour",
+   "voice": "en",
+   "part": "",
+   "accent": "#1f6fe0",
+   "title": "COMPARE EVERY OVER",
+   "steps": [
+    {
+     "screen": "05_scorecard.jpg",
+     "zoom": [
+      0.5,
+      0.35,
+      1.0
+     ],
+     "hl": [
+      0.02,
+      0.36,
+      0.98,
+      0.42
+     ]
+    },
+    {
+     "screen": "05_scorecard.jpg",
+     "zoom": [
+      0.5,
+      0.6,
+      1.15
+     ],
+     "hl": [
+      0.02,
+      0.45,
+      0.98,
+      0.62
+     ]
+    }
+   ],
+   "lines": [
+    {
+     "text": "Chasing a target? Here is a trick most apps do not have.",
+     "step": 0,
+     "pause": 0.4
+    },
+    {
+     "text": "Scoring Heroes compares both innings, over by over.",
+     "step": 0,
+     "pause": 0.4
+    },
+    {
+     "text": "After five overs, you see exactly who was ahead, and by how many.",
+     "step": 1,
+     "pause": 0.4
+    },
+    {
+     "text": "Every over, side by side. Every ball, side by side.",
+     "step": 1,
+     "pause": 0.4
+    },
+    {
+     "text": "Scoring Heroes. Free to join.",
+     "step": 1,
+     "pause": 0.4
+    }
+   ],
+   "youtube": {
+    "title": "Who was ahead after every over? | Scoring Heroes #Shorts #cricket #ScoringHeroes",
+    "description": "Over-by-over comparison of both innings in the Scoring Heroes app: see after every over who was ahead and by how many.\n\nScreens are from the Scoring Heroes app.\n#Shorts #cricket #ScoringHeroes #CricketApp #viral"
+   }
+  },
+  {
+   "id": "app-watch-3d",
+   "type": "tour",
+   "voice": "en",
+   "part": "",
+   "accent": "#7c3aed",
+   "title": "WATCH YOUR MATCH IN 3D",
+   "steps": [
+    {
+     "screen": "06_broadcast.jpg",
+     "zoom": [
+      0.5,
+      0.8,
+      1.1
+     ],
+     "hl": [
+      0.52,
+      0.84,
+      0.98,
+      0.92
+     ]
+    },
+    {
+     "screen": "14_demo_noball.jpg",
+     "zoom": [
+      0.5,
+      0.2,
+      1.2
+     ],
+     "hl": [
+      0.25,
+      0.11,
+      0.75,
+      0.17
+     ]
+    },
+    {
+     "screen": "06_broadcast.jpg",
+     "zoom": [
+      0.5,
+      0.5,
+      1.0
+     ]
+    }
+   ],
+   "lines": [
+    {
+     "text": "Your local match... in 3D.",
+     "step": 0,
+     "pause": 0.4
+    },
+    {
+     "text": "Tap 3D View, and every ball comes to life.",
+     "step": 0,
+     "pause": 0.4
+    },
+    {
+     "text": "No ball? You see it. Wicket? You see it.",
+     "step": 1,
+     "pause": 0.4
+    },
+    {
+     "text": "Big score bar, live commentary, just like TV.",
+     "step": 2,
+     "pause": 0.4
+    },
+    {
+     "text": "Only on Scoring Heroes.",
+     "step": 2,
+     "pause": 0.4
+    }
+   ],
+   "youtube": {
+    "title": "Watch your local cricket match in 3D | Scoring Heroes #Shorts #cricket #ScoringHeroes",
+    "description": "3D View in the Scoring Heroes app turns every ball of a match into a 3D broadcast with score bar and commentary.\n\nScreens are from the Scoring Heroes app.\n#Shorts #cricket #ScoringHeroes #CricketApp #viral"
+   }
+  },
+  {
+   "id": "app-plus-menu",
+   "type": "tour",
+   "voice": "en",
+   "part": "",
+   "accent": "#f59e0b",
+   "title": "ONE TAP. EVERYTHING.",
+   "steps": [
+    {
+     "screen": "12_score_menu.jpg",
+     "zoom": [
+      0.5,
+      0.75,
+      1.25
+     ],
+     "hl": [
+      0.3,
+      0.58,
+      0.85,
+      0.9
+     ]
+    }
+   ],
+   "lines": [
+    {
+     "text": "See this plus button?",
+     "step": 0,
+     "pause": 0.4
+    },
+    {
+     "text": "Start a match. Create a tournament.",
+     "step": 0,
+     "pause": 0.4
+    },
+    {
+     "text": "Run a player auction. Book a ground.",
+     "step": 0,
+     "pause": 0.4
+    },
+    {
+     "text": "Find an academy, or grab a deal.",
+     "step": 0,
+     "pause": 0.4
+    },
+    {
+     "text": "All from one tap, in Scoring Heroes.",
+     "step": 0,
+     "pause": 0.4
+    }
+   ],
+   "youtube": {
+    "title": "One button: match, tournament, auction, ground booking | Scoring Heroes #Shorts #cricket #ScoringHeroes",
+    "description": "The Scoring Heroes plus menu: start a match, create a tournament, run a player auction, book a ground, find an academy and deals.\n\nScreens are from the Scoring Heroes app.\n#Shorts #cricket #ScoringHeroes #CricketApp #viral"
+   }
+  },
+  {
+   "id": "app-create-teams",
+   "type": "tour",
+   "voice": "en",
+   "part": "",
+   "accent": "#16a34a",
+   "title": "YOUR TEAM IN 30 SECONDS",
+   "steps": [
+    {
+     "screen": "13_start_match.jpg",
+     "zoom": [
+      0.5,
+      0.3,
+      1.15
+     ],
+     "hl": [
+      0.04,
+      0.22,
+      0.96,
+      0.45
+     ]
+    },
+    {
+     "screen": "13_start_match.jpg",
+     "zoom": [
+      0.5,
+      0.6,
+      1.15
+     ],
+     "hl": [
+      0.04,
+      0.5,
+      0.96,
+      0.72
+     ]
+    },
+    {
+     "screen": "13_start_match.jpg",
+     "zoom": [
+      0.5,
+      0.85,
+      1.1
+     ],
+     "hl": [
+      0.04,
+      0.8,
+      0.96,
+      0.86
+     ]
+    }
+   ],
+   "lines": [
+    {
+     "text": "Playing this Sunday? Make your team now.",
+     "step": 0,
+     "pause": 0.4
+    },
+    {
+     "text": "Type the name, pick a colour, add a logo.",
+     "step": 0,
+     "pause": 0.4
+    },
+    {
+     "text": "Same for the other team.",
+     "step": 1,
+     "pause": 0.4
+    },
+    {
+     "text": "Choose the ground and the match type, and you are ready.",
+     "step": 2,
+     "pause": 0.4
+    },
+    {
+     "text": "Scoring Heroes. Free to join.",
+     "step": 2,
+     "pause": 0.4
+    }
+   ],
+   "youtube": {
+    "title": "Create your cricket team in 30 seconds | Scoring Heroes #Shorts #cricket #ScoringHeroes",
+    "description": "Start a match in Scoring Heroes: team name, colour and logo for both teams, ground and match type, ready in seconds.\n\nScreens are from the Scoring Heroes app.\n#Shorts #cricket #ScoringHeroes #CricketApp #viral"
+   }
+  },
+  {
+   "id": "app-ball-flow",
+   "type": "tour",
+   "voice": "en",
+   "part": "",
+   "accent": "#0ea5e9",
+   "title": "WHERE DID THE BALL GO?",
+   "steps": [
+    {
+     "screen": "16_ballflow.jpg",
+     "zoom": [
+      0.5,
+      0.35,
+      1.2
+     ],
+     "hl": [
+      0.03,
+      0.28,
+      0.97,
+      0.5
+     ]
+    },
+    {
+     "screen": "17_drive.jpg",
+     "zoom": [
+      0.5,
+      0.65,
+      1.0
+     ],
+     "hl": [
+      0.08,
+      0.45,
+      0.92,
+      0.95
+     ]
+    }
+   ],
+   "lines": [
+    {
+     "text": "Cover drive or pull shot? Pick the shot.",
+     "step": 0,
+     "pause": 0.4
+    },
+    {
+     "text": "Then tap the ground where the ball went.",
+     "step": 1,
+     "pause": 0.4
+    },
+    {
+     "text": "Mid-wicket, third man, long on. Every place has its name.",
+     "step": 1,
+     "pause": 0.4
+    },
+    {
+     "text": "And the commentary writes itself.",
+     "step": 1,
+     "pause": 0.4
+    },
+    {
+     "text": "Scoring Heroes.",
+     "step": 1,
+     "pause": 0.4
+    }
+   ],
+   "youtube": {
+    "title": "Tap where the ball went, get commentary | Scoring Heroes #Shorts #cricket #ScoringHeroes",
+    "description": "Ball flow in the Scoring Heroes scorer: pick the shot, tap the spot on the ground, and the ball-by-ball commentary is written for you.\n\nScreens are from the Scoring Heroes app.\n#Shorts #cricket #ScoringHeroes #CricketApp #viral"
+   }
+  },
+  {
+   "id": "app-extras",
+   "type": "tour",
+   "voice": "en",
+   "part": "",
+   "accent": "#e11d48",
+   "title": "NO BALL? FREE HIT!",
+   "steps": [
+    {
+     "screen": "18_runs.jpg",
+     "zoom": [
+      0.5,
+      0.25,
+      1.2
+     ],
+     "hl": [
+      0.03,
+      0.2,
+      0.97,
+      0.27
+     ]
+    },
+    {
+     "screen": "14_demo_noball.jpg",
+     "zoom": [
+      0.5,
+      0.2,
+      1.25
+     ],
+     "hl": [
+      0.25,
+      0.11,
+      0.75,
+      0.17
+     ]
+    }
+   ],
+   "lines": [
+    {
+     "text": "Wide, no ball, bye, leg bye, penalty.",
+     "step": 0,
+     "pause": 0.4
+    },
+    {
+     "text": "Every extra, one tap, by the real Laws of Cricket.",
+     "step": 0,
+     "pause": 0.4
+    },
+    {
+     "text": "No ball? The app tells everyone. Next ball is a free hit.",
+     "step": 1,
+     "pause": 0.4
+    },
+    {
+     "text": "No arguments. Just cricket.",
+     "step": 1,
+     "pause": 0.4
+    },
+    {
+     "text": "Scoring Heroes.",
+     "step": 1,
+     "pause": 0.4
+    }
+   ],
+   "youtube": {
+    "title": "Wides, no balls and free hits scored right | Scoring Heroes #Shorts #cricket #ScoringHeroes",
+    "description": "Extras in the Scoring Heroes scorer follow the Laws of Cricket: wide, no ball, bye, leg bye, penalty runs and free hits.\n\nScreens are from the Scoring Heroes app.\n#Shorts #cricket #ScoringHeroes #CricketApp #viral"
+   }
+  },
+  {
+   "id": "app-go-live-yt",
+   "type": "tour",
+   "voice": "en",
+   "part": "",
+   "accent": "#dc2626",
+   "title": "YOUR MATCH ON YOUTUBE",
+   "steps": [
+    {
+     "screen": "19_stream.jpg",
+     "zoom": [
+      0.5,
+      0.65,
+      1.2
+     ],
+     "hl": [
+      0.03,
+      0.55,
+      0.97,
+      0.78
+     ]
+    },
+    {
+     "screen": "06_broadcast.jpg",
+     "zoom": [
+      0.5,
+      0.2,
+      1.1
+     ],
+     "hl": [
+      0.02,
+      0.03,
+      0.98,
+      0.2
+     ]
+    }
+   ],
+   "lines": [
+    {
+     "text": "Want your match live on YouTube?",
+     "step": 0,
+     "pause": 0.4
+    },
+    {
+     "text": "Paste your live link, or go live with your phone camera.",
+     "step": 0,
+     "pause": 0.4
+    },
+    {
+     "text": "Add the score overlay with one link.",
+     "step": 0,
+     "pause": 0.4
+    },
+    {
+     "text": "Your family watches it live, like a TV match.",
+     "step": 1,
+     "pause": 0.4
+    },
+    {
+     "text": "Scoring Heroes.",
+     "step": 1,
+     "pause": 0.4
+    }
+   ],
+   "youtube": {
+    "title": "Stream your local match live on YouTube | Scoring Heroes #Shorts #cricket #ScoringHeroes",
+    "description": "Live streaming in Scoring Heroes: paste a YouTube live link or use the phone camera, and add the score overlay.\n\nScreens are from the Scoring Heroes app.\n#Shorts #cricket #ScoringHeroes #CricketApp #viral"
+   }
+  },
+  {
+   "id": "app-more-sports",
+   "type": "tour",
+   "voice": "en",
+   "part": "",
+   "accent": "#0d9488",
+   "title": "NOT JUST CRICKET",
+   "steps": [
+    {
+     "screen": "07_sports.jpg",
+     "zoom": [
+      0.5,
+      0.4,
+      1.15
+     ],
+     "hl": [
+      0.5,
+      0.12,
+      0.98,
+      0.75
+     ]
+    },
+    {
+     "screen": "08_football.jpg",
+     "zoom": [
+      0.5,
+      0.45,
+      1.0
+     ]
+    },
+    {
+     "screen": "11_volleyball.jpg",
+     "zoom": [
+      0.5,
+      0.45,
+      1.0
+     ]
+    }
+   ],
+   "lines": [
+    {
+     "text": "Cricket, football, tennis, kabaddi, volleyball and more.",
+     "step": 0,
+     "pause": 0.4
+    },
+    {
+     "text": "World football. Live scores and fixtures.",
+     "step": 1,
+     "pause": 0.4
+    },
+    {
+     "text": "Volleyball, too. Pick your sport, follow your game.",
+     "step": 2,
+     "pause": 0.4
+    },
+    {
+     "text": "Twelve sports, one app. Scoring Heroes.",
+     "step": 2,
+     "pause": 0.4
+    }
+   ],
+   "youtube": {
+    "title": "Twelve sports in one app | Scoring Heroes #Shorts #cricket #ScoringHeroes",
+    "description": "Scoring Heroes covers cricket, football, tennis, hockey, badminton, volleyball, kabaddi, basketball, baseball, rugby, handball and American football.\n\nScreens are from the Scoring Heroes app.\n#Shorts #cricket #ScoringHeroes #CricketApp #viral"
+   }
+  },
+  {
+   "id": "app-scorer-pro",
+   "type": "tour",
+   "voice": "en",
+   "part": "",
+   "accent": "#2563eb",
+   "title": "SCORE LIKE A PRO",
+   "steps": [
+    {
+     "screen": "15_scorer.jpg",
+     "zoom": [
+      0.5,
+      0.55,
+      1.1
+     ],
+     "hl": [
+      0.04,
+      0.6,
+      0.96,
+      0.72
+     ]
+    },
+    {
+     "screen": "18_runs.jpg",
+     "zoom": [
+      0.5,
+      0.55,
+      1.15
+     ],
+     "hl": [
+      0.03,
+      0.45,
+      0.97,
+      0.62
+     ]
+    }
+   ],
+   "lines": [
+    {
+     "text": "This is the scorer. Batters, bowler, run rate, all live.",
+     "step": 0,
+     "pause": 0.4
+    },
+    {
+     "text": "Tap the runs. Zero to six.",
+     "step": 1,
+     "pause": 0.4
+    },
+    {
+     "text": "Undo, swap strike, end innings, one tap each.",
+     "step": 1,
+     "pause": 0.4
+    },
+    {
+     "text": "Score your own match today, free, on Scoring Heroes.",
+     "step": 1,
+     "pause": 0.4
+    }
+   ],
+   "youtube": {
+    "title": "Score your cricket match like a pro | Scoring Heroes #Shorts #cricket #ScoringHeroes",
+    "description": "The Scoring Heroes scorer: batters, bowler and run rate live, one tap per run, undo, swap strike and end innings.\n\nScreens are from the Scoring Heroes app.\n#Shorts #cricket #ScoringHeroes #CricketApp #viral"
+   }
+  },
+  {
+   "id": "app-match-control",
+   "type": "tour",
+   "voice": "en",
+   "part": "",
+   "accent": "#9333ea",
+   "title": "EVERY RULE COVERED",
+   "steps": [
+    {
+     "screen": "19_stream.jpg",
+     "zoom": [
+      0.5,
+      0.2,
+      1.25
+     ],
+     "hl": [
+      0.03,
+      0.05,
+      0.97,
+      0.3
+     ]
+    }
+   ],
+   "lines": [
+    {
+     "text": "Rain? Powerplay? Retired hurt? Concussion replacement?",
+     "step": 0,
+     "pause": 0.4
+    },
+    {
+     "text": "Every rule is one tap in match control.",
+     "step": 0,
+     "pause": 0.4
+    },
+    {
+     "text": "Timed out, change bowler, abandon match. It is all there.",
+     "step": 0,
+     "pause": 0.4
+    },
+    {
+     "text": "Scoring Heroes. Made for real cricket.",
+     "step": 0,
+     "pause": 0.4
+    }
+   ],
+   "youtube": {
+    "title": "Rain, retired hurt, powerplay: every rule covered | Scoring Heroes #Shorts #cricket #ScoringHeroes",
+    "description": "Match control in the Scoring Heroes scorer: powerplay settings, rain interruption, retired hurt, timed out, concussion replacement, change bowler.\n\nScreens are from the Scoring Heroes app.\n#Shorts #cricket #ScoringHeroes #CricketApp #viral"
+   }
+  }
+ ]
+}
