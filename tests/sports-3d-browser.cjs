@@ -40,16 +40,21 @@ const SPORTS=[
   const upright=async(tag)=>{const r=await p.evaluate(()=>{const out=[],v=new shx.T.Vector3();for(const[id,H]of shx.gm){if(!H.g.visible)continue;const o=H.spO||{};H.bn.hd.getWorldPosition(v);const hy=v.y;H.bn.hp.getWorldPosition(v);const py=v.y;
      if(!/dive|fall|ankle|slide|sit/.test(o.act||'')&&(hy<py+.25||py<.35||py>1.6))out.push({id,act:o.act,at:+(o.at||0).toFixed(2),head:+hy.toFixed(2),hips:+py.toFixed(2),rootY:+H.root.position.y.toFixed(2),rot:[H.root.rotation.x,H.root.rotation.z].map(x=>+x.toFixed(2)),w:Object.fromEntries(Object.entries(H.w||{}).map(([k,x])=>[k,+x.toFixed(2)])),sp:+(H.sp||0).toFixed(2)})}return out});
    if(r.length)console.log('  not upright',tag,JSON.stringify(r.slice(0,4)));return r.length};
-  let fi=0;const shot=async(tag)=>{try{await p.screenshot({path:path.join(OUT,`${S.k}-${String(fi++).padStart(3,'0')}-${tag}.jpg`),type:'jpeg',quality:80,timeout:90000})}catch(e){console.log('  screenshot skipped',tag,e.message.split('\n')[0])}};
-  let bad=0;await shot('idle');bad+=await upright('idle');
+  let fi=0,rec=false,lastSave=0,tagNow='idle';const shot=async(tag)=>{try{await p.screenshot({path:path.join(OUT,`${S.k}-${String(fi++).padStart(3,'0')}-${tag}.jpg`),type:'jpeg',quality:80,timeout:90000})}catch(e){console.log('  screenshot skipped',tag,e.message.split('\n')[0])}};
+  /* frames come from the browser's own screencast (a full screenshot costs ~30 s on software 3D and stops the game meanwhile) */
+  const cdp=await p.context().newCDPSession(p);
+  cdp.on('Page.screencastFrame',async f=>{try{if(rec&&Date.now()-lastSave>700){lastSave=Date.now();fs.writeFileSync(path.join(OUT,`${S.k}-${String(fi++).padStart(3,'0')}-${tagNow}.jpg`),Buffer.from(f.data,'base64'))}await cdp.send('Page.screencastFrameAck',{sessionId:f.sessionId})}catch(e){}});
+  await cdp.send('Page.startScreencast',{format:'jpeg',quality:75,maxWidth:640,maxHeight:360,everyNthFrame:1});
+  let bad=0;rec=true;await p.waitForTimeout(2500);bad+=await upright('idle');
   const pos0=await p.evaluate(()=>UI.sgst.e.pl.flat().map(q=>[q.x,q.z]));await p.waitForTimeout(2500);
   const pos1=await p.evaluate(()=>UI.sgst.e.pl.flat().map(q=>[q.x,q.z]));
   ok(pos0.some((q,i)=>Math.hypot(q[0]-pos1[i][0],q[1]-pos1[i][1])>.02)||!hasBrain,S.k+' players move between moments');
-  for(const [mi,fn] of S.moments.entries()){fn(m);
-   const t0=Date.now();await p.waitForFunction(()=>UI.sgst.playing,null,{timeout:15000}).catch(()=>{});
-   let n=0,last=-9,w0=Date.now(),s0=await p.evaluate(()=>UI.sgst.e.t);while(Date.now()-t0<240000){const g=await p.evaluate(()=>({busy:UI.sgst.playing||UI.sgst.queue.length,t:UI.sgst.e.t}));if(g.t-last>=1.1&&n<14){await shot('m'+mi);n++;last=g.t;bad+=await upright('m'+mi)}if(!g.busy&&Date.now()-t0>4000)break;await p.waitForTimeout(250)}
-   const fps=await p.evaluate(()=>new Promise(r=>{let n=0;const t0=performance.now();(function f(){n++;if(performance.now()-t0<2000)requestAnimationFrame(f);else r(n/2)})()}));console.log('  fps',fps,'game seconds per real second',((await p.evaluate(()=>UI.sgst.e.t))-s0)/((Date.now()-w0)/1000));
-   ok(!(await p.evaluate(()=>UI.sgst.playing)),S.k+' moment '+mi+' finished ('+n+' frames)')}
+  for(const [mi,fn] of S.moments.entries()){fn(m);tagNow='m'+mi;
+   const t0=Date.now(),s0=await p.evaluate(()=>UI.sgst.e.t);await p.waitForFunction(()=>UI.sgst.playing,null,{timeout:15000}).catch(()=>{});
+   let k=0;while(Date.now()-t0<300000){const busy=await p.evaluate(()=>UI.sgst.playing||UI.sgst.queue.length);if(!busy&&Date.now()-t0>4000)break;if(++k%3===0)bad+=await upright('m'+mi);await p.waitForTimeout(1000)}
+   const g=await p.evaluate(()=>UI.sgst.e.t);console.log('  moment',mi,'took',((Date.now()-t0)/1000).toFixed(0),'s, game',(g-s0).toFixed(1),'s');
+   ok(!(await p.evaluate(()=>UI.sgst.playing)),S.k+' moment '+mi+' finished')}
+  await p.waitForTimeout(2000);rec=false;await cdp.send('Page.stopScreencast').catch(()=>{});
   ok(bad===0,S.k+' players stay upright ('+bad+' frames with someone lying where he should stand)');
   if(hasBrain){const seen=await p.evaluate(()=>UI.sgst.fxSeen||[]);ok(seen.length>0,S.k+' effects fired '+[...new Set(seen)].join(','))}
   if(S.k==='kabaddi')ok(await p.evaluate(()=>!!UI.sgst.e.ball.hidden),'kabaddi has no ball');

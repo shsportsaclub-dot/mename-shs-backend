@@ -13,6 +13,6 @@ for sp in sorted({os.path.basename(f).split('-')[0] for f in glob.glob(d+'/*.jpg
     for i,f in enumerate(pick):S.paste(Image.open(f).resize((w,h)),((i%cols)*w,(i//cols)*h))
     S.save(f'{d}/sheet-{sp}.jpg',quality=78);print('sheet',sp,len(fs));dump(f'{d}/sheet-{sp}.jpg')
     try:
-        lst=f'{d}/{sp}.txt';open(lst,'w').write(''.join(f"file '{os.path.abspath(f)}'\nduration 0.5\n" for f in fs)+f"file '{os.path.abspath(fs[-1])}'\n")
+        lst=f'{d}/{sp}.txt';open(lst,'w').write(''.join(f"file '{os.path.abspath(f)}'\nduration 0.2\n" for f in fs)+f"file '{os.path.abspath(fs[-1])}'\n")
         subprocess.run(['ffmpeg','-y','-loglevel','error','-f','concat','-safe','0','-i',lst,'-vf','fps=10,format=yuv420p','-c:v','libx264','-crf','30',f'{d}/clip-{sp}.mp4'],check=True);dump(f'{d}/clip-{sp}.mp4')
     except Exception as e: print('no clip',sp,e)
