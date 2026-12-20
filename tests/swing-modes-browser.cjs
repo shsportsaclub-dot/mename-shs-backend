@@ -43,7 +43,7 @@ function installPhone() {
   const phoneCtx = { viewport: { width: 412, height: 860 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36' };
   async function open(initScript) {
     const ctx = await browser.newContext(phoneCtx), page = await ctx.newPage();
-    page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') console.log('console error:', m.text().slice(0, 300)); });
+    page.on('pageerror', e => { if (!errors.length) console.log('first page error stack:', String(e.stack || e).slice(0, 1500)); errors.push(e.message); }); page.on('console', m => { if (m.type() === 'error') console.log('console error:', m.text().slice(0, 300)); });
     if (initScript) await page.addInitScript(initScript);
     await page.goto(`http://127.0.0.1:${PORT}/shb/game.html?sky=night`);
     await page.waitForFunction(() => window.CRK && window.SHModes && window.SHModes.state && !document.getElementById('load'), null, { timeout: 120000 });
