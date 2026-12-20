@@ -92,7 +92,7 @@ function installPhone() {
           const last = M.state().bowl.last; let dead = null, n = 0, info = '';
           for (let i = 0; i < 4000; i++) {
             C.tick(1 / 60); P.step(1000 / 60); const s = C.state(); dead = dead || s.dead; if (/km\/h/.test(s.info) && !info) info = s.info;
-            if (frames && i % 2 === 0 && n < 260) { C.render(); n++; if (window.__grab) await window.__grab(n); }
+            if (frames && i % 3 === 0 && n < 340) { C.render(); n++; if (window.__grab) await window.__grab(n); }
             if (dead && C.canBowl()) break;
           }
           return { aim, band, phase, last, dead, info, frames: n, diag };
