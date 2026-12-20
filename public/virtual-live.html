@@ -1246,6 +1246,10 @@ const PINF={};function profileOf(id){if(!id)return Promise.resolve(null);return 
 async function bowlStyle(bw){const p=bw&&bw.bowler;if(!p||!p.id)return;let st=BSTY[p.id];
   if(st===undefined){BSTY[p.id]=null;const d=await profileOf(p.id);BSTY[p.id]=String(d&&(d.bowlingStyle||d.bowling_style)||'');st=BSTY[p.id]}
   if(st==null)return;const spin=/spin|break|orthodox|googly|chinaman|wrist|finger/i.test(st);if(spin!==CU.spin){try{sh3dPost({shb3d:'bowlType',spin});CU.spin=spin}catch(e){}}}
+/* the 3D captain's field: stage of the innings (ICC 28.7 powerplay / after), format and the bowler's style go to the 3D ground with each ball */
+const FPOST={k:''};function fieldPost(I,bw){try{const t=I&&I.totals||{},ov=+t.o||0,balls=Math.floor(ov)*6+Math.round((ov%1)*10),mt=String(S.m&&(S.m.matchType||S.m.type)||'t20').toLowerCase();
+  const fmt=/odi|list a|\b50\b/.test(mt)?'odi':/test|first.class/.test(mt)?'test':'t20',overs=fmt==='odi'?50:fmt==='test'?90:20,st=bw&&bw.bowler&&BSTY[bw.bowler.id]||'';
+  const m={shb3d:'field',fmt,overs,balls,style:String(st||''),spin:CU.spin==null?null:!!CU.spin},k=JSON.stringify(m);if(k===FPOST.k)return;FPOST.k=k;sh3dPost(m)}catch(e){}}
 function ribTicker(I,at,bw,lb,batSide,T2){
   if(batSide<0||!I){document.body.classList.remove('r2on');return}
   document.body.classList.add('r2on');
@@ -1258,7 +1262,7 @@ function ribTicker(I,at,bw,lb,batSide,T2){
   setH(box(bowlK),bw?`<div class="rw"><span class="nmx">${nm(bw.bowler.name)}</span><span class="fig">${bw.w}-${bw.r}<small>(${bw.o})</small></span></div><div class="rw"><span class="ovc">${ovc}</span></div>`:`<div class="rw"><span class="nmx">${esc(String((T2[1-batSide]||{}).name||'').toUpperCase())}</span></div><div class="rw"><span class="nmx" style="font-size:.7em;opacity:.8">FIELDING</span></div>`);
   {let sb=$('rsub');if(!sb){sb=document.createElement('div');sb.id='rsub';$('rib').appendChild(sb)}   // info strip (need X off Y / projected), like broadcast tickers
    const eq=(($('eqn')||{}).textContent||'').trim(),crr='CRR '+(+I.totals.rr||0).toFixed(2);setH(sb,`<span>${esc(crr)}</span>${eq?`<b>${esc(eq.toUpperCase())}</b>`:''}`)}
-  bowlStyle(bw);
+  bowlStyle(bw).then(()=>fieldPost(I,bw));fieldPost(I,bw);
   {const ns=at[1],ws=[['bat',at[0]&&at[0].batsman],['ns',ns&&ns.batsman],['bowl',bw&&bw.bowler]];for(const [who,p] of ws)lookFor(who,p||null)}
   CU.at=at;CU.bw=bw;CU.ovc=ovc;CU.I=I;CU.batT=(T2[batSide]||{}).name||'';CU.bowlT=(T2[1-batSide]||{}).name||'';
   if(CU.who&&!($('cu')||{}).className)cuShow(CU.who);

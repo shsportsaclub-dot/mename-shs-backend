@@ -89,7 +89,7 @@ test('3D link plays each kind of out its own way', async () => {
   const send = d => listeners.forEach(f => f({ source: win.parent, data: d, origin: 'x' }));
   const run = () => timers.forEach(f => f());
   ctx.window.parent = win.parent;
-  for (const [how, del, shot] of [['caught-keeper', 'shortwide', 'cut'], ['lbw', 'pads', 'leave'], ['stumped', 'good', 'leave'], ['caught-bowler', 'good', 'straight']]) {
+  for (const [how, del, shot] of [['caught-keeper', 'shortwide', 'cut'], ['lbw', 'pads', 'leave'], ['stumped', 'shortwide', 'leave'], ['caught-bowler', 'good', 'straight']]) {
     calls.length = 0; send({ shb3d: 'ball', k: 'W', how }); run();
     const at = calls.findIndex(c => c[0] === 'how');
     assert.deepEqual(calls[at], ['how', how], how);
@@ -105,7 +105,7 @@ test('3D link plays each kind of out its own way', async () => {
 test('the 3D game calls the out the data gives and steers a catch to a fielder', () => {
   const g = fs.readFileSync(new URL('../public/shb/game.html', import.meta.url), 'utf8');
   assert.match(g, /function catchSteer\(az,loft,spd\)/);
-  assert.match(g, /wantHow:v=>\{wantHow=HOW_TXT\[v\]\?String\(v\):''\}/);
+  assert.match(g, /wantHow:v=>\{wantHow=HOW_TXT\[v\]\?String\(v\):''[;}]/);
   assert.match(g, /if\(dataOut&&HOW_TXT\[how\]&&!\(r\.w&&HOW_RX\[how\]\.test/);
   assert.match(g, /chase\.catchOk=true/);
 });

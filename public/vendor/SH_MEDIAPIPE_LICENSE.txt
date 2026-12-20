@@ -1,0 +1,10 @@
+Motion Studio (/motion-studio) reads body points from a phone video with MediaPipe Pose Landmarker.
+
+- @mediapipe/tasks-vision 1.4.0 (npm), Copyright Google LLC, Apache License 2.0
+  https://www.npmjs.com/package/@mediapipe/tasks-vision
+- Pose Landmarker model (pose_landmarker_lite / full / heavy, float16), Google, Apache License 2.0 (model card)
+  https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker
+  The server fetches the model once from Google's model store and keeps a copy; the browser runs it on the phone.
+  The video never leaves the phone; only the 33 body points per frame of the saved action are sent to the server.
+
+Model card limits worth knowing: one person in the picture, within about 4 m of the camera works best.
