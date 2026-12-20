@@ -180,18 +180,20 @@ function installPhone() {
       await page.click('#swEasy'); assert.match(await page.textContent('#swEasy'), /off/); assert.equal(await page.evaluate(() => localStorage.getItem('shSwingEasy')), '0', 'choice remembered');
       await page.click('#swEasy');
       // batting chase: 20 off 6 with any input (here the game's own auto shot on each ball)
+      await page.evaluate(() => { window.__deadN = 0; window.addEventListener('shb:dead', () => window.__deadN++); });
       await page.click('#chaseBtn'); assert.match(await page.textContent('#chPick h3'), /Chase/);
       await page.click('#chPick button[data-i="1"]');
-      await takeClock(page);
       assert.match(await page.textContent('#chBar'), /Need 20 off 6/);
+      assert.equal(await page.getAttribute('#autoNext', 'aria-pressed'), 'true', 'balls keep coming during a chase');
+      await takeClock(page);   // a ball the chase already bowled plays out here and counts
       const seq = [];
       for (let i = 0; i < 6; i++) {
         const st = await page.evaluate(() => window.SHModes.state().chase); if (st.over) break;
         await page.evaluate(() => { const C = window.CRK; C.auto = true; C.setShot('auto'); C.setDelivery('random'); for (let i = 0; i < 600 && C.state().phase === 'idle'; i++) { C.bowl(); C.tick(1 / 60); } });
         seq.push((await finishBall(page)).dead);
       }
-      const ch = await page.evaluate(() => window.SHModes.state().chase);
-      assert.equal(ch.faced, seq.length); assert.ok(ch.over); assert.ok(await page.isVisible('#chEnd'));
+      const ch = await page.evaluate(() => ({ ...window.SHModes.state().chase, deadN: window.__deadN }));
+      assert.equal(ch.faced, Math.min(ch.deadN, ch.balls), 'every ball counted once'); assert.ok(ch.over); assert.ok(await page.isVisible('#chEnd'));
       await page.evaluate(() => window.CRK.render()); await page.screenshot({ path: path.join(OUT, '06-batting-chase-result.png') });
       results.batChase = { ...ch, seq };
       await ctx.close();
