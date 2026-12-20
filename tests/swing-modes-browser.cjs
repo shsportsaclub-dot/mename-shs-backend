@@ -3,6 +3,7 @@
 // Evidence (screenshots, frame strip for a video, results JSON) goes to runtime-evidence/swing-modes/.
 const { chromium } = require('playwright'), fs = require('node:fs'), path = require('node:path'), http = require('node:http'), assert = require('node:assert/strict');
 const ROOT = path.join(__dirname, '..', 'public'), OUT = path.join(__dirname, '..', 'runtime-evidence', 'swing-modes'), PORT = 18972;
+const errors = [];
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.json': 'application/json', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml' };
 
 // in-page phone: held upright facing the player (screen toward them), can be tipped, and swung like a bowling arm with a wrist roll
@@ -38,11 +39,11 @@ function installPhone() {
   await new Promise(r => server.listen(PORT, '127.0.0.1', r));
   const browser = await chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const results = { scope: 'Real game page (public/shb/game.html) with simulated phone motion events; real phone hardware not available on the test machine' };
-  const errors = [];
+
   const phoneCtx = { viewport: { width: 412, height: 860 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true, userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36' };
   async function open(initScript) {
     const ctx = await browser.newContext(phoneCtx), page = await ctx.newPage();
-    page.on('pageerror', e => errors.push(e.message));
+    page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') console.log('console error:', m.text().slice(0, 300)); });
     if (initScript) await page.addInitScript(initScript);
     await page.goto(`http://127.0.0.1:${PORT}/shb/game.html?sky=night`);
     await page.waitForFunction(() => window.CRK && window.SHModes && window.SHModes.state && !document.getElementById('load'), null, { timeout: 120000 });
@@ -87,13 +88,14 @@ function installPhone() {
           const aim = M.state().bowl.aim, band = C.band(); P.start(peak, 420, twist);
           let phase = 'idle'; for (let i = 0; i < 60 && phase === 'idle'; i++) { P.step(1000 / 60); phase = C.state().phase; }
           P.level();
+          const diag = { canBowl: C.canBowl(), phaseNow: C.state().phase, read: document.getElementById('bwRead').textContent, bowls: M.state().bowl.bowls, toss: C.tossCloseupState ? C.tossCloseupState() : null };
           const last = M.state().bowl.last; let dead = null, n = 0, info = '';
           for (let i = 0; i < 4000; i++) {
             C.tick(1 / 60); P.step(1000 / 60); const s = C.state(); dead = dead || s.dead; if (/km\/h/.test(s.info) && !info) info = s.info;
             if (frames && i % 2 === 0 && n < 260) { C.render(); n++; if (window.__grab) await window.__grab(n); }
             if (dead && C.canBowl()) break;
           }
-          return { aim, band, phase, last, dead, info, frames: n };
+          return { aim, band, phase, last, dead, info, frames: n, diag };
         }, [tipF, tipR, peak, twist, frames]);
         console.log(name, JSON.stringify(r)); return r;
       }
@@ -230,4 +232,4 @@ function installPhone() {
     fs.writeFileSync(path.join(OUT, 'results.json'), JSON.stringify(results, null, 2));
     await browser.close(); server.close();
   }
-})().catch(e => { console.error(e); process.exitCode = 1; });
+})().catch(e => { console.error(e); console.error('page errors:', JSON.stringify(errors || [])); process.exitCode = 1; });
