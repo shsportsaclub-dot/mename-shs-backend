@@ -89,7 +89,7 @@ export function buildArena(T,sp){
   if(sp.kind==='goal'){ln(0,-Wd/2,0,Wd/2);ci(0,0,9.15);for(const sg of[-1,1]){rc(sg*L/2,-20.15,sg*(L/2-16.5),20.15);rc(sg*L/2,-9.16,sg*(L/2-5.5),9.16)}}
   else if(sp.kind==='try'){ln(0,-Wd/2,0,Wd/2);for(const sg of[-1,1]){ln(sg*(L/2-10),-Wd/2,sg*(L/2-10),Wd/2);ln(sg*(L/2-22),-Wd/2,sg*(L/2-22),Wd/2)}}
   else if(sp.kind==='hoop'){ln(0,-Wd/2,0,Wd/2);ci(0,0,1.8);for(const sg of[-1,1]){rc(sg*L/2,-2.45,sg*(L/2-5.8),2.45);ci(sg*(L/2-1.6),0,6.75,sg>0?Math.PI*.62:-Math.PI*.38,sg>0?Math.PI*1.38:Math.PI*.38)}}
-  else if(sp.kind==='raid'){ln(0,-Wd/2,0,Wd/2,'#ffd84d',s*.2);ln(-L/2+3.75,-Wd/2,-L/2+3.75,Wd/2);ln(L/2-3.75,-Wd/2,L/2-3.75,Wd/2)}
+  else if(sp.kind==='raid'){/* kabaddi (WKF/PKL): mid line, baulk lines 3.75 m from it, bonus lines 1 m beyond, 1 m lobbies on both sides */ln(0,-Wd/2,0,Wd/2,'#ffd84d',s*.2);for(const sg of[-1,1]){ln(sg*3.75,-Wd/2+1,sg*3.75,Wd/2-1);ln(sg*4.75,-Wd/2+1,sg*4.75,Wd/2-1,'#bfe9ff')}ln(-L/2,-Wd/2+1,L/2,-Wd/2+1);ln(-L/2,Wd/2-1,L/2,Wd/2-1)}
   else{ln(0,-Wd/2,0,Wd/2,'#fff',s*.18);if(sp.shuttle||sp.n>=1&&!sp.table){ln(-L/2*.46,-Wd/2,-L/2*.46,Wd/2);ln(L/2*.46,-Wd/2,L/2*.46,Wd/2);ln(-L/2,0,L/2,0)}}
   const m=new T.Mesh(new T.PlaneGeometry(L+2*apron,Wd+2*apron),new T.MeshStandardMaterial({map:tex(c,1,1),roughness:.9}));m.rotation.x=-Math.PI/2;m.receiveShadow=true;g.add(m);
   const out=new T.Mesh(new T.PlaneGeometry(L*8,Wd*10+500),new T.MeshStandardMaterial({color:0x2b3040,roughness:1}));out.rotation.x=-Math.PI/2;out.position.y=-.02;g.add(out)}
