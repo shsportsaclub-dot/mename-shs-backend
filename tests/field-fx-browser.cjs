@@ -180,13 +180,14 @@ const BOWL_POP = -18.9;
         const r = await page.evaluate(async ([del, sh, hand]) => {
           const C = window.CRK; window.DCAM = null; C.target(null); C.wantHow(''); C.setDelivery(del); C.setShot(sh); C.setLofted(false); C.auto = true;
           for (let i = 0; i < 600 && C.state().phase === 'idle'; i++) { C.bowl(); C.tick(1 / 60); }
-          const o = { hand, del, sh, line: C.bw.del.x, v: null, info: '', mirDuring: null, frames: 0 };
-          for (let i = 0; i < 400 && C.state().phase !== 'dead'; i++) { C.tick(1 / 60); if (C.state().phase === 'delivery') o.mirDuring = C.hand().mir;
+          const o = { hand, del, sh, line: C.bw.del.x, v: null, info: '', mirDuring: null, phases: {}, frames: 0 };
+          for (let i = 0; i < 1500 && C.state().phase !== 'dead'; i++) { C.tick(1 / 60); const ph = C.state().phase; o.phases[ph] = (o.phases[ph] || '') + (C.hand().mir ? 'M' : '-').slice(0, 1); if (ph === 'delivery' && o.mirDuring !== false) o.mirDuring = C.hand().mir;
             if (C.state().phase === 'hit' && !o.v) { o.v = C.ball.v.toArray().map(x => +x.toFixed(2)); o.info = C.state().info; }
             if (hand && sh === 'cover' && !['idle', 'runup'].includes(C.state().phase) && i % 2 === 0 && o.frames < 70) { window.DCAM = [[0.0, 1.7, -8.5], [0.2, 0.9, -1.3], 38]; C.render(); await window.__grab2('lhb-cover'); o.frames++; } }
           window.DCAM = null; return o; }, [del, sh, hand]);
         strokes.push(r);
       }
+      results.checks.push({ name: 'left-hander strokes', strokes });
       for (const r of strokes) {
         assert.ok(r.hand ? r.line < 0.35 : r.line > -0.35, 'ball line set against the batter ' + JSON.stringify(r));
         if (r.hand) assert.equal(r.mirDuring, true, 'left-hander through the delivery');
@@ -195,7 +196,6 @@ const BOWL_POP = -18.9;
         if (r.sh === 'cover' || r.sh === 'cut') assert.ok(offSide, `${r.hand ? 'LHB' : 'RHB'} ${r.sh} goes to the off side: ${JSON.stringify(r)}`);
         if (r.sh === 'pull') assert.ok(!offSide, `${r.hand ? 'LHB' : 'RHB'} pull goes to the leg side: ${JSON.stringify(r)}`);
       }
-      results.checks.push({ name: 'left-hander strokes', strokes });
       // a run and a dismissal for the left-hander: running lane, the field and the out on his side
       await page.evaluate(() => window.CRK.setField({ fmt: 't20', overs: 20, balls: 40, spin: false, lh: true })); await settle(); await handWait();
       const run = await page.evaluate(async () => { const C = window.CRK; window.DCAM = null; C.setDelivery('good'); C.setShot('straight'); C.auto = true; C.target('2'); C.wantHow('');
