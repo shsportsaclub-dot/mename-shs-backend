@@ -72,7 +72,7 @@ const BOWL_POP = -18.9;
     results.checks.push({ name: 'LED stumps patterns', patterns: Object.keys(leds), distinct: true });
 
     // ---------- 3. flame cannons ----------
-    for (const [k, at, cam] of [['six', { x: 30, z: -62 }, [[0, 14, -10], [30, 6, -62], 55]], ['four', { x: -55, z: -20 }, [[0, 10, -10], [-55, 4, -20], 50]], ['wicket', null, [[0.5, 6.2, -42], [0, 3, 10], 44]]]) {
+    for (const [k, at, cam] of [['six', { x: -66, z: -10 }, [[-10, 11, -10], [-67, 5, -10], 55]], ['four', { x: 0, z: -76 }, [[0, 11, -22], [0, 5, -76.8], 55]], ['wicket', null, [[0.5, 6.2, -42], [0, 3, 10], 44]]]) {
       await page.evaluate(([n, a]) => window.CRK.fx(n, a || undefined), [k, at]);
       await step(k === 'six' ? 0.9 : 0.6);
       const P = await page.evaluate(() => window.CRK.pyro());

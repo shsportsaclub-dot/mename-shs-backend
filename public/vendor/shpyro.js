@@ -11,7 +11,7 @@ function flameTex(THREE) {
   if (FLAME) return FLAME;
   const c = document.createElement('canvas'); c.width = 64; c.height = 256; const g = c.getContext('2d');
   const v = g.createLinearGradient(0, 256, 0, 0);
-  v.addColorStop(0, 'rgba(255,255,240,1)'); v.addColorStop(0.18, 'rgba(255,220,90,1)'); v.addColorStop(0.45, 'rgba(255,120,20,.95)'); v.addColorStop(0.75, 'rgba(220,40,10,.6)'); v.addColorStop(1, 'rgba(120,10,0,0)');
+  v.addColorStop(0, 'rgba(255,246,200,1)'); v.addColorStop(0.1, 'rgba(255,200,60,1)'); v.addColorStop(0.35, 'rgba(255,110,10,.98)'); v.addColorStop(0.65, 'rgba(230,45,10,.8)'); v.addColorStop(0.88, 'rgba(90,20,10,.35)'); v.addColorStop(1, 'rgba(40,10,5,0)');
   g.fillStyle = v; g.fillRect(0, 0, 64, 256);
   // narrow it into a tongue of flame: fade the sides, more at the top
   const id = g.getImageData(0, 0, 64, 256), d = id.data;
@@ -34,7 +34,7 @@ export function createPyro(THREE, scene, opt = {}) {
     const p = new THREE.Mesh(pg, pm); p.position.set(0.3, 0.6, 0); c.add(p);
     c.position.set(x, 0, z); c.rotation.y = -th; group.add(c);
     // the jet itself: a tall flame column that always faces the camera, grown from the nozzle while the jet burns
-    const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameTex(THREE), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, opacity: 0 }));
+    const fl = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameTex(THREE), transparent: true, depthWrite: false, toneMapped: false, opacity: 0 }));   // normal blending: keeps its orange against a bright crowd
     fl.center.set(0.5, 0.02); fl.position.set(x, 1.0, z); fl.visible = false; fl.renderOrder = 5; group.add(fl);
     cannons.push({ th, x, z, y: 1.05, jobs: [], fl, heat: 0 });
   }
@@ -79,7 +79,7 @@ export function createPyro(THREE, scene, opt = {}) {
       for (let d = 0; d <= N / 2; d++) { const w = delay + d * 0.07; api.fire(s + d, 1.15, w, 0.6); if (d && d !== N / 2) api.fire(s - d, 1.15, w, 0.6); }
     },
     four(at = {}, delay = 0) { for (const i of api.nearest(at.x ?? cx, at.z ?? cz - R, 3)) { api.fire(i, 0.9, delay, 0.4); api.fire(i, 0.95, delay + 0.5, 0.4); } },
-    wicket(delay = 0) { const far = api.nearest(cx, cz + R, 3); for (const r of [0, 0.55, 1.1]) { api.fire(far[1], 1.25, delay + r, 0.45); api.fire(far[2], 1.25, delay + r, 0.45); } },
+    wicket(delay = 0) { const far = api.nearest(cx, cz + R, 3); for (const r of [0, 0.55, 1.1]) { api.fire(far[0], 1.3, delay + r, 0.45); api.fire(far[1], 1.2, delay + r + 0.12, 0.45); api.fire(far[2], 1.2, delay + r + 0.12, 0.45); } },   // behind the keeper: the middle jet is in the TV shot, its two neighbours on a wide screen
     tick(dt) {
       t += dt;
       for (const c of cannons) {
