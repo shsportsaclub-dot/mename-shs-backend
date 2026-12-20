@@ -24,7 +24,7 @@ const SPORTS=[
    const v=/\/vendor\/([\w.\-\/]+?)(\?.*)?$/.exec(u);if(v&&fs.existsSync('public/vendor/'+v[1]))return r.fulfill({contentType:MIME(v[1]),headers:{'access-control-allow-origin':'*'},body:fs.readFileSync('public/vendor/'+v[1])});
    if(/\/api\/shared\/sports\//.test(u))return r.fulfill({contentType:'application/json',body:JSON.stringify({ok:true,item:{data:{m,teams,players:[]}}})});
    return r.fulfill({contentType:'application/json',body:'{"ok":false}'})});
-  await p.addInitScript(()=>{window.SH_SG_DTMAX=.34});   /* software 3D draws a few frames a second: let the game clock keep real time */
+  await p.addInitScript(()=>{window.SH_SG_DTMAX=.34;window.SH_SG_RES=.5});   /* software 3D draws a few frames a second: let the game clock keep real time */
   await p.goto('file://'+process.cwd()+'/app-index.html?scene=sgame&mid=x1#overlay');
   await p.waitForFunction('window.shx&&(shx.ready||shx.fail)',null,{timeout:90000});
   await p.waitForFunction('window.shx&&shx.envOk',null,{timeout:180000,polling:1000}).catch(()=>{});
