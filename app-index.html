@@ -14836,12 +14836,14 @@ const SPEC={
  tt:{n:1,L:2.74,W:1.525,surf:'#1d4ed8',stripe:'#1d4ed8',cam:[0,1.9,-2.3,0,.7,0],kind:'net',net:.9,icon:'\u{1F3D3}',word:'POINT!',table:1}};
 const FB_BIG=['football','rugby'];
 /* sport brains (shsportplay.js): football, kabaddi, volleyball, beach volleyball and badminton play by their own rules with their own actions and effects (shsportlife.js); every other sport gets the shared natural layer */
+/* crowd sound: shSfx is a function in older builds and {play} now */
+const sfx=n=>{try{const f=window.shSfx;if(typeof f==='function')f(n);else if(f&&typeof f.play==='function')f.play(n)}catch(e){}};
 const BRAIN=['football','kabaddi','vb','vbb','bd','bd15'];
 let LIFE=null,FX=null;const FXQ=[];
 const loadLife=()=>{if(LIFE||SG.lifeLoading||!window.shx||!shx.ready||!shx.T)return;SG.lifeLoading=1;import(apiBase()+'/vendor/shsportlife.js?v=20261220').then(M=>{LIFE=M.createSportLife(shx.T);shx.poseHook=(H,o,dt)=>{if(o&&o.sport)LIFE.pose(H,o,dt)};
  shx.frameHook=(dt,c)=>{if(!sceneNow()||!c||!c.E||!sp)return;if(!FX&&c.E.group){FX=LIFE.makeFx(c.E.group,sp);SG.fx=FX}if(!FX)return;while(FXQ.length){const q=FXQ.shift();try{FX.fire(q[0],q[1]);SG.fxN=(SG.fxN||0)+1;(SG.fxSeen=SG.fxSeen||[]).push(q[0])}catch(e){}}FX.tick(dt,{ball:E.ball&&!E.ball.hidden?E.ball:null,ballMesh:c.E.ball})}}).catch(e=>console.warn('sport life',e&&e.message))};
 const loadBrain=m=>{if(SG.brain||SG.brainLoading||!BRAIN.includes(m.sport))return;SG.brainLoading=1;import(apiBase()+'/vendor/shsportplay.js?v=20261220').then(M=>{const B=M.createBrain(m.sport,sp,{seed:hue(SG.id)*7919+11,helpers:{kbState:typeof kbState==='function'?kbState:null,rsState:typeof rsState==='function'?rsState:null}});if(!B)return;
- B.say=t=>SG.say(t);B.big=(w,big)=>moment(w,big);B.fx=(k,d)=>FXQ.push([k,d]);B.sfx=n=>{try{window.shSfx&&window.shSfx(n)}catch(e){}};
+ B.say=t=>SG.say(t);B.big=(w,big)=>moment(w,big);B.fx=(k,d)=>FXQ.push([k,d]);B.sfx=sfx;
  E.cols=SG.cols||[tcol(0),tcol(1)];B.init(E,m);SG.brain=B;E.busy=0}).catch(e=>{console.warn('sport brain',e&&e.message);SG.brainLoading=0})};
 /* jersey colours: the team's own colour from its profile (or &c0=&c1= in the stream link), kept for the whole match */
 function teamCols(m,teams){const q=new URLSearchParams(location.search),T0=(teams||[]).find(t=>t&&m.ti&&t.id===m.ti[0]),T1=(teams||[]).find(t=>t&&m.ti&&t.id===m.ti[1]);
@@ -14953,7 +14955,7 @@ async function scoreScene(ev){E.busy=1;E.free=1;window.shMoment&&shMoment.begin(
    E.free=1;const b0={x:E.ball.x,z:E.ball.z},gz=(Math.random()-.5)*(sp.kind==='goal'?5:sp.kind==='hoop'?.4:3);
    if(sp.kind==='goal'||sp.kind==='hoop'){const gx=sp.kind==='hoop'?sg*(L/2-1.6):sg*L/2,gy=sp.kind==='hoop'?3.05:1.2,apex=sp.kind==='hoop'?3.5:.6;await tween(sp.kind==='hoop'?900:450,p=>{E.ball.x=b0.x+(gx-b0.x)*p;E.ball.z=b0.z+(gz-b0.z)*p;E.ball.y=.5+(gy-.5)*p+Math.sin(p*Math.PI)*apex});if(sp.kind==='hoop'){await tween(300,p=>{E.ball.y=3.05-p*2.5})}}
    else{await tween(500,p=>{car.hx=tgtx*(.78+.22*p)});E.ball.x=car.x+sg*.7;E.ball.y=.1;await wait(400)}}}
- const big=$('sgbig');if(big){big.textContent=ev.word;big.classList.add('on')}E.cheer=ev.big?1.6:1.1;confetti(ev.big?110:50);window.shSfx&&window.shSfx(ev.big?'cheer2':'cheer');
+ const big=$('sgbig');if(big){big.textContent=ev.word;big.classList.add('on')}E.cheer=ev.big?1.6:1.1;confetti(ev.big?110:50);sfx(ev.big?'cheer2':'cheer');
  E.pl.forEach(a=>a.forEach(q=>{q.up=0;q.down=0}));pl.forEach(q=>q.up=1);E.pl[side?0:1].forEach(q=>q.down=1);
  moment(ev.word,ev.big);await wait(1900);if(big)big.classList.remove('on');E.pl.forEach(a=>a.forEach(q=>{q.up=0;q.down=0}));E.push=[0,0];E.pl.forEach((a,sd)=>a.forEach((q,i)=>{const h=homes(sd,i);q.hx=h[0];q.hz=h[1]}));E.ball.x=0;E.ball.z=0;E.ball.y=.2;E.poss=side?0:1;E.car=0;E.free=0;E.busy=0;E.idleT=0}
 /* ---- data -> events + commentary ---- */
