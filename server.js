@@ -148,10 +148,40 @@ function leagueFor(m) {
   const F = [[/big bash|\bbbl\b|scorchers|sixers|adelaide strikers|brisbane heat|hurricanes|renegades|melbourne stars|sydney thunder/, w ? 'league-wbbl.webp' : 'league-bbl.webp'], [/indian premier|\bipl\b|super kings|mumbai indians|royal challengers|knight riders|sunrisers hyderabad|rajasthan royals|delhi capitals|punjab kings|lucknow super|gujarat titans/, 'league-ipl.webp'], [/bangladesh premier|\bbpl\b/, 'league-bpl.webp'], [/\bilt20\b|international league t20|desert vipers|gulf giants|mi emirates|sharjah warriors|dubai capitals/, 'league-ilt20.webp']];
   for (const [r, f] of F) if (r.test(x)) return path.join(HERE_DIR(), 'public/logos', f); return null;
 }
+// Official logos we do not keep in public/logos (ICC, other leagues): the logo shown on that body's Wikipedia page, fetched once and kept on disk.
+const WIKI_LOGO = { icc: 'International Cricket Council', psl: 'Pakistan Super League', sa20: 'SA20', cpl: 'Caribbean Premier League', mlc: 'Major League Cricket', hundred: 'The Hundred (cricket)', lpl: 'Lanka Premier League', smash: 'Super Smash (cricket)' };
+const wikiLogoMem = new Map();
+async function wikiLogo(k) {
+  if (!WIKI_LOGO[k]) return ''; if (wikiLogoMem.has(k)) return wikiLogoMem.get(k);
+  const f = path.join(path.dirname(DATA_FILE), 'wiki-logos', k + '.png');
+  try { const b = fs.readFileSync(f); const v = 'data:image/png;base64,' + b.toString('base64'); wikiLogoMem.set(k, v); return v; } catch {}
+  try {
+    const UA = { 'user-agent': 'ScoringHeroes/1.1 (https://scoring-heroes-api.onrender.com; sports media app)' };
+    const j = await (await fetch('https://en.wikipedia.org/w/api.php?' + new URLSearchParams({ action: 'query', format: 'json', titles: WIKI_LOGO[k], prop: 'pageimages', piprop: 'original', redirects: '1' }), { headers: UA, signal: AbortSignal.timeout(15000) })).json();
+    const src = Object.values(j?.query?.pages || {})[0]?.original?.source; if (!src) return '';
+    const raw = Buffer.from(await (await fetch(src, { headers: UA, signal: AbortSignal.timeout(20000) })).arrayBuffer());
+    const sharp = (await import('sharp')).default, b = await sharp(raw, { density: 200 }).resize(400, 400, { fit: 'inside' }).png().toBuffer();
+    fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, b); const v = 'data:image/png;base64,' + b.toString('base64'); wikiLogoMem.set(k, v); return v;
+  } catch { return ''; }
+}
+function wikiKeyFor(m) {
+  const x = tnorm((m.series || '') + ' ' + (m.teams || []).map(t => t.name).join(' '));
+  if (/pakistan super|\bpsl\b|qalandars|zalmi|gladiators|multan sultans|islamabad united|karachi kings/.test(x)) return 'psl';
+  if (/\bsa20\b|paarl royals|pretoria capitals|joburg super kings|mi cape town|eastern cape|durban/.test(x)) return 'sa20';
+  if (/caribbean premier|\bcpl\b|tallawahs|amazon warriors|trinbago|barbados royals|saint lucia kings|st lucia kings|falcons|patriots/.test(x)) return 'cpl';
+  if (/major league cricket|\bmlc\b|seattle orcas|texas super kings|washington freedom|unicorns|mi new york|los angeles knight/.test(x)) return 'mlc';
+  if (/the hundred|birmingham phoenix|london spirit|manchester super giants|mi london|southern brave|sunrisers leeds|trent rockets|welsh fire|oval invincibles|northern superchargers/.test(x)) return 'hundred';
+  if (/lanka premier|\blpl\b/.test(x)) return 'lpl';
+  if (/super smash/.test(x)) return 'smash';
+  return '';
+}
 const thumbStarCache = new Map();
 async function thumbAssets(m) {
   const [a, b] = m.teams || [], out = { league: '', logos: ['', ''], stars: [null, null] };
   const lf = leagueFor(m); if (lf) out.league = await pngOf(lf, 360);
+  const wk = !lf && wikiKeyFor(m); if (wk) out.league = await wikiLogo(wk);
+  const intlNat = n => /^(india|australia|england|pakistan|south africa|new zealand|sri lanka|bangladesh|afghanistan|west indies|zimbabwe|ireland|netherlands|scotland|nepal|uae|united arab emirates|oman|usa|united states|namibia|canada)\b/i.test(String(n || '').trim());
+  if (!out.league && (m.teams || []).length === 2 && m.teams.every(t => intlNat(t.name) && !/\b(a|xi|u19|emerging)\b/i.test(t.name))) { out.league = await wikiLogo('icc'); out.icc = !!out.league; }
   for (const [i, t] of [[0, a], [1, b]]) { const f = logoFor(t && t.name); if (f) out.logos[i] = await pngOf(f, 300); }
   let sq = thumbStarCache.get(m.id); if (!sq) { try { sq = await YKP.squad(m.id); } catch { sq = null; } if (sq) thumbStarCache.set(m.id, sq); if (thumbStarCache.size > 60) thumbStarCache.clear(); }
   for (const [i, t] of [[0, a], [1, b]]) {
@@ -782,6 +812,85 @@ routes['GET /api/player-pics/warm'] = async (req, body, ip) => {
   if (limited('ppwarm:' + ip, 120, 36e5)) return [429, { ok: false }];
   return [200, await ppWarm(body.id)];
 };
+// DAILY REELS (YouTube Shorts)
+// 1) /api/reels/day?date=YYYY-MM-DD writes the day's reel file from the app's own match data (finished matches: a news reel for each of the
+//    3 biggest results, plus a "3 results" round-up). The Daily reels workflow fetches it every morning, renders and checks the videos and
+//    puts them on the public reels-output branch.
+// 2) The uploader below posts those videos to the channel as Shorts: up to 4 a day, at least 2 hours apart, 8 AM to 10 PM IST, oldest first.
+const REEL_COL = { india: ['#1f5fe0', '#0b2a6b'], australia: ['#f2c200', '#0f5132'], england: ['#1d3f8f', '#c8102e'], pakistan: ['#0b8a3e', '#063d1d'], 'south africa': ['#0a7a3c', '#e8a500'], 'new zealand': ['#111111', '#555555'], 'sri lanka': ['#0b2f7a', '#e8a500'], bangladesh: ['#0b6e3c', '#c8102e'], afghanistan: ['#1d4fd6', '#c8102e'], 'west indies': ['#7a1131', '#e8a500'], 'perth scorchers': ['#f26a1b', '#7a2a00'], 'sydney sixers': ['#e6197e', '#5a0730'], 'sydney thunder': ['#7ac143', '#1d3d0d'], 'melbourne stars': ['#1aa64b', '#0b3d1b'], 'melbourne renegades': ['#d71920', '#4a0507'], 'brisbane heat': ['#00a5b5', '#003a40'], 'adelaide strikers': ['#0072bc', '#002a4a'], 'hobart hurricanes': ['#6a2c91', '#2a0f3d'] };
+const reelCol = n => { const k = String(n || '').toLowerCase().replace(/\s+women.*$/, '').trim(); if (REEL_COL[k]) return REEL_COL[k]; let h = 0; for (const c of k) h = (h * 31 + c.charCodeAt(0)) % 360; return [`hsl(${h},70%,45%)`.replace(/hsl\((\d+),(\d+)%,(\d+)%\)/, (_, H) => { const f = (n2, k2 = (n2 + H / 30) % 12) => Math.round(255 * (.45 - .315 * Math.max(-1, Math.min(k2 - 3, 9 - k2, 1)))).toString(16).padStart(2, '0'); return '#' + f(0) + f(8) + f(4); }), '#0b1630']; };
+function reelBig(m) { const t = (m.teams || []).map(x => String(x.name || '').toLowerCase()); let s = 0; if (t.some(x => /^india/.test(x))) s += 50; if (t.some(x => /^(australia|england|pakistan|south africa|new zealand|sri lanka)/.test(x))) s += 20; if (/big bash|ipl|premier league|world cup|ashes|sa20|psl/i.test(m.series || '')) s += 25; if (/^t20/i.test(m.type || '')) s += 5; if (m.women) s -= 5; return s; }
+async function reelsDay(date) {
+  let d = null; try { d = await liveMatches(); } catch {}
+  const day = new Date(date + 'T12:00:00Z'), lab = day.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' });
+  const since = day.getTime() - 40 * 36e5, done = ((d && d.matches) || []).filter(m => m.ended && /won|tied|drawn|no result|abandon/i.test(m.status || '') && (!m.dateTimeGMT || Date.parse(m.dateTimeGMT + 'Z') > since))
+    .sort((a, b) => reelBig(b) - reelBig(a)).slice(0, 3);
+  const say = t => String(t).replace(/\bT20I?s?\b/g, m2 => m2.replace('T20', 'T twenty')).replace(/\bODIs?\b/g, m2 => m2.replace('ODI', 'O D I'));
+  const score = (m, i) => { const r = (m.score || [])[i]; return r ? `${r.r}/${r.w} (${r.o} ov)` : ''; };
+  const starOf = async (m, i) => {   // best-known player of that side from the match squad (same ranking as the thumbnails)
+    let sq = thumbStarCache.get(m.id); if (!sq) { try { sq = await YKP.squad(m.id); } catch { sq = null; } if (sq) thumbStarCache.set(m.id, sq); }
+    const tn = m.teams[i].name, team = (sq || []).find(s2 => tnorm(s2.teamName) === tnorm(tn)) || (sq || [])[i]; if (!team) return '';
+    const rank = p => { const k = STAR_NAMES.indexOf(String(p.name || '').toLowerCase().trim()); return k >= 0 ? k : /captain/i.test(p.role || '') && !/vice/i.test(p.role || '') ? 500 : 9999; };
+    const c = (team.players || []).filter(p => p.name && rank(p) < 9999).sort((x, y) => rank(x) - rank(y))[0]; return c ? c.name : '';
+  };
+  const reels = [];
+  for (const [k, m] of done.entries()) {
+    const T = m.teams || [], res = String(m.status || '').replace(/\s+/g, ' ').trim(), fmt = String(m.type || '').toUpperCase();
+    const inn = i => { const nm = tnorm(T[i].name), r = (m.score || []).filter(x => tnorm(String(x.inning || '').replace(/ Inning \d+$/, '')) === nm); const z = r[r.length - 1] || (m.score || [])[i]; return z ? { runs: z.r, wkts: z.w, overs: z.o } : {}; };
+    const teams = await Promise.all([0, 1].map(async i => { const c = reelCol(T[i].name), lf = logoFor(T[i].name); return { name: T[i].name, short: (T[i].short || T[i].name.slice(0, 3)).toUpperCase().slice(0, 4), c1: c[0], c2: c[1], logo: lf ? path.basename(lf) : '', star: await starOf(m, i).catch(() => ''), ...inn(i) }; }));
+    const winner = [0, 1].find(i => new RegExp('^' + T[i].name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s+(won|beat)', 'i').test(res)) ?? -1, lg = leagueFor(m);
+    const lines = [{ text: `${T[0].name} against ${T[1].name}${fmt ? ', ' + fmt : ''}. Here is how it finished.` }];
+    teams.forEach((t, i) => { if (t.runs != null) lines.push({ text: `${t.name}, ${t.runs} for ${t.wkts}${t.overs ? ' in ' + t.overs + ' overs' : ''}.`, ...(lines.length === 1 ? { beat: 'score' } : {}) }); });
+    lines.push({ text: res + '.', beat: 'win' }, { text: 'Every ball, live on Scoring Heroes.' });
+    const tg = x => '#' + String(x).replace(/[^A-Za-z0-9]/g, ''), tags = ['#Shorts', '#cricket', ...(lg && /bbl/.test(lg) ? ['#BBL', '#BigBash'] : lg && /ipl/.test(lg) ? ['#IPL'] : []), tg(T[0].name), tg(T[1].name), ...teams.map(t => t.star).filter(Boolean).map(tg), '#viral'];
+    reels.push({ id: `${String(k + 1).padStart(2, '0')}-result-${String(m.id).replace(/[^a-z0-9]/gi, '').slice(-10)}`, type: 'result', lang: 'en', voice: 'en',
+      league_url: lg ? '' : (wikiKeyFor(m) ? '/api/logo/wiki?k=' + wikiKeyFor(m) : T.every(t => /^(india|australia|england|pakistan|south africa|new zealand|sri lanka|bangladesh|afghanistan|west indies|zimbabwe|ireland)\b/i.test(t.name)) ? '/api/logo/wiki?k=icc' : ''),
+      kicker: `${lg && /bbl/.test(lg) ? 'BIG BASH' : lg && /ipl/.test(lg) ? 'IPL' : 'CRICKET'}  |  ${fmt || 'MATCH'} RESULT`, teams, winner, result: res, series: m.series || '', venue: String(m.venue || '').split(',')[0], league: lg ? path.basename(lg) : '',
+      sources: ['Scoring Heroes live match data'], lines: lines.map(l => ({ ...l, say: say(l.text) })),
+      youtube: { title: `${T[0].name} vs ${T[1].name}: ${res}`.slice(0, 70) + ' ' + tags.slice(0, 3).join(' '), description: `${res}. ${m.series || ''}${m.venue ? ' · ' + m.venue : ''}\nFull scorecard and ball-by-ball on the Scoring Heroes app.\n${tags.join(' ')}` } });
+  }
+  if (done.length >= 3) {
+    const it = done.map(m => ({ tag: String(m.type || 'Cricket').toUpperCase(), icon: 'cricket', headline: `${m.teams[0].name} vs ${m.teams[1].name}`.slice(0, 48), sub: String(m.status || '').slice(0, 90) })).reverse();
+    reels.push({ id: '04-results-roundup', type: 'top3', lang: 'en', voice: 'en', title: '3 BIG RESULTS', subtitle: lab, items: it,
+      lines: [{ text: 'Three big cricket results you need to know.' }, ...it.map((x, k) => ({ text: `Number ${3 - k}. ${x.headline}. ${x.sub}.`, beat: 'item' + k }))].map(l => ({ ...l, say: say(l.text) })),
+      sources: ['Scoring Heroes live match data'], youtube: { title: `3 big cricket results | ${lab} #Shorts #cricket #viral`, description: it.map((x, k) => `${3 - k}) ${x.headline}: ${x.sub}`).join('\n') + '\nLive scores on the Scoring Heroes app.\n#Shorts #cricket #CricketNews #viral' } });
+  }
+  return { date, date_label: lab, handle: '@shsportsclub.', reels };
+}
+routes['GET /api/logo/wiki'] = async (req, body) => { const v = await wikiLogo(String(body.k || '')); if (!v) return [404, { ok: false }]; return [200, { ok: true, png: v }]; };
+routes['GET /api/reels/day'] = async (req, body) => {
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(String(body.date || '')) ? String(body.date) : new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10);
+  return [200, await reelsDay(date)];
+};
+// uploader
+const REEL_REPO = 'shsportsaclub-dot/mename-shs-backend';
+async function ghJson(p) { const r = await fetch('https://api.github.com/repos/' + REEL_REPO + '/contents/' + p + '?ref=reels-output', { headers: { 'user-agent': 'ScoringHeroes', accept: 'application/vnd.github+json' }, signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error('GitHub ' + r.status); return r.json(); }
+async function reelUploadTick() {
+  const R = db.ytReels ||= { done: {}, log: [] }, now = Date.now(), ist = new Date(now + 5.5 * 36e5), today = ist.toISOString().slice(0, 10), h = ist.getUTCHours();
+  if (db.ytPaused || h < 8 || h >= 22) return; R.day !== today && (R.day = today, R.n = 0);
+  if ((R.n || 0) >= 4 || now - (R.last || 0) < 2 * 36e5) return;
+  const t = await YTL.accessToken(); if (!t) return;
+  const dirs = (await ghJson('')).filter(x => x.type === 'dir' && /^20\d\d-\d\d-\d\d$/.test(x.name)).map(x => x.name).sort();
+  for (const dname of dirs) {
+    let man; try { const f = await ghJson(dname + '/manifest.json'); man = JSON.parse(Buffer.from(f.content, 'base64').toString('utf8')); } catch { continue; }
+    for (const rl of man.reels || []) {
+      const key = dname + '/' + rl.id; if (R.done[key]) continue;
+      let txt = ''; try { const f = await ghJson(dname + '/' + rl.id + '.txt'); txt = Buffer.from(f.content, 'base64').toString('utf8'); } catch {}
+      const title = ((txt.match(/TITLE:\s*\n(.+)/) || [])[1] || rl.id).trim().slice(0, 100), desc = ((txt.match(/DESCRIPTION:\s*\n([\s\S]+)/) || [])[1] || '').trim().slice(0, 4900);
+      const vr = await fetch(`https://raw.githubusercontent.com/${REEL_REPO}/reels-output/${dname}/${rl.file}`, { signal: AbortSignal.timeout(120000) }); if (!vr.ok) { R.done[key] = { err: 'video ' + vr.status, at: now }; saveDb(); continue; }
+      const vid = Buffer.from(await vr.arrayBuffer());
+      const meta = { snippet: { title, description: desc, categoryId: '17', tags: (desc.match(/#\w+/g) || []).map(x => x.slice(1)).slice(0, 15) }, status: { privacyStatus: 'public', selfDeclaredMadeForKids: false } };
+      const init = await fetch('https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status', { method: 'POST', headers: { authorization: 'Bearer ' + t, 'content-type': 'application/json; charset=UTF-8', 'x-upload-content-type': 'video/mp4', 'x-upload-content-length': String(vid.length) }, body: JSON.stringify(meta) });
+      const loc = init.headers.get('location'); if (!init.ok || !loc) { R.log.unshift({ key, at: now, err: 'start ' + init.status + ' ' + (await init.text()).slice(0, 200) }); R.log = R.log.slice(0, 30); R.last = now; saveDb(); return; }
+      const up = await fetch(loc, { method: 'PUT', headers: { 'content-type': 'video/mp4' }, body: vid }), j = await up.json().catch(() => ({}));
+      if (!up.ok || !j.id) { R.log.unshift({ key, at: now, err: 'upload ' + up.status + ' ' + JSON.stringify(j).slice(0, 200) }); R.log = R.log.slice(0, 30); R.last = now; saveDb(); return; }
+      R.done[key] = { id: j.id, at: now, privacy: j.status && j.status.privacyStatus }; R.n = (R.n || 0) + 1; R.last = now; R.log.unshift({ key, at: now, id: j.id, privacy: j.status && j.status.privacyStatus }); R.log = R.log.slice(0, 30); saveDb();
+      console.log('Reel posted', key, 'https://youtube.com/shorts/' + j.id); return;   // one per tick
+    }
+  }
+}
+setTimeout(() => { const run = () => reelUploadTick().catch(e => { (db.ytReels ||= { done: {}, log: [] }).log.unshift({ at: Date.now(), err: String(e.message || e).slice(0, 200) }); db.ytReels.log = db.ytReels.log.slice(0, 30); }); run(); setInterval(run, 20 * 60e3); }, 3 * 60e3);
+routes['GET /api/yt/reels'] = async () => { const R = db.ytReels || { done: {}, log: [] }; return [200, { ok: true, postedToday: R.day === new Date(Date.now() + 5.5 * 36e5).toISOString().slice(0, 10) ? R.n || 0 : 0, total: Object.values(R.done).filter(x => x.id).length, log: R.log.slice(0, 12) }]; };
 routes['GET /api/match-data'] = async () => {
   const dir = path.join(process.cwd(), 'imports', 'match-data'); const out = {};
   try { for (const f of fs.readdirSync(dir)) if (/^\d+\.json$/.test(f)) { const d = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); out[d.meta && d.meta.match_id || f.replace('.json', '')] = d; } }

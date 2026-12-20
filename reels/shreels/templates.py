@@ -726,3 +726,5 @@ from .tour import Tour  # noqa: E402  (imports Base from this module)
 TEMPLATES['tour'] = Tour
 from .story import Story  # noqa: E402
 TEMPLATES['story'] = Story
+from .result import Result  # noqa: E402
+TEMPLATES['result'] = Result
