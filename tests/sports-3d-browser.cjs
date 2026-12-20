@@ -33,13 +33,6 @@ const SPORTS=[
   const hasBrain=['football','kabaddi','vb','vbb','bd'].includes(S.k);
   ok(st.env&&st.life,S.k+' 3D scene with the natural layer '+JSON.stringify(st));if(hasBrain)ok(st.brain&&st.fx,S.k+' own play and effects loaded');
 
-  /* probe: how the first player's legs look before and after the sport pose, a few frames apart */
-  const probe=await p.evaluate(()=>new Promise(res=>{const orig=shx.poseHook,rows=[],v=new shx.T.Vector3();let H0=null,n=0;
-    shx.poseHook=(H,o,dt)=>{if(!H0&&o&&o.act)H0=H;if(H!==H0)return orig(H,o,dt);
-      const q=H.bn.lu.quaternion.toArray().map(x=>+x.toFixed(3)),qh=H.bn.hp.quaternion.toArray().map(x=>+x.toFixed(3));H.bn.lt.getWorldPosition(v);const f0=+v.y.toFixed(2);H.bn.hp.getWorldPosition(v);const h0=+v.y.toFixed(2);
-      orig(H,o,dt);H.g.updateMatrixWorld(true);H.bn.lt.getWorldPosition(v);rows.push({act:o.act,dt:+dt.toFixed(3),luBefore:q,hipsQ:qh,footBefore:f0,hipsBefore:h0,rootY:+H.root.position.y.toFixed(2),footAfter:+v.y.toFixed(2),wIdle:+(H.w.idle||0).toFixed(2)});
-      if(++n>=6){shx.poseHook=orig;res(rows)}}}));
-  console.log('  probe',JSON.stringify(probe));
   /* live score bar at the bottom, home left, away right, team colours */
   const bar=await p.evaluate(()=>{const e=document.getElementById('sgsb');if(!e)return null;const r=e.getBoundingClientRect(),h=e.querySelector('.tm.h').getBoundingClientRect(),a=e.querySelector('.tm.a').getBoundingClientRect();return{bottom:innerHeight-r.bottom,top:r.top,h:h.left,a:a.left,hc:getComputedStyle(e.querySelector('.tm.h')).getPropertyValue('--c').trim()}});
   ok(bar&&bar.bottom<20&&bar.top>innerHeightGuess(360)&&bar.h<bar.a&&/c62828/i.test(bar.hc),S.k+' score bar at the bottom, home left '+JSON.stringify(bar));

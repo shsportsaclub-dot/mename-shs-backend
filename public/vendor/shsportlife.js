@@ -119,6 +119,10 @@ export function createSportLife(T, opt) {
       /* players do not all breathe in step: start each idle clip at its own place */
       try { const a = H.acts.idle; a.time = Math.random() * a.getClip().duration; H.acts.walk.time = Math.random(); H.acts.run.time = Math.random() * .7; } catch (e) {} }
     H.root.rotation.set(0, 0, 0); H.root.position.x = 0; H.root.position.z = 0;
+    /* the same frame drawn twice (the clips did not move on): start again from the clip's pose, so actions never pile up on themselves */
+    const mt = H.mx ? H.mx.time : -1;
+    if (H.spBase && H.spMt === mt) { for (const n of BONES) { const b = B[n]; if (b) b.quaternion.copy(H.spBase[n]); } }
+    else { H.spBase = H.spBase || {}; for (const n of BONES) { const b = B[n]; if (b) (H.spBase[n] = H.spBase[n] || new T.Quaternion()).copy(b.quaternion); } H.spMt = mt; }
     H.g.updateMatrixWorld(true); H.g.getWorldQuaternion(gq);
     const s = o.act ? sample(o.act, o.at || 0) : null;
     /* eyes on the play: neck and head turn toward o.look (body stays) */

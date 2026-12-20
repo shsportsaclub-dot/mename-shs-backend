@@ -14989,7 +14989,7 @@ setInterval(poll,2000);window.shSgPlay=scoreScene;
 const o0=overlayHTML;overlayHTML=function(prev){if(!sceneNow())return o0.apply(this,arguments);
  if(!SG.id)return `<div class="ovroot ov" data-t="sh"><div class="ccs"><div class="ccs-wait">Add &amp;mid=MATCH_ID to this URL</div></div></div>`;
  if(!SG.m||!sp){setTimeout(poll,0);return `<div class="ovroot ov" data-t="sh"><div class="ccs"><div class="ccs-wait">Connecting to the match...</div></div></div>`}
- setTimeout(()=>{const c=$('sgc');if(c){ctx=null;E.raf=0;if(!E.pl[0].length)initPl();startLoop()}paint()},0);
+ setTimeout(()=>{const c=$('sgc');if(c){ctx=null;if(E.raf)cancelAnimationFrame(E.raf);E.raf=0;if(!E.pl[0].length)initPl();startLoop()}paint()},0);   /* one drawing loop only: each re-render used to start another loop beside the old one */
  return `<div class="ovroot ov" data-t="sh"><div class="ccs"><canvas id="sgc" width="${W}" height="${H}"></canvas><div class="ccs-hd sghd" id="sgh"></div><div class="sgsb" id="sgsb"></div><div class="ccs-big" id="sgbig"></div><div class="ccs-t" id="sgt">${esc(SG.line||'...')}</div></div></div>`};
 window.shSgSpec=SPEC;
 })();

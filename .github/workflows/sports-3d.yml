@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        sport: [vbb, bd, tennis]
+        sport: [football, kabaddi, vb, vbb, bd, tennis, basketball]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
