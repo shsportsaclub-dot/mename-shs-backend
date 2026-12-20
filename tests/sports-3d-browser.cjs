@@ -25,7 +25,7 @@ const SPORTS=[
    if(/\/api\/shared\/sports\//.test(u))return r.fulfill({contentType:'application/json',body:JSON.stringify({ok:true,item:{data:{m,teams,players:[]}}})});
    return r.fulfill({contentType:'application/json',body:'{"ok":false}'})});
   await p.addInitScript(()=>{window.SH_SG_DTMAX=.34;window.SH_SG_RES=.5});
-  if(process.env.SG_PROBE)await p.addInitScript(()=>{window.__pr=[];const f=CanvasRenderingContext2D.prototype.createLinearGradient;CanvasRenderingContext2D.prototype.createLinearGradient=function(){if(this.canvas&&this.canvas.id==='sgc'&&window.__pr.length<12&&window.shx&&shx.envOk)window.__pr.push((new Error('venue')).stack.split('\n').slice(1,6).join(' / '));return f.apply(this,arguments)}});   /* software 3D draws a few frames a second: let the game clock keep real time */
+  if(process.env.SG_PROBE)await p.addInitScript(()=>{window.__pr=[];const f=CanvasRenderingContext2D.prototype.createLinearGradient;CanvasRenderingContext2D.prototype.createLinearGradient=function(){if(this.canvas&&this.canvas.id==='sgc'&&window.__pr.length<30&&window.shx&&shx.envOk)window.__pr.push(Math.round(performance.now())+' '+(new Error('venue')).stack.split('\n').slice(1,7).join(' / '));return f.apply(this,arguments)}});   /* software 3D draws a few frames a second: let the game clock keep real time */
   await p.goto('file://'+process.cwd()+'/app-index.html?scene=sgame&mid=x1#overlay');
   await p.waitForFunction('window.shx&&(shx.ready||shx.fail)',null,{timeout:90000});
   await p.waitForFunction('window.shx&&shx.envOk',null,{timeout:180000,polling:1000}).catch(()=>{});
@@ -58,6 +58,7 @@ const SPORTS=[
    const g=await p.evaluate(()=>UI.sgst.e.t);console.log('  moment',mi,'took',((Date.now()-t0)/1000).toFixed(0),'s, game',(g-s0).toFixed(1),'s');
    ok(!(await p.evaluate(()=>UI.sgst.playing)),S.k+' moment '+mi+' finished')}
   await p.waitForTimeout(2000);rec=false;await cdp.send('Page.stopScreencast').catch(()=>{});
+  if(process.env.SG_PROBE)console.log('  probe end',JSON.stringify(await p.evaluate(()=>({pr:window.__pr,c:[...document.querySelectorAll('canvas')].map(c=>[c.id,c.width,c.height,c.style.cssText.slice(0,80),c.parentNode&&c.parentNode.className])}))));
   ok(bad===0,S.k+' players stay upright ('+bad+' frames with someone lying where he should stand)');
   if(hasBrain){const seen=await p.evaluate(()=>UI.sgst.fxSeen||[]);ok(seen.length>0,S.k+' effects fired '+[...new Set(seen)].join(','))}
   if(S.k==='kabaddi')ok(await p.evaluate(()=>!!UI.sgst.e.ball.hidden),'kabaddi has no ball');
