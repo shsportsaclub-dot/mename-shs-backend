@@ -19,4 +19,4 @@ for v in ['embed', 'only3d']:
     sheet('gear-' + v, [(l, [f'{E}{l}-{v}-drone.jpg', f'{E}{l}-{v}-batter.jpg']) for l in ['before', 'after']])
     sheet('idle-' + v, [(l, [f'{E}{l}-{v}-idle{i}.jpg' for i in range(6)]) for l in ['before', 'after']])
     sheet('break-' + v, [('after', [f'{E}after-{v}-brk{i}.jpg' for i in range(4)] + [f'{E}after-{v}-back.jpg'])])
-    sheet('equip-' + v, [(l, [f'{E}{l}-{v}-eq-{n}.jpg' for n in ['stumps', 'bat', 'ball']]) for l in ['before', 'after']])
+    sheet('equip-' + v, [(l, [f'{E}{l}-{v}-eq-{n}.jpg' for n in ['stumps', 'bat-face', 'bat-back', 'ball']]) for l in ['before', 'after']])

@@ -41,6 +41,9 @@ async function run(b, key) {
     for (const [w, n] of names) { CRK.setLook(w, null, null, n); for (let i = 0; i < 20; i++) CRK.tick(1 / 60) }
     CRK.setBowlType(true); for (let i = 0; i < 20; i++) CRK.tick(1 / 60); CRK.setBowlType(false); for (let i = 0; i < 60; i++) CRK.tick(1 / 60);
     return __gear() });
+  // the same player's face re-seeded in place (what happens on the live page when a new batter or bowler comes in): head gear must keep its size
+  out.gearReseed = await p.evaluate(() => { for (const [n, r] of __rigs()) { try { r.dress && r.dress.setFace && r.dress.setFace('Reseed ' + n) } catch (e) {} }
+    for (let i = 0; i < 30; i++) CRK.tick(1 / 60); return __gear() });
   const shot = async n => { const d = await p.evaluate(() => { CRK.render(); return __shbShot('image/jpeg', 0.82) }); save(key + '-' + n, d) };
   await p.evaluate(() => { CRK.camModeSet('top'); for (let i = 0; i < 90; i++) CRK.tick(1 / 30) }); await shot('drone');
   await p.evaluate(() => { const h = __wp(CRK.batterRig().b.head); CRK.aim([h.x - 2.2, h.y + 0.6, h.z - 5.5], [h.x, h.y - 0.4, h.z]) }); await shot('batter');
@@ -70,8 +73,10 @@ async function run(b, key) {
   await p.evaluate(() => { CRK.camModeSet('free') });
   const eq = async (n, fn) => { await p.evaluate(fn); await shot('eq-' + n) };
   await eq('stumps', () => { const s = CRK.stumpPos()[1]; CRK.aim([s[0] + 0.55, 0.62, s[2] + 1.05], [s[0], 0.42, s[2]]) });
-  await eq('bat', () => { const b = CRK.bat.position; CRK.aim([b.x + 0.7, b.y - 0.1, b.z + 0.7], [b.x, b.y - 0.3, b.z]) });
-  await eq('ball', () => { const b = CRK.ball.p; CRK.aim([b.x + 0.22, b.y + 0.08, b.z + 0.22], [b.x, b.y, b.z]) });
+  await eq('bat-face', () => { const b = CRK.bat; b.position.set(1.4, 0.75, -4); b.quaternion.set(0, 0, 0, 1); b.updateMatrixWorld(true); CRK.aim([1.4, 0.5, -3.05], [1.4, 0.45, -4]) });
+  await eq('bat-back', () => { CRK.aim([1.75, 0.5, -4.85], [1.4, 0.45, -4]) });
+  await eq('ball', () => { let o = null; CRK.bat.parent.traverse(m => { if (!o && (m.name === 'sh-cricket-ball' || (m.isMesh && m.geometry && m.geometry.parameters && Math.abs((m.geometry.parameters.radius || 0) - 0.036) < 1e-4 && m.geometry.type === 'SphereGeometry'))) o = m });
+    if (!o) return; o.visible = true; o.position.set(-1.2, 0.036, -4); o.rotation.set(0.4, 0.6, 0); o.updateMatrixWorld(true); CRK.aim([-1.2 + 0.17, 0.1, -4 + 0.17], [-1.2, 0.036, -4]) });
   out.errs = errs; await p.close(); return out;
 }
 (async () => {

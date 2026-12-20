@@ -811,7 +811,7 @@ function commit(key,auto,lead){   /* lead (s): bat-on-ball that long from now (p
   document.querySelectorAll('#shots .btn').forEach(b=>b.classList.toggle('hint',b.dataset.k===key));
 }
 // between balls the striker steps away toward square leg, taps the bat and looks round the field, then walks back into his stance
-function settle(){const u=idleT-1.2;if(sim.phase!=='idle'||ent||wkc||!batter.kitted||u<0||u>3.8||matchOver){if(settle.on){settle.on=false;batter.yawOff=BAT_YAW_OFF;bs.state='stance';bs.from=mk(batKit().A);bs.t0=sim.t}return false}
+function settle(){const U=idleT-1.2,u=U>9?(U-9)%9:U;   /* in a long gap (a stoppage, a slow feed) he does it again every 9 s instead of standing frozen in his stance */if(sim.phase!=='idle'||ent||wkc||!batter.kitted||u<0||u>3.8||matchOver){if(settle.on){settle.on=false;batter.yawOff=BAT_YAW_OFF;bs.state='stance';bs.from=mk(batKit().A);bs.t0=sim.t}return false}
   settle.on=true;const H=BATTER_POS.clone().setY(0),A=H.clone().add(V(0.8,0,0.45));let pos,yaw=Math.PI,moving=false;
   if(u<0.8){pos=H.clone().lerp(A,smooth(u/0.8));moving=true;yaw=Math.atan2(A.x-H.x,A.z-H.z)}else if(u<3.0)pos=A;else{pos=A.clone().lerp(H,smooth(Math.min(1,(u-3.0)/0.8)));moving=true;yaw=Math.atan2(H.x-A.x,H.z-A.z)}
   batter.yawOff=0;const P=moving?runPose(pos,yaw,sim.t*6.5,0.28):idlePose(pos,yaw,0);batter.body(P);
