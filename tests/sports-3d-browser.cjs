@@ -34,7 +34,7 @@ const SPORTS=[
   /* live score bar at the bottom, home left, away right, team colours */
   const bar=await p.evaluate(()=>{const e=document.getElementById('sgsb');if(!e)return null;const r=e.getBoundingClientRect(),h=e.querySelector('.tm.h').getBoundingClientRect(),a=e.querySelector('.tm.a').getBoundingClientRect();return{bottom:innerHeight-r.bottom,top:r.top,h:h.left,a:a.left,hc:getComputedStyle(e.querySelector('.tm.h')).getPropertyValue('--c').trim()}});
   ok(bar&&bar.bottom<20&&bar.top>innerHeightGuess(360)&&bar.h<bar.a&&/c62828/i.test(bar.hc),S.k+' score bar at the bottom, home left '+JSON.stringify(bar));
-  let fi=0;const shot=async(tag)=>{await p.screenshot({path:path.join(OUT,`${S.k}-${String(fi++).padStart(3,'0')}-${tag}.jpg`),type:'jpeg',quality:80})};
+  let fi=0;const shot=async(tag)=>{await p.screenshot({path:path.join(OUT,`${S.k}-${String(fi++).padStart(3,'0')}-${tag}.jpg`),type:'jpeg',quality:80,timeout:120000})};
   await shot('idle');
   const pos0=await p.evaluate(()=>UI.sgst.e.pl.flat().map(q=>[q.x,q.z]));await p.waitForTimeout(2500);
   const pos1=await p.evaluate(()=>UI.sgst.e.pl.flat().map(q=>[q.x,q.z]));
