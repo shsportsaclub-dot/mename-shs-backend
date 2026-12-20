@@ -1220,7 +1220,7 @@ const HOW_RX={bowled:/Bowled|Played on/,caught:/Caught/,'caught-keeper':/Caught/
    the outfielder nearest the stroke's line for the rest), at a height he can take it */
 function catchSteer(az,loft,spd){
   const at=ball.p,dirOf=f=>Math.atan2(f.pos.x-at.x,-(f.pos.z-at.z))/D2R,dist=f=>Math.hypot(f.pos.x-at.x,f.pos.z-at.z),gap=a=>Math.abs(((a-az+540)%360)-180);
-  let L=wantHow==='caught-keeper'?fielders.filter(f=>f.kind==='k'||f.kind==='c'):wantHow==='caught-bowler'?[bowler]:fielders.filter(f=>f.kind!=='k'&&dist(f)>14&&dist(f)<BOUNDARY-4);
+  let L=wantHow==='caught-keeper'?fielders.filter(f=>f.kind==='k'):wantHow==='caught-bowler'?[bowler]:fielders.filter(f=>f.kind!=='k'&&dist(f)>14&&dist(f)<BOUNDARY-4);
   if(!L.length)L=fielders.filter(f=>f.kind!=='k');if(!L.length)return [az,loft,spd];
   const f=wantHow==='caught-keeper'?L.sort((a,b)=>dist(a)-dist(b))[0]:L.sort((a,b)=>gap(dirOf(a))-gap(dirOf(b)))[0];catchF=f;
   const a=dirOf(f),D=dist(f),l=wantHow==='caught-keeper'?6:wantHow==='caught-bowler'?8:D<30?24:36;
