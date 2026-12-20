@@ -175,6 +175,8 @@ function installPhone() {
       assert.ok(withEasy.key && without.key, 'both swipes played a shot');
       assert.ok(Math.abs(withEasy.offMs) < Math.abs(without.offMs) * 0.5, `easy timing closer to the ball: ${withEasy.offMs} ms vs ${without.offMs} ms`);
       results.easy = { cue, withEasy, without };
+      assert.ok(Math.abs(withEasy.offMs) <= 80, 'easy timing lands within 80 ms: ' + withEasy.offMs);
+      await page.evaluate(() => { window.SHSwing.assist.on = true; });
       await page.click('#swEasy'); assert.match(await page.textContent('#swEasy'), /off/); assert.equal(await page.evaluate(() => localStorage.getItem('shSwingEasy')), '0', 'choice remembered');
       await page.click('#swEasy');
       // batting chase: 20 off 6 with any input (here the game's own auto shot on each ball)

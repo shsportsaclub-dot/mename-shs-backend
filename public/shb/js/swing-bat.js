@@ -138,7 +138,7 @@ export function cricketShot(v, pick, flip = false) {
 
 // ---------------------------------------------------------------- page wiring (cricket 3D game) ----
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
-  window.SHSwing = { SwingDetector, readMotion, PROFILES, strokeOf, cricketShot, powerOf, assistLead, assist: { on: false, pull: 0.7 } };
+  window.SHSwing = { SwingDetector, readMotion, PROFILES, strokeOf, cricketShot, powerOf, assistLead, assist: { on: false, pull: 0.9 } };
   const q = new URLSearchParams(location.search);
   if (q.get('mode') !== 'broadcast' && q.get('mode') !== 'embed') boot();
 }
