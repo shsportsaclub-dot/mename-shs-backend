@@ -22,7 +22,7 @@ const BOWL_POP = -18.9;
   page.on('pageerror', e => errors.push(e.message));
   const shot = async (name, cam) => { await page.evaluate(c => { window.DCAM = c || null; window.CRK.render(); }, cam || null); await page.screenshot({ path: path.join(OUT, name + '.png') }); };
   const step = (sec) => page.evaluate(n => { for (let i = 0; i < n; i++) window.CRK.tick(1 / 60); }, Math.round(sec * 60));
-  const settle = () => page.evaluate(() => { const C = window.CRK; for (let i = 0; i < 2400 && (C.state().phase !== 'idle' || C.busy()); i++) C.tick(1 / 60); for (let i = 0; i < 900; i++) { C.tick(1 / 60); if (C.fielders.every(f => f.state === 'set' || Math.hypot(f.pos.x - f.home.x, f.pos.z - f.home.z) < 0.5)) break; } });
+  const settle = () => page.evaluate(() => { const C = window.CRK; for (let i = 0; i < 2400 && (C.state().phase !== 'idle' || C.busy()); i++) C.tick(1 / 60); for (let i = 0; i < 2400; i++) { C.tick(1 / 60); if (C.fielders.every(f => f.state === 'set' || Math.hypot(f.pos.x - f.home.x, f.pos.z - f.home.z) < 0.5)) break; } });
   const TOP = [[0, 105, -9.9], [0, 0, -10.06], 62];
   try {
     await page.goto(`http://127.0.0.1:${PORT}/shb/game.html?sky=night`);
