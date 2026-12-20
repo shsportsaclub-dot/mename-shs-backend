@@ -1301,18 +1301,19 @@ function fansUp(k){const f=$('fans');f.className=k>1?'up':'mid';clearTimeout(f._
 let P3=null,P3ok=false;
 async function p3dInit(){if(P3||!PRO||Q.get('p3d')==='0'||CLEAR)return;P3=1;try{const M=await import('/vendor/shplay3d.js?v=20261206d');P3=await M.create($('p3d'),{c1:C1,c2:C2,w:VERT?696:700,h:VERT?440:452});P3.start();P3ok=true}catch(e){console.warn('3d play',e);P3=null}}
 /* how the batter is out, from the provider's kind ("caught", "lbw"...) and its scorecard line ("c †J Inglis b A Zampa", "st ...", "run out (X)"):
-   bowled | caught | caught-keeper | caught-bowler | lbw | stumped | run-out | hit-wicket | '' (not known) */
+   bowled | caught | caught-keeper | caught-bowler | lbw | stumped | run-out | hit-wicket | obstructing | handled | hit-twice | retired-out | timed-out | '' (not known) */
 function howOf(b){const k=String(b&&b.kind||'').toLowerCase(),d=b&&b.dismissal&&typeof b.dismissal==='object'?b.dismissal:{};let t=String(b&&b.dtext||d.scorecard||d.text||'').trim();
   if(!t)try{const I=inn(),who=first(b.out||b.batsman),r=I&&I.batting.find(x=>first(x.batsman.name)===who);t=String(r&&r['dismissal-text']||'').trim();if(/^not out$/i.test(t))t=''}catch(e){}
   const a=(k+' '+t).toLowerCase();
+  if(/retired[ -]?out/.test(a))return 'retired-out';if(/timed[ -]?out/.test(a))return 'timed-out';if(/handled|handling the ball/.test(a))return 'handled';if(/obstruct/.test(a))return 'obstructing';if(/hit (the )?ball twice|\bhtb\b/.test(a))return 'hit-twice';
   if(/run ?out/.test(a))return 'run-out';if(/stump|^st\s|\sst\s/.test(a))return 'stumped';if(/hit ?wicket|^hw\b/.test(a))return 'hit-wicket';if(/\blbw\b|leg before/.test(a))return 'lbw';
   if(/caught (and|&) bowled|^c\s*&\s*b\b/.test(a)||/^c\s*&\s*b\b/i.test(t))return 'caught-bowler';
   if(/caught behind|keeper/.test(a)||/^c\s+†/.test(t))return 'caught-keeper';if(/caught|^c\s/.test(a)||/^c\s/i.test(t))return 'caught';
   if(/bowled|^b\s/.test(a)||/^b\s/i.test(t))return 'bowled';return ''}
-const HOW_LAB={en:{bowled:'Bowled','caught':'Caught','caught-keeper':'Caught behind','caught-bowler':'Caught & bowled',lbw:'LBW',stumped:'Stumped','run-out':'Run out','hit-wicket':'Hit wicket'},
-  hi:{bowled:'बोल्ड','caught':'कैच आउट','caught-keeper':'विकेट के पीछे कैच','caught-bowler':'कॉट एंड बोल्ड',lbw:'LBW',stumped:'स्टंप आउट','run-out':'रन आउट','hit-wicket':'हिट विकेट'},
-  te:{bowled:'బౌల్డ్','caught':'క్యాచ్ అవుట్','caught-keeper':'కీపర్ క్యాచ్','caught-bowler':'కాట్ అండ్ బౌల్డ్',lbw:'LBW',stumped:'స్టంప్డ్','run-out':'రనౌట్','hit-wicket':'హిట్ వికెట్'}};
-const HOW_FX={bowled:'BOWLED','caught':'CAUGHT','caught-keeper':'CAUGHT','caught-bowler':'C & B',lbw:'LBW',stumped:'STUMPED','run-out':'RUN OUT','hit-wicket':'HIT WICKET'};
+const HOW_LAB={en:{bowled:'Bowled','caught':'Caught','caught-keeper':'Caught behind','caught-bowler':'Caught & bowled',lbw:'LBW',stumped:'Stumped','run-out':'Run out','hit-wicket':'Hit wicket',obstructing:'Obstructing the field',handled:'Obstructing the field','hit-twice':'Hit the ball twice','retired-out':'Retired out','timed-out':'Timed out'},
+  hi:{bowled:'बोल्ड','caught':'कैच आउट','caught-keeper':'विकेट के पीछे कैच','caught-bowler':'कॉट एंड बोल्ड',lbw:'LBW',stumped:'स्टंप आउट','run-out':'रन आउट','hit-wicket':'हिट विकेट',obstructing:'ऑब्सट्रक्टिंग द फील्ड',handled:'ऑब्सट्रक्टिंग द फील्ड','hit-twice':'दो बार गेंद मारी','retired-out':'रिटायर्ड आउट','timed-out':'टाइम्ड आउट'},
+  te:{bowled:'బౌల్డ్','caught':'క్యాచ్ అవుట్','caught-keeper':'కీపర్ క్యాచ్','caught-bowler':'కాట్ అండ్ బౌల్డ్',lbw:'LBW',stumped:'స్టంప్డ్','run-out':'రనౌట్','hit-wicket':'హిట్ వికెట్',obstructing:'అబ్‌స్ట్రక్టింగ్ ద ఫీల్డ్',handled:'అబ్‌స్ట్రక్టింగ్ ద ఫీల్డ్','hit-twice':'బంతిని రెండుసార్లు కొట్టడం','retired-out':'రిటైర్డ్ అవుట్','timed-out':'టైమ్డ్ అవుట్'}};
+const HOW_FX={bowled:'BOWLED','caught':'CAUGHT','caught-keeper':'CAUGHT','caught-bowler':'C & B',lbw:'LBW',stumped:'STUMPED','run-out':'RUN OUT','hit-wicket':'HIT WICKET',obstructing:'OBSTRUCTING',handled:'OBSTRUCTING','hit-twice':'HIT TWICE','retired-out':'RETIRED OUT','timed-out':'TIMED OUT'};
 const howLab=h=>(HOW_LAB[LANG]||HOW_LAB.en)[h]||'';
 const outKind=b=>{const t=String(b.kind||b.dismissal||'').toLowerCase();return /run ?out/.test(t)?'RUN_OUT':/stump/.test(t)?'STUMPED':/lbw/.test(t)?'LBW':/caught|^c /.test(t)?'CAUGHT':'BOWLED'};
 function p3dPlay(b,replay){if(SH3D.ok){sh3dPost({shb3d:'ball',k:b.wicket?'W':b.wide?'wd':b.noball?'nb':b.six?'6':b.four?'4':String(Math.min(3,+b.runs||0)),...(b.wicket?{how:howOf(b)}:{})});return true}if(!P3ok||!document.body.classList.contains('photo'))return false;$('pwt').dataset.r=replay?'1':'';const lt=document.querySelector('#pw .tagl span');if(lt)lt.textContent=replay?'↺ REPLAY':'● LIVE';const k=b.wicket?'W':b.wide?'wd':b.noball?'nb':b.six?'6':b.four?'4':String(Math.min(3,+b.runs||0));

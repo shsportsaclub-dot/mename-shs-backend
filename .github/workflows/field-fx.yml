@@ -29,6 +29,8 @@ jobs:
             ffmpeg -y -loglevel error -framerate 20 -i runtime-evidence/field-fx/frames/%04d.jpg -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -c:v libx264 -pix_fmt yuv420p -movflags +faststart runtime-evidence/field-fx/run-out.mp4
             rm -rf runtime-evidence/field-fx/frames
           fi
+          for d in runtime-evidence/field-fx/clip-*; do [ -d "$d" ] || continue; command -v ffmpeg >/dev/null || sudo apt-get install -y -qq ffmpeg >/dev/null
+            ffmpeg -y -loglevel error -framerate 20 -i "$d/%04d.jpg" -vf "scale=206:-2" -c:v libx264 -pix_fmt yuv420p -movflags +faststart "$d.mp4"; rm -rf "$d"; done
           if ls runtime-evidence/field-fx/fframes/*.jpg >/dev/null 2>&1; then
             command -v ffmpeg >/dev/null || sudo apt-get install -y -qq ffmpeg >/dev/null
             ffmpeg -y -loglevel error -framerate 15 -i runtime-evidence/field-fx/fframes/%04d.jpg -vf "scale=trunc(iw/2)*2:trunc(ih/2)*2" -c:v libx264 -pix_fmt yuv420p -movflags +faststart runtime-evidence/field-fx/field-change.mp4
@@ -41,9 +43,31 @@ jobs:
           command -v ffmpeg >/dev/null || sudo apt-get install -y -qq ffmpeg >/dev/null
           for f in *.png; do [ -f "$f" ] || continue; ffmpeg -y -loglevel error -i "$f" -vf scale=412:-2 -q:v 7 "/tmp/${f%.png}.jpg"; base64 -w 3000 "/tmp/${f%.png}.jpg" | sed "s/^/EVIMG ${f%.png} /"; done
           [ -f results.json ] && base64 -w 3000 results.json | sed "s/^/EVJSON results /"
-          for v in run-out field-change; do [ -f $v.mp4 ] && base64 -w 3000 $v.mp4 | sed "s/^/EVMP4 $v /"; done; true
+          for v in *.mp4; do [ -f "$v" ] && base64 -w 3000 "$v" | sed "s/^/EVMP4 ${v%.mp4} /"; done; true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: field-fx-evidence
           path: runtime-evidence/field-fx/
+  live:
+    # what is deployed now: the dismissal scenes on the live site (read only; nothing is posted)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock --ignore-scripts playwright@1.61.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/field-fx-browser.cjs
+        env:
+          LIVE_BASE: https://scoring-heroes-api.onrender.com
+      - name: Live evidence into the log
+        if: always()
+        run: |
+          cd runtime-evidence/field-fx-live || exit 0
+          sudo apt-get install -y -qq ffmpeg >/dev/null
+          for f in *.png; do [ -f "$f" ] || continue; ffmpeg -y -loglevel error -i "$f" -vf scale=412:-2 -q:v 7 "/tmp/${f%.png}.jpg"; base64 -w 3000 "/tmp/${f%.png}.jpg" | sed "s/^/EVIMG live-${f%.png} /"; done
+          [ -f results.json ] && base64 -w 3000 results.json | sed "s/^/EVJSON live-results /"; true

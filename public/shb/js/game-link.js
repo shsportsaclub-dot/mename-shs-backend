@@ -100,6 +100,7 @@ wait().then(CRK => {
 //   {shb3d:'bowlType', spin:true|false}   batter: helmet against pace, cap or bare head against spin
 //   {shb3d:'field', fmt:'t20'|'odi'|'test', overs, balls, style, spin, lh, rrr, crr, newBatter}   the captain's field: ICC 28.7 stage from the ball count, bowler type, batter's hand, match situation
 //   {shb3d:'ball', k:'4'|'6'|'W'|'wd'|'nb'|'0'|'1'|'2'|'3', how?:'bowled'|'caught'|'caught-keeper'|'caught-bowler'|'lbw'|'stumped'|'run-out'|'hit-wicket'}
+//     also 'obstructing' | 'handled' | 'hit-twice' | 'retired-out' | 'timed-out' (the last two need no ball bowled)
 //     how = the provider's dismissal, so each kind of out is acted out its own way (a catch is taken, an lbw hits the pad, a stumping breaks the stumps)
 function embed(CRK) {
   document.body.classList.add('bc', 'embed');
@@ -119,7 +120,10 @@ function embed(CRK) {
   const WK = { bowled: [['yorker', 'leave', false], ['full', 'leave', false]], lbw: [['pads', 'leave', false]],
     caught: [['full', 'straight', true], ['bouncer', 'pull', true], ['pads', 'flick', true], ['full', 'cover', true]],
     'caught-keeper': [['shortwide', 'cut', false], ['good', 'defend', false]], 'caught-bowler': [['good', 'straight', false]],
-    stumped: [['shortwide', 'leave', false]], 'run-out': [['pads', 'flick', false], ['full', 'cover', false]], 'hit-wicket': [['bouncer', 'pull', false]] };
+    stumped: [['shortwide', 'leave', false]], 'run-out': [['pads', 'flick', false], ['full', 'cover', false]], 'hit-wicket': [['bouncer', 'pull', false]],
+    obstructing: [['pads', 'flick', false], ['full', 'cover', false]], handled: [['yorker', 'leave', false]], 'hit-twice': [['good', 'defend', false]] };
+  // no ball is bowled for these two: the batter walks off (retired out, Law 25.4.3) or the next one is too late (timed out, Law 40)
+  const NOBALL = { 'retired-out': 1, 'timed-out': 1 };
   const lastPick = {};
   const pick = (k, how) => { const L = (k === 'W' && WK[how]) || K[k]; k = k === 'W' && WK[how] ? 'W' + how : k; if (L.length < 2) return L[0]; let i; do { i = Math.floor(Math.random() * L.length); } while (i === lastPick[k]); lastPick[k] = i; return L[i]; };
   const queue = [];
@@ -132,8 +136,8 @@ function embed(CRK) {
     lastPh = ph;
   }, 50);
   setInterval(() => {
-    if (!queue.length || CRK.state().phase !== 'idle') return;
-    const it = queue.shift(), k = typeof it === 'object' ? it.k : it, how = typeof it === 'object' ? it.how : ''; if (!K[k]) return; const m = pick(k, how);
+    if (!queue.length || CRK.state().phase !== 'idle' || (CRK.prepping && CRK.prepping())) return;
+    const it = queue.shift(), k = typeof it === 'object' ? it.k : it, how = typeof it === 'object' ? it.how : ''; if (k === 'W' && NOBALL[how] && CRK.noBallOut) { CRK.noBallOut(how); return; } if (!K[k]) return; const m = pick(k, how);
     CRK.setDelivery(m[0]); CRK.setShot(m[1]); CRK.setLofted(m[2]); CRK.auto = true; if (CRK.target) CRK.target(k); if (CRK.wantHow) CRK.wantHow(k === 'W' ? how : ''); CRK.bowl();
   }, 200);
   const col = c => (/^#[0-9a-f]{6}$/i.test(c || '') ? c : null);
@@ -161,7 +165,7 @@ function embed(CRK) {
       if(d.remaining===0)CRK.stopTossCloseup?.();
       else if(!tossShown&&!ballReceived&&Number.isFinite(d.remaining)&&d.remaining>0)
         tossShown=!!CRK.tossCloseup?.(d.remaining);
-    } else if (d.shb3d === 'ball' && K[String(d.k)]) { ballReceived=true; CRK.stopTossCloseup?.(); queue.push({ k: String(d.k), how: WK[d.how] ? String(d.how) : '' }); if (queue.length > 2) queue.splice(0, queue.length - 2); }
+    } else if (d.shb3d === 'ball' && K[String(d.k)]) { ballReceived=true; CRK.stopTossCloseup?.(); queue.push({ k: String(d.k), how: WK[d.how] || NOBALL[d.how] ? String(d.how) : '' }); if (queue.length > 2) queue.splice(0, queue.length - 2); }
     else if (d.shb3d === 'face' && CRK.faceNew) CRK.faceNew(String(d.name || '').slice(0, 80));   // a player's face was just saved: show it now
     else if (d.shb3d === 'sky' && CRK.setMood) CRK.setMood(String(d.sky));
     else if (d.shb3d === 'venue' && CRK.setVenue) CRK.setVenue(String(d.name || '').slice(0, 40));
