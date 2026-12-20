@@ -1735,6 +1735,9 @@ Rig.prototype.mocInit=function(){const r=this.root,R=this;for(const [o,p,q] of t
 function mocMix(A,B,w){const q={},p={};for(const k in B.q)q[k]=A.q[k]?A.q[k].clone().slerp(B.q[k],w):B.q[k];for(const k in B.p)p[k]=A.p[k]?A.p[k].clone().lerp(B.p[k],w):B.p[k];return {q,p}}
 function mocOnce(R,name,t,pos,yaw){const c=MOC.clips[name];if(!c)return null;return R.anim(name,clamp(t,0,c.duration-0.02),pos,yaw)}   /* a clip played once and held on its last frame */
 Rig.prototype.anim=function(name,t,pos,yaw){if(!MOC.ok)return null;if(!this.moc)this.mocInit();let S=mocSample(name,t);if(!S)return null;this.mode='moc:'+name;
+  /* a second call in the same frame (e.g. the shared idle for the umpires and the non-striker, then his own run or walk) replaces the first: it must not be
+     taken as a switch of clip, or the 0.2 s blend starts from the first call's pose at weight 0 and the legs never move (he slid down the pitch) */
+  if(this.mAt===sim.t&&this.mSave){this.mName=this.mSave.n;this.mS=this.mSave.S;this.mB=this.mSave.B;this.mAt=this.mSave.at}this.mSave={n:this.mName,S:this.mS,B:this.mB,at:this.mAt};
   const fresh=this.mAt!=null&&sim.t-this.mAt<0.1&&sim.t>=this.mAt;this.mAt=sim.t;
   if(this.mName!==name){this.mB=fresh&&this.mS?{S:this.mS,t:sim.t}:null;this.mName=name}
   if(this.mB){const u=(sim.t-this.mB.t)/0.2;if(u>=1||u<0)this.mB=null;else S=mocMix(this.mB.S,S,smooth(u))}this.mS=S;

@@ -40,8 +40,9 @@ async function run(b, key) {
   for (const [k, name, style] of BOWLERS) {
     const r = await p.evaluate(([name, style, spin]) => { __waitIdle(); CRK.setBowlType(spin); CRK.setLook('bowl', null, null, name, { style }); __step(1.5); CRK.auto = true; CRK.target('0'); return CRK.bowlerProfile() }, [name, style, k !== 'fast']);
     out.bowl[k] = r;
-    await p.evaluate(() => CRK.bowl());
-    for (let i = 0; i < 10; i++) { await p.evaluate(() => { const h = __wp(CRK.bowler.rig.b.hips); CRK.aim([h.x - 9, 1.9, h.z + 1], [h.x, 1.0, h.z]) }); await shot(`bowl-${k}-${i}`); await p.evaluate(() => __step(0.45)) }
+    await p.evaluate(() => { CRK.bowl(); for (let i = 0; i < 60 * 25 && CRK.state().phase !== 'runup'; i++) CRK.tick(1 / 60) });   /* he walks back to his mark first */
+    out.bowl[k].phase = await p.evaluate(() => CRK.state().phase);
+    for (let i = 0; i < 10; i++) { await p.evaluate(() => { const h = __wp(CRK.bowler.rig.b.hips); CRK.aim([h.x - 9, 1.9, h.z + 1], [h.x, 1.0, h.z]) }); await shot(`bowl-${k}-${i}`); await p.evaluate(dt => __step(dt), k === 'fast' ? 0.4 : 0.3) }
     await p.evaluate(() => __waitIdle());
   }
   out.kitAfterBowlers = await kit();
