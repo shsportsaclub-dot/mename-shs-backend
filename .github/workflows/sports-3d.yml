@@ -6,9 +6,27 @@ on:
 permissions:
   contents: read
 jobs:
-  sports3d:
+  rules:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright@1.61.1
+      - run: npx playwright install --with-deps chromium
+      - name: Sport rules and scenes (node)
+        run: node --test tests/sports-play.test.mjs
+      - name: Flat sports stream still works (no WebGL)
+        run: node tests/sports-game.cjs
+  sport3d:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        sport: [football, kabaddi, vb, vbb, bd, tennis, basketball]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -16,19 +34,15 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --package-lock=false playwright@1.61.1
       - run: npx playwright install --with-deps chromium && sudo apt-get install -y -qq ffmpeg >/dev/null
-      - name: Sport rules and scenes (node)
-        run: node --test tests/sports-play.test.mjs
-      - name: Flat sports stream still works (no WebGL)
-        run: node tests/sports-game.cjs
-      - name: Sports in 3D, phone-size frames
-        run: node tests/sports-3d-browser.cjs runtime-evidence/sports3d
-      - name: Contact sheets and clips
+      - name: ${{ matrix.sport }} in 3D, phone-size frames
+        run: node tests/sports-3d-browser.cjs runtime-evidence/sports3d ${{ matrix.sport }}
+      - name: Contact sheet and clip (also printed into the log)
         if: always()
         run: pip install --quiet pillow && python3 tests/sports-3d-sheet.py runtime-evidence/sports3d
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: sports-3d
+          name: sports-3d-${{ matrix.sport }}
           path: |
             runtime-evidence/sports3d/sheet-*.jpg
             runtime-evidence/sports3d/clip-*.mp4
