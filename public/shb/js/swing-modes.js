@@ -163,7 +163,7 @@ body.bowlOn #shots{display:none}body.bowlOn #bowl,body.bowlOn #delivery{opacity:
     const bwRead = (big, small) => { $('bwRead').innerHTML = `${big}<small>${small}</small>`; };
     const bowlB = $('bowlPhoneBtn');
     let bOn = false, bSrc = null, ref = null, aim = { x: AIM.x0, z: AIM.z0 }, motionN = 0, was = { autoNext: null, autoT: null }, lastBall = null;
-    const showAim = () => CRK.aim(aim.x, aim.z, bOn && CRK.state().phase === 'idle');
+    const showAim = () => CRK.aim(aim.x, aim.z, bOn && CRK.state().phase === 'idle');   // the ring shows while no ball is in play
     const bd = new BowlDetector({
       onAim: up => { if (!ref) ref = up.slice(); aim = aimFromTilt(up, ref); showAim(); },
       onStart: () => bwRead('Bowling…', ''),
@@ -171,8 +171,7 @@ body.bowlOn #shots{display:none}body.bowlOn #bowl,body.bowlOn #delivery{opacity:
     });
     function bowlNow(b) {
       if (!bOn) return null;
-      const st = CRK.state();
-      if (st.phase !== 'idle') { bwRead('Wait', 'for the batter to be ready'); return null; }
+      if (!(CRK.canBowl ? CRK.canBowl() : CRK.state().phase === 'idle')) { bwRead('Wait', 'for the batter to be ready'); return null; }
       const band = CRK.band(), d = deliveryFromBowl(b, aim, band);
       CRK.bowlMod.next = { x: d.x, z: d.z, k: d.k, sw: d.sw, seam: d.seam, name: d.name };
       lastBall = { ...d, peak: Math.round(b.peak), twist: Math.round(b.twist) };
@@ -263,7 +262,7 @@ body.bowlOn #shots{display:none}body.bowlOn #bowl,body.bowlOn #delivery{opacity:
       chase = new ChaseGame({ ...c, role }); chaseSeq = []; endC.classList.remove('on'); drawBar();
       if (role === 'bat' && !SW.state().on) { /* any batting input works: buttons, auto timing, swing or swipe */ }
       const an = $('autoNext'); if (role === 'bat' && an && an.getAttribute('aria-pressed') !== 'true') an.click();   // next ball comes by itself
-      if (role === 'bat' && CRK.state().phase === 'idle') setTimeout(() => CRK.state().phase === 'idle' && CRK.bowl(), 600);
+      if (role === 'bat' && CRK.state().phase === 'idle') setTimeout(() => CRK.canBowl() && CRK.bowl(), 600);
     }
     function stopChase() { chase = null; chaseSeq = []; drawBar(); endC.classList.remove('on'); }
     function onBall(r) {

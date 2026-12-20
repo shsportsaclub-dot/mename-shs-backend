@@ -52,9 +52,9 @@ function installPhone() {
   const takeClock = page => page.evaluate(() => {
     const C = window.CRK; C.manual = true; for (const id of ['autoNext', 'autoRep']) { const b = document.getElementById(id); if (b.getAttribute('aria-pressed') === 'true') b.click(); }
     C.setVoice(false); C.wicketShow && C.wicketShow(false);
-    for (let i = 0; i < 4000 && C.state().phase !== 'idle'; i++) { C.tick(1 / 60); window.__phone && window.__phone.step(1000 / 60); }
+    for (let i = 0; i < 6000 && !C.canBowl(); i++) { C.tick(1 / 60); window.__phone && window.__phone.step(1000 / 60); }   // also waits out the players walking on
   });
-  const finishBall = page => page.evaluate(() => { const C = window.CRK; let dead = null; for (let i = 0; i < 4000; i++) { C.tick(1 / 60); window.__phone && window.__phone.step(1000 / 60); const s = C.state(); dead = dead || s.dead; if (dead && s.phase === 'idle') break; } return { dead, info: C.state().info }; });
+  const finishBall = page => page.evaluate(() => { const C = window.CRK; let dead = null; for (let i = 0; i < 4000; i++) { C.tick(1 / 60); window.__phone && window.__phone.step(1000 / 60); const s = C.state(); dead = dead || s.dead; if (dead && C.canBowl()) break; } return { dead, info: C.state().info }; });
   try {
     // ================= Bowl phone with motion sensors =================
     {
@@ -91,7 +91,7 @@ function installPhone() {
           for (let i = 0; i < 4000; i++) {
             C.tick(1 / 60); P.step(1000 / 60); const s = C.state(); dead = dead || s.dead; if (/km\/h/.test(s.info) && !info) info = s.info;
             if (frames && i % 2 === 0 && n < 260) { C.render(); n++; if (window.__grab) await window.__grab(n); }
-            if (dead && s.phase === 'idle') break;
+            if (dead && C.canBowl()) break;
           }
           return { aim, band, phase, last, dead, info, frames: n };
         }, [tipF, tipR, peak, twist, frames]);
