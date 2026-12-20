@@ -13,3 +13,5 @@ local.properties
 .neon
 vl-bg/
 yt-art/
+motions/
+mediapipe-models/
