@@ -1466,7 +1466,7 @@ function updateCam(dt){
   if(camMode==='free'){controls.update();return}
   if(wkc&&camMode!=='free'&&wkcCam(dt))return;
   if(ent&&camMode!=='free'&&entCam(dt))return;
-  idleT=sim.phase==='idle'&&!replay.on?idleT+dt:0;droneT+=dt;
+  droneT+=dt;
   // the close shots follow the player's body on the ground at a fixed height, never his head bone: a head bobs with every stride and the camera shook with it
   // between balls the director lifts to the drone shot; it cuts back to the batter close-up when the bowler starts his run
   // between balls: a bowler close-up at his mark most of the time, the drone overview only every third ball
@@ -1568,7 +1568,8 @@ function tick(rdt){
   for(const f of fielders)fielderMove(f,dt);
   extras.forEach((e,i)=>{e.rig.gripR=0.3;if(!(MOC.ok&&e.rig.anim('Idle_Loop',sim.t*0.9+i*1.7,e.pos,e.yaw))){const P=idlePose(e.pos,e.yaw,e.ns?0.1:0);e.rig.body(P);hangArms(e.rig,P)}e.rig.look(gazeAt(e.pos))});nsTick(dt);sideTick(dt);runTick();umpSignal();
   tickStumps(stumpsBat,dt);tickStumps(stumpsBowl,dt);stumpsBat.led.tick(dt);stumpsBowl.led.tick(dt);pyroTick(dt);fxQTick();brkTick();fmapTick();adsTick(dt);
-  updateCam(Math.min(rdt,0.05));recFrame();
+  {const cdt=Math.min(rdt,0.05);idleT=sim.phase==='idle'&&!replay.on?idleT+cdt:0;   /* the gap clock runs whatever the camera does: a fixed or free camera stopped it before, so the batter never did his between-ball routine and stood frozen */
+  updateCam(cdt)}recFrame();
   if(replay.pending&&sim.phase==='dead'&&sim.t>=replay.pending){startReplay();return}
   if(sim.phase==='dead'&&deadInfo&&deadInfo.r>=4&&!wkc&&bw.rel&&!MOC.ok&&!bw.fd){const R=bowler.rig;const P=idlePose(bowler.pos,Math.PI*0.9,0);R.body(P);const [sL,sR]=R.shoulders(),hp=wp(R.b.hips);R.arms(hp.clone().addScaledVector(P.Lf,0.24).add(V(0,0.02,0)),hp.clone().addScaledVector(P.Lf,-0.24).add(V(0,0.02,0)),P.Lf.clone(),P.Lf.clone().negate())}   // bowler: hands on hips after a boundary, where he stands (with motion capture he plays his own upset / shrug instead, see bowlReact)
   if(wkc)wkcTick(dt);
