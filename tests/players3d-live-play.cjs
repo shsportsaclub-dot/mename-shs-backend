@@ -69,7 +69,7 @@ async function run(b, key) {
     jerk.sort((a, b) => a - b); return { p95: +(jerk[Math.floor(jerk.length * .95)] || 0).toFixed(0), p50: +(jerk[Math.floor(jerk.length * .5)] || 0).toFixed(0), n: jerk.length } });
   out.cam = cam;
   // D. the batter's hands on the handle, in his stance
-  await p.evaluate(() => { __waitIdle(); __step(6) });
+  await p.evaluate(() => { __waitIdle(); __step(2); CRK.auto = true; CRK.target('0'); CRK.bowl(); for (let i = 0; i < 600 && CRK.state().phase !== 'runup'; i++) CRK.tick(1 / 60); __step(0.8) });   /* in his stance as the bowler runs in */
   out.grip = await p.evaluate(() => { const r = CRK.batterRig(), T = window.THREE, top = CRK.bat.localToWorld(new T.Vector3(0, 0.21, 0)), bot = CRK.bat.localToWorld(new T.Vector3(0, 0.03, 0)), ax = bot.clone().sub(top), L = ax.lengthSq();
     const d = h => { const t = Math.max(0, Math.min(1, h.clone().sub(top).dot(ax) / L)); return +h.distanceTo(top.clone().addScaledVector(ax, t)).toFixed(3) };
     return { left: d(__wp(r.b.armL[r.b.armL.length - 1])), right: d(__wp(r.b.armR[r.b.armR.length - 1])) } });
