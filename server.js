@@ -1728,6 +1728,25 @@ routes['POST /api/my-avatar/dp'] = async (req, body) => {
   rec.locked = true; rec.lockedAt = Date.now(); if (db.avatarQueue) delete db.avatarQueue[fk];
   saveDb(); return [200, { ok: true, locked: true }];
 };
+// SH AVATAR STUDIO: free local portraits for profile pictures (see avatar-studio.mjs)
+routes['POST /api/studio/portrait'] = async (req, body) => {
+  const s = grUser(req); if (!s) return [401, { ok: false, error: 'Please log in first' }];
+  if (limited('studio:' + s.phone, 40, 36e5)) return [429, { ok: false, error: 'Too many pictures this hour, try again later' }];
+  try { const { fromDataUrl, portrait } = await import('./avatar-studio.mjs'); return [200, { ok: true, img: await portrait(fromDataUrl(body.img), { style: body.style, light: body.light, kit: body.kit }) }]; }
+  catch (e) { return [400, { ok: false, error: String(e.message || 'Could not make the portrait') }]; }
+};
+routes['POST /api/studio/set-dp'] = async (req, body) => {   // the reviewed studio portrait becomes his profile picture everywhere (cards, profile, match screen)
+  const s = grUser(req); if (!s) return [401, { ok: false, error: 'Please log in first' }];
+  const name = String(s.u.name || '').trim(), fk = faceKey(name), img = String(body.img || '');
+  if (fk.length < 2) return [400, { ok: false, error: 'Add your name in your profile first' }];
+  if (!/^data:image\/webp;base64,[A-Za-z0-9+/=]+$/.test(img) || img.length > AV_MAX) return [400, { ok: false, error: 'Bad picture' }];
+  db.avatars ||= {}; db.avatars[fk] = { img, name: name.slice(0, 60), t: Date.now(), by: 'studio' }; saveDb(); return [200, { ok: true }];
+};
+routes['POST /api/studio/sheet'] = async (req, body) => {   // admin: one 4x4 sheet -> 15 player portraits to assign
+  const s = grUser(req); if (!s || s.u.role !== 'admin') return [403, { ok: false, error: 'Admins only' }];
+  try { const { fromDataUrl, sheet } = await import('./avatar-studio.mjs'); return [200, { ok: true, tiles: await sheet(fromDataUrl(body.img, 12 * 1024 * 1024)) }]; }
+  catch (e) { return [400, { ok: false, error: String(e.message || 'Could not cut the sheet') }]; }
+};
 routes['GET /api/my-avatar'] = async (req) => {
   const s = grUser(req); if (!s) return [401, { ok: false }];
   const name = String(s.u.name || '').trim(), fk = faceKey(name), rec = (db.player3d || {})[fk];
@@ -3970,7 +3989,7 @@ http.createServer(async (req, res) => {
   const h = routes[req.method + ' ' + pth];
   if (!h) return out(404, { ok: false, error: 'Not found' });
   let raw = '';
-  for await (const c of req) { raw += c; if (raw.length > (pth === '/api/paper' ? 300000 : pth === '/api/admin/home-config' ? 400000 : pth === '/api/grounds/photo' ? 330000 : pth === '/api/faces' ? 130000 : pth === '/api/my-avatar' ? 300000 : pth === '/api/my-avatar/dp' ? 200000 : pth === '/api/avatar-face' ? 200000 : pth === '/api/motions' ? 1500000 : pth === '/api/avatars/save' || pth === '/api/avatars/push' ? 420000 : pth === '/api/avatars/queue' ? 60000 : pth === '/api/avatars/generate' ? 130000 : pth === '/api/editorial' ? 120000 : 20000)) return out(413, { ok: false, error: 'Too large' }); }
+  for await (const c of req) { raw += c; if (raw.length > (pth === '/api/studio/sheet' ? 9000000 : pth === '/api/studio/portrait' ? 5000000 : pth === '/api/studio/set-dp' ? 400000 : pth === '/api/paper' ? 300000 : pth === '/api/admin/home-config' ? 400000 : pth === '/api/grounds/photo' ? 330000 : pth === '/api/faces' ? 130000 : pth === '/api/my-avatar' ? 300000 : pth === '/api/my-avatar/dp' ? 200000 : pth === '/api/avatar-face' ? 200000 : pth === '/api/motions' ? 1500000 : pth === '/api/avatars/save' || pth === '/api/avatars/push' ? 420000 : pth === '/api/avatars/queue' ? 60000 : pth === '/api/avatars/generate' ? 130000 : pth === '/api/editorial' ? 120000 : 20000)) return out(413, { ok: false, error: 'Too large' }); }
   let body = {};
   try { body = raw ? (raw.trim().startsWith('{') ? JSON.parse(raw) : Object.fromEntries(new URLSearchParams(raw))) : {}; } catch { return out(400, { ok: false, error: 'Bad body' }); }
   if (req.method === 'GET') body = { ...Object.fromEntries(new URL(req.url, 'http://x').searchParams), ...body };
