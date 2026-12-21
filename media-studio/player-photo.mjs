@@ -27,7 +27,7 @@ export async function findPlayerPhoto(name, {fetchImpl = fetch, timeoutMs = 1200
         for (const c of wj?.claims?.P18 || []) { const v = c?.mainsnak?.datavalue?.value; if (v && !files.some(f => f.replace(/_/g, ' ') === String(v).replace(/_/g, ' '))) files.push(v); } }
     } catch (e) {}
     if (!files.length) return {ok: false, reason: 'page has no image'};
-    let ii = null, lic = '', artist = '', why = '';
+    let ii = null, lic = '', artist = '', why = '', fname = '', licUrl = '';
     for (const file of files.slice(0, 3)) {
       const c = new URLSearchParams({action: 'query', format: 'json', origin: '*', titles: 'File:' + file, prop: 'imageinfo', iiprop: 'url|mime|extmetadata', iiurlwidth: String(width)});
       const cj = await getJson(COMMONS + '?' + c, fetchImpl, timeoutMs), x = Object.values(cj?.query?.pages || {})[0]?.imageinfo?.[0];
@@ -35,12 +35,12 @@ export async function findPlayerPhoto(name, {fetchImpl = fetch, timeoutMs = 1200
       const md = x.extmetadata || {}, l = strip(md.LicenseShortName?.value);
       if (!FREE.test(l) || /\b(NC|ND)\b/i.test(l)) { why = 'licence not free: ' + (l || 'unknown'); continue; }
       if (!/^image\/(jpeg|png|webp)$/.test(x.mime || '')) { why = 'unsupported image type'; continue; }
-      ii = x; lic = l; artist = strip(md.Artist?.value); break;
+      ii = x; lic = l; artist = strip(md.Artist?.value); fname = file; licUrl = /^https:\/\//.test(md.LicenseUrl?.value || '') ? md.LicenseUrl.value : ''; break;
     }
     if (!ii) return {ok: false, reason: why || 'no usable image'};
     const r = await fetchImpl(ii.thumburl || ii.url, {signal: AbortSignal.timeout(timeoutMs), headers: {'user-agent': UA}});
     if (!r.ok) return {ok: false, transient: true, reason: 'image download HTTP ' + r.status};
     const bytes = Buffer.from(await r.arrayBuffer()); if (bytes.length < 2000 || bytes.length > 600000) return {ok: false, reason: 'image size out of range'};
-    return {ok: true, bytes, mime: ii.mime, license: lic, artist: artist.slice(0, 60) || 'Unknown author', credit: ((artist.slice(0, 40) || 'Unknown author') + ', ' + lic), page: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(hits[0].title.replace(/ /g, '_'))};
+    return {ok: true, bytes, mime: ii.mime, license: lic, licenseUrl: licUrl, file: 'https://commons.wikimedia.org/wiki/File:' + encodeURIComponent(String(fname).replace(/ /g, '_')), artist: artist.slice(0, 60) || 'Unknown author', credit: ((artist.slice(0, 40) || 'Unknown author') + ', ' + lic), page: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(hits[0].title.replace(/ /g, '_'))};
   } catch (e) { return {ok: false, transient: true, reason: String(e.message || e).slice(0, 80)}; }   // network trouble: worth another try soon
 }

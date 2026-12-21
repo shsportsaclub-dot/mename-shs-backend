@@ -82,6 +82,7 @@ test('app pages: one locked DP is used by every player picture (cbpImg, local pl
   assert.ok(i > app.lastIndexOf('SH AVATAR STUDIO'), 'the DP wrapper runs after every other picture rule');
   assert.match(app.slice(i), /cbpImg=function/); assert.match(app.slice(i), /av=p=>/); assert.match(app.slice(i), /\/api\/dp-index/);
   assert.match(app, /headshot:'Team headshot'/);
+  assert.match(app.slice(i), /shDPCreditHTML/); assert.match(app, /window\.shDPCreditHTML\(d&&d\.name\|\|P\.name\)/);
   const vl = fs.readFileSync(new URL('../public/virtual-live.html', import.meta.url), 'utf8');
   assert.match(vl, /\/api\/dp-index/); assert.match(vl, /DPX\[dpKey\(n\)\]/);
 });
@@ -92,15 +93,23 @@ test('auto DPs: every squad player with a free licensed photo gets a locked port
   const prov = http.createServer((q, s0) => { s0.setHeader('content-type', 'application/json'); const u = q.url, s = { end: d => s0.end(JSON.stringify({ ok: true, data: JSON.parse(d) })) };
     if (u.startsWith('/matches?state=live')) return s.end('[]');
     if (u.startsWith('/matches?')) return s.end(JSON.stringify([{ id: 'm1', state: 'upcoming', start_time: '2026-12-22T13:30:00Z', teams: [{ name: 'India' }, { name: 'Sri Lanka' }] }]));
-    if (u.startsWith('/matches/m1/squads')) return s.end(JSON.stringify({ teams: [{ team: 'India', players: [{ id: 1, name: 'Axar Patel' }, { id: 2, name: 'Nobody Local' }] }] }));
+    if (u.startsWith('/matches/m1/squads')) return s.end(JSON.stringify({ teams: [{ team: 'India', players: [{ id: 1, name: 'Axar Patel' }, { id: 2, name: 'Nobody Local' }, { id: 3, name: 'Wide Shot' }, { id: 4, name: 'Nc Player' }, { id: 5, name: 'Old Wide' }] }] }));
     s0.statusCode = 404; s0.end('{}'); });
   await new Promise(r => prov.listen(8293, r));
   const fk = n => n.toLowerCase(), sha = n => crypto.createHash('sha1').update(fk(n)).digest('hex').slice(0, 16);
   fs.mkdirSync(path.join(dir, 'news-img'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'news-img', 'pf-' + sha('Axar Patel') + '.bin'), await photo());
+  const ground = await sharp({ create: { width: 800, height: 500, channels: 3, background: '#3c7d33' } }).composite([{ input: { create: { width: 14, height: 40, channels: 3, background: '#f0f0f0' } }, left: 400, top: 240 }]).jpeg().toBuffer();
+  for (const n of ['Wide Shot', 'Old Wide']) fs.writeFileSync(path.join(dir, 'news-img', 'pf-' + sha(n) + '.bin'), ground);
+  fs.writeFileSync(path.join(dir, 'news-img', 'pf-' + sha('Nc Player') + '.bin'), await photo());
+  fs.mkdirSync(path.join(dir, 'auto-avatars'), { recursive: true }); fs.writeFileSync(path.join(dir, 'auto-avatars', 'old wide.webp'.replace(/[^a-z0-9-.]/g, '') ), ground);
   fs.writeFileSync(file, JSON.stringify({ users: {}, shared: {}, ppAgent: {
-    'axar patel': { ok: true, mime: 'image/jpeg', credit: 'Test Author, CC BY-SA 4.0', license: 'CC BY-SA 4.0', page: 'https://commons.example/axar', at: Date.now() },
-    'nobody local': { ok: false, at: Date.now(), reason: 'no photo' } } }));
+    'axar patel': { ok: true, mime: 'image/jpeg', credit: 'Test Author, CC BY-SA 4.0', license: 'CC BY-SA 4.0', artist: 'Test Author', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0', file: 'https://commons.wikimedia.org/wiki/File:Axar.jpg', page: 'https://en.wikipedia.org/wiki/Axar_Patel', at: Date.now() },
+    'wide shot': { ok: true, mime: 'image/jpeg', credit: 'B, CC BY 4.0', license: 'CC BY 4.0', artist: 'B', page: 'https://x.example', at: Date.now() },
+    'old wide': { ok: true, mime: 'image/jpeg', credit: 'C, CC BY 4.0', license: 'CC BY 4.0', artist: 'C', page: 'https://x.example', at: Date.now() },
+    'nc player': { ok: true, mime: 'image/jpeg', credit: 'D, CC BY-NC 4.0', license: 'CC BY-NC 4.0', artist: 'D', page: 'https://x.example', at: Date.now() },
+    'nobody local': { ok: false, at: Date.now(), reason: 'no photo' } },
+    autoAv: { 'old wide': { name: 'Old Wide', t: 1, src: 'photo-agent', credit: { credit: 'C, CC BY 4.0', license: 'CC BY 4.0', page: 'https://x.example' }, locked: 1 } } }));
   const B = `http://127.0.0.1:${port}`;
   const srv = spawn('node', ['server.js'], { env: { ...process.env, PORT: String(port), DATA_FILE: file, SESSION_SECRET: 'x', TRACKER: '0', YORKER_BASE_URL: 'http://127.0.0.1:8293', YORKER_API_KEY: 'k', AUTO_AV_DELAY_MS: '1500' }, stdio: 'ignore' });
   try {
@@ -108,6 +117,11 @@ test('auto DPs: every squad player with a free licensed photo gets a locked port
     for (let i = 0; i < 80; i++) { await new Promise(r => setTimeout(r, 250)); try { j = await (await fetch(B + '/api/dp-index')).json(); if (j.dp && j.dp['axar patel']) break; } catch {} }
     assert.ok(j.dp['axar patel'] > 0, 'Axar Patel has a locked DP: ' + JSON.stringify(j));
     assert.equal(j.dp['nobody local'], undefined, 'no free photo: no DP, the app shows its own avatar');
+    await new Promise(r => setTimeout(r, 1500)); j = await (await fetch(B + '/api/dp-index')).json();
+    assert.equal(j.dp['wide shot'], undefined, 'a wide ground shot is not a face: no DP');
+    assert.equal(j.dp['nc player'], undefined, 'a non-commercial licence does not allow our use: no DP');
+    assert.equal(j.dp['old wide'], undefined, 'an earlier DP made from a wide shot is removed');
+    assert.deepEqual(j.cr['axar patel'], { a: 'Test Author', l: 'CC BY-SA 4.0', u: 'https://creativecommons.org/licenses/by-sa/4.0', s: 'https://commons.wikimedia.org/wiki/File:Axar.jpg' }, 'credit goes with the DP');
     const r = await fetch(B + '/api/player-pic?name=Axar%20Patel'); assert.equal(r.headers.get('content-type'), 'image/webp');
     const m = await sharp(Buffer.from(await r.arrayBuffer())).metadata(); assert.equal(m.width, 256);
     const cr = await (await fetch(B + '/photo-credits')).text(); assert.match(cr, /Axar Patel \(Scoring Heroes portrait made from this photo\) — Test Author/);

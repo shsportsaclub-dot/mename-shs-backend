@@ -4777,7 +4777,7 @@ function cbpStats(d,fn){const S2=(d&&d.stats||[]).filter(x=>String(x.fn||'').toL
  const g=(f,k)=>{const x=S2.find(s=>String(s.matchtype||'').toLowerCase()===f&&String(s.stat||'').toLowerCase()===k);return x&&x.value!==''&&x.value!=null?x.value:'-'};
  return `<div class="cbp-cd" style="overflow-x:auto"><table class="cbp-tb"><tr><th>${fn==='bat'?'Batting':'Bowling'}</th>${F.map(f=>`<th>${esc(f.toUpperCase())}</th>`).join('')}</tr>${CBP_ROWS[fn==='bat'?'bat':'bowl'].map(([l,k])=>`<tr><td>${l}</td>${F.map(f=>`<td>${esc(String(g(f,k)))}</td>`).join('')}</tr>`).join('')}</table></div>`}
 XV.wplayer=function(){const P=UI.wp;if(!P)return '<div class="empty">No player selected.</div>';const d=P.data,tab=P.tab||'info';
- const hd=`<div class="cbp-h"><div class="cbp-t"><button data-a="wpBack" aria-label="Back">&larr;</button><span></span></div><div class="cbp-pp"><i style="background:${shAvBg(P.name)}">${cbpImg(d&&d.playerImg,P.name)}</i><div><h2>${esc(d&&d.name||P.name)}</h2>${d&&d.country?`<span>${esc(d.country)}</span>`:''}</div></div><div class="cbp-tabs">${[['info','Summary'],['bat','Batting'],['bowl','Bowling']].map(([k,l])=>`<button class="${tab===k?'on':''}" data-a="wpTab" data-v="${k}">${l}</button>`).join('')}</div></div>`;
+ const hd=`<div class="cbp-h"><div class="cbp-t"><button data-a="wpBack" aria-label="Back">&larr;</button><span></span></div><div class="cbp-pp"><i style="background:${shAvBg(P.name)}">${cbpImg(d&&d.playerImg,P.name)}</i><div><h2>${esc(d&&d.name||P.name)}</h2>${d&&d.country?`<span>${esc(d.country)}</span>`:''}${typeof window.shDPCreditHTML==='function'?window.shDPCreditHTML(d&&d.name||P.name):''}</div></div><div class="cbp-tabs">${[['info','Summary'],['bat','Batting'],['bowl','Bowling']].map(([k,l])=>`<button class="${tab===k?'on':''}" data-a="wpTab" data-v="${k}">${l}</button>`).join('')}</div></div>`;
  if(!d&&!P.err)return hd+'<div class="mu" style="padding:14px">Loading profile...</div>';
  if(P.err)return hd+`<div class="cbp-cd cbp-note">${esc(P.err)}</div>`;
  if(tab==='bat'||tab==='bowl')return hd+cbpStats(d,tab);
@@ -17397,14 +17397,19 @@ if(window.shTk){
    The list of locked DPs comes from the server once and is kept on the phone; players without one keep the old photo chain. */
 (function(){
  const K='sh_dpidx',key=n=>String(n||'').toLowerCase().replace(/[^a-z ]/g,'').replace(/\s+/g,' ').trim().slice(0,60);
- let IDX={};try{IDX=JSON.parse(localStorage.getItem(K)||'{}')||{}}catch(e){IDX={}}
+ let IDX={},CR={};try{IDX=JSON.parse(localStorage.getItem(K)||'{}')||{};CR=JSON.parse(localStorage.getItem(K+'cr')||'{}')||{}}catch(e){IDX={};CR={}}
  const sig=o=>Object.keys(o).length+':'+Object.values(o).reduce((a,b)=>a+(+b||0),0);
- function load(){return fetch(apiBase()+'/api/dp-index',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(!j||!j.ok||!j.dp)return;const ch=sig(j.dp)!==sig(IDX);IDX=j.dp;try{localStorage.setItem(K,JSON.stringify(IDX))}catch(e){}if(ch)try{render()}catch(e){}}).catch(()=>{})}
+ function load(){return fetch(apiBase()+'/api/dp-index',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(!j||!j.ok||!j.dp)return;const ch=sig(j.dp)!==sig(IDX);IDX=j.dp;CR=j.cr||{};try{localStorage.setItem(K,JSON.stringify(IDX));localStorage.setItem(K+'cr',JSON.stringify(CR))}catch(e){}if(ch)try{render()}catch(e){}}).catch(()=>{})}
  window.shDPReload=load;
+ // photo credit of a DP made from a licensed photo (author, licence, source): shown on the picture and on the player's profile
+ window.shDPCredit=n=>CR[key(n)]||null;
+ window.shDPCreditHTML=n=>{const c=window.shDPCredit(n);if(!c||!c.l)return '';const L=c.u?`<a href="${esc(c.u)}" target="_blank" rel="noopener">${esc(c.l)}</a>`:esc(c.l);
+  return `<small class="sh-dp-credit" style="display:block;opacity:.75;font-size:11px;margin-top:2px">Profile picture made from a photo by ${esc(c.a||'unknown')} · ${L}${c.s?` · <a href="${esc(c.s)}" target="_blank" rel="noopener">source</a>`:''}</small>`};
  window.shDP=n=>{const k=key(n);if(k.length<2)return null;const t=IDX[k];return t?apiBase()+'/api/player-pic?name='+encodeURIComponent(String(n).trim())+'&v='+t:null};
  const c3=cbpImg;
  cbpImg=function(u,n){const h=c3.apply(this,arguments),d=window.shDP(n);if(!d)return h;const m=/src="([^"]*)"/.exec(h),fb=m?m[1]:'';
-  return `<img src="${esc(d)}" alt="${esc(n)}" title="${esc(n)}" data-dp="1" data-fb="${fb}" onerror="this.onerror=null;if(this.dataset.fb)this.src=this.dataset.fb">`};
+  const c=window.shDPCredit(n),tt=c&&c.l?n+' · Photo: '+(c.a||'unknown')+' ('+c.l+')':n;
+  return `<img src="${esc(d)}" alt="${esc(n)}" title="${esc(tt)}" data-dp="1" data-fb="${fb}" onerror="this.onerror=null;if(this.dataset.fb)this.src=this.dataset.fb">`};
  const a3=av;
  av=p=>{if(p&&!p.dp3d&&p.name){const d=window.shDP(p.name);if(d)return `<img src="${esc(d)}" alt="" data-dp="1" data-fb="${esc(p.photo||'')}" onerror="this.onerror=null;if(this.dataset.fb)this.src=this.dataset.fb;else this.remove()">`}return a3(p)};
  setTimeout(load,800);setInterval(load,5*60e3);
