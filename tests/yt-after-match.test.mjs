@@ -50,5 +50,7 @@ test('switch off: nothing is published and lives use the normal privacy', async 
   assert.equal(await yt.publishFinished([]), 0); assert.equal(f.calls.length, 0);
   assert.equal(yt.status().afterMatch.livePrivacy, 'public');
   dbv.ytAfterPublic.on = true; assert.equal(yt.status().afterMatch.livePrivacy, 'unlisted');
-  assert.equal(make({}, f, { YT_AFTER_PUBLIC: '0', YT_PRIVACY: 'private' }).status().afterMatch.livePrivacy, 'private');
+  assert.equal(make({}, f, { YT_PRIVACY: 'private' }).status().afterMatch.livePrivacy, 'private');
+  assert.equal(make({}, f, {}).status().afterMatch.on, false, 'off until the owner turns it on');
+  assert.equal(make({}, f, { YT_AFTER_PUBLIC: '1' }).status().afterMatch.on, true);
 });

@@ -210,6 +210,30 @@ const YTP = createYtPlanner({ db: () => db, save: () => saveDb(), env: E, access
   })(), base: 'https://scoring-heroes-api.onrender.com', assets: m => thumbAssets(m),
   streamerAlive: () => !db.ytPaused && (Date.now() - (db.ytSeen || 0) < 24 * 36e5 || !!OCI.status().created) });   // paused by the admin: no new lives listed
 setTimeout(() => YTP.start(), 60000);
+const YT_AFTER_PAGE = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>After the match on YouTube</title>
+<body style="font:15px system-ui;background:#0b1630;color:#fff;margin:0;padding:16px;max-width:680px;margin:auto">
+<h2 style="margin:6px 0 4px">After the match on YouTube</h2>
+<p style="opacity:.85;margin:0 0 12px">When this is on, the app's own match lives go out unlisted while the match is on (they still play inside the app), and when the match is over and YouTube has finished the recording, the recording becomes public on the channel by itself. One video per match, never twice. Recordings shorter than 10 minutes, matches with a paid viewing pass and matches you switch off here stay as they are.</p>
+<div id="msg">Loading…</div>
+<button id="go" style="display:none;margin:14px 0;padding:14px 18px;border:0;border-radius:10px;background:#1a73ff;color:#fff;font:700 16px system-ui;width:100%"></button>
+<div style="display:flex;gap:8px"><input id="mid" placeholder="Match id to keep as it is" style="flex:1;padding:10px;border-radius:8px;border:0"><button id="off" style="padding:10px 14px;border:0;border-radius:8px;background:#444;color:#fff;font-weight:700">Keep this one</button></div>
+<ol id="list" style="padding-left:22px;line-height:1.5"></ol>
+<script>
+const tok = (() => { try { return (JSON.parse(localStorage.getItem('sh.sess.v1') || 'null') || {}).tok || ''; } catch { return ''; } })();
+const msg = document.getElementById('msg'), go = document.getElementById('go'), ol = document.getElementById('list');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let on = false;
+async function call(body) {
+  const r = await fetch('/api/yt/after-match', body ? { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { headers: { Authorization: 'Bearer ' + tok } });
+  const j = await r.json().catch(() => ({})); if (!j.ok) { msg.textContent = j.error || 'Could not read the setting right now.'; return; }
+  on = j.on; msg.textContent = on ? 'On. Finished recordings become public after the match.' : 'Off. Lives keep the usual setting and nothing is changed after the match.';
+  go.style.display = 'block'; go.textContent = on ? 'Turn off' : 'Turn on';
+  ol.innerHTML = (j.items || []).map(x => '<li>Match ' + esc(x.id) + ': ' + esc(x.result) + (x.at ? ' (' + esc(x.at.slice(0, 16).replace('T', ' ')) + ' UTC)' : '') + '</li>').join('') + (j.off || []).map(x => '<li>Match ' + esc(x) + ': kept as it is (switched off)</li>').join('');
+}
+go.onclick = () => call({ on: !on });
+document.getElementById('off').onclick = () => { const id = document.getElementById('mid').value.trim(); if (id) call({ id, off: true }); };
+if (!tok) msg.textContent = 'Please sign in to Scoring Heroes as the admin on this same site, then open this page again.'; else call();
+</script>`;
 const YT_CLEANUP_PAGE = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Old empty YouTube lives</title>
 <body style="font:15px system-ui;background:#0b1630;color:#fff;margin:0;padding:16px;max-width:680px;margin:auto">
 <h2 style="margin:6px 0 4px">Old empty YouTube lives</h2>
@@ -3367,7 +3391,7 @@ http.createServer(async (req, res) => {
     const sx = grUser(req); if (!sx || sx.u.role !== 'admin') return out(403, { ok: false, error: 'Admins only' });
     if (req.method === 'POST') {
       let body = ''; for await (const c of req) { body += c; if (body.length > 2000) break; } let j = {}; try { j = JSON.parse(body || '{}'); } catch {}
-      const a = db.ytAfterPublic = db.ytAfterPublic || { on: E.YT_AFTER_PUBLIC !== '0', off: {} }; a.off = a.off || {};
+      const a = db.ytAfterPublic = db.ytAfterPublic || { on: E.YT_AFTER_PUBLIC === '1', off: {} }; a.off = a.off || {};
       if (typeof j.on === 'boolean') a.on = j.on;
       const id = String(j.id || '').replace(/^[mw]/, '').slice(0, 80);
       if (id) { if (j.off === true) a.off[id] = { at: Date.now(), by: sx.u.name || 'admin' }; else delete a.off[id]; }
@@ -3387,6 +3411,7 @@ http.createServer(async (req, res) => {
       return out(200, { ok: true, ...(await YTP.removeOld(ids)) });
     } catch (e) { return out(502, { ok: false, error: String(e.message || e) }); }
   }
+  if (req.method === 'GET' && path === '/yt/after-match') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); return res.end(YT_AFTER_PAGE); }
   if (req.method === 'GET' && path === '/yt/cleanup') {   // phone page for the admin: list of the old empty lives + one Delete button
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
     return res.end(YT_CLEANUP_PAGE);

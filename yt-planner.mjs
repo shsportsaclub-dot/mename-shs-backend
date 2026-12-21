@@ -13,7 +13,7 @@
 // YT_DAILY_UNITS (default 10000), YT_PRIVACY public|unlisted|private.
 // Cleanup: a live the app listed that never went on air is deleted YT_UNAIRED_GRACE_MIN (default 60, at least 15) minutes after
 // its planned start, or as soon as it is a duplicate or its match is over. Lives that aired or have a recording are never deleted.
-// After the match (owner's switch, on by default): our own match lives go out unlisted while live (hidden from the channel page,
+// After the match (owner's switch at /yt/after-match, off until turned on): our own match lives go out unlisted while live (hidden from the channel page,
 // still playable inside the app), and once the match is over and YouTube has finished processing the recording, the recording
 // is made public by itself, one video per match, never twice. Skipped (left as they are): recordings shorter than
 // YT_PUBLIC_MIN_MINUTES (default 10), matches with a paid viewing pass, and matches the admin turned off. YT_LIVE_PRIVACY sets the
@@ -69,7 +69,7 @@ export const neverAired = b => {
 };
 export function createYtPlanner({ db, save, env = process.env, accessToken, liveMatches, background, art = async () => null, assets = async () => ({}), base, streamerAlive, fetchImpl = (...a) => fetch(...a), now = () => Date.now() }) {
   const PRIV0 = ['public', 'unlisted', 'private'].includes(env.YT_PRIVACY) ? env.YT_PRIVACY : 'public';
-  const AFTER = () => { const a = db().ytAfterPublic; return a ? a.on !== false : env.YT_AFTER_PUBLIC !== '0'; };
+  const AFTER = () => { const a = db().ytAfterPublic; return a && typeof a.on === 'boolean' ? a.on : env.YT_AFTER_PUBLIC === '1'; };   // off until the owner turns it on
   const LIVE_PRIV = ['unlisted', 'private'].includes(env.YT_LIVE_PRIVACY) ? env.YT_LIVE_PRIVACY : 'unlisted';
   const privacyNow = () => AFTER() ? LIVE_PRIV : PRIV0;
   const MIN_PUBLIC = Math.max(1, +env.YT_PUBLIC_MIN_MINUTES || 10) * 60;
