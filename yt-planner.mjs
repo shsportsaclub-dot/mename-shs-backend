@@ -55,6 +55,9 @@ export const matchFp = m => {
   return (teams.slice(0, 70) + '@' + day).replace(/\s/g, '');
 };
 export const refLine = (m, lang) => `SH ref: ${String(m.id || '').replace(/\s/g, '').slice(0, 40)} ${matchFp(m)} ${lang}`;
+// Every stream says in its title and on top of its description that it is our own animation, not broadcast footage (after a copyright claim, Dec 2026)
+export const TITLE_PREFIX = '3D Animated Live Score: ';
+export const NOT_FOOTAGE = 'NOTE: This is an animated 3D match visualisation made by the Scoring Heroes app from live score data, with our own commentary. It does not contain any official TV or OTT broadcast footage. Team and league names identify the match only; we are not affiliated with or endorsed by any league, board or broadcaster. Please watch the official broadcaster for match video.';
 const REF_RE = /SH ref: (\S+) (\S+) (en|hi|te)\b/;
 export const readRef = b => { const x = REF_RE.exec(String(b && b.snippet && b.snippet.description || '')); return x ? { id: x[1], fp: x[2], lang: x[3] } : null; };
 // lives made by older app versions (before the ref line): recognised by the app's own description wording
@@ -128,19 +131,21 @@ export function createYtPlanner({ db, save, env = process.env, accessToken, live
   function words(m, lang, X = {}) {
     const [a, b] = m.teams || [], A = a?.name || 'Team A', B = b?.name || 'Team B', ca = code(a || {}), cb = code(b || {}), f = FMT(m.type), L = LANG[lang];
     const t0 = gmt(m), series = String(m.series || '').replace(/\b(Men|Women) s\b/g, "$1's").replace(/\s+/g, ' ').trim();
-    let title = `🔴 LIVE: ${A} vs ${B} | ${f}${lang !== 'en' ? ' | ' + L.name + ' Commentary' : ''} | Live Score`;
+    let title = `3D Animated Live Score: ${A} vs ${B} | ${f}${lang !== 'en' ? ' | ' + L.name + ' Commentary' : ''} | Live Score`;
     if (lang === 'te') title += ' తెలుగు'; if (lang === 'hi') title += ' हिंदी';
-    if (title.length > 100) title = `🔴 LIVE: ${ca} vs ${cb} | ${f} | ${L.name} Commentary | Live Score`.slice(0, 100);
+    if (title.length > 100) title = `3D Animated Live Score: ${ca} vs ${cb} | ${f} | ${L.name} Commentary | Live Score`.slice(0, 100);
     const lg = (() => { const x = (series + ' ' + A + ' ' + B).toLowerCase(), F = [[/big bash|\bbbl\b|scorchers|sixers|strikers|brisbane heat|hurricanes|renegades|melbourne stars|sydney thunder/, ['#BBL', '#BigBash']], [/indian premier|\bipl\b|super kings|mumbai indians|royal challengers|knight riders|sunrisers|rajasthan royals|delhi capitals|punjab kings|lucknow|gujarat titans/, ['#IPL', '#TATAIPL']], [/pakistan super|\bpsl\b|qalandars|zalmi|gladiators|multan sultans|islamabad united|karachi kings/, ['#PSL', '#HBLPSL']], [/\bsa20\b|paarl royals|pretoria capitals|joburg super kings|mi cape town|eastern cape/, ['#SA20']], [/\bilt20\b|international league|desert vipers|gulf giants|mi emirates|sharjah warriors|dubai capitals/, ['#ILT20']], [/caribbean premier|\bcpl\b|tallawahs|amazon warriors|trinbago/, ['#CPL']], [/world cup/, ['#WorldCup', '#CricketWorldCup']], [/asia cup/, ['#AsiaCup']], [/ashes/, ['#Ashes']]]; for (const [r, t] of F) if (r.test(x)) return t; return []; })();
     const hash = [...lg, `#${ca}vs${cb}`, `#${A.replace(/[^A-Za-z0-9]/g, '')}vs${B.replace(/[^A-Za-z0-9]/g, '')}`, '#Cricket', '#LiveCricket', '#CricketLive', `#${f.replace(/[^A-Za-z0-9]/g, '')}`, lang === 'te' ? '#TeluguCommentary' : lang === 'hi' ? '#HindiCommentary' : '#CricketCommentary', '#ScoringHeroes'];
     // trending hashtags in the TITLE too (league, #cricket, each team, the star players, #viral), as many as fit in YouTube's 100 characters
     const tg2 = t => '#' + String(t || '').replace(/[^A-Za-z0-9]/g, '');
     const stars = (X.stars || []).filter(Boolean).map(x => tg2(x.name));
     const want = [...lg.slice(0, 2), '#cricket', tg2(A), tg2(B), ...stars, '#viral'].filter((x, k, arr) => x.length > 2 && arr.indexOf(x) === k);
-    title = `🔴 LIVE: ${A} vs ${B} | ${f}${lang !== 'en' ? ' | ' + L.name : ''}`; if (A.length + B.length > 24) title = `🔴 LIVE: ${ca} vs ${cb} | ${f}${lang !== 'en' ? ' | ' + L.name : ''}`;
+    title = `3D Animated Live Score: ${A} vs ${B} | ${f}${lang !== 'en' ? ' | ' + L.name : ''}`; if (A.length + B.length > 24) title = `3D Animated Live Score: ${ca} vs ${cb} | ${f}${lang !== 'en' ? ' | ' + L.name : ''}`;
     for (const h of want) if ((title + ' ' + h).length <= 100) title += ' ' + h;
     hash.splice(3, 0, ...stars, '#viral');
     const description = [
+      NOT_FOOTAGE,
+      '',
       `${hash.slice(0, 3).join(' ')}`,
       `${A} vs ${B} live${series ? ' – ' + series : ''} (${f}).`,
       t0 ? `Start: ${whenIst(t0)}` : '',
@@ -178,7 +183,7 @@ export function createYtPlanner({ db, save, env = process.env, accessToken, live
   const artPrompt = (m) => { const [a, b] = m.teams || [], ka = kit(a), kb = kit(b, ka[1] === kit(b)[1]); return { prompt: `epic cinematic cricket match poster background, on the far left edge a cricket batsman in ${ka[1]} kit and helmet swinging the bat in dramatic rim light, on the far right edge a fast bowler in ${kb[1]} kit in delivery stride, split background ${ka[1]} storm sky on the left and ${kb[1]} fire glow on the right, stadium floodlights, smoke and sparks, dark empty centre, faces in shadow, no text, no letters, no logos, no watermark`, ca: ka[0], cb: kb[0] }; };
   let LOGO = ''; try { LOGO = 'data:image/png;base64,' + fs.readFileSync(path.join(HERE, 'assets/sh-logo.png')).toString('base64'); } catch {}
   /* THUMBNAILS: three clearly different designs (chosen per match, so the channel page never looks like one template), each with the
-     league logo (or "INTERNATIONAL"), both official team logos, a round photo of each side's best-known player, TEAM A vs TEAM B, day and IST time.
+     a "3D ANIMATED SCORE" plate (never a league, board or team logo), team colours with short codes, a round photo of each side's best-known player, TEAM A vs TEAM B, day and IST time.
      The commentary language is never on the picture. */
   function svgThumb(m, lang, bg, fa, fb, X = {}) {
     const [a, b] = m.teams || [{}, {}], ca = code(a || {}), cb = code(b || {}), f = FMT(m.type), t0 = gmt(m), art = artPrompt(m);
@@ -193,7 +198,7 @@ export function createYtPlanner({ db, save, env = process.env, accessToken, live
     const logo = (x, y, r, src, cd, col) => src ? `<image href="${src}" x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" preserveAspectRatio="xMidYMid meet"/>` : `<g transform="translate(${x},${y})"><circle r="${r * .8}" fill="${col}" stroke="#fff" stroke-width="5"/><text y="${r * .25}" text-anchor="middle" font-family="Anton" font-size="${r * .7}" fill="#fff">${esc(cd)}</text></g>`;
     const face = (id, x, y, r, st, ring) => st ? `<clipPath id="${id}"><circle cx="${x}" cy="${y}" r="${r}"/></clipPath><circle cx="${x}" cy="${y}" r="${r + 8}" fill="${ring}"/><circle cx="${x}" cy="${y}" r="${r + 3}" fill="#fff"/><image href="${st.img}" x="${x - r}" y="${y - r}" width="${2 * r}" height="${2 * r}" preserveAspectRatio="xMidYMid slice" clip-path="url(#${id})"/>` : '';
     const fname = (x, y, st, size, fill, anchor = 'middle') => st ? `<text x="${x}" y="${y}" text-anchor="${anchor}" font-family="Anton" font-size="${size}" fill="${fill}" stroke="#000" stroke-width="5" paint-order="stroke" letter-spacing="1">${esc(st.name.toUpperCase().slice(0, 22))}</text>` : '';
-    const place = (x, y, sz) => X.league ? `<image href="${X.league}" x="${x - sz / 2}" y="${y - sz / 2}" width="${sz}" height="${sz}" preserveAspectRatio="xMidYMid meet"/>` : `<g transform="translate(${x},${y})"><rect x="-210" y="-34" width="420" height="62" rx="12" fill="#0b1630" stroke="#ffc21a" stroke-width="4"/><text y="12" text-anchor="middle" font-family="Anton" font-size="36" fill="#fff" letter-spacing="4">${intl ? 'INTERNATIONAL' : 'CRICKET'}</text></g>`;
+    const place = (x, y, sz) => X.league ? `<image href="${X.league}" x="${x - sz / 2}" y="${y - sz / 2}" width="${sz}" height="${sz}" preserveAspectRatio="xMidYMid meet"/>` : `<g transform="translate(${x},${y})"><rect x="-210" y="-34" width="420" height="62" rx="12" fill="#0b1630" stroke="#ffc21a" stroke-width="4"/><text y="12" text-anchor="middle" font-family="Anton" font-size="36" fill="#fff" letter-spacing="3">3D ANIMATED SCORE</text></g>`;
     const sh = (x, y) => LOGO ? `<image href="${LOGO}" x="${x}" y="${y}" width="250" height="90"/>` : '';
     const live = (x, y) => `<g transform="translate(${x},${y})"><rect width="150" height="58" rx="10" fill="#e8141b"/><circle cx="30" cy="29" r="11" fill="#fff"/><text x="52" y="47" font-family="Anton" font-size="40" fill="#fff">LIVE</text></g>`;
     const defs = `<defs><linearGradient id="gold" x2="1" y2="1"><stop stop-color="#fff1b8"/><stop offset=".5" stop-color="#ffc21a"/><stop offset="1" stop-color="#c98a00"/></linearGradient><linearGradient id="shade" x2="0" y2="1"><stop stop-color="#000" stop-opacity=".15"/><stop offset="1" stop-color="#000" stop-opacity=".8"/></linearGradient><filter id="sh" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="6" stdDeviation="8" flood-opacity=".6"/></filter></defs>`;
@@ -242,10 +247,13 @@ ${sh(16, 12)}${live(1112, 16)}</svg>`;
     if (!RV) return null;
     return new RV(svg, { font: { fontFiles: FONTS, loadSystemFonts: false, defaultFontFamily: 'Inter' }, fitTo: { mode: 'width', value: 1280 } }).render().asPng();
   }
+  const safeX = X0 => ({ stars: (X0 && X0.stars) || [] });   // only the player photos pass; league, board and team logos never reach the picture
+  const thumbSvgFor = async (m, lang) => { let X = {}; try { X = safeX(await assets(m)); } catch {} return svgThumb(m, lang, '', '', '', X); };
   async function thumbnail(m, lang) {
     const [a, b] = m.teams || [];
-    const [fa, fb] = await Promise.all([flag(a?.img), flag(b?.img)]);
-    let X = {}; try { X = (await assets(m)) || {}; } catch {}
+    // no league, board, team or broadcaster logos and no trophy pictures on the thumbnail: team colours and short codes only
+    const fa = '', fb = '';
+    let X = {}; try { X = safeX(await assets(m)); } catch {}
     let bg = '';
     try { const ap = artPrompt(m), seed = 500 + hue(String(m.id)) % 60; const im = await art(ap.prompt, seed); if (im && im.bytes) bg = `data:${im.mime};base64,${im.bytes.toString('base64')}`; } catch {}
     if (!bg) try { const im = await background('night-h'); if (im && im.bytes) bg = `data:${im.mime};base64,${im.bytes.toString('base64')}`; } catch {}
@@ -268,6 +276,13 @@ ${sh(16, 12)}${live(1112, 16)}</svg>`;
     const sj = await yt('GET', `liveStreams?part=id,cdn&id=${encodeURIComponent(sid)}`), ing = sj.items && sj.items[0] && sj.items[0].cdn && sj.items[0].cdn.ingestionInfo;
     if (!ing || !ing.ingestionAddress) return null;
     const it = { id, lang, name: m.name, broadcast: b.id, stream: sid, target: `${ing.ingestionAddress}/${ing.streamName}`, start: b.snippet.scheduledStartTime || new Date(now()).toISOString(), created: b.snippet.publishedAt || new Date(now()).toISOString(), title: b.snippet.title, adopted: true };
+    if (!String(b.snippet.title || '').startsWith(TITLE_PREFIX) || !String(b.snippet.description || '').startsWith('NOTE:')) {   // a live listed before the change gets the new title, note and thumbnail
+      try { let X0 = {}; try { X0 = (await assets(m)) || {}; } catch {} const w = words(m, lang, X0);
+        await yt('PUT', 'videos?part=snippet', { id: b.id, snippet: { title: w.title, description: w.description, tags: w.tags, categoryId: '17', defaultLanguage: lang, defaultAudioLanguage: lang } });
+        it.title = w.title; b.snippet.title = w.title; b.snippet.description = w.description; it.retitled = true;
+        try { const img = await thumbnail(m, lang); if (img) { await yt('POST', `https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=${b.id}&uploadType=media`, null, { type: 'image/png', bytes: img }); it.thumb = true; } } catch {}
+      } catch (e) { it.retitleErr = e.message; }
+    }
     P().items[id + '|' + lang] = it; save();
     console.log('YouTube live reused', m.name, lang, 'https://youtu.be/' + b.id);
     return it;
@@ -558,5 +573,5 @@ ${sh(16, 12)}${live(1112, 16)}</svg>`;
     for (const k of order) { const it = p.items[k]; if (live(it) && it.aired) return { video: it.broadcast, lang: it.lang }; }
     return { video: null };
   }
-  return { start, tick, slot, status, publishFinished, words, svgThumb, thumbnail, assign, watch, orderedPairs, wanted, mayCreate, oldLives, removeOld, cleanPlan };
+  return { start, tick, slot, status, publishFinished, words, svgThumb, thumbSvgFor, thumbnail, assign, watch, orderedPairs, wanted, mayCreate, oldLives, removeOld, cleanPlan };
 }
