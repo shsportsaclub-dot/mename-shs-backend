@@ -93,3 +93,33 @@ export async function kit(dataUrl, { colour = '', left = '', right = '' } = {}) 
   const out = await sharp(data, { raw: info }).composite(comps).webp({ quality: 88 }).toBuffer();
   return 'data:image/webp;base64,' + out.toString('base64');
 }
+
+// HD HEADSHOT (optional, paid): the official team-headshot look — waist-up, arms crossed, white studio background, the player's
+// team-colour jersey — made by the Gemini image model from his photo, then our own crests are placed on the chest (SH crest
+// on one side, his official team logo on the other). The model is told to leave the chest plain: no sponsor or brand marks.
+// Off unless AVATAR_AI=gemini and a Google key + image model are set, because every picture is a paid call.
+export const HEADSHOT_PROMPT = ({ colour = 'royal blue', hex = '#1f4fd1', trim = 'white' } = {}) => [
+  'Edit this photo of the same real person into an official-style cricket team headshot.',
+  'Keep his exact face, skin tone, hair, beard and expression; do not change who he is.',
+  'Waist-up, facing the camera, arms crossed over the chest, standing straight, pure white seamless studio background,',
+  'soft even studio lighting, sharp focus, square 1:1 frame, head in the upper third.',
+  `Dress him in a short-sleeved cricket match jersey in ${colour} (${hex}) with a contrasting ${trim} collar and sleeve trim.`,
+  'Leave the chest plain: no text, no sponsor logos, no brand marks, no numbers and no team names (badges are added later).',
+  'Photorealistic, high detail, no watermark, no border.'
+].join(' ');
+export async function geminiHeadshot(bytes, { key, model, base = 'https://generativelanguage.googleapis.com', colour, hex, trim, fetchImpl = fetch } = {}) {
+  if (!key || !model) throw new Error('HD headshots are not switched on');
+  const jpg = await sharp(bytes, OPT).rotate().resize(1024, 1024, { fit: 'inside' }).jpeg({ quality: 90 }).toBuffer();
+  const r = await fetchImpl(base + '/v1beta/models/' + encodeURIComponent(model) + ':generateContent', { method: 'POST', signal: AbortSignal.timeout(90000),
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+    body: JSON.stringify({ contents: [{ parts: [{ inline_data: { mime_type: 'image/jpeg', data: jpg.toString('base64') } }, { text: HEADSHOT_PROMPT({ colour, hex, trim }) }] }], generationConfig: { responseModalities: ['IMAGE'] } }) });
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error('Image model ' + r.status);
+  const part = (j.candidates?.[0]?.content?.parts || []).find(p => p.inlineData || p.inline_data); const d = part && (part.inlineData || part.inline_data);
+  if (!d || !d.data) throw new Error('No picture came back');
+  return sharp(Buffer.from(d.data, 'base64')).resize(512, 512, { fit: 'cover', position: 'north' }).png().toBuffer();
+}
+export async function headshotCrests(png, { left = '', right = '' } = {}) {   // crests on the chest of the waist-up, arms-crossed frame
+  const comps = [], size = 58;
+  for (const [file, cx] of [[left, 190], [right, 322]]) { if (!file) continue; try { comps.push({ input: await sharp(file).resize(size, size, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer(), left: cx - size / 2, top: 288 - size / 2 }); } catch {} }
+  return 'data:image/webp;base64,' + (await sharp(png).composite(comps).webp({ quality: 90 }).toBuffer()).toString('base64');
+}
