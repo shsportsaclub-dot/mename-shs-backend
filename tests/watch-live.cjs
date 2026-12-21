@@ -1,5 +1,5 @@
 // Watch live card on every match screen: player picks the best legal source, falls back when a stream is dead,
-// plays the labelled demo feed when nothing else is available, keeps the live score bar under the video and lists
+// world cricket falls back to the Scoring Heroes 3D live, every other match to the animated live score (never a test video), keeps the live score bar under the video and lists
 // the official broadcaster. Uses the real watch-guide.mjs on the "server" side of the mocked API.
 // Run: node tests/watch-live.cjs [screenshot-folder]
 const {chromium}=require('playwright'),assert=require('assert'),fs=require('fs'),path=require('path'),os=require('os'),{execFileSync}=require('child_process');
@@ -51,7 +51,8 @@ const ctype=f=>f.endsWith('.m3u8')?'application/vnd.apple.mpegurl':f.endsWith('.
  assert(/Watch live/.test(c1.text));
  const vis=async()=>p.evaluate(()=>{const c=document.querySelector('.wl');return !!c&&c.offsetHeight>100&&getComputedStyle(c).display!=='none'});
  assert(await vis(),'card visible on the live screen');
- assert(c1.src.some(x=>/DD Sports HD/.test(x))&&c1.src.some(x=>/Demo feed/i.test(x)),'free-TV source and demo listed');
+ assert(c1.src.some(x=>/DD Sports HD/.test(x))&&c1.src.some(x=>/3D Live/.test(x))&&c1.src.some(x=>/Animated live/.test(x)),'free-TV source, 3D live and animated live listed');
+ assert(!c1.src.some(x=>/Demo/i.test(x)),'no demo or test video offered');
  assert(!c1.src.some(x=>/offline/.test(x)),'dead stream not offered');
  assert(/DD Sports HD/.test(c1.on),'healthy licensed channel picked first');
  assert(/IND/.test(c1.barL)&&/135\/3/.test(c1.barL)&&/SL/.test(c1.barR),'batting side on the left, bowling on the right');
@@ -98,19 +99,23 @@ const ctype=f=>f.endsWith('.m3u8')?'application/vnd.apple.mpegurl':f.endsWith('.
  await p.evaluate(()=>{let e=document.querySelector('.wl-tv');while(e){if(e.scrollTop)e.scrollTop=0;e=e.parentElement}window.scrollTo(0,0)});await p.waitForTimeout(300);await p.screenshot({path:path.join(OUT,'12-computer-live-tv-right.png')});
  await p.setViewportSize({width:390,height:844});await p.evaluate(pl=>{if(pl)document.documentElement.dataset.plat=pl;else delete document.documentElement.dataset.plat;render()},plat0);await p.waitForTimeout(500);
 
- // 2. the licensed channel dies mid-match: player moves on to the demo feed by itself
+ // 2. the licensed channel dies mid-match: player moves on to the 3D live of this match by itself (phone: animated score + Play 3D button)
  if(video){await ctx.unroute('**/*');await ctx.route('**/*',async r=>{const u=r.request().url();if(u.startsWith('file:'))return r.continue();
    if(/good\.example\.org/.test(u))return r.fulfill({status:404,body:'gone'});
-   const hl=/test-streams\.mux\.dev\/x36xhzz\/(.+)$/.exec(u);if(hl)return r.fulfill({contentType:ctype(hl[1]),body:fs.readFileSync(path.join(HLS,'demo',hl[1]))});
    if(/\/vendor\/hls\.min\.js$/.test(u))return r.fulfill({contentType:'text/javascript',body:fs.readFileSync(path.join(ROOT,'public/vendor/hls.min.js'))});
    if(/\/api\/watch-options$/.test(u)){const body=JSON.parse(r.request().postData()||'{}');return r.fulfill({contentType:'application/json',body:JSON.stringify(await guide.options(body.match,{country:'IN',own:[]}))})}
    if(/youtube-nocookie\.com\/embed\//.test(u))return r.fulfill({contentType:'text/html',body:ytStub(u)});
    return r.fulfill({contentType:'application/json',body:'{"ok":false}'})});
   await p.evaluate(()=>{window.WL_DEBUG=1;const v=document.querySelector('.wl video');v.dataset.wlon='';delete v.dataset.wlon;render()});
-  await p.waitForFunction(()=>{const v=document.querySelector('.wl video');return v&&/test-streams/.test(v.dataset.wlhls||'')&&v.currentTime>1},null,{timeout:60000});
-  const f=await p.evaluate(()=>({on:document.querySelector('.wl-src .on').innerText,tag:(document.querySelector('.wl-tag')||{}).innerText||''}));console.log('fallback:',f);
-  assert(/Demo/i.test(f.on)&&/DEMO FEED/.test(f.tag),'fell back to the labelled demo feed');
-  await shot('03-dead-link-falls-back-to-demo.png');}
+  await p.waitForFunction(()=>{const o=document.querySelector('.wl-src .on');return o&&/3D Live/.test(o.innerText)&&document.querySelector('.wl-tv .wl-anim')},null,{timeout:60000});
+  const f=await p.evaluate(()=>({on:document.querySelector('.wl-src .on').innerText,go:!!document.querySelector('.wl-3dgo'),tag:(document.querySelector('.wl-atag')||{}).innerText||'',demo:!!document.querySelector('.wl video[data-wlhls*="test-streams"]')}));console.log('fallback:',f);
+  assert(f.go&&/ANIMATED LIVE/.test(f.tag)&&!f.demo,'fell back to the 3D live (phone poster with the animated score), no test video');
+  // a boundary: the animated score shows FOUR!
+  await p.evaluate(()=>{UI.wm.m.score[1].r=139;render()});await p.waitForSelector('.wl-pop',{timeout:5000});
+  const pop=await p.evaluate(()=>document.querySelector('.wl-pop').innerText);console.log('event:',pop);assert(/FOUR/.test(pop),'four shown on the animated score');
+  await shot('03-dead-link-falls-back-to-3d.png');
+  await p.click('.wl-3dgo');await p.waitForSelector('.wl-tv iframe[src*="virtual-live?id=cd1"]',{timeout:5000});
+  const src=await p.evaluate(()=>document.querySelector('.wl-tv iframe').getAttribute('src'));console.log('3d:',src);assert(/only3d=1/.test(src),'3D live of this match opens');}
 
  for(const tab of ['info','sc']){await p.evaluate(t=>{UI.wm.tab=t;render()},tab);await p.waitForTimeout(300);console.log('tab',tab,'card visible:',await vis())}
  await p.evaluate(()=>{UI.wm.tab='live';render()});
@@ -121,11 +126,14 @@ const ctype=f=>f.endsWith('.m3u8')?'application/vnd.apple.mpegurl':f.endsWith('.
  assert(await vis(),'card visible (badminton)');const c3=await p.evaluate(()=>[...document.querySelectorAll('.wl,.wl-info')].map(x=>x.innerText).join('\n'));assert(/JioHotstar/.test(c3)&&/BWF TV on YouTube/.test(c3));
  await p.waitForTimeout(800);await shot('04-badminton-official-youtube-live.png');
 
- // 4. Football (Premier League): no free stream, demo feed plays, official JioHotstar / Star Sports listed
+ // 4. Football (Premier League): no free stream, the animated live score plays; a goal pops up; official JioHotstar / Star Sports listed
  await p.evaluate(()=>{UI.fb=UI.fb||{};UI.fb.m={id:'f9',league:'Premier League',country:'England',live:true,minute:63,state:'2H',home:{name:'Arsenal',short:'ARS',goals:2},away:{name:'Chelsea',short:'CHE',goals:1}};UI.view='fbmatch';render()});
  await waitCard('Star Sports');
- const c4=await p.evaluate(()=>({on:document.querySelector('.wl-src .on').innerText,bar:document.querySelector('.wl-bar').innerText}));assert(/Demo/i.test(c4.on)&&/ARS/.test(c4.bar)&&/CHE/.test(c4.bar));assert(await vis(),'card visible (football)');
- if(video)await p.waitForFunction(()=>{const v=document.querySelector('.wl video');if(v&&v.paused&&v.readyState>=2)v.play().catch(()=>{});return v&&(v.currentTime>0.5||v.readyState>=3)},null,{timeout:45000}).catch(()=>console.log('football: the demo video was slow to start on this machine; the card and sources were checked above'));
+ const c4=await p.evaluate(()=>({on:document.querySelector('.wl-src .on').innerText,bar:document.querySelector('.wl-bar').innerText,anim:(document.querySelector('.wl-anim')||{}).innerText||''}));console.log('football:',JSON.stringify(c4));
+ assert(/Animated live/i.test(c4.on)&&/ARS/.test(c4.bar)&&/CHE/.test(c4.bar)&&/ARS/.test(c4.anim)&&/2/.test(c4.anim));assert(await vis(),'card visible (football)');
+ assert(!(await p.evaluate(()=>!!document.querySelector('.wl video'))),'no test video in a football match');
+ await p.evaluate(()=>{UI.fb.m.home.goals=3;render()});await p.waitForSelector('.wl-pop',{timeout:5000});const g=await p.evaluate(()=>document.querySelector('.wl-pop').innerText);console.log('goal:',g);assert(/GOAL! ARS/.test(g));
+ await p.waitForTimeout(1200);
  await shot('05-football-premier-league.png');
 
  // 5. Kabaddi match made in our app: kabaddi channel found in the playlist but rejected (relay), player ready, admin can add a broadcaster
@@ -134,7 +142,7 @@ const ctype=f=>f.endsWith('.m3u8')?'application/vnd.apple.mpegurl':f.endsWith('.
  const c5=await p.evaluate(()=>{document.querySelector('.wl-how').open=true;return [...document.querySelectorAll('.wl,.wl-info')].map(x=>x.innerText).join('\n')});assert(/Kabaddi 24x7.*relay not run/.test(c5)&&/Add where to watch/.test(c5));assert(await vis(),'card visible (kabaddi)');
  await shot('06-kabaddi-our-match.png',true);
 
- // 6. Our own cricket match (local), not started: the player waits, "Try the player" opens the demo
+ // 6. Our own cricket match (local): the animated live score shows in the Live TV
  await p.evaluate(()=>{S.user.role='viewer';const m=typeof demoShow==='function'?demoShow():null;if(m){m.status='live';UI.mid=m.id;UI.view='match';render()}});
  const hasLocal=await p.evaluate(()=>UI.view==='match'&&!!document.querySelector('.wl'));
  if(hasLocal){const c6=await p.evaluate(()=>({t:[...document.querySelectorAll('.wl,.wl-info')].map(x=>x.innerText).join('\n'),bar:(document.querySelector('.wl-bar')||{}).innerText||''}));console.log('local bar:',c6.bar.replace(/\n/g,' '));assert(/Watch live/.test(c6.t));assert(await vis(),'card visible (our match)');await p.waitForTimeout(600);await shot('07-our-cricket-match.png')}
