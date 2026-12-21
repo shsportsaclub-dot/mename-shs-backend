@@ -85,3 +85,31 @@ test('app pages: one locked DP is used by every player picture (cbpImg, local pl
   const vl = fs.readFileSync(new URL('../public/virtual-live.html', import.meta.url), 'utf8');
   assert.match(vl, /\/api\/dp-index/); assert.match(vl, /DPX\[dpKey\(n\)\]/);
 });
+
+test('auto DPs: every squad player with a free licensed photo gets a locked portrait, others keep the SH avatar', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'adp-')), port = 8292, file = path.join(dir, 'd.json');
+  const http = await import('node:http');
+  const prov = http.createServer((q, s0) => { s0.setHeader('content-type', 'application/json'); const u = q.url, s = { end: d => s0.end(JSON.stringify({ ok: true, data: JSON.parse(d) })) };
+    if (u.startsWith('/matches?state=live')) return s.end('[]');
+    if (u.startsWith('/matches?')) return s.end(JSON.stringify([{ id: 'm1', state: 'upcoming', start_time: '2026-12-22T13:30:00Z', teams: [{ name: 'India' }, { name: 'Sri Lanka' }] }]));
+    if (u.startsWith('/matches/m1/squads')) return s.end(JSON.stringify({ teams: [{ team: 'India', players: [{ id: 1, name: 'Axar Patel' }, { id: 2, name: 'Nobody Local' }] }] }));
+    s0.statusCode = 404; s0.end('{}'); });
+  await new Promise(r => prov.listen(8293, r));
+  const fk = n => n.toLowerCase(), sha = n => crypto.createHash('sha1').update(fk(n)).digest('hex').slice(0, 16);
+  fs.mkdirSync(path.join(dir, 'news-img'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'news-img', 'pf-' + sha('Axar Patel') + '.bin'), await photo());
+  fs.writeFileSync(file, JSON.stringify({ users: {}, shared: {}, ppAgent: {
+    'axar patel': { ok: true, mime: 'image/jpeg', credit: 'Test Author, CC BY-SA 4.0', license: 'CC BY-SA 4.0', page: 'https://commons.example/axar', at: Date.now() },
+    'nobody local': { ok: false, at: Date.now(), reason: 'no photo' } } }));
+  const B = `http://127.0.0.1:${port}`;
+  const srv = spawn('node', ['server.js'], { env: { ...process.env, PORT: String(port), DATA_FILE: file, SESSION_SECRET: 'x', TRACKER: '0', YORKER_BASE_URL: 'http://127.0.0.1:8293', YORKER_API_KEY: 'k', AUTO_AV_DELAY_MS: '1500' }, stdio: 'ignore' });
+  try {
+    let j = {};
+    for (let i = 0; i < 80; i++) { await new Promise(r => setTimeout(r, 250)); try { j = await (await fetch(B + '/api/dp-index')).json(); if (j.dp && j.dp['axar patel']) break; } catch {} }
+    assert.ok(j.dp['axar patel'] > 0, 'Axar Patel has a locked DP: ' + JSON.stringify(j));
+    assert.equal(j.dp['nobody local'], undefined, 'no free photo: no DP, the app shows its own avatar');
+    const r = await fetch(B + '/api/player-pic?name=Axar%20Patel'); assert.equal(r.headers.get('content-type'), 'image/webp');
+    const m = await sharp(Buffer.from(await r.arrayBuffer())).metadata(); assert.equal(m.width, 256);
+    const cr = await (await fetch(B + '/photo-credits')).text(); assert.match(cr, /Axar Patel \(Scoring Heroes portrait made from this photo\) — Test Author/);
+  } finally { srv.kill(); prov.close(); }
+});
