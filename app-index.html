@@ -17228,7 +17228,7 @@ if(window.shTk){
    compare before/after in the round frame, then set it as your profile picture (used on cards, profile and match screen).
    Admin: one square 4x4 sheet -> 15 player portraits, each saved to the player you type. Made on our own server, no AI service, free. */
 (function(){
- const ST={src:null,out:null,style:'oil',light:'studio',kit:'none',busy:false,tiles:[]};
+ const ST={src:null,cut:null,out:null,style:'headshot',light:'studio',kit:'navy',busy:false,tiles:[]};
  const post=(u,b)=>fetch(apiBase()+u,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(S.tok||'')},body:JSON.stringify(b)}).then(r=>r.json()).catch(()=>({ok:false,error:'No connection'}));
  const shrink=(file,max,q)=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',q))};im.onerror=rej;im.src=r.result};r.onerror=rej;r.readAsDataURL(file)});
  const $=id=>document.getElementById(id),say=t=>{const m=$('avsMsg');if(m)m.textContent=t};
@@ -17238,7 +17238,7 @@ if(window.shTk){
  function paint(){const b=$('avsBody');if(!b)return;
   b.innerHTML=`<div style="display:flex;gap:14px;justify-content:center;margin:8px 0">${ring(ST.src,'Your photo')}${ring(ST.out,'Studio portrait')}</div>
    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><label class="btn sm">📷 Take photo<input type="file" accept="image/*" capture="user" hidden onchange="avsPhoto(this)"></label><label class="btn sm ghost">🖼 Upload photo<input type="file" accept="image/*" hidden onchange="avsPhoto(this)"></label></div>
-   <div class="mu sm" style="margin:10px 0 4px">Look</div><div style="display:flex;gap:6px;flex-wrap:wrap">${chips('style',{oil:'Oil paint',real:'Real',studio:'Studio'})}</div>
+   <div class="mu sm" style="margin:10px 0 4px">Look</div><div style="display:flex;gap:6px;flex-wrap:wrap">${chips('style',{headshot:'Team headshot',oil:'Oil paint',real:'Real',studio:'Studio'})}</div>
    <div class="mu sm" style="margin:10px 0 4px">Light</div><div style="display:flex;gap:6px;flex-wrap:wrap">${chips('light',{studio:'Studio',stadium:'Stadium',warm:'Warm'})}</div>
    <div class="mu sm" style="margin:10px 0 4px">Jersey colour</div><div style="display:flex;gap:6px;flex-wrap:wrap">${chips('kit',KITS)}</div>
    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">${ST.out?`<button class="btn" onclick="avsUse()">✓ Set as my profile picture</button><a class="btn sm ghost" download="my-portrait.webp" href="${ST.out}">⬇ Download</a>`:''}</div>
@@ -17246,15 +17246,41 @@ if(window.shTk){
    ${typeof isAdmin==='function'&&isAdmin()?`<hr style="border:0;border-top:1px solid var(--bd);margin:14px 0"><div class="b">Admin · 4×4 player sheet</div><div class="mu sm">One square sheet (2048×2048 best, no gaps). It is cut into 15 portraits row by row (bottom-right cell skipped). Type each player's name and save.</div>
    <label class="btn sm" style="margin-top:8px">🗂 Choose sheet<input type="file" accept="image/*" hidden onchange="avsSheet(this)"></label>
    <div id="avsTiles" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-top:10px">${ST.tiles.map((t,i)=>`<div style="text-align:center"><img src="${t.img}" alt="" style="width:100px;height:100px;border-radius:50%;object-fit:cover;border:3px solid ${t.saved?'#22c55e':'#334'}"><input id="avsN${i}" placeholder="Player name" value="${(t.name||'').replace(/"/g,'&quot;')}" style="width:100%;margin-top:4px"><button class="btn sm ${t.saved?'ghost':''}" style="width:100%;margin-top:4px" onclick="avsSave(${i})">${t.saved?'✓ Saved':'Save'}</button></div>`).join('')}</div>`:''}`}
- async function make(){if(!ST.src||ST.busy)return;ST.busy=true;paint();const j=await post('/api/studio/portrait',{img:ST.src,style:ST.style,light:ST.light,kit:ST.kit,crest:true});ST.busy=false;if(j.ok){ST.out=j.img;paint();say('Check it. If it is right, set it as your profile picture.')}else{paint();say(j.error||'Could not make the portrait')}}
+ // TEAM HEADSHOT: the background is removed on the phone (nothing extra is uploaded) and the person is placed on a white studio
+ // background, like an official team photo; the server then puts the chosen jersey colour and the SH crest on the chest.
+ async function cutWhite(){if(ST.cut)return ST.cut==='none'?null:ST.cut;try{const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=ST.src});
+  const c=typeof window.shCutout==='function'?await window.shCutout(im):null;if(!c){ST.cut='none';return null}
+  const W=Math.max(c.width,c.height),k=document.createElement('canvas');k.width=k.height=W;const x=k.getContext('2d'),g=x.createRadialGradient(W/2,W*.38,W*.08,W/2,W/2,W*.78);
+  g.addColorStop(0,'#ffffff');g.addColorStop(1,'#e8ecf2');x.fillStyle=g;x.fillRect(0,0,W,W);x.drawImage(c,Math.round((W-c.width)/2),W-c.height);ST.cut=k.toDataURL('image/jpeg',.92);return ST.cut}catch(e){ST.cut='none';return null}}
+ async function make(){if(!ST.src||ST.busy)return;ST.busy=true;paint();let img=ST.src,style=ST.style,note='';
+  if(style==='headshot'){style='real';const w=await cutWhite();if(w)img=w;else note=' (the background could not be removed on this phone, so your own background stays)'}
+  const j=await post('/api/studio/portrait',{img,style,light:ST.light,kit:ST.kit,crest:true});ST.busy=false;if(j.ok){ST.out=j.img;paint();say('Check it. If it is right, set it as your profile picture.'+note)}else{paint();say(j.error||'Could not make the portrait')}}
  window.avsSet=(k,v)=>{ST[k]=v;paint();make()};
- window.avsPhoto=async inp=>{const f=inp.files&&inp.files[0];if(!f)return;try{ST.src=await shrink(f,1600,.9);ST.out=null;make()}catch(e){say('Could not read that photo')}};
- window.avsUse=async()=>{if(!ST.out)return;const j=await post('/api/studio/set-dp',{img:ST.out});if(!j.ok)return say(j.error||'Could not save');const p=typeof me==='function'?me():null;if(p){p.dp3d=ST.out;try{save()}catch(x){}}say('✓ Done. This is now your profile picture.');try{toast('Profile picture updated',2500)}catch(x){}};
+ window.avsPhoto=async inp=>{const f=inp.files&&inp.files[0];if(!f)return;try{ST.src=await shrink(f,1600,.9);ST.cut=null;ST.out=null;make()}catch(e){say('Could not read that photo')}};
+ window.avsUse=async()=>{if(!ST.out)return;const j=await post('/api/studio/set-dp',{img:ST.out});if(!j.ok)return say(j.error||'Could not save');const p=typeof me==='function'?me():null;if(p){p.dp3d=ST.out;try{save()}catch(x){}}say('✓ Done. This is now your profile picture.');try{window.shDPReload&&window.shDPReload()}catch(x){}try{toast('Profile picture updated',2500)}catch(x){}};
  window.avsSheet=async inp=>{const f=inp.files&&inp.files[0];if(!f)return;say('Cutting the sheet…');try{const img=await shrink(f,2048,.92);const j=await post('/api/studio/sheet',{img});if(!j.ok)return say(j.error||'Could not cut the sheet');ST.tiles=j.tiles.map(t=>({img:t}));paint();say('15 portraits ready. Type each name and save.')}catch(e){say('Could not read that sheet')}};
- window.avsSave=async i=>{const t=ST.tiles[i],n=($('avsN'+i)||{}).value||'';if(!n.trim())return say('Type the player name first');t.name=n.trim();const j=await post('/api/avatars/save',{name:t.name,img:t.img});if(j.ok){t.saved=true;paint();say(t.name+': saved. His picture shows on cards and match screens.')}else say(j.error||'Could not save')};
+ window.avsSave=async i=>{const t=ST.tiles[i],n=($('avsN'+i)||{}).value||'';if(!n.trim())return say('Type the player name first');t.name=n.trim();const j=await post('/api/avatars/save',{name:t.name,img:t.img});if(j.ok){t.saved=true;paint();say(t.name+': saved. This picture now shows on cards and match screens.');try{window.shDPReload&&window.shDPReload()}catch(x){}}else say(j.error||'Could not save')};
  const v0=XV.profile||(typeof vProfile==='function'?vProfile:null);if(!v0)return;
  XV.profile=function(){const o=v0.apply(this,arguments),u=S.user;if(!u||u.guest||!u.name)return o;setTimeout(paint,30);
   return `<div class="card" id="avsCard"><div class="b">🎨 Avatar Studio</div><div class="mu sm">Make a sports portrait for your profile picture from your own photo: your jersey in the colour you pick, with the Scoring Heroes crest on your chest. Your face stays your face. Free.</div><div id="avsBody"></div></div>`+o};
+})();
+</script>
+<script>/* LOCKED DP EVERYWHERE: once a player has a locked picture (admin photo, his Avatar Studio DP, or the auto avatar made from his
+   real photo), that one picture is shown on every screen: profile, squads, scorecards, live batters and bowler, Heroes 11, score bars.
+   The list of locked DPs comes from the server once and is kept on the phone; players without one keep the old photo chain. */
+(function(){
+ const K='sh_dpidx',key=n=>String(n||'').toLowerCase().replace(/[^a-z ]/g,'').replace(/\s+/g,' ').trim().slice(0,60);
+ let IDX={};try{IDX=JSON.parse(localStorage.getItem(K)||'{}')||{}}catch(e){IDX={}}
+ const sig=o=>Object.keys(o).length+':'+Object.values(o).reduce((a,b)=>a+(+b||0),0);
+ function load(){return fetch(apiBase()+'/api/dp-index',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(!j||!j.ok||!j.dp)return;const ch=sig(j.dp)!==sig(IDX);IDX=j.dp;try{localStorage.setItem(K,JSON.stringify(IDX))}catch(e){}if(ch)try{render()}catch(e){}}).catch(()=>{})}
+ window.shDPReload=load;
+ window.shDP=n=>{const k=key(n);if(k.length<2)return null;const t=IDX[k];return t?apiBase()+'/api/player-pic?name='+encodeURIComponent(String(n).trim())+'&v='+t:null};
+ const c3=cbpImg;
+ cbpImg=function(u,n){const h=c3.apply(this,arguments),d=window.shDP(n);if(!d)return h;const m=/src="([^"]*)"/.exec(h),fb=m?m[1]:'';
+  return `<img src="${esc(d)}" alt="${esc(n)}" title="${esc(n)}" data-dp="1" data-fb="${fb}" onerror="this.onerror=null;if(this.dataset.fb)this.src=this.dataset.fb">`};
+ const a3=av;
+ av=p=>{if(p&&!p.dp3d&&p.name){const d=window.shDP(p.name);if(d)return `<img src="${esc(d)}" alt="" data-dp="1" data-fb="${esc(p.photo||'')}" onerror="this.onerror=null;if(this.dataset.fb)this.src=this.dataset.fb;else this.remove()">`}return a3(p)};
+ setTimeout(load,800);setInterval(load,5*60e3);
 })();
 </script>
 </body>

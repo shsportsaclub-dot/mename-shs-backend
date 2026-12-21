@@ -1639,7 +1639,7 @@ const mixHex = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice
 const lum = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
 routes['POST /api/my-avatar'] = async (req, body) => {
   const s = grUser(req); if (!s) return [401, { ok: false, error: 'Please log in first' }];
-  const name = String(s.u.name || '').trim(); if (faceKey(name).length < 2) return [400, { ok: false, error: 'Add your name in your profile first' }];
+  const name = String(s.u.name || s.u.nick || '').trim(); if (faceKey(name).length < 2) return [400, { ok: false, error: 'Add your name in your profile first' }];
   { const cur = (db.player3d || {})[faceKey(name)]; if (cur && cur.locked && body.remake !== true) return [409, { ok: false, locked: true, error: 'Your avatar is locked. Tap "Make again" to build a new one.' }]; }   // made once, kept: no rebuild unless he asks
   const fk = faceKey(name), role = String(body.role || '').slice(0, 30), style = String(body.style || '').slice(0, 40), born = String(body.born || s.u.dob || '').slice(0, 20);
   const p = P3D.buildParams(name, { country: String(body.country || s.u.country || 'India').slice(0, 40), role, style, born });
@@ -1721,7 +1721,7 @@ routes['POST /api/motions/delete'] = async (req, body) => {
 // the finished avatar's portrait (arms crossed, in the kit) becomes his picture everywhere and locks the avatar
 routes['POST /api/my-avatar/dp'] = async (req, body) => {
   const s = grUser(req); if (!s) return [401, { ok: false, error: 'Please log in first' }];
-  const name = String(s.u.name || '').trim(), fk = faceKey(name), rec = (db.player3d || {})[fk], img = String(body.img || '');
+  const name = String(s.u.name || s.u.nick || '').trim(), fk = faceKey(name), rec = (db.player3d || {})[fk], img = String(body.img || '');
   if (!rec || !rec.params || !rec.params.own) return [400, { ok: false, error: 'Make your avatar first' }];
   if (!/^data:image\/jpeg;base64,/.test(img) || img.length > 160000) return [400, { ok: false, error: 'Bad picture' }];
   db.avatars ||= {}; db.avatars[fk] = { img, name: name.slice(0, 60), t: Date.now(), by: '3d' };
@@ -1739,7 +1739,7 @@ routes['POST /api/studio/portrait'] = async (req, body) => {
 };
 routes['POST /api/studio/set-dp'] = async (req, body) => {   // the reviewed studio portrait becomes his profile picture everywhere (cards, profile, match screen)
   const s = grUser(req); if (!s) return [401, { ok: false, error: 'Please log in first' }];
-  const name = String(s.u.name || '').trim(), fk = faceKey(name), img = String(body.img || '');
+  const name = String(s.u.name || s.u.nick || '').trim(), fk = faceKey(name), img = String(body.img || '');
   if (fk.length < 2) return [400, { ok: false, error: 'Add your name in your profile first' }];
   if (!/^data:image\/webp;base64,[A-Za-z0-9+/=]+$/.test(img) || img.length > AV_MAX) return [400, { ok: false, error: 'Bad picture' }];
   db.avatars ||= {}; db.avatars[fk] = { img, name: name.slice(0, 60), t: Date.now(), by: 'studio' }; saveDb(); return [200, { ok: true }];
@@ -1789,9 +1789,16 @@ async function autoAvTick() {
 }
 setTimeout(() => { const run = () => autoAvTick().catch(() => {}); run(); setInterval(run, 2 * 60e3); }, 90e3);
 routes['GET /api/auto-avatars'] = async () => [200, { ok: true, made: Object.keys(db.autoAv || {}).length, waiting: autoAvQueue.size }];
+// LOCKED DPs: which players have a locked profile picture (admin photo, Avatar Studio DP, or auto avatar), with its time.
+// Every screen asks this once and then shows that one picture for the player: profile, squads, scorecards, score bars, 3D intros.
+routes['GET /api/dp-index'] = async () => {
+  const dp = {};
+  for (const bag of [db.autoAv, db.avatars, db.faces]) for (const [k, v] of Object.entries(bag || {})) if (k.length >= 2) dp[k] = Math.max(dp[k] || 0, Math.floor((+(v && v.t) || 1) / 1000));
+  return [200, { ok: true, n: Object.keys(dp).length, dp }];
+};
 routes['GET /api/my-avatar'] = async (req) => {
   const s = grUser(req); if (!s) return [401, { ok: false }];
-  const name = String(s.u.name || '').trim(), fk = faceKey(name), rec = (db.player3d || {})[fk];
+  const name = String(s.u.name || s.u.nick || '').trim(), fk = faceKey(name), rec = (db.player3d || {})[fk];
   return [200, { ok: true, name, has3d: !!(rec && rec.params && rec.params.own), locked: !!(rec && rec.locked), dp: rec && rec.locked && db.avatars && db.avatars[fk] ? db.avatars[fk].img : null, face: !!(db.faceTex && db.faceTex[fk]), own: rec && rec.own || null, glb: '/api/player-3d?name=' + encodeURIComponent(name), img: (db.avatars && db.avatars[fk] && db.avatars[fk].img) || null, queued: !!(db.avatarQueue && db.avatarQueue[fk]), gpu: !!process.env.AVATAR_GPU_KEY }];
 };
 const avKey = req => { const k = process.env.AVATAR_GPU_KEY; return !!k && String(req.headers['x-avatar-key'] || '') === k; };
