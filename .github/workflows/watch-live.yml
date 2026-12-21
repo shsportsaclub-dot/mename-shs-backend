@@ -1,0 +1,27 @@
+name: Watch live
+on:
+  push:
+    paths: ['watch-guide.mjs', 'public/watch-live.js', 'server.js', 'app-index.html', 'tests/watch-guide.test.mjs', 'tests/watch-live-server.test.mjs', 'tests/watch-live.cjs', 'yt-planner.mjs', 'tests/yt-after-match.test.mjs', 'tests/golive-fee.test.mjs', 'tests/golive-ui.cjs', 'tests/yt-unaired-cleanup.test.mjs', 'public/virtual-live.html', '.github/workflows/watch-live.yml']
+  pull_request:
+    paths: ['watch-guide.mjs', 'public/watch-live.js', 'server.js', 'app-index.html', 'tests/watch-guide.test.mjs', 'tests/watch-live-server.test.mjs', 'tests/watch-live.cjs', 'yt-planner.mjs', 'tests/yt-after-match.test.mjs', 'tests/golive-fee.test.mjs', 'tests/golive-ui.cjs', 'tests/yt-unaired-cleanup.test.mjs', 'public/virtual-live.html', '.github/workflows/watch-live.yml']
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: node --test tests/watch-guide.test.mjs tests/watch-live-server.test.mjs tests/yt-after-match.test.mjs tests/yt-unaired-cleanup.test.mjs tests/golive-fee.test.mjs
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: npm install --no-save playwright@1.61.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/watch-live.cjs shots
+      - run: SHOTS=shots node tests/golive-ui.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: watch-live-shots
+          path: shots

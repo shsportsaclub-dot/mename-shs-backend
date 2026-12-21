@@ -323,6 +323,7 @@ details.card summary{cursor:pointer;color:var(--ac2)}</style>
  window.SH_WV=/; wv\)|ScoringHeroesApp/.test(navigator.userAgent);   /* inside the Android app (WebView): its GPU runs inside the app, so 3D is drawn lighter */
  try{window.SH_LITE=sessionStorage.getItem('shLite')==='1'}catch(e){window.SH_LITE=false}})();</script>
 <script>/* module root classes (bt, pt, bc, rg, ...) are global names: the scene CSS for them must only apply on overlay pages, never inside the app (it broke scorecards and the Live tab) */window.SHRT=['bt','bc','rg','pt','mh','es','zn','pc','ts','wc','mn'];</script>
+<script>/* Copy that works everywhere: phones, the Android app's WebView and plain http links can block the clipboard API, so fall back to the classic copy command before reporting failure */(function(){const fb=t=>{try{const a=document.createElement('textarea');a.value=t;a.setAttribute('readonly','');a.style.cssText='position:fixed;top:-1000px;left:0;opacity:0';document.body.appendChild(a);a.select();try{a.setSelectionRange(0,t.length)}catch(e){}const ok=document.execCommand('copy');a.remove();return ok}catch(e){return false}};const c=navigator.clipboard,orig=c&&typeof c.writeText==='function'?c.writeText.bind(c):null;const w=t=>{t=String(t==null?'':t);if(!orig)return fb(t)?Promise.resolve():Promise.reject(new Error('Copy is not allowed here'));return orig(t).catch(e=>{if(fb(t))return;throw e})};try{if(c)c.writeText=w;else Object.defineProperty(navigator,'clipboard',{value:{writeText:w},configurable:true})}catch(e){}})();</script>
 <script>
 /* ==================================================   CricArena  |  single-file cricket scoring platform
    Sections: 1 State  2 Seed  3 Engine  4 Views  5 Actions  6 Overlay  7 Boot
@@ -1796,7 +1797,8 @@ function freeText(){const u=S.settings.freeUntil||defFree(),d=new Date(u+'-01');
 const CCS=[['IN','India','91'],['US','United States','1'],['CA','Canada','1'],['GB','United Kingdom','44'],['AU','Australia','61'],['NZ','New Zealand','64'],['AE','UAE','971'],['SA','Saudi Arabia','966'],['QA','Qatar','974'],['KW','Kuwait','965'],['OM','Oman','968'],['BH','Bahrain','973'],['SG','Singapore','65'],['MY','Malaysia','60'],['LK','Sri Lanka','94'],['NP','Nepal','977'],['BD','Bangladesh','880'],['PK','Pakistan','92'],['AF','Afghanistan','93'],['ZA','South Africa','27'],['ZW','Zimbabwe','263'],['KE','Kenya','254'],['NG','Nigeria','234'],['IE','Ireland','353'],['DE','Germany','49'],['FR','France','33'],['IT','Italy','39'],['NL','Netherlands','31'],['JP','Japan','81'],['HK','Hong Kong','852'],['WI','West Indies','1']];
 const ccStore={get(){try{return localStorage.getItem('sh.cc')}catch(e){return null}},set(v){try{localStorage.setItem('sh.cc',v)}catch(e){}}};
 UI.cc=ccStore.get()||(()=>{try{const tz=Intl.DateTimeFormat().resolvedOptions().timeZone||'';if(/Calcutta|Kolkata/.test(tz))return '91';const r=(navigator.language||'').split('-')[1];const c=CCS.find(x=>x[0]===(r||'').toUpperCase());if(c)return c[2]}catch(e){}return '91'})();
-const ccSel=()=>`<select name="cc" class="ccsel" aria-label="Country code">${CCS.map(c=>`<option value="${c[2]}"${c[2]===UI.cc?' selected':''}>${c[0]} +${c[2]}</option>`).join('')}</select>`;
+const ccPick=()=>{const iso=String(UI.iso||'').toUpperCase();let i=CCS.findIndex(c=>c[0]===iso&&c[2]===UI.cc);if(i<0)i=CCS.findIndex(c=>c[2]===UI.cc);return i};/* several countries share +1: mark only one option selected, or the browser shows the last one */
+const ccSel=()=>{const k=ccPick();return `<select name="cc" class="ccsel" aria-label="Country code">${CCS.map((c,i)=>`<option value="${c[2]}"${i===k?' selected':''}>${c[0]} +${c[2]}</option>`).join('')}</select>`};
 {const st=document.createElement('style');st.textContent='.ccrow{display:flex;gap:6px;margin-top:4px}.ccrow .ccsel{flex:0 0 auto;width:auto;max-width:42%}.ccrow input{flex:1;min-width:0;margin-top:0}';document.head.appendChild(st)}
 {const v1=vAuth;vAuth=function(){return v1.apply(this,arguments).replace(/<label>(Mobile number[^<]*)<input name="phone"([^>]*)><\/label>/g,(m,t,r)=>`<label>${t}<span class="ccrow">${ccSel()}<input name="phone"${r.replace(/placeholder="[^"]*"/,'placeholder="98765 43210"')}></span></label>`)}}
 document.addEventListener('change',e=>{const t=e.target;if(t&&t.name==='cc'){UI.cc=t.value;ccStore.set(t.value);UI.ccManual=true;document.querySelectorAll('select[name=cc]').forEach(s=>{s.value=t.value})}});
@@ -2441,7 +2443,7 @@ async function detectISO(){if(viewerISO())return;const t=async(u,f)=>{const c=ne
   if(!c)try{c=await t('https://ipapi.co/json/',j=>String(j.country_code||''))}catch(e){}
   if(!c)try{c=await t('https://ipwho.is/',j=>String(j.country_code||''))}catch(e){}
   if(!c)try{const z=Intl.DateTimeFormat().resolvedOptions().timeZone||'',TZ={'Asia/Kolkata':'IN','Asia/Calcutta':'IN','Asia/Karachi':'PK','Asia/Dhaka':'BD','Asia/Colombo':'LK','Asia/Kathmandu':'NP','Asia/Kabul':'AF','Asia/Dubai':'AE','Pacific/Auckland':'NZ','Europe/London':'GB','Africa/Johannesburg':'ZA','Europe/Dublin':'IE','Asia/Muscat':'OM','Asia/Hong_Kong':'HK','Asia/Singapore':'SG'};c=TZ[z]||(/^Australia\//.test(z)?'AU':'')}catch(e){}
-  if(c){UI.iso=c.toUpperCase();isoStore.set(UI.iso);try{if(S.user&&['home','match','matches'].includes(UI.view)&&!document.activeElement?.matches?.('input,textarea,select'))render()}catch(e){}}}
+  if(c){UI.iso=c.toUpperCase();isoStore.set(UI.iso);try{const k=CCS.find(x=>x[0]===UI.iso);if(k&&!UI.ccManual&&!ccStore.get()){UI.cc=k[2];document.querySelectorAll('select[name=cc]').forEach(s=>{s.value=k[2]})}}catch(e){}try{if(S.user&&['home','match','matches'].includes(UI.view)&&!document.activeElement?.matches?.('input,textarea,select'))render()}catch(e){}}}
 setTimeout(detectISO,500);
 {const st=document.createElement('style');st.textContent=
 '.swin.br{border-radius:10px;overflow:hidden;background:#000}.swin.br.th{position:fixed;left:0;right:0;top:env(safe-area-inset-top,0px);z-index:60;border-radius:0;margin:0}.swin.br:fullscreen{border-radius:0}'+
@@ -4140,7 +4142,7 @@ Object.assign(A,{rgOpen(d){UI.rg.aid=d.v;UI.rg.info=null;UI.rg.reg=null;UI.view=
 {const f0=render;render=function(){if(S.user&&S.tok&&UI.rg.aid&&!UI.rg.shown&&UI.stage==='app'){UI.rg.shown=1;UI.view='aucreg';setTimeout(()=>rgLoad(UI.rg.aid),50)}return f0()}}
 /* ---------------- WELCOME: country + language (first launch, before login) ---------------- */
 const WEL_LANGS=[['en','English'],['te','Telugu'],['hi','Hindi']];
-function vWelcome2(){const sg=shSuggest(),w=UI.wel=UI.wel||{c:(S.prefs&&S.prefs.country)||sg||'',l:(S.prefs&&S.prefs.lang)||'en'};
+function vWelcome2(){const sg=(()=>{const v=typeof viewerISO==='function'?String(viewerISO()||'').toUpperCase():'';return v&&typeof COUNTRIES!=='undefined'&&COUNTRIES.some(x=>x[0]===v)?v:shSuggest()})(),w=UI.wel=UI.wel||{c:(S.prefs&&S.prefs.country)||sg||'',l:(S.prefs&&S.prefs.lang)||'en'};
   return `<div class="splash" style="position:relative;min-height:100vh;height:auto;padding:24px 16px;justify-content:flex-start"><div class="streaks"><span style="top:20%"></span><span style="top:62%;animation-delay:1.3s"></span></div>
   <div class="slogo" style="--logo:url('${logoSrc()}');width:min(40vw,170px);margin-top:12px"><img src="${logoSrc()}" alt="Sports Sky High"></div>
   <div class="sname" style="font-size:26px;opacity:1;animation:none;transform:none">SCORING HEROES</div><div class="stag" style="opacity:1;animation:none;transform:none">Welcome. Set your country first.</div>
@@ -12279,7 +12281,7 @@ Object.assign(C,{ovAd(v){S.stream.adText=String(v||'').slice(0,140);save()}});
    <div class="row" style="gap:8px">${S.tok?`<button type="button" class="btn sm" data-a="gtPay" data-id="${esc(gid)}">Buy pass</button><button type="button" class="btn sm ghost" data-a="gtRefresh">I have paid, refresh</button>`:`<span class="mu sm">Sign in to buy a pass.</span>`}</div></div>`}
   const o=sc0.apply(this,arguments);if(!mayGate)return o;
   if(gid){const c=g.ch[gid];if(!c)setTimeout(()=>loadCh(gid),0);return o+`<div class="card" id="pass-setup"><h3>Paid viewing is on</h3><div class="mu sm">${c&&c.amount?rupees(c.amount)+' pass. ':''}${c&&c.confirmed!=null?c.confirmed+' confirmed. ':''}Viewers without a confirmed payment cannot see the video link.</div><div class="row" style="gap:8px;margin-top:6px"><button type="button" class="btn sm ghost" data-a="gtOpen" data-id="${esc(gid)}">Review payments</button><button type="button" class="btn sm ghost" data-a="gtOff" data-k="${esc(b)}">Make it free</button></div></div>`}
-  return o+`<div class="card" id="pass-setup"><h3>Sell viewing passes</h3><div class="mu sm">Optional. Viewers pay you directly by UPI. You confirm each payment, then they can watch. Nothing is charged until you set this.</div><div class="row" style="gap:8px;margin-top:6px"><input id="gt-a" inputmode="decimal" placeholder="Pass price ₹" style="width:120px"><input id="gt-u" placeholder="Your UPI ID" style="flex:1"></div><input id="gt-d" inputmode="numeric" placeholder="Valid for how many days? (blank = this stream only)" style="margin-top:6px"><button type="button" class="btn sm" style="margin-top:6px" data-a="gtOn" data-k="${esc(b)}">Make this stream paid</button>${reuse(b)}</div>`};
+  return o+`<div class="card" id="pass-setup"><h3>Sell viewing passes</h3><div class="mu sm">Optional, and only you (the organiser or scorer of this match) see this card. If you set a price, viewers pay you directly by UPI and you confirm each payment before they can watch your Go Live video. If you set nothing, your video stays free for everyone. A pass covers only your own Go Live video: the Watch live links (official broadcaster, YouTube, free TV) always stay free. If the after-match YouTube switch is on, a paid match is never made public on YouTube.</div><div class="row" style="gap:8px;margin-top:6px"><input id="gt-a" inputmode="decimal" placeholder="Pass price ₹" style="width:120px"><input id="gt-u" placeholder="Your UPI ID" style="flex:1"></div><input id="gt-d" inputmode="numeric" placeholder="Valid for how many days? (blank = this stream only)" style="margin-top:6px"><button type="button" class="btn sm" style="margin-top:6px" data-a="gtOn" data-k="${esc(b)}">Make this stream paid</button>${reuse(b)}</div>`};
  const reuse=b=>{const g=G();if(g.mine===undefined){g.mine=null;setTimeout(async()=>{const r=await call('GET','/api/pay/mine');g.mine=r.ok?r.items.filter(c=>c.kind==='pass'):[];render()},0)}
   return g.mine&&g.mine.length?`<div class="mu sm" style="margin-top:10px">Or reuse a pass you already sell, so one payment unlocks several streams (a season pass).</div><div class="row" style="gap:8px;margin-top:4px"><select id="gt-use" style="flex:1">${g.mine.map(c=>`<option value="${esc(c.id)}">${rupees(c.amount)}${c.days?' / '+c.days+' days':''} · ${c.confirmed} paid · ${esc(c.ref)}</option>`).join('')}</select><button type="button" class="btn sm ghost" data-a="gtUse" data-k="${esc(b)}">Use</button></div>`:''};
  Object.assign(A,{
@@ -12377,7 +12379,7 @@ Object.assign(C,{ovAd(v){S.stream.adText=String(v||'').slice(0,140);save()}});
  const val=id=>String((document.getElementById(id)||{}).value||'').trim();
  const x0=XV.tour;XV.tour=function(){const o=x0.apply(this,arguments),t=trObj(UI.tid);if(!t||UI.ttab!=='info'||!can()||!(S.user&&(S.user.role==='admin'||S.user.role==='scorer')))return o;
   const on=!!t.passCharge,card=on?`<div class="card" id="trpass"><h3>Viewing pass is on</h3><div class="mu sm">${t.passAmt?'₹'+esc(String(t.passAmt))+(t.passDays?' for '+esc(String(t.passDays))+' days':'')+'. ':''}Viewers need it for the live video of every match in this tournament. The score stays free.</div><div class="row" style="gap:8px;margin-top:6px"><button type="button" class="btn sm ghost" data-a="trPassOpen" data-id="${esc(t.passCharge)}">Review payments</button><button type="button" class="btn sm ghost" data-a="trPassOff">Make free</button></div></div>`
-   :`<div class="card" id="trpass"><h3>Sell a viewing pass (UPI)</h3><div class="mu sm">One pass for the live video of all matches in this tournament. Viewers pay you directly, you confirm each payment. The tournament must be shared first.</div><div class="row" style="gap:8px;margin-top:6px"><input id="tp-a" inputmode="decimal" placeholder="Pass price ₹" style="width:120px"><input id="tp-u" placeholder="Your UPI ID" style="flex:1"></div><input id="tp-d" inputmode="numeric" placeholder="Valid for how many days? (blank = whole tournament)" style="margin-top:6px"><button type="button" class="btn sm" style="margin-top:6px" data-a="trPassOn">Turn on</button></div>`;
+   :`<div class="card" id="trpass"><h3>Sell a viewing pass (UPI)</h3><div class="mu sm">Optional, and only the tournament organiser sees this card. One pass covers your own Go Live video for every match in this tournament. Viewers pay you directly by UPI and you confirm each payment before they can watch. If you set nothing, the videos stay free for everyone. The Watch live links (official broadcaster, YouTube, free TV) are never part of a pass and always stay free. The tournament must be shared first.</div><div class="row" style="gap:8px;margin-top:6px"><input id="tp-a" inputmode="decimal" placeholder="Pass price ₹" style="width:120px"><input id="tp-u" placeholder="Your UPI ID" style="flex:1"></div><input id="tp-d" inputmode="numeric" placeholder="Valid for how many days? (blank = whole tournament)" style="margin-top:6px"><button type="button" class="btn sm" style="margin-top:6px" data-a="trPassOn">Turn on</button></div>`;
   return o.replace(/<\/div>\s*$/,card+'</div>')};
  Object.assign(A,{
   async trPassOn(){const t=trObj(UI.tid);if(!t)return;const a=parseFloat(val('tp-a').replace(/,/g,''));if(!(a>=1))return toast('Enter the pass price');const d=parseInt(val('tp-d'))||0;
@@ -12489,6 +12491,77 @@ Object.assign(C,{ovAd(v){S.stream.adText=String(v||'').slice(0,140);save()}});
  Object.assign(A,{scStrToggle(){const m=cur(),own=m&&getStream('m'+m.id),o=UI.scStr===undefined?!own:UI.scStr;UI.scStr=!o;render()},
   scStrMore(){const m=cur();if(m){UI.mid=m.id;UI.view='match'}render()}});
  F.scstream=async function(fd){const url=String(fd.get('url')||'').trim(),key=String(fd.get('key')||'');if(url&&!/^https:\/\//i.test(url))return toast('The link must start with https://',3000);await saveStream(key,url);UI.scStr=!url;toast(url?'Stream link saved':'Stream removed');render()};
+}
+
+/* ---------------- 107b GO LIVE FEE: organisers pay the app owner by UPI before they stream; the super admin sets the prices and confirms each payment ---------------- */
+{
+ const base=()=>(typeof apiBase==='function'&&apiBase())||'';
+ const call=async(m,path,body)=>{try{const r=await fetch(base()+path,{method:m,headers:{'Content-Type':'application/json',Authorization:'Bearer '+(S.tok||'')},body:m==='GET'?undefined:JSON.stringify(body||{})});return await r.json()}catch(e){return {ok:false,error:'No connection'}}};
+ const G=()=>(UI.gl=UI.gl||{st:{},at:{},adm:null,why:''});
+ const val=id=>String((document.getElementById(id)||{}).value||'').trim();
+ const rs=p=>'₹'+((+p||0)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
+ const isAdm=()=>!!(S.user&&S.user.role==='admin');
+ const cur=()=>S.matches.find(x=>x.id===UI.sid)||S.matches.filter(x=>x.status!=='done').slice(-1)[0];
+ const load=async(key,force)=>{const g=G();if(!base()||!S.tok)return;if(!force&&g.at[key]&&Date.now()-g.at[key]<20000)return;g.at[key]=Date.now();const r=await call('GET','/api/golive/status?key='+encodeURIComponent(key));if(r&&r.ok){const o=JSON.stringify(g.st[key]||null);g.st[key]=r;if(o!==JSON.stringify(r))render()}};
+ window.shGoLiveStatus=k=>G().st[k];
+ const steps=c=>`<ol class="gl-steps"><li>Pick where your video runs and press Pay.</li><li>Pay ${esc(c.payee||'Scoring Heroes')} by any UPI app, then send the 12-digit UTR from the payment details.</li><li>The admin checks the bank and confirms. Nothing unlocks automatically.</li><li>Go Live opens for this match only.</li></ol>`;
+ const choices=(key,c)=>`<div class="gl-opts">
+   <div class="gl-opt"><div><b>Scoring Heroes channel</b><div class="mu sm">Your match is streamed on the Scoring Heroes YouTube channel. After the admin confirms, the stream key for this match appears here.</div></div><div class="gl-pr">${rs(c.ours)}</div><button type="button" class="btn sm" data-a="glPay" data-k="${esc(key)}" data-v="ours">Pay ${rs(c.ours)}</button></div>
+   <div class="gl-opt"><div><b>Your own channel</b><div class="mu sm">You stream on your own YouTube or Facebook. After the admin confirms, the stream link box opens here so viewers watch inside the app.</div></div><div class="gl-pr">${rs(c.own)}</div><button type="button" class="btn sm" data-a="glPay" data-k="${esc(key)}" data-v="own">Pay ${rs(c.own)}</button></div></div>`;
+ /* the gate shown in place of the stream link box until the fee is confirmed */
+ const gate=(key,st)=>{const c=st.fee||{},w=st.status==='submitted',rj=st.status==='rejected';
+  if(st.unlocked&&st.opt==='ours')return `<div class="gl-box" id="golive-fee"><div class="row" style="justify-content:space-between;align-items:center"><b>Go Live fee paid</b><span class="pill ok">Scoring Heroes channel</span></div>
+   <div class="mu sm" style="margin:6px 0">Your match streams on the Scoring Heroes YouTube channel. Use this stream key in OBS, Larix or another streaming app (Server: rtmp://a.rtmp.youtube.com/live2).</div>
+   ${st.ingest?`<div class="gl-key"><code>${esc(st.ingest)}</code><button type="button" class="btn sm ghost" data-a="glCopy" data-v="${esc(st.ingest)}">Copy key</button></div>`:'<div class="need">The admin has not added the stream key yet. It appears here as soon as they do.</div>'}
+   <div class="mu sm" style="margin-top:6px">${st.watch?'Viewers watch it inside the app now.':'The admin puts the watch link on this match, so viewers watch inside the app.'} Keep the key private.</div></div>`;
+  return `<div class="gl-box" id="golive-fee"><div class="row" style="justify-content:space-between;align-items:center"><b>Go Live fee</b>${w?'<span class="pill">Waiting for the admin</span>':rj?'<span class="pill bad">Payment rejected</span>':'<span class="pill">Not paid</span>'}</div>
+   <div class="mu sm" style="margin:6px 0">To go live with this match, pay a one-time fee to Scoring Heroes first. The admin sets these prices.</div>
+   ${w?`<div class="need">You paid ${rs(st.amount)} for ${st.opt==='ours'?'the Scoring Heroes channel':'your own channel'}. The admin is checking it. Go Live opens as soon as they confirm.</div><div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><button type="button" class="btn sm ghost" data-a="glOpen" data-id="${esc(st.charge)}">Open payment</button><button type="button" class="btn sm ghost" data-a="glRefresh" data-k="${esc(key)}">Refresh</button></div>`
+     :`${rj?`<div class="need">The admin rejected your payment${st.why?': '+esc(st.why):''}. You can pay again.</div>`:''}${choices(key,c)}`}
+   ${c.note?`<div class="mu sm" style="margin-top:6px">${esc(c.note)}</div>`:''}
+   <details class="gl-how"><summary>How it works</summary>${steps(c)}<div class="mu sm">This fee is only for streaming. Watching stays free for viewers, unless you also sell a viewing pass, which is separate and paid to you.</div></details></div>`};
+ /* scoring screen card (block 107) */
+ const v0=vScore;vScore=function(){const h=v0.apply(this,arguments);if(typeof h!=='string'||!h.includes('sh-scstr'))return h;const m=cur();if(!m||isAdm())return h;const key='m'+m.id,st=G().st[key];setTimeout(()=>load(key),0);
+  if(!st||!st.need)return h;
+  if(st.unlocked&&st.opt==='own')return h.replace('<b>&#128250; Live streaming</b>','<b>&#128250; Live streaming</b><span class="pill ok">Go Live fee paid</span>');
+  const g=gate(key,st);
+  return h.replace(/<form data-f="scstream"[\s\S]*?<\/form>\s*<div class="mu sm"[^>]*>Go live with OBS[^<]*<\/div>/,g).replace(/<form data-f="scstream"[\s\S]*?<\/form>/,g)};
+ /* match screen stream card: the link box needs the same fee */
+ const sc0=streamCard;streamCard=function(key,live){const o=sc0.apply(this,arguments);if(typeof o!=='string'||!/^m/.test(String(key))||isAdm()||!o.includes('data-f="stream"'))return o;const k=String(key).replace(/_s\d$/,''),st=G().st[k];setTimeout(()=>load(k),0);
+  if(!st||!st.need||(st.unlocked&&st.opt==='own'))return o;return o.replace(/<form data-f="stream"[\s\S]*?<\/form>/,gate(k,st))};
+ /* admin page */
+ const loadAdm=async()=>{const g=G(),r=await call('GET','/api/golive/payments');g.adm=r.ok?r:{error:r.error||'Could not load'};render()};
+ const pill=s=>`<span class="pill ${s==='confirmed'?'ok':s==='submitted'?'':'bad'}">${({confirmed:'Paid',submitted:'Waiting',rejected:'Rejected'})[s]||s}</span>`;
+ XV.golive=function(){const g=G();if(!isAdm())return '<div class="bar"><h2>Go Live fee</h2></div><div class="card"><div class="mu sm">Only the super admin can open this page.</div></div>';if(g.adm===null){g.adm={loading:true};setTimeout(loadAdm,0)}
+  const a=g.adm||{},f=a.fee||{},L=a.items||[],t=a.totals||{};
+  const row=c=>`<div class="card gl-pay"><div class="row" style="justify-content:space-between;gap:8px"><b>${esc(c.title)}</b><b>${rs(c.amount)}</b></div><div class="mu sm">${c.opt==='ours'?'Scoring Heroes channel':'Own channel'} · ${esc(c.by||'Organiser')} · match ${esc(c.key)}</div>
+   ${c.subs.length?c.subs.map(x=>`<div class="item" style="display:block;padding:6px 0;border-top:1px solid var(--bd)"><div class="row" style="justify-content:space-between"><span>${esc(x.byName)} <span class="mu sm">UTR ${esc(x.utr)}</span></span>${pill(x.status)}</div>${x.why?`<div class="mu sm">Reason: ${esc(x.why)}</div>`:''}${x.status==='submitted'?`<div class="row" style="gap:6px;margin-top:4px"><button type="button" class="btn sm" data-a="glYes" data-id="${esc(c.id)}" data-s="${esc(x.id)}">Mark paid</button><button type="button" class="btn sm ghost" data-a="glNo" data-id="${esc(c.id)}" data-s="${esc(x.id)}">Reject</button></div>`:''}</div>`).join(''):'<div class="mu sm">Not paid yet (no UTR sent).</div>'}
+   ${c.opt==='ours'&&c.subs.some(x=>x.status==='confirmed')?`<div class="gl-att"><label>Watch link on our channel<input id="glw-${esc(c.id)}" inputmode="url" placeholder="https://www.youtube.com/live/..." value="${esc(c.watch)}"></label><label>Stream key for the organiser ${c.ingest?'<span class="pill ok">set</span>':''}<input id="gli-${esc(c.id)}" autocomplete="off" placeholder="${c.ingest?'Leave empty to keep it':'xxxx-xxxx-xxxx-xxxx'}"></label><button type="button" class="btn sm" data-a="glAttach" data-id="${esc(c.id)}">Save for this match</button></div>`:''}</div>`;
+  return `<div class="bar"><h2>Go Live fee</h2></div>
+  <div class="card"><div class="mu sm">Organisers pay this fee by UPI before they stream a match. You choose both prices. The money goes straight to the UPI ID below; the app only records the UTR, and you confirm each payment after checking your bank. When the fee is off, everyone streams free.</div></div>
+  <div class="card" id="gl-set"><h3>Prices ${f.on?'<span class="pill ok">On</span>':'<span class="pill">Off</span>'}</h3>
+   <div class="row" style="gap:8px;flex-wrap:wrap"><label style="flex:1;min-width:130px">On the Scoring Heroes channel (₹)<input id="gl-ours" inputmode="decimal" value="${f.ours?esc(String(f.ours/100)):''}" placeholder="Your price"></label><label style="flex:1;min-width:130px">On their own channel (₹)<input id="gl-own" inputmode="decimal" value="${f.own?esc(String(f.own/100)):''}" placeholder="Your price"></label></div>
+   <div class="row" style="gap:8px;flex-wrap:wrap"><label style="flex:1;min-width:130px">UPI ID that receives the fee<input id="gl-upi" autocapitalize="off" value="${esc(f.upi||'')}" placeholder="name@bank"></label><label style="flex:1;min-width:130px">Name shown to the payer<input id="gl-name" maxlength="40" value="${esc(f.payee||'')}" placeholder="Scoring Heroes"></label></div>
+   <label>Note for organisers (optional)<input id="gl-note" maxlength="160" value="${esc(f.note||'')}" placeholder="e.g. Fee covers one match"></label>
+   <div class="row" style="gap:8px;margin-top:6px">${f.on?`<button type="button" class="btn sm" data-a="glSave" data-v="1">Save prices</button><button type="button" class="btn sm ghost" data-a="glSave" data-v="0">Turn off</button>`:`<button type="button" class="btn sm" data-a="glSave" data-v="1">Turn on</button><button type="button" class="btn sm ghost" data-a="glSave" data-v="0">Save, keep off</button>`}</div></div>
+  <div class="card"><div class="row" style="justify-content:space-between"><span>Paid</span><b>${t.confirmed||0} · ₹${(t.rupees||0).toLocaleString('en-IN')}</b></div><div class="row" style="justify-content:space-between"><span>Waiting for you</span><b>${t.waiting||0}</b></div>
+   <label style="margin-top:6px">Reason (needed to reject, the organiser sees it)<input id="gl-why" maxlength="120"></label><button type="button" class="btn sm ghost" style="margin-top:6px" data-a="glReload">Refresh</button></div>
+  ${a.loading?'<div class="card"><div class="mu">Loading…</div></div>':a.error?`<div class="card"><div class="need">${esc(a.error)}</div></div>`:L.length?L.map(row).join(''):'<div class="card"><div class="mu sm">No Go Live payments yet.</div></div>'}`};
+ const v1=vSettings;vSettings=function(){const o=v1.apply(this,arguments);if(!isAdm())return o;
+  return o+`<div class="card" id="gl-admin-card"><h3>Go Live fee</h3><div class="mu sm">Set what organisers pay before they stream (on our channel or their own), and confirm their UPI payments.</div><button type="button" class="btn sm" style="margin-top:6px" data-a="go" data-v="golive">Open Go Live fee</button></div>`};
+ const done=(r,m)=>{if(!r.ok){toast(r.error||'Could not do that',4500);return false}if(m)toast(m,3000);return true};
+ Object.assign(A,{
+  async glPay(d){const m=S.matches.find(x=>'m'+x.id===d.k);let ti='';try{ti=m?T(m.a).name+' v '+T(m.b).name:''}catch(e){}const r=await call('POST','/api/golive/start',{key:d.k,opt:d.v,title:ti});if(r.free){G().at[d.k]=0;load(d.k,true);return toast('Go Live is free right now',3000)}
+   if(!r.ok&&!r.charge)return toast(r.error||'Could not start',4500);if(!r.ok)toast(r.error,3500);G().at[d.k]=0;window.shPayOpen&&window.shPayOpen(r.charge)},
+  glOpen(d){window.shPayOpen&&window.shPayOpen(d.id)},
+  glRefresh(d){load(d.k,true)},
+  async glCopy(d){try{await navigator.clipboard.writeText(d.v);toast('Stream key copied')}catch(e){toast('Copy did not work, press and hold the key to copy',3500)}},
+  async glSave(d){const on=d.v==='1',r=await call('POST','/api/golive/fee',{on,ours:val('gl-ours'),own:val('gl-own'),upi:val('gl-upi'),payee:val('gl-name'),note:val('gl-note')});if(done(r,on?'Go Live fee is on':'Go Live fee is off')){G().st={};G().at={};loadAdm()}},
+  glReload(){loadAdm()},
+  async glYes(d){const r=await call('POST','/api/pay/decide',{id:d.id,sid:d.s,status:'confirmed'});if(done(r,'Marked paid. Go Live is open for this organiser.'))loadAdm()},
+  async glNo(d){const w=val('gl-why');if(w.length<3)return toast('Type a short reason in the Reason box first',4000);const r=await call('POST','/api/pay/decide',{id:d.id,sid:d.s,status:'rejected',reason:w});if(done(r,'Rejected'))loadAdm()},
+  async glAttach(d){const b={id:d.id,watch:val('glw-'+d.id)},k=val('gli-'+d.id);if(k)b.ingest=k;const r=await call('POST','/api/golive/attach',b);if(done(r,'Saved for this match')){pullStreams&&pullStreams();loadAdm()}}});
+ {const st=document.createElement('style');st.textContent='.gl-box{margin-top:8px;padding:10px;border:1px solid var(--bd);border-radius:10px;background:var(--c2,rgba(127,127,127,.06))}.gl-opts{display:grid;gap:8px;margin-top:6px}.gl-opt{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;padding:8px;border:1px solid var(--bd);border-radius:8px}.gl-opt .btn{grid-column:1/-1}.gl-pr{font-size:20px;font-weight:800}.gl-steps{margin:6px 0 4px 18px;padding:0;font-size:13px;line-height:1.45}.gl-how summary{cursor:pointer;margin-top:8px;font-size:13px}.gl-key{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.gl-key code{background:#0003;padding:4px 8px;border-radius:6px;word-break:break-all}.gl-att{margin-top:8px;padding-top:8px;border-top:1px dashed var(--bd)}';document.head.appendChild(st)}
 }
 
 /* ---------------- 108 SOCIAL DESTINATIONS BY COUNTRY, BROADCAST DASHBOARD (ticker, animations, lower third, go live), WORLD LANGUAGE SEARCH ---------------- */
@@ -13915,7 +13988,7 @@ function roomModal(a){const codes=UI.room.codes||{};
  UI.modal={t:'html',html:`<h3>Owner bid room</h3><div class="mu sm">Each owner opens this link on their own phone, picks their team and enters the team code. Bids go to the server first, so two owners can never take the same amount.</div>
  <div class="item" style="word-break:break-all"><span>${esc(link(a))}</span></div><button class="btn sm" data-a="roomCopy" data-v="${a.id}">Copy link</button>
  ${a.teams.map(t=>`<div class="item"><b>${esc(t.short)}</b><span>${esc(t.name)}</span><span class="grow"></span><code style="font-size:16px;letter-spacing:.1em">${esc(codes[t.id]||'...')}</code></div>`).join('')}
- <div class="row" style="gap:6px;margin-top:8px"><button class="btn sm ghost" data-a="roomReset" data-v="${a.id}">New codes</button><button class="btn sm ghost" data-a="roomOff" data-v="${a.id}">Turn off</button><button class="btn sm" data-a="modalClose">Done</button></div>`};renderModal()}
+ <div class="row" style="gap:6px;margin-top:8px"><button class="btn sm ghost" data-a="roomReset" data-v="${a.id}">New codes</button><button class="btn sm ghost" data-a="roomOff" data-v="${a.id}">Turn off</button><button class="btn sm" data-a="closeModal">Done</button></div>`};renderModal()}
 Object.assign(A,{
  async roomOpen(d){const a=aucOf(d.v||UI.au.open);if(!a||!isOrg(a))return;if(!a.roomOn){a.roomOn=1;commit();UI.room.synced=0;UI.room.hash=''}
   await tick();const r=await call('POST','/api/aucroom/'+a.id+'/codes',{},1);if(r.ok)UI.room.codes=r.codes;else if(r._s===404){a.roomOn=0;return toast('Publish this auction first: sign in so it syncs, then try again',5000)}roomModal(a)},
@@ -14026,7 +14099,7 @@ for(const k of ['auSold','auUns']){const f0=A[k];A[k]=function(){const a=aucOf(U
 (function(){
 Object.assign(A,{
  demoFresh(){const n=S.matches.length,real=S.matches.filter(m=>!isDemo(m)).length;
-  UI.modal={t:'html',html:`<h3>Clear history and load demo</h3><div class="mu sm">This removes the <b>${n}</b> match${n===1?'':'es'} on this phone${real?` (${real} of them not demo)`:''} and then creates one complete demo match. Players, teams, tournaments and settings stay. Matches already published online stay online; delete those from the match page.</div><div class="row" style="gap:6px;margin-top:10px"><button class="btn" data-a="demoFreshGo">Clear and load demo</button><button class="btn ghost" data-a="modalClose">Cancel</button></div>`};renderModal()},
+  UI.modal={t:'html',html:`<h3>Clear history and load demo</h3><div class="mu sm">This removes the <b>${n}</b> match${n===1?'':'es'} on this phone${real?` (${real} of them not demo)`:''} and then creates one complete demo match. Players, teams, tournaments and settings stay. Matches already published online stay online; delete those from the match page.</div><div class="row" style="gap:6px;margin-top:10px"><button class="btn" data-a="demoFreshGo">Clear and load demo</button><button class="btn ghost" data-a="closeModal">Cancel</button></div>`};renderModal()},
  demoFreshGo(){UI.modal=null;S.matches=[];S.stream.mid=null;UI.mid=null;UI.sid=null;
   let m;try{m=demoMatch();let g=0;while(m&&m.status!=='done'&&g++<6){if(m.status==='break'){const i=m.cur+1,inn0=m.innings[0],s2=m.xi[inn0.bowl],b2=m.xi[inn0.bat];if(!m.innings[1])startInnings(m,1,s2[0],s2[1],b2.find(id=>['BOWL','AR'].includes(P(id).role)))}autoPlay(m,600)}}catch(e){toast('Demo could not be built: '+e.message,4000);commit();return}
   UI.view='match';UI.tab='sum';UI.mid=m&&m.id;commit();renderModal();toast('Old history cleared. Complete demo match loaded',3500)}});
@@ -17278,6 +17351,65 @@ if(window.shTk){
 })();
 </script>
 
+<script>/* SH AVATAR STUDIO (from sh-avatar-studio): free local profile portraits. Take or upload a photo, choose the look, light and jersey colour,
+   compare before/after in the round frame, then set it as your profile picture (used on cards, profile and match screen).
+   Admin: one square 4x4 sheet -> 15 player portraits, each saved to the player you type. Made on our own server, no AI service, free. */
+(function(){
+ const ST={src:null,cut:null,out:null,style:'headshot',light:'studio',kit:'navy',busy:false,tiles:[]};
+ const post=(u,b)=>fetch(apiBase()+u,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+(S.tok||'')},body:JSON.stringify(b)}).then(r=>r.json()).catch(()=>({ok:false,error:'No connection'}));
+ const shrink=(file,max,q)=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',q))};im.onerror=rej;im.src=r.result};r.onerror=rej;r.readAsDataURL(file)});
+ const $=id=>document.getElementById(id),say=t=>{const m=$('avsMsg');if(m)m.textContent=t};
+ const chips=(k,opts)=>Object.entries(opts).map(([v,l])=>`<button class="btn sm ${ST[k]===v?'':'ghost'}" onclick="avsSet('${k}','${v}')">${l}</button>`).join('');
+ const KITS={none:'No tint','royal blue':'Blue',navy:'Navy',green:'Green',red:'Red',gold:'Gold',orange:'Orange',purple:'Purple',maroon:'Maroon',pink:'Pink'};
+ const ring=(src,lab)=>`<div style="text-align:center"><div style="width:132px;height:132px;border-radius:50%;overflow:hidden;border:4px solid #ffc21a;background:#0b1630;margin:auto">${src?`<img src="${src}" alt="" style="width:100%;height:100%;object-fit:cover">`:''}</div><div class="mu sm" style="margin-top:4px">${lab}</div></div>`;
+ function paint(){const b=$('avsBody');if(!b)return;
+  b.innerHTML=`<div style="display:flex;gap:14px;justify-content:center;margin:8px 0">${ring(ST.src,'Your photo')}${ring(ST.out,'Studio portrait')}</div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><label class="btn sm">📷 Take photo<input type="file" accept="image/*" capture="user" hidden onchange="avsPhoto(this)"></label><label class="btn sm ghost">🖼 Upload photo<input type="file" accept="image/*" hidden onchange="avsPhoto(this)"></label></div>
+   <div class="mu sm" style="margin:10px 0 4px">Look</div><div style="display:flex;gap:6px;flex-wrap:wrap">${chips('style',{headshot:'Team headshot',oil:'Oil paint',real:'Real',studio:'Studio'})}</div>
+   <div class="mu sm" style="margin:10px 0 4px">Light</div><div style="display:flex;gap:6px;flex-wrap:wrap">${chips('light',{studio:'Studio',stadium:'Stadium',warm:'Warm'})}</div>
+   <div class="mu sm" style="margin:10px 0 4px">Jersey colour</div><div style="display:flex;gap:6px;flex-wrap:wrap">${chips('kit',KITS)}</div>
+   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">${ST.out?`<button class="btn" onclick="avsUse()">✓ Set as my profile picture</button><a class="btn sm ghost" download="my-portrait.webp" href="${ST.out}">⬇ Download</a>`:''}</div>
+   <div id="avsMsg" class="mu sm" style="margin-top:8px">${ST.busy?'Making your portrait…':ST.src?'':'Take a selfie or upload a clear front photo.'}</div>
+   ${typeof isAdmin==='function'&&isAdmin()?`<hr style="border:0;border-top:1px solid var(--bd);margin:14px 0"><div class="b">Admin · 4×4 player sheet</div><div class="mu sm">One square sheet (2048×2048 best, no gaps). It is cut into 15 portraits row by row (bottom-right cell skipped). Type each player's name and save.</div>
+   <label class="btn sm" style="margin-top:8px">🗂 Choose sheet<input type="file" accept="image/*" hidden onchange="avsSheet(this)"></label>
+   <div id="avsTiles" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-top:10px">${ST.tiles.map((t,i)=>`<div style="text-align:center"><img src="${t.img}" alt="" style="width:100px;height:100px;border-radius:50%;object-fit:cover;border:3px solid ${t.saved?'#22c55e':'#334'}"><input id="avsN${i}" placeholder="Player name" value="${(t.name||'').replace(/"/g,'&quot;')}" style="width:100%;margin-top:4px"><button class="btn sm ${t.saved?'ghost':''}" style="width:100%;margin-top:4px" onclick="avsSave(${i})">${t.saved?'✓ Saved':'Save'}</button></div>`).join('')}</div>`:''}`}
+ // TEAM HEADSHOT: the background is removed on the phone (nothing extra is uploaded) and the person is placed on a white studio
+ // background, like an official team photo; the server then puts the chosen jersey colour and the SH crest on the chest.
+ async function cutWhite(){if(ST.cut)return ST.cut==='none'?null:ST.cut;try{const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=ST.src});
+  const c=typeof window.shCutout==='function'?await window.shCutout(im):null;if(!c){ST.cut='none';return null}
+  const W=Math.max(c.width,c.height),k=document.createElement('canvas');k.width=k.height=W;const x=k.getContext('2d'),g=x.createRadialGradient(W/2,W*.38,W*.08,W/2,W/2,W*.78);
+  g.addColorStop(0,'#ffffff');g.addColorStop(1,'#e8ecf2');x.fillStyle=g;x.fillRect(0,0,W,W);x.drawImage(c,Math.round((W-c.width)/2),W-c.height);ST.cut=k.toDataURL('image/jpeg',.92);return ST.cut}catch(e){ST.cut='none';return null}}
+ async function make(){if(!ST.src||ST.busy)return;ST.busy=true;paint();let img=ST.src,style=ST.style,note='';
+  if(style==='headshot'){style='real';const w=await cutWhite();if(w)img=w;else note=' (the background could not be removed on this phone, so your own background stays)'}
+  const j=await post('/api/studio/portrait',{img,style,light:ST.light,kit:ST.kit,crest:true});ST.busy=false;if(j.ok){ST.out=j.img;paint();say('Check it. If it is right, set it as your profile picture.'+note)}else{paint();say(j.error||'Could not make the portrait')}}
+ window.avsSet=(k,v)=>{ST[k]=v;paint();make()};
+ window.avsPhoto=async inp=>{const f=inp.files&&inp.files[0];if(!f)return;try{ST.src=await shrink(f,1600,.9);ST.cut=null;ST.out=null;make()}catch(e){say('Could not read that photo')}};
+ window.avsUse=async()=>{if(!ST.out)return;const j=await post('/api/studio/set-dp',{img:ST.out});if(!j.ok)return say(j.error||'Could not save');const p=typeof me==='function'?me():null;if(p){p.dp3d=ST.out;try{save()}catch(x){}}say('✓ Done. This is now your profile picture.');try{window.shDPReload&&window.shDPReload()}catch(x){}try{toast('Profile picture updated',2500)}catch(x){}};
+ window.avsSheet=async inp=>{const f=inp.files&&inp.files[0];if(!f)return;say('Cutting the sheet…');try{const img=await shrink(f,2048,.92);const j=await post('/api/studio/sheet',{img});if(!j.ok)return say(j.error||'Could not cut the sheet');ST.tiles=j.tiles.map(t=>({img:t}));paint();say('15 portraits ready. Type each name and save.')}catch(e){say('Could not read that sheet')}};
+ window.avsSave=async i=>{const t=ST.tiles[i],n=($('avsN'+i)||{}).value||'';if(!n.trim())return say('Type the player name first');t.name=n.trim();const j=await post('/api/avatars/save',{name:t.name,img:t.img});if(j.ok){t.saved=true;paint();say(t.name+': saved. This picture now shows on cards and match screens.');try{window.shDPReload&&window.shDPReload()}catch(x){}}else say(j.error||'Could not save')};
+ const v0=XV.profile||(typeof vProfile==='function'?vProfile:null);if(!v0)return;
+ XV.profile=function(){const o=v0.apply(this,arguments),u=S.user;if(!u||u.guest||!u.name)return o;setTimeout(paint,30);
+  return `<div class="card" id="avsCard"><div class="b">🎨 Avatar Studio</div><div class="mu sm">Make a sports portrait for your profile picture from your own photo: your jersey in the colour you pick, with the Scoring Heroes crest on your chest. Your face stays your face. Free.</div><div id="avsBody"></div></div>`+o};
+})();
+</script>
+<script>/* LOCKED DP EVERYWHERE: once a player has a locked picture (admin photo, his Avatar Studio DP, or the auto avatar made from his
+   real photo), that one picture is shown on every screen: profile, squads, scorecards, live batters and bowler, Heroes 11, score bars.
+   The list of locked DPs comes from the server once and is kept on the phone; players without one keep the old photo chain. */
+(function(){
+ const K='sh_dpidx',key=n=>String(n||'').toLowerCase().replace(/[^a-z ]/g,'').replace(/\s+/g,' ').trim().slice(0,60);
+ let IDX={};try{IDX=JSON.parse(localStorage.getItem(K)||'{}')||{}}catch(e){IDX={}}
+ const sig=o=>Object.keys(o).length+':'+Object.values(o).reduce((a,b)=>a+(+b||0),0);
+ function load(){return fetch(apiBase()+'/api/dp-index',{cache:'no-store'}).then(r=>r.json()).then(j=>{if(!j||!j.ok||!j.dp)return;const ch=sig(j.dp)!==sig(IDX);IDX=j.dp;try{localStorage.setItem(K,JSON.stringify(IDX))}catch(e){}if(ch)try{render()}catch(e){}}).catch(()=>{})}
+ window.shDPReload=load;
+ window.shDP=n=>{const k=key(n);if(k.length<2)return null;const t=IDX[k];return t?apiBase()+'/api/player-pic?name='+encodeURIComponent(String(n).trim())+'&v='+t:null};
+ const c3=cbpImg;
+ cbpImg=function(u,n){const h=c3.apply(this,arguments),d=window.shDP(n);if(!d)return h;const m=/src="([^"]*)"/.exec(h),fb=m?m[1]:'';
+  return `<img src="${esc(d)}" alt="${esc(n)}" title="${esc(n)}" data-dp="1" data-fb="${fb}" onerror="this.onerror=null;if(this.dataset.fb)this.src=this.dataset.fb">`};
+ const a3=av;
+ av=p=>{if(p&&!p.dp3d&&p.name){const d=window.shDP(p.name);if(d)return `<img src="${esc(d)}" alt="" data-dp="1" data-fb="${esc(p.photo||'')}" onerror="this.onerror=null;if(this.dataset.fb)this.src=this.dataset.fb;else this.remove()">`}return a3(p)};
+ setTimeout(load,800);setInterval(load,5*60e3);
+})();
+</script>
 </body>
 </html>
 

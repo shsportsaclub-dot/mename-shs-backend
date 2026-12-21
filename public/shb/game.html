@@ -281,6 +281,8 @@ $('stage').appendChild(renderer.domElement);
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x071226);scene.fog=new THREE.Fog(0x071226,110,230);
 const camera=new THREE.PerspectiveCamera(20,1,0.05,500);
+/* SH broadcast look (our own TV picture finish: grade, turf colour, floodlight glow); lighter on phones, steps down by itself if slow */
+let BLOOK=null;import('/vendor/shbroadcast-look.js?v=1').then(m=>m.createLook(THREE,renderer,scene,camera,{phone:WV,query:new URLSearchParams(location.search).get('fx')||'',mood:typeof mood==='string'?mood:'night'})).then(L=>{BLOOK=L;BLOOK.setSize(innerWidth,innerHeight);if(typeof mood==='string')BLOOK.setMood(mood)}).catch(e=>console.warn('broadcast look',e));
 const controls=new OrbitControls(camera,renderer.domElement);controls.enabled=false;controls.enableDamping=true;
 
 const hemi=new THREE.HemisphereLight(0xdbe8ff,0x1d3a1a,1.0);scene.add(hemi);const lamps=[];
@@ -1066,7 +1068,7 @@ function setMood(m){if(m==='auto'||!MOODS[m])m=moodFor(new Date().getHours());co
   scene.background=new THREE.Color(M.bg);scene.fog.color.setHex(M.bg);scene.fog.near=M.fog[0];scene.fog.far=M.fog[1];
   hemi.color.setHex(M.hemi[0]);hemi.groundColor.setHex(M.hemi[1]);hemi.intensity=M.hemi[2];
   sun.color.setHex(M.sun[0]);sun.intensity=M.sun[1];sun.position.set(...M.sun[2]);
-  for(const l of lamps)l.material.color.setHex(M.lamp);stands.material.emissiveIntensity=M.crowd;drawSky(m);skyline.material.color.setHex(M.city);renderer.toneMappingExposure=M.exp;return m}
+  for(const l of lamps)l.material.color.setHex(M.lamp);stands.material.emissiveIntensity=M.crowd;drawSky(m);skyline.material.color.setHex(M.city);renderer.toneMappingExposure=M.exp;if(BLOOK)BLOOK.setMood(m);return m}
 /* the delivery from the action file: bound, coil, front-foot landing, release with a straight arm, follow-through strides, then he runs off
    to the side and slows down (never onto the protected area of the pitch, Law 41.14) */
 function bowlAct(R,RP,t,dt){const BP=RP,S=BP.side,ta=t-RP.TA;
@@ -2134,7 +2136,7 @@ $('charP').addEventListener('click',()=>{setBatter(procBatter());$('rigMsg').tex
 async function loadSample(){$('rigMsg').textContent='Loading sample human…';try{const r=await fetch('Xbot.glb');if(!r.ok)throw 0;await loadGLB(await r.arrayBuffer(),'X Bot')}catch(e){if(!batter)setBatter(procBatter());$('rigMsg').textContent='Sample human not available here; using the classic cricketer.'}}
 
 // ---- resize & loop ----
-function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();camShot=null}
+function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();camShot=null;if(BLOOK)BLOOK.setSize(w,h)}
 addEventListener('resize',resize);resize();
 setBatter(procBatter());
 setMood(new URLSearchParams(location.search).get('sky')||'auto');
@@ -2172,7 +2174,7 @@ const aimMark=(()=>{const g=new THREE.Group(),mk=(r0,r1,c,o)=>{const m=new THREE
   mk(.2,.29,0xfacc15,.95);mk(.03,.07,0xffffff,.95);g.position.y=.016;g.visible=false;g.renderOrder=3;scene.add(g);return g})();   /* where a phone-bowled ball will pitch */
 function renderGround(){for(const u of kitUpdates)u();playerContact?.();const m=batMir&&!!batter;
   if(m){for(const b of backs)if(b.rig===batter)b.mesh.scale.x=-1;if(batter.badge)batter.badge.scale.x=-1;MIR.scale.x=-1;MIR.updateMatrixWorld(true)}   /* the shirt number reads the right way round on the mirrored left-hander */
-  renderer.render(scene,camera);
+  if(BLOOK)BLOOK.render();else renderer.render(scene,camera);
   if(m){for(const b of backs)if(b.rig===batter)b.mesh.scale.x=1;if(batter.badge)batter.badge.scale.x=1;MIR.scale.x=1;MIR.updateMatrixWorld(true)}}
 window.CRK={setProto,proto:()=>!!LIFE,batDbg:()=>({kitted:!!batter.kitted,ent:!!ent,wkc:!!wkc,idleT:+idleT.toFixed(1),matchOver,phase:sim.phase,settle:!!settle.on,replay:!!replay.on,mode:batter.mode||null,bs:bs.state}),camera:()=>camera,setBreak,breakState:()=>({kind:BRK.kind,amb:fielders.map(f=>f.amb?f.amb.mode:null)}),tossCloseup,stopTossCloseup,tossCloseupState:()=>({active:lastShot==='toss',models:tossCast?.map(r=>r.bodyIx)||[]}),bowlerProfile:()=>{const b=curBP();return {kind:b.kind,label:b.label,side:b.side,run:+(b.zg-b.z0).toFixed(1),vm:+b.vm.toFixed(2),bound:+b.bd.toFixed(2),action:b.ba?b.ba.id:null,style:b.style||null}},batPos:()=>batter&&bF(wp(batter.b.hips)).toArray().map(v=>+v.toFixed(2)),stumpPos:()=>stumpsBat.st.map(m=>wp(m).toArray().map(v=>+v.toFixed(2))),faceNew:name=>{delete FACE[name];for(const [who,L] of Object.entries(LOOK)){if(L&&L[2]===name){const r=who==='bat'?batter:who==='bowl'?bowler.rig:(extras.find(e=>e.ns)||{}).rig;if(r)r.faceName='';rebody(who,name)}}},setMatchFace,setStatureFixture,matchFaceState:()=>Object.fromEntries([...MATCHFACE].map(([k,v])=>[k,{id:v.id,applied:typeof v.version==='string'}])),setCustBase:u=>{custBase=u},custState:()=>({ok:Object.keys(CUSTOK),req:Object.keys(CUST),rp:!!RP}),custFor,zingTest:()=>breakStumps(stumpsBat,V(0,0,6)),mocLoad,mocClips:()=>MOC.clips,mocS:(n,t)=>mocSample(n,t,true),mocA0:()=>MOC.A0,matchEnd:()=>{matchOver=true},entry:entStart,busy:()=>!!(ent||wkc),setLook,setBowlType,pushLive,teams,replay,audio,startReplay,score,bowler,fielders,bw,manual:false,tick,render:renderGround,realPlayers,setMood,setVenue,bowl,commit,swing:swingMod,pick:()=>chooseShot(predictCross(-1.6)),eta:()=>{const pr=predictCross(-1.6);return pr?pr.t-sim.t:null},bowlMod,canBowl:()=>sim.phase==='idle'&&!ent,aimRing:(x,z,on)=>{aimMark.position.x=x;aimMark.position.z=z;aimMark.visible=!!on},band:()=>{const b=curBP();return {k:b.k,spin:!!b.spin,turn:b.turn||0,kind:b.kind,label:b.label}},setShot:k=>{selShot=k},set auto(v){autoTiming=v},state:()=>({phase:sim.phase,bs:bs.state,key:bs.committed,score:{...score},info:ui.info.textContent,toast:ui.toast.textContent,ball:ball.p.toArray().map(n=>+n.toFixed(2)),dead:deadInfo}),ball,sim,bs,setDelivery:v=>{$('delivery').value=v},loadSample,camModeSet:m=>{camMode=m;camShot=null},setLofted:v=>{lofted=!!v},setVoice:v=>{voiceOn=!!v},applyTeams,drawBoard,batterRig:()=>batter,extras,wicketShow:v=>{wkcOn=!!v},wkc:()=>wkc,target:v=>{want=v==null?null:String(v)},wantHow:v=>{wantHow=HOW_TXT[v]?String(v):'';if(wantHow==='stumped'){const K=fielders[0];K.home.set((pendLH??BAT_LH)?-0.35:0.35,0,1.05);if(sim.phase==='idle'&&K.pos.distanceTo(K.home)>0.3){K.state='walk';K.homing=true;K.target=K.home.clone();K.jog=4.6}}},
   noBallOut,prepping:()=>!!toPre,catcher:()=>catchF&&(catchF===bowler?'Bowler':catchF.name),

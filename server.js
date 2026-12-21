@@ -3,6 +3,7 @@ import {createJsonOutbox,createPostgresOutbox} from './scoreline-outbox.mjs';
 import { reviewFeedUrl, reviewScoreFeed } from './scripts/review-live-feed.mjs';
 import {lockFace, lookupFace, playerKey} from './public/vendor/sh-live-face-id.js';
 import {externalCatalogue} from './external-watch.mjs';
+import {createWatchGuide} from './watch-guide.mjs';
 import {resolveLanguage, languageCatalog} from './media-studio/languages.mjs';
 import {prepareMedia, publishDecision, normalizeLanguage} from './media-studio/media-engine.mjs';
 import {runPipeline, generateImage, renderNewsPoster, publicJob, buildImagePrompt, buildMatchImagePrompt, seedFor, sniff} from './media-studio/news-pipeline.mjs';
@@ -209,6 +210,30 @@ const YTP = createYtPlanner({ db: () => db, save: () => saveDb(), env: E, access
   })(), base: 'https://scoring-heroes-api.onrender.com', assets: m => thumbAssets(m),
   streamerAlive: () => !db.ytPaused && (Date.now() - (db.ytSeen || 0) < 24 * 36e5 || !!OCI.status().created) });   // paused by the admin: no new lives listed
 setTimeout(() => YTP.start(), 60000);
+const YT_AFTER_PAGE = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>After the match on YouTube</title>
+<body style="font:15px system-ui;background:#0b1630;color:#fff;margin:0;padding:16px;max-width:680px;margin:auto">
+<h2 style="margin:6px 0 4px">After the match on YouTube</h2>
+<p style="opacity:.85;margin:0 0 12px">When this is on, the app's own match lives go out unlisted while the match is on (they still play inside the app), and when the match is over and YouTube has finished the recording, the recording becomes public on the channel by itself. One video per match, never twice. Recordings shorter than 10 minutes, matches with a paid viewing pass and matches you switch off here stay as they are.</p>
+<div id="msg">Loading…</div>
+<button id="go" style="display:none;margin:14px 0;padding:14px 18px;border:0;border-radius:10px;background:#1a73ff;color:#fff;font:700 16px system-ui;width:100%"></button>
+<div style="display:flex;gap:8px"><input id="mid" placeholder="Match id to keep as it is" style="flex:1;padding:10px;border-radius:8px;border:0"><button id="off" style="padding:10px 14px;border:0;border-radius:8px;background:#444;color:#fff;font-weight:700">Keep this one</button></div>
+<ol id="list" style="padding-left:22px;line-height:1.5"></ol>
+<script>
+const tok = (() => { try { return (JSON.parse(localStorage.getItem('sh.sess.v1') || 'null') || {}).tok || ''; } catch { return ''; } })();
+const msg = document.getElementById('msg'), go = document.getElementById('go'), ol = document.getElementById('list');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let on = false;
+async function call(body) {
+  const r = await fetch('/api/yt/after-match', body ? { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { headers: { Authorization: 'Bearer ' + tok } });
+  const j = await r.json().catch(() => ({})); if (!j.ok) { msg.textContent = j.error || 'Could not read the setting right now.'; return; }
+  on = j.on; msg.textContent = on ? 'On. Finished recordings become public after the match.' : 'Off. Lives keep the usual setting and nothing is changed after the match.';
+  go.style.display = 'block'; go.textContent = on ? 'Turn off' : 'Turn on';
+  ol.innerHTML = (j.items || []).map(x => '<li>Match ' + esc(x.id) + ': ' + esc(x.result) + (x.at ? ' (' + esc(x.at.slice(0, 16).replace('T', ' ')) + ' UTC)' : '') + '</li>').join('') + (j.off || []).map(x => '<li>Match ' + esc(x) + ': kept as it is (switched off)</li>').join('');
+}
+go.onclick = () => call({ on: !on });
+document.getElementById('off').onclick = () => { const id = document.getElementById('mid').value.trim(); if (id) call({ id, off: true }); };
+if (!tok) msg.textContent = 'Please sign in to Scoring Heroes as the admin on this same site, then open this page again.'; else call();
+</script>`;
 const YT_CLEANUP_PAGE = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Old empty YouTube lives</title>
 <body style="font:15px system-ui;background:#0b1630;color:#fff;margin:0;padding:16px;max-width:680px;margin:auto">
 <h2 style="margin:6px 0 4px">Old empty YouTube lives</h2>
@@ -1181,6 +1206,31 @@ routes['GET /api/external-watch'] = async req => {
   return [200,{ok:true,items:externalCatalogue({streams:db.streams||{},configured,
     territory:String(req.headers['cf-ipcountry']||req.headers['x-vercel-ip-country']||'').toUpperCase(),entitled:key=>streamEntitled(session,key)})}];
 };
+// ---- Watch live guide: official broadcasters, official YouTube lives, screened free-TV playlists, own streams, demo feed ----
+const WG = createWatchGuide({ env: E });
+routes['POST /api/watch-options'] = async (req, body) => {
+  const s = grUser(req), match = body && typeof body.match === 'object' ? body.match : null;
+  if (!match) return [400, { ok: false, error: 'match missing' }];
+  const key = String(match.key || ''), own = [];
+  if (/^[mw][\w-]{1,80}$/.test(key)) {
+    const base = key, ent = streamEntitled(s, base);
+    if (ent) for (const [k, v] of Object.entries(db.streams || {})) if (streamBase(k) === base && /^https:\/\//.test(String(v).split('#')[0])) own.push({ name: 'Match stream' + (k === base ? '' : ' ' + k.slice(-1)), kind: 'own', type: /\.m3u8($|[?#])/i.test(v) ? 'hls' : 'link', url: String(v).split('#')[0] });
+    if (key.startsWith('w')) { try { const w = YTP.watch(key.slice(1), String(body.lang || 'en').slice(0, 4)); if (w && w.video) own.push({ name: 'Scoring Heroes channel', kind: 'own', type: 'youtube', video: w.video, embed: 'https://www.youtube-nocookie.com/embed/' + w.video, url: 'https://www.youtube.com/watch?v=' + w.video }); } catch {} }
+  }
+  const country = String(body.country || req.headers['cf-ipcountry'] || 'IN').toUpperCase().slice(0, 2);
+  return [200, await WG.options(match, { country, overrides: db.watchGuide || {}, own })];
+};
+routes['POST /api/watch-guide'] = async (req, body) => {   // admins add or remove an official place to watch, for one match or a series name
+  const s = grUser(req); if (!s || s.u.role !== 'admin') return [403, { ok: false, error: 'Only admins can change where-to-watch' }];
+  const scope = body.scope === 'series' ? 'series' : 'match', id = String(body.id || '').slice(0, 120), name = String(body.name || '').trim().slice(0, 60), url = String(body.url || '').trim();
+  if (!id) return [400, { ok: false, error: 'Match key or series name missing' }];
+  if (url && (!/^https:\/\//i.test(url) || url.length > 400)) return [400, { ok: false, error: 'The link must start with https://' }];
+  db.watchGuide = db.watchGuide || {}; const g = db.watchGuide[scope] = db.watchGuide[scope] || {};
+  if (body.remove) g[id] = (g[id] || []).filter(x => x.name !== name); else if (name) g[id] = [...(g[id] || []).filter(x => x.name !== name), { name, kind: url ? 'app' : 'tv', url: url || undefined, checked: new Date().toISOString().slice(0, 7) }].slice(-8);
+  if (g[id] && !g[id].length) delete g[id];
+  saveDb(); return [200, { ok: true, watchGuide: db.watchGuide }];
+};
+routes['GET /api/watch-guide/status'] = async () => [200, { ok: true, youtube: { checkedAt: WG.state.ytAt, channels: WG.state.ytChannels, lives: WG.state.lives }, iptv: { checkedAt: WG.state.iptvAt, entries: WG.state.entries, accepted: WG.state.iptv.ok.length, rejected: WG.state.iptv.rejected.length, error: WG.state.iptvErr } }];
 routes['GET /api/streams'] = async (req) => {
   const s = grUser(req), out = {}, locked = [];
   const lockedBy = {};
@@ -1203,6 +1253,7 @@ routes['POST /api/streams'] = async (req, body) => {
   const key = String(body.key || ''), url = String(body.url || '').trim();
   if (!/^[mw][\w-]{1,80}$/.test(key)) return [400, { ok: false, error: 'Bad match key' }];
   if (url && (!/^https:\/\//i.test(url) || url.length > 500)) return [400, { ok: false, error: 'The link must start with https://' }];
+  if (url && glNeeded({ u }, key) && !glUnlocked(key, phone, 'own')) return [402, { ok: false, error: glUnlocked(key, phone, 'ours') ? 'You paid to stream on the Scoring Heroes channel. The admin puts the watch link on this match.' : 'Pay the Go Live fee first. The admin confirms your UPI payment, then you can go live.', golive: true }];
   db.streams = db.streams || {};
   if (url) db.streams[key] = url; else delete db.streams[key];
   saveDb();
@@ -1589,7 +1640,7 @@ const mixHex = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice
 const lum = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
 routes['POST /api/my-avatar'] = async (req, body) => {
   const s = grUser(req); if (!s) return [401, { ok: false, error: 'Please log in first' }];
-  const name = String(s.u.name || '').trim(); if (faceKey(name).length < 2) return [400, { ok: false, error: 'Add your name in your profile first' }];
+  const name = String(s.u.name || s.u.nick || '').trim(); if (faceKey(name).length < 2) return [400, { ok: false, error: 'Add your name in your profile first' }];
   { const cur = (db.player3d || {})[faceKey(name)]; if (cur && cur.locked && body.remake !== true) return [409, { ok: false, locked: true, error: 'Your avatar is locked. Tap "Make again" to build a new one.' }]; }   // made once, kept: no rebuild unless he asks
   const fk = faceKey(name), role = String(body.role || '').slice(0, 30), style = String(body.style || '').slice(0, 40), born = String(body.born || s.u.dob || '').slice(0, 20);
   const p = P3D.buildParams(name, { country: String(body.country || s.u.country || 'India').slice(0, 40), role, style, born });
@@ -1671,16 +1722,91 @@ routes['POST /api/motions/delete'] = async (req, body) => {
 // the finished avatar's portrait (arms crossed, in the kit) becomes his picture everywhere and locks the avatar
 routes['POST /api/my-avatar/dp'] = async (req, body) => {
   const s = grUser(req); if (!s) return [401, { ok: false, error: 'Please log in first' }];
-  const name = String(s.u.name || '').trim(), fk = faceKey(name), rec = (db.player3d || {})[fk], img = String(body.img || '');
+  const name = String(s.u.name || s.u.nick || '').trim(), fk = faceKey(name), rec = (db.player3d || {})[fk], img = String(body.img || '');
   if (!rec || !rec.params || !rec.params.own) return [400, { ok: false, error: 'Make your avatar first' }];
   if (!/^data:image\/jpeg;base64,/.test(img) || img.length > 160000) return [400, { ok: false, error: 'Bad picture' }];
   db.avatars ||= {}; db.avatars[fk] = { img, name: name.slice(0, 60), t: Date.now(), by: '3d' };
   rec.locked = true; rec.lockedAt = Date.now(); if (db.avatarQueue) delete db.avatarQueue[fk];
   saveDb(); return [200, { ok: true, locked: true }];
 };
+// SH AVATAR STUDIO: free local portraits for profile pictures (see avatar-studio.mjs)
+routes['POST /api/studio/portrait'] = async (req, body) => {
+  const s = grUser(req); if (!s) return [401, { ok: false, error: 'Please log in first' }];
+  if (limited('studio:' + s.phone, 40, 36e5)) return [429, { ok: false, error: 'Too many pictures this hour, try again later' }];
+  try { const { fromDataUrl, portrait, kit, KITS } = await import('./avatar-studio.mjs'); let img = await portrait(fromDataUrl(body.img), { style: body.style, light: body.light });
+    const kc = KITS[body.kit]; if (kc || body.crest) img = await kit(img, { colour: kc ? '#' + kc.map(v => v.toString(16).padStart(2, '0')).join('') : '', left: path.join(HERE_DIR(), 'public/sh-icon.png') });   // jersey in the chosen colour, SH crest on the chest
+    return [200, { ok: true, img }]; }
+  catch (e) { return [400, { ok: false, error: String(e.message || 'Could not make the portrait') }]; }
+};
+routes['POST /api/studio/set-dp'] = async (req, body) => {   // the reviewed studio portrait becomes his profile picture everywhere (cards, profile, match screen)
+  const s = grUser(req); if (!s) return [401, { ok: false, error: 'Please log in first' }];
+  const name = String(s.u.name || s.u.nick || '').trim(), fk = faceKey(name), img = String(body.img || '');
+  if (fk.length < 2) return [400, { ok: false, error: 'Add your name in your profile first' }];
+  if (!/^data:image\/webp;base64,[A-Za-z0-9+/=]+$/.test(img) || img.length > AV_MAX) return [400, { ok: false, error: 'Bad picture' }];
+  db.avatars ||= {}; db.avatars[fk] = { img, name: name.slice(0, 60), t: Date.now(), by: 'studio' }; saveDb(); return [200, { ok: true }];
+};
+routes['POST /api/studio/sheet'] = async (req, body) => {   // admin: one 4x4 sheet -> 15 player portraits to assign
+  const s = grUser(req); if (!s || s.u.role !== 'admin') return [403, { ok: false, error: 'Admins only' }];
+  try { const { fromDataUrl, sheet } = await import('./avatar-studio.mjs'); return [200, { ok: true, tiles: await sheet(fromDataUrl(body.img, 12 * 1024 * 1024)) }]; }
+  catch (e) { return [400, { ok: false, error: String(e.message || 'Could not cut the sheet') }]; }
+};
+// AUTO AVATARS: every player whose data feed has a real (licensed, credited) photo gets an Avatar Studio portrait made from it once,
+// then locked: it is never remade (an admin photo or a studio DP still wins). Stored as small WebP files beside the database, not in it.
+const AUTO_DIR = path.join(path.dirname(path.resolve(DATA_FILE)), 'auto-avatars');
+const autoAvFile = fk => path.join(AUTO_DIR, fk.replace(/[^a-z0-9-]/g, '').slice(0, 80) + '.webp');
+const autoAvQueue = new Map();
+// a locked auto avatar counts only while its file is there (the free server's disk is wiped on a redeploy): then it is made again
+// from the same photo, so the player keeps the same picture.
+const autoAvHas = fk => !!(db.autoAv && db.autoAv[fk]) && fs.existsSync(autoAvFile(fk));
+function autoAvNote(squads) {
+  const real = new Set(YKP.photoCredits().map(([n]) => n));
+  for (const t of squads || []) for (const p of t.players || []) {
+    const fk = faceKey(p.name); if (fk.length < 2) continue;
+    if ((db.faces && db.faces[fk]) || (db.avatars && db.avatars[fk]) || autoAvHas(fk) || autoAvQueue.has(fk)) continue;
+    const ag = (db.ppAgent || {})[fk]; if (ag && !ag.ok && Date.now() - ag.at < 3 * 864e5 && !(p.playerImg && real.has(p.name))) continue;   // no free photo found lately
+    // the feed's own credited photo when it has one, otherwise the photo agent's free licensed photo (Wikimedia Commons)
+    if (autoAvQueue.size < 600) autoAvQueue.set(fk, { name: p.name, url: p.playerImg && real.has(p.name) ? p.playerImg : '', team: t.teamName || '' });
+  }
+}
+async function autoAvTick() {
+  if (!autoAvQueue.size) {   // look at the squads of the current matches for new players
+    let d = null; try { d = await YKP.liveMatches(); } catch {}
+    for (const m of (Array.isArray(d) ? d : (d && d.matches) || []).slice(0, 12)) { let sq = thumbStarCache.get(m.id); if (!sq) { try { sq = await YKP.squad(m.id); } catch { sq = null; } if (sq) thumbStarCache.set(m.id, sq); } autoAvNote(sq); }
+  }
+  const { portrait, kit } = await import('./avatar-studio.mjs'), sharp = (await import('sharp')).default;
+  for (const [fk, job] of [...autoAvQueue.entries()].slice(0, 10)) {
+    autoAvQueue.delete(fk);
+    try {
+      let raw = null, credit = null;
+      if (job.url) { const r = await fetch(job.url, { signal: AbortSignal.timeout(15000), headers: { 'user-agent': 'ScoringHeroes/1.1' } }); if (!r.ok) continue; raw = Buffer.from(await r.arrayBuffer()); }
+      else { const rec = await ppGet(job.name); if (!rec || !rec.ok || !rec.bytes) continue; raw = rec.bytes; const ag = (db.ppAgent || {})[fk] || {}; credit = { credit: ag.credit || '', license: ag.license || '', page: ag.page || '' }; }
+      if (!raw || raw.length > 6e6) continue;
+      let img = null;
+      if (E.AVATAR_AI === 'gemini' && job.team) try {   // optional paid HD headshot (official team-photo look), our crests added after
+        const { geminiHeadshot, headshotCrests } = await import('./avatar-studio.mjs'), c = reelCol(job.team);
+        img = await headshotCrests(await geminiHeadshot(raw, { key: E.GOOGLE_API_KEY || E.GEMINI_API_KEY, model: E.GOOGLE_IMAGE_MODEL, base: E.GOOGLE_API_BASE || undefined, colour: 'team colour', hex: c[0], trim: c[1] }), { left: path.join(HERE_DIR(), 'public/sh-icon.png'), right: logoFor(job.team) || '' });
+      } catch { img = null; }
+      if (!img) { img = await portrait(raw, { style: 'real', light: 'stadium' });
+      if (job.team) try { img = await kit(img, { colour: reelCol(job.team)[0], left: path.join(HERE_DIR(), 'public/sh-icon.png'), right: logoFor(job.team) || '' }); } catch {}   // team-colour jersey, SH crest + team logo on the chest
+      }
+      const small = await sharp(Buffer.from(img.split(',')[1], 'base64')).resize(256, 256).webp({ quality: 82 }).toBuffer();
+      fs.mkdirSync(AUTO_DIR, { recursive: true }); fs.writeFileSync(autoAvFile(fk), small);
+      db.autoAv ||= {}; db.autoAv[fk] = { name: job.name, t: (db.autoAv[fk] && db.autoAv[fk].t) || Date.now(), src: job.url || 'photo-agent', ...(credit ? { credit } : {}), locked: 1 }; saveDb();
+    } catch {}
+  }
+}
+setTimeout(() => { const run = () => autoAvTick().catch(() => {}); run(); setInterval(run, 2 * 60e3); }, Math.max(1000, +E.AUTO_AV_DELAY_MS || 90e3));
+routes['GET /api/auto-avatars'] = async () => [200, { ok: true, made: Object.keys(db.autoAv || {}).length, waiting: autoAvQueue.size }];
+// LOCKED DPs: which players have a locked profile picture (admin photo, Avatar Studio DP, or auto avatar), with its time.
+// Every screen asks this once and then shows that one picture for the player: profile, squads, scorecards, score bars, 3D intros.
+routes['GET /api/dp-index'] = async () => {
+  const dp = {};
+  for (const bag of [db.autoAv, db.avatars, db.faces]) for (const [k, v] of Object.entries(bag || {})) if (k.length >= 2 && (bag !== db.autoAv || autoAvHas(k))) dp[k] = Math.max(dp[k] || 0, Math.floor((+(v && v.t) || 1) / 1000));
+  return [200, { ok: true, n: Object.keys(dp).length, dp }];
+};
 routes['GET /api/my-avatar'] = async (req) => {
   const s = grUser(req); if (!s) return [401, { ok: false }];
-  const name = String(s.u.name || '').trim(), fk = faceKey(name), rec = (db.player3d || {})[fk];
+  const name = String(s.u.name || s.u.nick || '').trim(), fk = faceKey(name), rec = (db.player3d || {})[fk];
   return [200, { ok: true, name, has3d: !!(rec && rec.params && rec.params.own), locked: !!(rec && rec.locked), dp: rec && rec.locked && db.avatars && db.avatars[fk] ? db.avatars[fk].img : null, face: !!(db.faceTex && db.faceTex[fk]), own: rec && rec.own || null, glb: '/api/player-3d?name=' + encodeURIComponent(name), img: (db.avatars && db.avatars[fk] && db.avatars[fk].img) || null, queued: !!(db.avatarQueue && db.avatarQueue[fk]), gpu: !!process.env.AVATAR_GPU_KEY }];
 };
 const avKey = req => { const k = process.env.AVATAR_GPU_KEY; return !!k && String(req.headers['x-avatar-key'] || '') === k; };
@@ -2030,7 +2156,7 @@ routes['POST /api/pay/submit'] = async (req, body) => {
 routes['POST /api/pay/decide'] = async (req, body) => {
   const s = grUser(req); if (!s) return [401, { ok: false, error: 'Please sign in first' }];
   const c = pyBag()[String(body.id || '')]; if (!c) return [404, { ok: false, error: 'Charge not found' }];
-  if (c.owner !== s.phone) return [403, { ok: false, error: 'Only the person collecting this payment can decide' }];
+  if (c.owner !== s.phone && !(c.kind === 'golive' && s.u.role === 'admin')) return [403, { ok: false, error: 'Only the person collecting this payment can decide' }];
   const x = (c.subs || []).find(y => y.id === body.sid); if (!x) return [404, { ok: false, error: 'Payment not found' }];
   const st = body.status === 'confirmed' ? 'confirmed' : body.status === 'rejected' ? 'rejected' : ''; if (!st) return [400, { ok: false, error: 'Choose confirm or reject' }];
   if (x.status !== 'submitted') return [400, { ok: false, error: 'Already decided' }];
@@ -2042,6 +2168,79 @@ routes['POST /api/pay/close'] = async (req, body) => {
   const c = pyBag()[String(body.id || '')]; if (!c) return [404, { ok: false, error: 'Charge not found' }];
   if (c.owner !== s.phone) return [403, { ok: false, error: 'Only the person collecting this payment can do this' }];
   c.open = body.open === true; saveDb(); return [200, { ok: true }];
+};
+
+// Go Live fee: before an organiser streams a match, they pay the app owner a fee by UPI. The super admin sets both prices (nothing is hard-coded):
+// "ours" = the stream runs on the Scoring Heroes YouTube channel, "own" = the organiser streams on their own channel (usually a little more).
+// It reuses the UPI charge flow above: the payer pays the owner's UPI ID, submits the 12-digit UTR, and an admin checks the bank and confirms. Go Live unlocks only after that.
+// Off by default. Admins never pay. The Watch live links and viewer passes are separate and are not touched by this fee.
+const GL_OPT = ['ours', 'own'];
+const glCfg = () => (db.goLive = db.goLive || { on: false, ours: 0, own: 0, upi: '', payee: '', note: '', owner: '' });
+const glCharges = () => Object.values(pyBag()).filter(c => c.kind === 'golive');
+const glMine = (key, phone) => glCharges().filter(c => c.ref === key && c.by === phone);
+const glSubOf = (c, phone) => (c.subs || []).filter(x => x.by === phone).slice(-1)[0] || null;
+const glUnlocked = (key, phone, opt) => glMine(key, phone).some(c => (!opt || c.opt === opt) && (c.subs || []).some(x => x.by === phone && x.status === 'confirmed'));
+const glNeeded = (s, key) => { const g = glCfg(); return !!(g.on && /^m[\w-]{1,80}$/.test(key) && !(s && s.u.role === 'admin')); };
+const glPubCfg = (g, adm) => ({ on: !!g.on, ours: g.ours || 0, own: g.own || 0, payee: g.payee || '', note: g.note || '', ...(adm ? { upi: g.upi || '' } : {}) });
+routes['GET /api/golive/fee'] = async (req) => { const s = grUser(req); return [200, { ok: true, fee: glPubCfg(glCfg(), s && s.u.role === 'admin') }]; };
+routes['POST /api/golive/fee'] = async (req, body) => {
+  const s = grUser(req); if (!s || s.u.role !== 'admin') return [403, { ok: false, error: 'Only the super admin can set the Go Live fee' }];
+  const g = glCfg(), rp = v => Math.round(parseFloat(String(v == null ? '' : v).replace(/,/g, '')) * 100);
+  const ours = rp(body.ours), own = rp(body.own), upi = String(body.upi == null ? g.upi : body.upi).trim(), on = body.on === true;
+  if (on) {
+    if (!(ours >= 100 && ours <= 5e7) || !(own >= 100 && own <= 5e7)) return [400, { ok: false, error: 'Set both prices, between 1 and 500000 rupees' }];
+    if (!VPA.test(upi)) return [400, { ok: false, error: 'Enter the UPI ID that receives the fee, like name@bank' }];
+  }
+  if (ours >= 100) g.ours = ours; if (own >= 100) g.own = own; if (VPA.test(upi)) g.upi = upi;
+  g.payee = trNm(body.payee || g.payee || s.u.nick || s.u.name, 40); g.note = trNm(body.note == null ? g.note : body.note, 160);
+  g.on = on; g.owner = s.phone; g.by = s.phone; g.t = Date.now(); saveDb(); return [200, { ok: true, fee: glPubCfg(g, true) }];
+};
+routes['GET /api/golive/status'] = async (req) => {
+  const s = grUser(req), key = String(new URL(req.url, 'http://x').searchParams.get('key') || ''), g = glCfg();
+  if (!/^[mw][\w-]{1,80}$/.test(key)) return [400, { ok: false, error: 'Bad match key' }];
+  const need = glNeeded(s, key), out = { ok: true, fee: glPubCfg(g), need, unlocked: !need, opt: '', charge: '', status: '' };
+  if (!need || !s) return [200, out];
+  const L = glMine(key, s.phone), done = L.find(c => (c.subs || []).some(x => x.by === s.phone && x.status === 'confirmed')), last = done || L.slice(-1)[0];
+  if (last) { const x = glSubOf(last, s.phone); Object.assign(out, { opt: last.opt, charge: last.id, amount: last.amount, status: done ? 'confirmed' : x ? x.status : 'unpaid', why: x && x.status === 'rejected' ? x.why : '' }); }
+  if (done) { out.unlocked = true; out.ingest = done.ingest || ''; out.watch = done.watch || ''; }
+  return [200, out];
+};
+routes['POST /api/golive/start'] = async (req, body) => {
+  const s = grUser(req); if (!s) return [401, { ok: false, error: 'Please sign in first' }];
+  if (!['admin', 'scorer', 'streamer'].includes(s.u.role)) return [403, { ok: false, error: 'Only organisers and scorers can go live' }];
+  const key = String(body.key || ''), opt = GL_OPT.includes(body.opt) ? body.opt : '', g = glCfg();
+  if (!/^m[\w-]{1,80}$/.test(key)) return [400, { ok: false, error: 'Bad match key' }];
+  if (!opt) return [400, { ok: false, error: 'Choose where you will stream' }];
+  if (!glNeeded(s, key)) return [200, { ok: true, free: true }];
+  if (!VPA.test(g.upi || '') || !(g[opt] >= 100)) return [503, { ok: false, error: 'The Go Live fee is not set up yet. Ask the admin.' }];
+  if (limited('glc:' + s.phone, 20, 36e5)) return [429, { ok: false, error: 'Too many requests, slow down' }];
+  if (glUnlocked(key, s.phone)) return [409, { ok: false, error: 'Go Live is already paid for this match' }];
+  // reuse an open charge for the same match and option; a different option gets its own charge at its own price
+  let c = glMine(key, s.phone).find(x => x.opt === opt && x.open !== false && x.amount === g[opt] && !(x.subs || []).some(y => y.status === 'submitted'));
+  if (!c) {
+    const busy = glMine(key, s.phone).find(x => (x.subs || []).some(y => y.by === s.phone && y.status === 'submitted'));
+    if (busy) return [409, { ok: false, error: 'Your earlier payment is still waiting for the admin', charge: busy.id }];
+    const mid = key.slice(1), m = (((db.shared.matches || {})[mid] || {}).data || {}).m || {}, nm = trNm(m.title || [m.t1 && m.t1.name, m.t2 && m.t2.name].filter(Boolean).join(' v ') || body.title || 'match ' + mid.slice(-6), 40);
+    c = { id: 'py' + crypto.randomBytes(5).toString('hex'), owner: g.owner || '', title: trNm('Go Live fee: ' + (opt === 'ours' ? 'Scoring Heroes channel' : 'your own channel') + ' · ' + nm, 80), upi: g.upi, amount: g[opt], payeeName: g.payee || 'Scoring Heroes', kind: 'golive', ref: key, opt, by: s.phone, byName: String(s.u.nick || s.u.name || '').slice(0, 30), days: 0, open: true, subs: [], t: Date.now() };
+    pyBag()[c.id] = c; saveDb();
+  }
+  return [200, { ok: true, charge: c.id, amount: c.amount, opt }];
+};
+routes['GET /api/golive/payments'] = async (req) => {
+  const s = grUser(req); if (!s || s.u.role !== 'admin') return [403, { ok: false, error: 'Only admins can see Go Live payments' }];
+  const items = glCharges().sort((a, b) => (b.t || 0) - (a.t || 0)).slice(0, 200).map(c => ({ id: c.id, title: c.title, key: c.ref, opt: c.opt, amount: c.amount, by: c.byName || '', t: c.t || 0, watch: c.watch || '', ingest: c.ingest ? 'set' : '', subs: (c.subs || []).map(x => ({ id: x.id, byName: x.byName, utr: x.utr, status: x.status, why: x.why || '', t: x.t })) }));
+  const conf = items.filter(c => c.subs.some(x => x.status === 'confirmed'));
+  return [200, { ok: true, fee: glPubCfg(glCfg(), true), items, totals: { confirmed: conf.length, rupees: conf.reduce((a, c) => a + c.amount, 0) / 100, waiting: items.filter(c => c.subs.some(x => x.status === 'submitted')).length } }];
+};
+routes['POST /api/golive/attach'] = async (req, body) => {   // admin: for a paid "Scoring Heroes channel" stream, give the organiser the stream key and put the watch link on the match
+  const s = grUser(req); if (!s || s.u.role !== 'admin') return [403, { ok: false, error: 'Only admins can do this' }];
+  const c = pyBag()[String(body.id || '')]; if (!c || c.kind !== 'golive') return [404, { ok: false, error: 'Go Live payment not found' }];
+  const watch = String(body.watch || '').trim(), ingest = String(body.ingest || '').trim().slice(0, 200);
+  if (watch && (!/^https:\/\//i.test(watch) || watch.length > 500)) return [400, { ok: false, error: 'The link must start with https://' }];
+  if (!(c.subs || []).some(x => x.status === 'confirmed')) return [400, { ok: false, error: 'Confirm the payment first' }];
+  if (body.watch != null) { c.watch = watch; db.streams = db.streams || {}; if (watch) db.streams[c.ref] = watch; else if (db.streams[c.ref] === c.watch) delete db.streams[c.ref]; }
+  if (body.ingest != null) c.ingest = ingest;
+  saveDb(); return [200, { ok: true }];
 };
 
 // Web Push (R26): browser notifications with a deep link. VAPID keys come from env or are generated once and kept in the database.
@@ -2272,7 +2471,7 @@ async function fbCached(key, ttl, fn) {
 let APP_PAGE = null;
 function appPage() {
   if (APP_PAGE) return APP_PAGE;
-  const html = Buffer.from(fs.readFileSync(new URL('./app-index.html', import.meta.url), 'utf8').replace('__SH_BUILD__', String(E.RENDER_GIT_COMMIT || '').slice(0, 7) || 'local').replace('</body>', '<script src="/external-watch-link.js" defer></script></body>').replace('</head>', '<style id="sh-main-live-reference">' + fs.readFileSync(new URL('./public/main-live-reference.css', import.meta.url), 'utf8') + '</style><script>' + fs.readFileSync(new URL('./public/match-market-display.js', import.meta.url), 'utf8') + '</script></head>'));
+  const html = Buffer.from(fs.readFileSync(new URL('./app-index.html', import.meta.url), 'utf8').replace('__SH_BUILD__', String(E.RENDER_GIT_COMMIT || '').slice(0, 7) || 'local').replace('</body>', '<script src="/external-watch-link.js" defer></script><script src="/watch-live.js" defer></script></body>').replace('</head>', '<style id="sh-main-live-reference">' + fs.readFileSync(new URL('./public/main-live-reference.css', import.meta.url), 'utf8') + '</style><script>' + fs.readFileSync(new URL('./public/match-market-display.js', import.meta.url), 'utf8') + '</script></head>'));
   const page = splitAppScripts(html.toString('utf8'));
   return (APP_PAGE = { html: page, gz: zlib.gzipSync(page, { level: 9 }), br: zlib.brotliCompressSync(page, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 6 } }), etag: '"' + crypto.createHash('sha1').update(page).digest('hex').slice(0, 24) + '"' });
 }
@@ -3128,7 +3327,8 @@ http.createServer(async (req, res) => {
     try {
       if (path === '/photo-credits') {
         const E2 = x => String(x || '').replace(/[<>&"]/g, ''), U2 = x => /^https?:\/\//.test(x || '') ? E2(x) : '';
-        const rows = YKP.photoCredits().map(([n, v]) => `<li>${E2(n)} — ${E2(v.credit)} · ${v.licenseUrl ? `<a href="${U2(v.licenseUrl)}">${E2(v.license)}</a>` : E2(v.license)}${v.page ? ` · <a href="${U2(v.page)}">source</a>` : ''}</li>`).join('');
+        const derived = Object.values(db.autoAv || {}).filter(v => v.credit && v.credit.credit).map(v => [v.name + ' (Scoring Heroes portrait made from this photo)', { credit: v.credit.credit, license: v.credit.license, page: v.credit.page }]);
+        const rows = [...YKP.photoCredits(), ...derived].map(([n, v]) => `<li>${E2(n)} — ${E2(v.credit)} · ${v.licenseUrl ? `<a href="${U2(v.licenseUrl)}">${E2(v.license)}</a>` : E2(v.license)}${v.page ? ` · <a href="${U2(v.page)}">source</a>` : ''}</li>`).join('');
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
         return res.end(`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Photo credits</title><body style="font:15px system-ui;padding:16px;max-width:720px;margin:auto"><h2>Player photo credits</h2><p>Photographs from Wikimedia Commons under free licences (CC BY, CC BY-SA, CC0, public domain).</p><ul>${rows || '<li>No photos shown yet.</li>'}</ul>`);
       }
@@ -3186,6 +3386,7 @@ http.createServer(async (req, res) => {
     if (fk.length < 2) return out(400, { ok: false });
     const fromData = d => { const m = /^data:(image\/(?:png|jpeg|webp));base64,(.+)$/.exec(String(d || '')); return m ? { mime: m[1], bytes: Buffer.from(m[2], 'base64') } : null; };
     let pic = fromData(db.faces && db.faces[fk] && db.faces[fk].img) || fromData(db.avatars && db.avatars[fk] && db.avatars[fk].img);
+    if (!pic && db.autoAv && db.autoAv[fk]) { try { pic = { mime: 'image/webp', bytes: fs.readFileSync(autoAvFile(fk)) }; } catch {} }
     if (!pic) {
       if (limited('ppic:' + (req.socket.remoteAddress || ''), 1200, 36e5)) return out(429, { ok: false });
       const rec = await ppGet(name);   // photo agent cache: memory -> disk -> licensed Wikimedia photo
@@ -3248,7 +3449,7 @@ http.createServer(async (req, res) => {
         url: f.url, type: f.type === 'mp4' ? 'video/mp4' : 'application/vnd.apple.mpegurl' }));
     return out(200, { ok: true, matchId, territory, feeds, reason: feeds.length ? null : 'No authorized stream configured for this match and territory' });
   }
-  if (req.method === 'GET' && (/^\/vendor\/(three\.core\.js|three\.module\.js|GLTFLoader\.js|SkeletonUtils\.js|BufferGeometryUtils\.js|shdress\.js|shfixturekits\.js|sh-live-face-id\.js|sh-live-stature\.js|sh-bat-grip\.js|shnative-look\.js|shmatch-fit\.js|shtoss-closeup\.js|sh-toss-crest\.webp|shbowlact\.js|shequip\.js|shlife\.js|shsportplay\.js|shsportlife\.js|shface\.js|shface3d\.js|sh-helmet\.js|sh-pads\.js|sh-pad-front\.webp|sh-pad-back\.webp|sh-pad-strap\.webp|shstadium\.js|shbody\.js|shbat\.js|shbatplay\.js|shplay3d\.js|batting-master\.js|shglyph\.js|shfx3d\.js|shfield\.js|shled\.js|shpyro\.js|shea\.js|shout\.js|Xbot\.glb|sh_(?:p[1-9]|f[1-3]|anim)\.glb)$/.test(path) ||
+  if (req.method === 'GET' && (/^\/vendor\/(three\.core\.js|three\.module\.js|GLTFLoader\.js|SkeletonUtils\.js|BufferGeometryUtils\.js|shdress\.js|shfixturekits\.js|sh-live-face-id\.js|sh-live-stature\.js|sh-bat-grip\.js|shnative-look\.js|shmatch-fit\.js|shtoss-closeup\.js|sh-toss-crest\.webp|shbowlact\.js|shequip\.js|shlife\.js|shsportplay\.js|shsportlife\.js|shbroadcast-look\.js|shface\.js|shface3d\.js|sh-helmet\.js|sh-pads\.js|sh-pad-front\.webp|sh-pad-back\.webp|sh-pad-strap\.webp|shstadium\.js|shbody\.js|shbat\.js|shbatplay\.js|shplay3d\.js|batting-master\.js|shglyph\.js|shfx3d\.js|shfield\.js|shled\.js|shpyro\.js|shea\.js|shout\.js|Xbot\.glb|sh_(?:p[1-9]|f[1-3]|anim)\.glb)$/.test(path) ||
       (/^\/vendor\/sh_(?:r[1-9]|rf[1-3])m?\.glb$/.test(path) &&
        new URL(req.url, 'http://x').searchParams.get('native-look') === '1'))) {   // 3D engine and the animated human model used by the game streams
     try {
@@ -3308,7 +3509,10 @@ http.createServer(async (req, res) => {
     try { const html = fs.readFileSync(new URL('./public/install.html', import.meta.url)); res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' }); return res.end(html); }
     catch { return out(404, { ok: false, error: 'Install page not available' }); }
   }
-  if(req.method==='GET' && ['/watch','/external-watch.js','/external-watch.css','/external-watch-link.js'].includes(path)){
+  if (req.method === 'GET' && path === '/vendor/hls.min.js') {   // hls.js 1.5.8 (Apache-2.0), plays .m3u8 in the Watch live player
+    try { const body = fs.readFileSync(new URL('./public/vendor/hls.min.js', import.meta.url)); res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=604800', 'access-control-allow-origin': '*', 'x-content-type-options': 'nosniff' }); return res.end(body); } catch { return out(404, { ok: false }); }
+  }
+  if(req.method==='GET' && ['/watch','/external-watch.js','/external-watch.css','/external-watch-link.js','/watch-live.js'].includes(path)){
     const file=path==='/watch'?'external-watch.html':path.slice(1);
     try{const content=fs.readFileSync(new URL('./public/'+file,import.meta.url));
       res.writeHead(200,{'content-type':file.endsWith('.js')?'text/javascript; charset=utf-8':file.endsWith('.css')?'text/css; charset=utf-8':'text/html; charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer','x-content-type-options':'nosniff'});return res.end(content);
@@ -3333,6 +3537,19 @@ http.createServer(async (req, res) => {
     let body = ''; for await (const c of req) { body += c; if (body.length > 2000) break; } let j = {}; try { j = JSON.parse(body || '{}'); } catch {}
     db.ytPaused = j.paused === true ? { at: Date.now(), by: sx.u.name || 'admin' } : null; saveDb(); return out(200, { ok: true, paused: !!db.ytPaused });
   }
+  // admin switch: after the match, make our own live's recording public (one per match), or keep it as it is. Whole channel or one match.
+  if (path === '/api/yt/after-match' && (req.method === 'GET' || req.method === 'POST')) {
+    const sx = grUser(req); if (!sx || sx.u.role !== 'admin') return out(403, { ok: false, error: 'Admins only' });
+    if (req.method === 'POST') {
+      let body = ''; for await (const c of req) { body += c; if (body.length > 2000) break; } let j = {}; try { j = JSON.parse(body || '{}'); } catch {}
+      const a = db.ytAfterPublic = db.ytAfterPublic || { on: E.YT_AFTER_PUBLIC === '1', off: {} }; a.off = a.off || {};
+      if (typeof j.on === 'boolean') a.on = j.on;
+      const id = String(j.id || '').replace(/^[mw]/, '').slice(0, 80);
+      if (id) { if (j.off === true) a.off[id] = { at: Date.now(), by: sx.u.name || 'admin' }; else delete a.off[id]; }
+      a.at = Date.now(); saveDb();
+    }
+    return out(200, { ok: true, ...YTP.status().afterMatch, off: Object.keys((db.ytAfterPublic && db.ytAfterPublic.off) || {}) });
+  }
   // lives left on YouTube by older app versions that never went on air: an admin sees the list, and only an admin's yes deletes them
   // (the app deletes its own new unaired lives by itself; these older ones wait for the owner, because a delete can't be undone)
   if (path === '/api/yt/cleanup-old' && (req.method === 'GET' || req.method === 'POST')) {
@@ -3345,6 +3562,7 @@ http.createServer(async (req, res) => {
       return out(200, { ok: true, ...(await YTP.removeOld(ids)) });
     } catch (e) { return out(502, { ok: false, error: String(e.message || e) }); }
   }
+  if (req.method === 'GET' && path === '/yt/after-match') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); return res.end(YT_AFTER_PAGE); }
   if (req.method === 'GET' && path === '/yt/cleanup') {   // phone page for the admin: list of the old empty lives + one Delete button
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
     return res.end(YT_CLEANUP_PAGE);
@@ -3899,11 +4117,11 @@ http.createServer(async (req, res) => {
     u.prefs = { country: q.country || '', sports: q.sports, primary: q.primary || 'cricket', lang: String(q.lang || 'en').slice(0, 8), updated: Date.now() };
     saveDb(); return out(200, { ok: true, updated: u.prefs.updated, shid: u.shid });
   }
-  const pth = path === '/otp/verify-link' ? '/api/otp/link' : (/^\/(otp|live|cric|streams|mo|wa|news|auth|paper|history|freephoto)/.test(path) ? '/api' + path : path);
+  const pth = path === '/otp/verify-link' ? '/api/otp/link' : (/^\/(otp|live|cric|streams|mo|wa|news|auth|paper|history|freephoto)/.test(path) || /^\/(geo|viewers|view)$/.test(path) ? '/api' + path : path);
   const h = routes[req.method + ' ' + pth];
   if (!h) return out(404, { ok: false, error: 'Not found' });
   let raw = '';
-  for await (const c of req) { raw += c; if (raw.length > (pth === '/api/paper' ? 300000 : pth === '/api/admin/home-config' ? 400000 : pth === '/api/grounds/photo' ? 330000 : pth === '/api/faces' ? 130000 : pth === '/api/my-avatar' ? 300000 : pth === '/api/my-avatar/dp' ? 200000 : pth === '/api/avatar-face' ? 200000 : pth === '/api/motions' ? 1500000 : pth === '/api/avatars/save' || pth === '/api/avatars/push' ? 420000 : pth === '/api/avatars/queue' ? 60000 : pth === '/api/avatars/generate' ? 130000 : pth === '/api/editorial' ? 120000 : 20000)) return out(413, { ok: false, error: 'Too large' }); }
+  for await (const c of req) { raw += c; if (raw.length > (pth === '/api/studio/sheet' ? 9000000 : pth === '/api/studio/portrait' ? 5000000 : pth === '/api/studio/set-dp' ? 400000 : pth === '/api/paper' ? 300000 : pth === '/api/admin/home-config' ? 400000 : pth === '/api/grounds/photo' ? 330000 : pth === '/api/faces' ? 130000 : pth === '/api/my-avatar' ? 300000 : pth === '/api/my-avatar/dp' ? 200000 : pth === '/api/avatar-face' ? 200000 : pth === '/api/motions' ? 1500000 : pth === '/api/avatars/save' || pth === '/api/avatars/push' ? 420000 : pth === '/api/avatars/queue' ? 60000 : pth === '/api/avatars/generate' ? 130000 : pth === '/api/editorial' ? 120000 : 20000)) return out(413, { ok: false, error: 'Too large' }); }
   let body = {};
   try { body = raw ? (raw.trim().startsWith('{') ? JSON.parse(raw) : Object.fromEntries(new URLSearchParams(raw))) : {}; } catch { return out(400, { ok: false, error: 'Bad body' }); }
   if (req.method === 'GET') body = { ...Object.fromEntries(new URL(req.url, 'http://x').searchParams), ...body };

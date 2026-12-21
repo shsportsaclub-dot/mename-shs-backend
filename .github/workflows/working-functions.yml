@@ -1,0 +1,29 @@
+# Every button and form in the app has a working handler; Done closes dialogs; the +1 country code
+# shows the viewer's country; Copy works where the clipboard API is blocked; /geo and /viewers reach the server.
+name: Working functions
+on:
+  push:
+    paths: [app-index.html, server.js, 'tests/working-functions*', .github/workflows/working-functions.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run build
+      - run: node --test tests/working-functions.test.mjs
+      - run: npm install --no-save --no-package-lock --ignore-scripts playwright@1.61.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/working-functions-browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: working-functions-evidence
+          path: runtime-evidence/working-functions/
