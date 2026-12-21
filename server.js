@@ -1697,6 +1697,39 @@ routes['POST /api/studio/sheet'] = async (req, body) => {   // admin: one 4x4 sh
   try { const { fromDataUrl, sheet } = await import('./avatar-studio.mjs'); return [200, { ok: true, tiles: await sheet(fromDataUrl(body.img, 12 * 1024 * 1024)) }]; }
   catch (e) { return [400, { ok: false, error: String(e.message || 'Could not cut the sheet') }]; }
 };
+// AUTO AVATARS: every player whose data feed has a real (licensed, credited) photo gets an Avatar Studio portrait made from it once,
+// then locked: it is never remade (an admin photo or a studio DP still wins). Stored as small WebP files beside the database, not in it.
+const AUTO_DIR = path.join(path.dirname(path.resolve(DATA_FILE)), 'auto-avatars');
+const autoAvFile = fk => path.join(AUTO_DIR, fk.replace(/[^a-z0-9-]/g, '').slice(0, 80) + '.webp');
+const autoAvQueue = new Map();
+function autoAvNote(squads) {
+  const real = new Set(YKP.photoCredits().map(([n]) => n));
+  for (const t of squads || []) for (const p of t.players || []) {
+    const fk = faceKey(p.name); if (fk.length < 2 || !p.playerImg || !real.has(p.name)) continue;
+    if ((db.faces && db.faces[fk]) || (db.avatars && db.avatars[fk]) || (db.autoAv && db.autoAv[fk]) || autoAvQueue.has(fk)) continue;
+    if (autoAvQueue.size < 400) autoAvQueue.set(fk, { name: p.name, url: p.playerImg });
+  }
+}
+async function autoAvTick() {
+  if (!autoAvQueue.size) {   // look at the squads of the current matches for new players
+    let d = null; try { d = await YKP.liveMatches(); } catch {}
+    for (const m of ((d && d.matches) || []).slice(0, 12)) { let sq = thumbStarCache.get(m.id); if (!sq) { try { sq = await YKP.squad(m.id); } catch { sq = null; } if (sq) thumbStarCache.set(m.id, sq); } autoAvNote(sq); }
+  }
+  const { portrait } = await import('./avatar-studio.mjs'), sharp = (await import('sharp')).default;
+  for (const [fk, job] of [...autoAvQueue.entries()].slice(0, 6)) {
+    autoAvQueue.delete(fk);
+    try {
+      const r = await fetch(job.url, { signal: AbortSignal.timeout(15000), headers: { 'user-agent': 'ScoringHeroes/1.1' } }); if (!r.ok) continue;
+      const raw = Buffer.from(await r.arrayBuffer()); if (raw.length > 6e6) continue;
+      const img = await portrait(raw, { style: 'real', light: 'stadium' });
+      const small = await sharp(Buffer.from(img.split(',')[1], 'base64')).resize(256, 256).webp({ quality: 82 }).toBuffer();
+      fs.mkdirSync(AUTO_DIR, { recursive: true }); fs.writeFileSync(autoAvFile(fk), small);
+      db.autoAv ||= {}; db.autoAv[fk] = { name: job.name, t: Date.now(), src: job.url, locked: 1 }; saveDb();
+    } catch {}
+  }
+}
+setTimeout(() => { const run = () => autoAvTick().catch(() => {}); run(); setInterval(run, 2 * 60e3); }, 90e3);
+routes['GET /api/auto-avatars'] = async () => [200, { ok: true, made: Object.keys(db.autoAv || {}).length, waiting: autoAvQueue.size }];
 routes['GET /api/my-avatar'] = async (req) => {
   const s = grUser(req); if (!s) return [401, { ok: false }];
   const name = String(s.u.name || '').trim(), fk = faceKey(name), rec = (db.player3d || {})[fk];
@@ -3205,6 +3238,7 @@ http.createServer(async (req, res) => {
     if (fk.length < 2) return out(400, { ok: false });
     const fromData = d => { const m = /^data:(image\/(?:png|jpeg|webp));base64,(.+)$/.exec(String(d || '')); return m ? { mime: m[1], bytes: Buffer.from(m[2], 'base64') } : null; };
     let pic = fromData(db.faces && db.faces[fk] && db.faces[fk].img) || fromData(db.avatars && db.avatars[fk] && db.avatars[fk].img);
+    if (!pic && db.autoAv && db.autoAv[fk]) { try { pic = { mime: 'image/webp', bytes: fs.readFileSync(autoAvFile(fk)) }; } catch {} }
     if (!pic) {
       if (limited('ppic:' + (req.socket.remoteAddress || ''), 1200, 36e5)) return out(429, { ok: false });
       const rec = await ppGet(name);   // photo agent cache: memory -> disk -> licensed Wikimedia photo
