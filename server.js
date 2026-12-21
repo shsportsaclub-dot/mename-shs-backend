@@ -1755,25 +1755,32 @@ routes['POST /api/studio/sheet'] = async (req, body) => {   // admin: one 4x4 sh
 const AUTO_DIR = path.join(path.dirname(path.resolve(DATA_FILE)), 'auto-avatars');
 const autoAvFile = fk => path.join(AUTO_DIR, fk.replace(/[^a-z0-9-]/g, '').slice(0, 80) + '.webp');
 const autoAvQueue = new Map();
+// a locked auto avatar counts only while its file is there (the free server's disk is wiped on a redeploy): then it is made again
+// from the same photo, so the player keeps the same picture.
+const autoAvHas = fk => !!(db.autoAv && db.autoAv[fk]) && fs.existsSync(autoAvFile(fk));
 function autoAvNote(squads) {
   const real = new Set(YKP.photoCredits().map(([n]) => n));
   for (const t of squads || []) for (const p of t.players || []) {
-    const fk = faceKey(p.name); if (fk.length < 2 || !p.playerImg || !real.has(p.name)) continue;
-    if ((db.faces && db.faces[fk]) || (db.avatars && db.avatars[fk]) || (db.autoAv && db.autoAv[fk]) || autoAvQueue.has(fk)) continue;
-    if (autoAvQueue.size < 400) autoAvQueue.set(fk, { name: p.name, url: p.playerImg, team: t.teamName || '' });
+    const fk = faceKey(p.name); if (fk.length < 2) continue;
+    if ((db.faces && db.faces[fk]) || (db.avatars && db.avatars[fk]) || autoAvHas(fk) || autoAvQueue.has(fk)) continue;
+    const ag = (db.ppAgent || {})[fk]; if (ag && !ag.ok && Date.now() - ag.at < 3 * 864e5 && !(p.playerImg && real.has(p.name))) continue;   // no free photo found lately
+    // the feed's own credited photo when it has one, otherwise the photo agent's free licensed photo (Wikimedia Commons)
+    if (autoAvQueue.size < 600) autoAvQueue.set(fk, { name: p.name, url: p.playerImg && real.has(p.name) ? p.playerImg : '', team: t.teamName || '' });
   }
 }
 async function autoAvTick() {
   if (!autoAvQueue.size) {   // look at the squads of the current matches for new players
     let d = null; try { d = await YKP.liveMatches(); } catch {}
-    for (const m of ((d && d.matches) || []).slice(0, 12)) { let sq = thumbStarCache.get(m.id); if (!sq) { try { sq = await YKP.squad(m.id); } catch { sq = null; } if (sq) thumbStarCache.set(m.id, sq); } autoAvNote(sq); }
+    for (const m of (Array.isArray(d) ? d : (d && d.matches) || []).slice(0, 12)) { let sq = thumbStarCache.get(m.id); if (!sq) { try { sq = await YKP.squad(m.id); } catch { sq = null; } if (sq) thumbStarCache.set(m.id, sq); } autoAvNote(sq); }
   }
   const { portrait, kit } = await import('./avatar-studio.mjs'), sharp = (await import('sharp')).default;
-  for (const [fk, job] of [...autoAvQueue.entries()].slice(0, 6)) {
+  for (const [fk, job] of [...autoAvQueue.entries()].slice(0, 10)) {
     autoAvQueue.delete(fk);
     try {
-      const r = await fetch(job.url, { signal: AbortSignal.timeout(15000), headers: { 'user-agent': 'ScoringHeroes/1.1' } }); if (!r.ok) continue;
-      const raw = Buffer.from(await r.arrayBuffer()); if (raw.length > 6e6) continue;
+      let raw = null, credit = null;
+      if (job.url) { const r = await fetch(job.url, { signal: AbortSignal.timeout(15000), headers: { 'user-agent': 'ScoringHeroes/1.1' } }); if (!r.ok) continue; raw = Buffer.from(await r.arrayBuffer()); }
+      else { const rec = await ppGet(job.name); if (!rec || !rec.ok || !rec.bytes) continue; raw = rec.bytes; const ag = (db.ppAgent || {})[fk] || {}; credit = { credit: ag.credit || '', license: ag.license || '', page: ag.page || '' }; }
+      if (!raw || raw.length > 6e6) continue;
       let img = null;
       if (E.AVATAR_AI === 'gemini' && job.team) try {   // optional paid HD headshot (official team-photo look), our crests added after
         const { geminiHeadshot, headshotCrests } = await import('./avatar-studio.mjs'), c = reelCol(job.team);
@@ -1784,17 +1791,17 @@ async function autoAvTick() {
       }
       const small = await sharp(Buffer.from(img.split(',')[1], 'base64')).resize(256, 256).webp({ quality: 82 }).toBuffer();
       fs.mkdirSync(AUTO_DIR, { recursive: true }); fs.writeFileSync(autoAvFile(fk), small);
-      db.autoAv ||= {}; db.autoAv[fk] = { name: job.name, t: Date.now(), src: job.url, locked: 1 }; saveDb();
+      db.autoAv ||= {}; db.autoAv[fk] = { name: job.name, t: (db.autoAv[fk] && db.autoAv[fk].t) || Date.now(), src: job.url || 'photo-agent', ...(credit ? { credit } : {}), locked: 1 }; saveDb();
     } catch {}
   }
 }
-setTimeout(() => { const run = () => autoAvTick().catch(() => {}); run(); setInterval(run, 2 * 60e3); }, 90e3);
+setTimeout(() => { const run = () => autoAvTick().catch(() => {}); run(); setInterval(run, 2 * 60e3); }, Math.max(1000, +E.AUTO_AV_DELAY_MS || 90e3));
 routes['GET /api/auto-avatars'] = async () => [200, { ok: true, made: Object.keys(db.autoAv || {}).length, waiting: autoAvQueue.size }];
 // LOCKED DPs: which players have a locked profile picture (admin photo, Avatar Studio DP, or auto avatar), with its time.
 // Every screen asks this once and then shows that one picture for the player: profile, squads, scorecards, score bars, 3D intros.
 routes['GET /api/dp-index'] = async () => {
   const dp = {};
-  for (const bag of [db.autoAv, db.avatars, db.faces]) for (const [k, v] of Object.entries(bag || {})) if (k.length >= 2) dp[k] = Math.max(dp[k] || 0, Math.floor((+(v && v.t) || 1) / 1000));
+  for (const bag of [db.autoAv, db.avatars, db.faces]) for (const [k, v] of Object.entries(bag || {})) if (k.length >= 2 && (bag !== db.autoAv || autoAvHas(k))) dp[k] = Math.max(dp[k] || 0, Math.floor((+(v && v.t) || 1) / 1000));
   return [200, { ok: true, n: Object.keys(dp).length, dp }];
 };
 routes['GET /api/my-avatar'] = async (req) => {
@@ -3320,7 +3327,8 @@ http.createServer(async (req, res) => {
     try {
       if (path === '/photo-credits') {
         const E2 = x => String(x || '').replace(/[<>&"]/g, ''), U2 = x => /^https?:\/\//.test(x || '') ? E2(x) : '';
-        const rows = YKP.photoCredits().map(([n, v]) => `<li>${E2(n)} — ${E2(v.credit)} · ${v.licenseUrl ? `<a href="${U2(v.licenseUrl)}">${E2(v.license)}</a>` : E2(v.license)}${v.page ? ` · <a href="${U2(v.page)}">source</a>` : ''}</li>`).join('');
+        const derived = Object.values(db.autoAv || {}).filter(v => v.credit && v.credit.credit).map(v => [v.name + ' (Scoring Heroes portrait made from this photo)', { credit: v.credit.credit, license: v.credit.license, page: v.credit.page }]);
+        const rows = [...YKP.photoCredits(), ...derived].map(([n, v]) => `<li>${E2(n)} — ${E2(v.credit)} · ${v.licenseUrl ? `<a href="${U2(v.licenseUrl)}">${E2(v.license)}</a>` : E2(v.license)}${v.page ? ` · <a href="${U2(v.page)}">source</a>` : ''}</li>`).join('');
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
         return res.end(`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Photo credits</title><body style="font:15px system-ui;padding:16px;max-width:720px;margin:auto"><h2>Player photo credits</h2><p>Photographs from Wikimedia Commons under free licences (CC BY, CC BY-SA, CC0, public domain).</p><ul>${rows || '<li>No photos shown yet.</li>'}</ul>`);
       }
