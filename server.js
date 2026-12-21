@@ -1723,8 +1723,14 @@ async function autoAvTick() {
     try {
       const r = await fetch(job.url, { signal: AbortSignal.timeout(15000), headers: { 'user-agent': 'ScoringHeroes/1.1' } }); if (!r.ok) continue;
       const raw = Buffer.from(await r.arrayBuffer()); if (raw.length > 6e6) continue;
-      let img = await portrait(raw, { style: 'real', light: 'stadium' });
+      let img = null;
+      if (E.AVATAR_AI === 'gemini' && job.team) try {   // optional paid HD headshot (official team-photo look), our crests added after
+        const { geminiHeadshot, headshotCrests } = await import('./avatar-studio.mjs'), c = reelCol(job.team);
+        img = await headshotCrests(await geminiHeadshot(raw, { key: E.GOOGLE_API_KEY || E.GEMINI_API_KEY, model: E.GOOGLE_IMAGE_MODEL, base: E.GOOGLE_API_BASE || undefined, colour: 'team colour', hex: c[0], trim: c[1] }), { left: path.join(HERE_DIR(), 'public/sh-icon.png'), right: logoFor(job.team) || '' });
+      } catch { img = null; }
+      if (!img) { img = await portrait(raw, { style: 'real', light: 'stadium' });
       if (job.team) try { img = await kit(img, { colour: reelCol(job.team)[0], left: path.join(HERE_DIR(), 'public/sh-icon.png'), right: logoFor(job.team) || '' }); } catch {}   // team-colour jersey, SH crest + team logo on the chest
+      }
       const small = await sharp(Buffer.from(img.split(',')[1], 'base64')).resize(256, 256).webp({ quality: 82 }).toBuffer();
       fs.mkdirSync(AUTO_DIR, { recursive: true }); fs.writeFileSync(autoAvFile(fk), small);
       db.autoAv ||= {}; db.autoAv[fk] = { name: job.name, t: Date.now(), src: job.url, locked: 1 }; saveDb();
