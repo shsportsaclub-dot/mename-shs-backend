@@ -218,8 +218,8 @@ test('stream title and description say it is a 3D animation, not broadcast foota
   assert.equal(yt2.b.size, 1, 'reused, not listed again');
   // thumbnails: league, board and team logos passed in by the asset finder never reach the picture
   const P = createYtPlanner({ db: () => ({}), save: () => {}, env: {}, accessToken: async () => 'tok', liveMatches: async () => ({ matches: [] }), background: async () => null, base: 'https://app.example', streamerAlive: () => true, fetchImpl: yt.fetch, now: clock,
-    assets: async () => ({ league: 'data:image/png;base64,LEAGUELOGO', logos: ['data:image/png;base64,TEAMLOGOA', 'data:image/png;base64,TEAMLOGOB'], stars: [null, null] }) });
-  for (const v of [0, 1, 2]) { const svg = await P.thumbSvgFor({ ...ms[0], __tv: v }, 'hi'); assert.ok(!/LEAGUELOGO|TEAMLOGO/.test(svg), 'design ' + v + ' has no logos'); assert.match(svg, /GULF GIANTS/); }
+    assets: async () => ({ league: 'data:image/png;base64,LEAGUELOGO', logos: ['data:image/png;base64,TEAMLOGOA', 'data:image/png;base64,TEAMLOGOB'], stars: [{ name: 'Star One', img: 'data:image/jpeg;base64,PLAYERPHOTO1' }, { name: 'Star Two', img: 'data:image/jpeg;base64,PLAYERPHOTO2' }] }) });
+  for (const v of [0, 1, 2]) { const svg = await P.thumbSvgFor({ ...ms[0], __tv: v }, 'hi'); assert.ok(!/LEAGUELOGO|TEAMLOGO|PLAYERPHOTO/.test(svg), 'design ' + v + ' has no logos and no player photos'); assert.match(svg, /GULF GIANTS/); }
 });
 
 test('the streamed 3D video frame (auto=1) shows no league, board or team logos', () => {

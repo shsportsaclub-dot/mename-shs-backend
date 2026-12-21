@@ -183,7 +183,7 @@ export function createYtPlanner({ db, save, env = process.env, accessToken, live
   const artPrompt = (m) => { const [a, b] = m.teams || [], ka = kit(a), kb = kit(b, ka[1] === kit(b)[1]); return { prompt: `epic cinematic cricket match poster background, on the far left edge a cricket batsman in ${ka[1]} kit and helmet swinging the bat in dramatic rim light, on the far right edge a fast bowler in ${kb[1]} kit in delivery stride, split background ${ka[1]} storm sky on the left and ${kb[1]} fire glow on the right, stadium floodlights, smoke and sparks, dark empty centre, faces in shadow, no text, no letters, no logos, no watermark`, ca: ka[0], cb: kb[0] }; };
   let LOGO = ''; try { LOGO = 'data:image/png;base64,' + fs.readFileSync(path.join(HERE, 'assets/sh-logo.png')).toString('base64'); } catch {}
   /* THUMBNAILS: three clearly different designs (chosen per match, so the channel page never looks like one template), each with the
-     a "3D ANIMATED SCORE" plate (never a league, board or team logo), team colours with short codes, a round photo of each side's best-known player, TEAM A vs TEAM B, day and IST time.
+     a "3D ANIMATED SCORE" plate (never a league, board or team logo), team colours with short codes, no photos of real players, TEAM A vs TEAM B, day and IST time.
      The commentary language is never on the picture. */
   function svgThumb(m, lang, bg, fa, fb, X = {}) {
     const [a, b] = m.teams || [{}, {}], ca = code(a || {}), cb = code(b || {}), f = FMT(m.type), t0 = gmt(m), art = artPrompt(m);
@@ -247,7 +247,7 @@ ${sh(16, 12)}${live(1112, 16)}</svg>`;
     if (!RV) return null;
     return new RV(svg, { font: { fontFiles: FONTS, loadSystemFonts: false, defaultFontFamily: 'Inter' }, fitTo: { mode: 'width', value: 1280 } }).render().asPng();
   }
-  const safeX = X0 => ({ stars: (X0 && X0.stars) || [] });   // only the player photos pass; league, board and team logos never reach the picture
+  const safeX = () => ({ stars: [] });   // nothing from outside reaches the picture: no league, board or team logos and no real players' photos, only team colours and codes
   const thumbSvgFor = async (m, lang) => { let X = {}; try { X = safeX(await assets(m)); } catch {} return svgThumb(m, lang, '', '', '', X); };
   async function thumbnail(m, lang) {
     const [a, b] = m.teams || [];
