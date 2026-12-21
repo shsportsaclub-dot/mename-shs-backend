@@ -23,7 +23,7 @@ const ctype=f=>f.endsWith('.m3u8')?'application/vnd.apple.mpegurl':f.endsWith('.
   return new Response('no',{status:404})};
  const guide=WG.createWatchGuide({fetchImpl,env:{IPTV_PLAYLISTS:'https://lists.example.org/sports.m3u',IPTV_ALLOWED_HOSTS:'good.example.org,dead.example.org'}});
  const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--autoplay-policy=no-user-gesture-required',...(process.env.CHROMIUM_PATH?['--no-sandbox','--no-zygote','--use-gl=angle','--use-angle=swiftshader']:[])]}),ctx=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2}),p=await ctx.newPage(),errs=[];
- p.on('pageerror',e=>errs.push(e.message));
+ p.on('pageerror',e=>errs.push(e.message));if(process.env.WL_DEBUG)p.on('console',m=>console.log('console:',m.text().slice(0,200)));
  let deadHits=0;
  await ctx.route('**/*',async r=>{const u=r.request().url();
   if(u.startsWith('file:'))return r.continue();
@@ -74,7 +74,7 @@ const ctype=f=>f.endsWith('.m3u8')?'application/vnd.apple.mpegurl':f.endsWith('.
    if(/\/api\/watch-options$/.test(u)){const body=JSON.parse(r.request().postData()||'{}');return r.fulfill({contentType:'application/json',body:JSON.stringify(await guide.options(body.match,{country:'IN',own:[]}))})}
    if(/youtube-nocookie\.com\/embed\//.test(u))return r.fulfill({contentType:'text/html',body:ytStub(u)});
    return r.fulfill({contentType:'application/json',body:'{"ok":false}'})});
-  await p.evaluate(()=>{const v=document.querySelector('.wl video');v.dataset.wlon='';delete v.dataset.wlon;render()});
+  await p.evaluate(()=>{window.WL_DEBUG=1;const v=document.querySelector('.wl video');v.dataset.wlon='';delete v.dataset.wlon;render()});
   await p.waitForFunction(()=>{const v=document.querySelector('.wl video');return v&&/test-streams/.test(v.dataset.wlhls||'')&&v.currentTime>1},null,{timeout:60000});
   const f=await p.evaluate(()=>({on:document.querySelector('.wl-src .on').innerText,tag:(document.querySelector('.wl-tag')||{}).innerText||''}));console.log('fallback:',f);
   assert(/Demo/i.test(f.on)&&/DEMO FEED/.test(f.tag),'fell back to the labelled demo feed');

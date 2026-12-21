@@ -63,7 +63,7 @@
   const ytRows=Object.entries(yt.channels||{}).map(([h,st])=>`<li>${H(h)}: ${H(st)}</li>`).join('');
   const lk=(ip.linked||[]).map(e=>`<li class="ok">${H(e.name)} <small>(${H(e.why)})</small> · ${e.healthy?'stream answers, plays here':'did not answer, skipped (falls back)'}</li>`).join('');
   const rj=(ip.rejected||[]).map(e=>`<li class="no">${H(e.name)} <small>${H(e.host)}</small> · not linked: ${H(e.reason)}</li>`).join('');
-  return `<details class="wl-how"><summary>${tr('how','How this match was linked')}</summary>
+  return `<details class="wl-how"${UI.wlHow?' open':''} ontoggle="UI.wlHow=this.open"><summary>${tr('how','How this match was linked')}</summary>
    <div class="wl-lb">Order the player tries</div><ol class="wl-ord"><li>Our own stream for this match</li><li>Official YouTube live from the sport's own channel</li><li>Free-TV channel run by its own broadcaster (checked every 10 min)</li><li>Demo feed (test video, not the match)</li></ol>
    <div class="wl-lb">Official YouTube channels checked ${H(ago(yt.checkedAt))}</div><ul>${ytRows||'<li>Checking…</li>'}</ul>
    <div class="wl-lb">Free-TV playlists: ${ip.channels||0} channels read ${H(ago(ip.screenedAt))}</div><ul>${lk+rj||'<li>No channel in the playlists matches this match.</li>'}</ul></details>`}
@@ -106,7 +106,7 @@
    const isDemo=/test-streams\.mux\.dev/.test(u);
    v.onerror=()=>{if(!isDemo)fail(key,u)};
    if(v.canPlayType('application/vnd.apple.mpegurl')){v.src=u;v.play&&v.play().catch(()=>{});return}
-   hls().then(Hc=>{if(!Hc||!Hc.isSupported())return;const h=new Hc({lowLatencyMode:true});v._hls=h;h.on(Hc.Events.ERROR,(e,x)=>{if(x&&x.fatal&&!isDemo)fail(key,u)});h.loadSource(u);h.attachMedia(v);v.play&&v.play().catch(()=>{})}).catch(()=>{})})}
+   hls().then(Hc=>{if(!Hc||!Hc.isSupported())return;const h=new Hc({lowLatencyMode:true});v._hls=h;h.on(Hc.Events.ERROR,(e,x)=>{if(window.WL_DEBUG)console.log('hls error',x&&x.details,x&&x.fatal,u);if(x&&x.fatal&&!isDemo)fail(key,u)});h.loadSource(u);h.attachMedia(v);v.play&&v.play().catch(()=>{})}).catch(()=>{})})}
  const r0=render;render=function(){const o=r0.apply(this,arguments);setTimeout(attach,30);return o};
  Object.assign(A,{
   wlPick(d){choice.set(d.k,+d.v||0);UI.wlOpen=Object.assign(UI.wlOpen||{},{[d.k]:1});render()},
