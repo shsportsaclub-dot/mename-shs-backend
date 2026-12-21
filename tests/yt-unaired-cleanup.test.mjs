@@ -194,3 +194,36 @@ test('the streamer box (standalone file) writes the same ref line as the app', a
     for (const l of ['en', 'hi', 'te']) assert.equal(boxRef(m, l), refLine(m, l));
   assert.match(src, /refLine\(m, lang\)/, 'fallback lives carry the ref line');
 });
+
+// After a copyright claim (Dec 2026): every stream says it is our own 3D animation, and no league, board or team logo goes on the picture
+test('stream title and description say it is a 3D animation, not broadcast footage; old lives are retitled; no logos on thumbnails', async () => {
+  const { TITLE_PREFIX, NOT_FOOTAGE } = await import('../yt-planner.mjs');
+  let now = T0; const clock = () => now, yt = fakeYouTube(clock), db = { v: {} };
+  const ms = [match('m7', 'Gulf Giants', 'Desert Vipers', T0 + 2 * 36e5, { series: 'International League T20, 2026' })];
+  await planner({ yt, clock, db, matches: () => ms }).tick();
+  const b = [...yt.b.values()][0];
+  assert.ok(b.snippet.title.startsWith('3D Animated Live Score: Gulf Giants vs Desert Vipers'), b.snippet.title);
+  assert.ok(!/🔴|^LIVE/.test(b.snippet.title));
+  assert.ok(b.snippet.description.startsWith(NOT_FOOTAGE + '\n'), 'note is the first thing in the description');
+  assert.match(NOT_FOOTAGE, /does not contain any official TV or OTT broadcast footage/);
+  assert.deepEqual(readRef(b), { id: 'm7', fp: matchFp(ms[0]), lang: 'hi' }, 'the hidden ref line still works');
+  assert.ok(b.snippet.title.length <= 100);
+  // a live listed by the older version (old title, no note) is reused and gets the new title and note
+  const yt2 = fakeYouTube(clock), sid = 'S900'; yt2.s.set(sid, { id: sid, cdn: { ingestionInfo: { ingestionAddress: 'rtmp://a.rtmp.youtube.com/live2', streamName: 'k' } } });
+  yt2.b.set('B000000900', { id: 'B000000900', snippet: { title: '🔴 LIVE: Gulf Giants vs Desert Vipers | T20 | Hindi', description: 'old words\n\n' + refLine(ms[0], 'hi'), scheduledStartTime: new Date(T0 + 2 * 36e5).toISOString(), publishedAt: new Date(T0 - 36e5).toISOString() }, status: { lifeCycleStatus: 'ready', recordingStatus: 'notRecording' }, contentDetails: { boundStreamId: sid } });
+  const db2 = { v: {} }; await planner({ yt: yt2, clock, db: db2, matches: () => ms }).tick();
+  const it = db2.v.ytPlan.items['m7|hi'];
+  assert.equal(it.adopted, true); assert.equal(it.retitled, true); assert.ok(it.title.startsWith(TITLE_PREFIX));
+  assert.ok(yt2.calls.includes('PUT videos'), 'the old live was renamed on YouTube');
+  assert.equal(yt2.b.size, 1, 'reused, not listed again');
+  // thumbnails: league, board and team logos passed in by the asset finder never reach the picture
+  const P = createYtPlanner({ db: () => ({}), save: () => {}, env: {}, accessToken: async () => 'tok', liveMatches: async () => ({ matches: [] }), background: async () => null, base: 'https://app.example', streamerAlive: () => true, fetchImpl: yt.fetch, now: clock,
+    assets: async () => ({ league: 'data:image/png;base64,LEAGUELOGO', logos: ['data:image/png;base64,TEAMLOGOA', 'data:image/png;base64,TEAMLOGOB'], stars: [null, null] }) });
+  for (const v of [0, 1, 2]) { const svg = await P.thumbSvgFor({ ...ms[0], __tv: v }, 'hi'); assert.ok(!/LEAGUELOGO|TEAMLOGO/.test(svg), 'design ' + v + ' has no logos'); assert.match(svg, /GULF GIANTS/); }
+});
+
+test('the streamed 3D video frame (auto=1) shows no league, board or team logos', () => {
+  const html = fs.readFileSync(new URL('../public/virtual-live.html', import.meta.url), 'utf8');
+  assert.match(html, /const NOLOGO=Q\.get\('auto'\)==='1'/);
+  assert.match(html, /const teamLogo=t=>NOLOGO\?'':/);
+});

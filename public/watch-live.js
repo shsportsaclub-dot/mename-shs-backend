@@ -80,7 +80,14 @@
   const offH=off.length?`<div class="wl-lb">${tr('off','Official broadcaster')} · ${H(country())}</div><div class="wl-off">${off.map(o=>o.url?`<a class="wl-chip ${H(o.kind)}" href="${H(o.url)}" target="_blank" rel="noopener noreferrer">${H(o.name)} &#8599;</a>`:`<span class="wl-chip ${H(o.kind)}">${H(o.name)}</span>`).join('')}</div>`:(data&&data.ok?`<div class="wl-lb">${tr('off','Official broadcaster')} · ${H(country())}</div><div class="mu sm">No official broadcaster is listed for this match yet.</div>`:'');
   const shown=autoplay||UI.wlOpen&&UI.wlOpen[d.key];
   const view=shown?`<div class="wl-pl">${demoOn?`<div class="wl-tag">${tr('demo','DEMO FEED')} · test video, not the match</div>`:''}${player(s,d)}${bar(d)}</div>`:`<div class="wl-pl wl-idle"><div class="wl-idlemsg">${d.ended?'Match over.':'The player opens here when the match is live.'}</div><button type="button" class="btn sm ghost" data-a="wlOpen" data-k="${H(d.key)}">Try the player</button>${bar(d)}</div>`;
-  return `<section class="card wl" data-wl="${H(d.key)}"><div class="wl-h"><b>${tr('t','Watch live')}</b>${d.live?'<span class="pill live pulse">LIVE</span>':''}</div><div class="wl-src" role="tablist" aria-label="${tr('src','Video')}">${btns}</div>${view}${offH}${how(d,data)}${admin(d)}</section>`}
+  const on=tvOn();
+  const tog=`<button type="button" class="wl-sw${on?' on':''}" role="switch" aria-checked="${on}" data-a="wlTv" aria-label="Live TV on or off"><i></i></button>`;
+  const fs=on&&shown?`<button type="button" class="wl-fsb" data-a="wlFull" data-k="${H(d.key)}" aria-label="Full view">&#x26F6; ${tr('full','Full view')}</button>`:'';
+  const pl=on?view.replace(/<\/div>$/,(shown?'<button type="button" class="wl-x" data-a="wlFull" data-k="'+H(d.key)+'" aria-label="Exit full view">&#x2715;</button>':'')+'</div>'):`<div class="wl-offmsg">${tr('offtv','Live TV is off. Switch it on to watch here.')}</div>`;
+  // two parts: the TV (header, video, score bar) stays on top of the screen on phones; the sources and links scroll with the page
+  return `<section class="card wl wl-tv${on?' on':''}" data-wl="${H(d.key)}"><div class="wl-h"><b>${tr('tv','Live TV')}</b>${d.live?'<span class="pill live pulse">LIVE</span>':''}<span class="wl-sp"></span>${fs}${tog}</div>${pl}</section>`+
+   `<section class="card wl-info" data-wli="${H(d.key)}"><div class="wl-h"><b>${tr('t','Watch live')}</b></div><div class="wl-src" role="tablist" aria-label="${tr('src','Video')}">${btns}</div>${offH}${how(d,data)}${admin(d)}</section>`}
+ const tvOn=()=>UI.wlTv!==false;
 
  // put the card under the match header of each match screen, as part of the screen's HTML (so smooth refresh keeps the video playing)
  function inject(html){
@@ -89,9 +96,12 @@
   const t=document.createElement('template');t.innerHTML=html;
   const box=document.createElement('template');box.innerHTML=card(d);
   const inner=t.content.querySelector('.match-center-content');   // live match centre: right under the score hero, inside the area the live layout keeps visible
+  const side=wide()&&t.content.querySelector('.match-center-summary');   // computer: the TV sits in the right-hand column, like a Live TV panel
   const anchor=inner?null:t.content.querySelector('.rph, .cbp-h, .bar, .cbp-sc');
-  if(inner)inner.prepend(box.content);else if(anchor)anchor.after(box.content);else t.content.prepend(box.content);
+  if(side){side.prepend(box.content);side.classList.add('wl-side')}
+  else if(inner)inner.prepend(box.content);else if(anchor)anchor.after(box.content);else t.content.prepend(box.content);
   return t.innerHTML}
+ const wide=()=>document.documentElement.dataset.plat==='desktop'||document.documentElement.dataset.plat==='tv'||(window.matchMedia&&matchMedia('(min-width: 1000px)').matches);
  for(const v of['wmatch','match','fbmatch','sxmatch','sgame']){
   const o=XV[v]||(v==='match'&&typeof vMatch==='function'?vMatch:null);if(typeof o!=='function')continue;
   XV[v]=function(){return inject(o.apply(this,arguments))}}
@@ -107,13 +117,40 @@
    v.onerror=()=>{if(!isDemo)fail(key,u)};
    if(v.canPlayType('application/vnd.apple.mpegurl')){v.src=u;v.play&&v.play().catch(()=>{});return}
    hls().then(Hc=>{if(!Hc||!Hc.isSupported())return;const h=new Hc({lowLatencyMode:true});v._hls=h;h.on(Hc.Events.ERROR,(e,x)=>{if(window.WL_DEBUG)console.log('hls error',x&&x.details,x&&x.fatal,u);if(x&&x.fatal&&!isDemo)fail(key,u)});h.loadSource(u);h.attachMedia(v);v.play&&v.play().catch(()=>{})}).catch(()=>{})})}
- const r0=render;render=function(){const o=r0.apply(this,arguments);setTimeout(attach,30);return o};
+ function exitFull(){UI.wlFull=null;try{if(screen.orientation&&screen.orientation.unlock)screen.orientation.unlock()}catch(e){}try{if(document.fullscreenElement)document.exitFullscreen()}catch(e){}}
+ document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&UI.wlFull){UI.wlFull=null;try{screen.orientation.unlock()}catch(e){}render();syncFull()}});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&UI.wlFull){exitFull();render();syncFull()}});
+ // the TV sticks just under whatever bar the app keeps fixed at the top of the screen (match header, app header)
+ // the screen patcher keeps the playing video's box as it is, so the full-view class is set on the box itself
+ function syncFull(){document.querySelectorAll('.wl-tv .wl-pl').forEach(e=>{const k=e.closest('.wl-tv').dataset.wl;e.classList.toggle('wl-full',!!UI.wlFull&&k===UI.wlFull&&!e.classList.contains('wl-idle'))});
+  // anything the app keeps on top (header, bottom menu) is hidden while the full view is open, so only the match video shows
+  document.querySelectorAll('.wl-hide').forEach(x=>x.classList.remove('wl-hide'));const f=document.querySelector('.wl-full');if(!f)return;
+  for(let n=0;n<3;n++)for(const [x,y] of [[.5,.02],[.5,.98],[.02,.5],[.98,.5],[.5,.5],[.1,.1],[.9,.9],[.1,.9],[.9,.1]]){const el=document.elementFromPoint(innerWidth*x,innerHeight*y);if(!el||f.contains(el))continue;let e=el;while(e&&e!==document.body&&e!==document.documentElement){if(e.contains(f))break;const ps=getComputedStyle(e).position;if(ps==='fixed'||ps==='sticky'){e.classList.add('wl-hide');break}e=e.parentElement}}}
+ function topGap(){try{let b=0;for(const x of[8,innerWidth/2,innerWidth-8])for(const el of document.elementsFromPoint(x,2)){if(el.closest('.wl-tv,.wl-full'))continue;let e=el;while(e&&e!==document.body){const ps=getComputedStyle(e).position;if(ps==='fixed'||ps==='sticky'){const r=e.getBoundingClientRect();if(r.top<=2&&r.bottom<innerHeight/2)b=Math.max(b,r.bottom);break}e=e.parentElement}}
+  const v=Math.round(b)+'px';if(document.documentElement.style.getPropertyValue('--wltop')!==v)document.documentElement.style.setProperty('--wltop',v)}catch(e){}}
+ addEventListener('resize',()=>setTimeout(topGap,60));
+ const r0=render;render=function(){const o=r0.apply(this,arguments);syncFull();setTimeout(attach,30);setTimeout(topGap,80);return o};
  Object.assign(A,{
   wlPick(d){choice.set(d.k,+d.v||0);UI.wlOpen=Object.assign(UI.wlOpen||{},{[d.k]:1});render()},
   wlOpen(d){UI.wlOpen=Object.assign(UI.wlOpen||{},{[d.k]:1});render()},
+  wlTv(){UI.wlTv=!tvOn();if(!UI.wlTv)exitFull();render()},
+  async wlFull(d){if(UI.wlFull===d.k){exitFull();render();return syncFull()}
+   UI.wlFull=d.k;UI.wlOpen=Object.assign(UI.wlOpen||{},{[d.k]:1});render();syncFull();
+   const el=document.documentElement;   // the whole page goes full screen (the video box stays where it is, so it keeps playing); sideways where the phone allows it, otherwise the picture is turned by CSS
+   try{if(el.requestFullscreen&&!document.fullscreenElement)await el.requestFullscreen({navigationUI:'hide'})}catch(e){}
+   try{if(screen.orientation&&screen.orientation.lock)await screen.orientation.lock('landscape')}catch(e){}setTimeout(syncFull,300)},
   async wlAdd(d){const n=(document.getElementById('wl-n')||{}).value||'',u=(document.getElementById('wl-u')||{}).value||'';if(!n.trim())return typeof toast==='function'&&toast('Type the name first');
    try{const r=await fetch(API()+'/api/watch-guide',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+S.tok},body:JSON.stringify({scope:d.s,id:d.k,name:n.trim(),url:u.trim()})});const j=await r.json();if(!j.ok)throw Error(j.error||'Not saved');cache.clear();typeof toast==='function'&&toast('Saved');render()}catch(e){typeof toast==='function'&&toast(e.message||'Not saved',3000)}}});
- const st=document.createElement('style');st.textContent=`.wl{margin:10px 0;padding:12px}.wl-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}.wl-h b{font-size:16px}
+ const st=document.createElement('style');st.textContent=`.wl,.wl-info{margin:10px 0;padding:12px}.wl-h{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}.wl-h b{font-size:16px}.wl-sp{flex:1}
+.wl-tv{position:sticky;top:calc(var(--wltop,0px) + 4px);z-index:30;box-shadow:0 8px 24px rgba(0,0,0,.45)}.wl-tv:not(.on){position:relative;box-shadow:none}.wl-tv:not(.on) .wl-h{margin:0}
+.wl-side .wl-tv{top:calc(var(--wltop,0px) + 12px);margin-top:0}
+.wl-sw{position:relative;width:46px;height:26px;border-radius:999px;border:0;background:#56607a;cursor:pointer;flex:0 0 auto;padding:0}.wl-sw i{position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .18s}.wl-sw.on{background:#16a34a}.wl-sw.on i{left:23px}
+.wl-fsb{border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:inherit;border-radius:8px;padding:5px 9px;font:600 12px var(--f,inherit);white-space:nowrap;cursor:pointer}
+.wl-offmsg{font-size:13px;opacity:.8;margin-top:8px}
+.wl-pl.wl-full{position:fixed;inset:0;z-index:2147483000;border-radius:0;margin:0;display:flex;flex-direction:column;background:#000}.wl-full .wl-v{flex:1 1 auto;aspect-ratio:auto;height:auto;min-height:0;width:100%;object-fit:contain}.wl-full .wl-bar{flex:0 0 auto;font-size:15px;padding:10px 16px}
+.wl-x{display:none;position:absolute;right:10px;top:10px;z-index:3;width:38px;height:38px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;font-size:18px;cursor:pointer}
+@media (orientation:portrait){.wl-pl.wl-full{inset:auto;top:0;left:100vw;width:100vh;height:100vw;transform-origin:0 0;transform:rotate(90deg)}}
+body:has(.wl-full){overflow:hidden}.wl-hide{visibility:hidden!important}.wl-tv:has(.wl-full){z-index:2147483000!important}.wl-tv:has(.wl-full){backdrop-filter:none!important;-webkit-backdrop-filter:none!important;filter:none!important;transform:none!important;contain:none!important}.wl-full .wl-x{display:block}
 .wl-src{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}.wl-src button{flex:0 0 auto;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:inherit;border-radius:999px;padding:6px 12px;font:600 12px var(--f,inherit);white-space:nowrap}.wl-src button.on{background:#1a73ff;border-color:#1a73ff;color:#fff}.wl-src button.demo.on{background:#b26b00;border-color:#b26b00}
 .wl-pl{position:relative;border-radius:12px;overflow:hidden;background:#000;margin-top:4px}.wl-v{display:block;width:100%;aspect-ratio:16/9;border:0;background:#000}.wl-ext{display:flex;align-items:center;justify-content:center}
 .wl-tag{position:absolute;left:8px;top:8px;z-index:2;background:#b26b00;color:#fff;font:700 11px var(--f,inherit);letter-spacing:.04em;padding:4px 8px;border-radius:6px}
