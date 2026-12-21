@@ -1,0 +1,34 @@
+{
+  "checkedAt": "2026-12-21T22:47:27.471Z",
+  "base": "http://localhost:8799",
+  "readOnly": true,
+  "expectedCommit": null,
+  "expectedAppSha256": "5e0abc59131bff944f4872549edff235df53c540baa48ad6a129c06f71cddb69",
+  "productionVerified": true,
+  "healthStatus": 200,
+  "appStatus": 200,
+  "deployedCommit": "local",
+  "expectedServedSha256": "478a946261afbef600de993ce26714ee1ec750fc88111d3ef66d37a86eb8b627",
+  "actualAppSha256": "478a946261afbef600de993ce26714ee1ec750fc88111d3ef66d37a86eb8b627",
+  "serverReportsAppHash": "5e0abc59131bff944f4872549edff235df53c540baa48ad6a129c06f71cddb69",
+  "exactHtmlMatch": true,
+  "sourceHashMatch": true,
+  "commitMatch": null,
+  "appScripts": [
+    {
+      "path": "/app-js/d51a669275452a960463.js",
+      "status": 200,
+      "expectedSha256": "d7e8cc7e98baf88ccc3898bf5abd63bb722951e86c1412a6e553a8f1dd9d625f",
+      "sha256": "d7e8cc7e98baf88ccc3898bf5abd63bb722951e86c1412a6e553a8f1dd9d625f",
+      "exactMatch": true
+    },
+    {
+      "path": "/app-js/b35fd07a99ddb0fafd7c.js",
+      "status": 200,
+      "expectedSha256": "568759680f65413451a910c50860af2e8f86a848d3977c2c78df6e1c45f59279",
+      "sha256": "568759680f65413451a910c50860af2e8f86a848d3977c2c78df6e1c45f59279",
+      "exactMatch": true
+    }
+  ],
+  "externalScriptsMatch": true
+}

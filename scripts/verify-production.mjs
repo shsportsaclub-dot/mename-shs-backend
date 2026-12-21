@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import crypto from 'node:crypto';
+import {BODY_TAIL} from '../served-html.mjs';
 const base=process.env.SH_VERIFY_BASE||'https://scoring-heroes-api.onrender.com';
 const expected=process.env.SH_EXPECTED_COMMIT||process.env.GITHUB_SHA||'';
 const file=new URL('../app-index.html',import.meta.url);
@@ -12,7 +13,7 @@ try{
  const build=String(status.commit||status.version||'local').slice(0,7);
  const stylePath=new URL('../public/main-live-reference.css',import.meta.url);
  const scripts=new Map();
- const servedSource=source.replace('__SH_BUILD__',build).replace('</body>', '<script src="/external-watch-link.js" defer></script></body>').replace('</head>', '<style id="sh-main-live-reference">'+fs.readFileSync(stylePath,'utf8')+'</style><script>'+fs.readFileSync(new URL('../public/match-market-display.js',import.meta.url),'utf8')+'</script></head>').replace(/<script>([\s\S]*?)<\/script>/g,(tag,code)=>{
+ const servedSource=source.replace('__SH_BUILD__',build).replace('</body>', BODY_TAIL+'</body>').replace('</head>', '<style id="sh-main-live-reference">'+fs.readFileSync(stylePath,'utf8')+'</style><script>'+fs.readFileSync(new URL('../public/match-market-display.js',import.meta.url),'utf8')+'</script></head>').replace(/<script>([\s\S]*?)<\/script>/g,(tag,code)=>{
   if(code.length<50000)return tag;
   const path='/app-js/'+crypto.createHash('sha1').update(code).digest('hex').slice(0,20)+'.js';
   scripts.set(path,crypto.createHash('sha256').update(code).digest('hex'));
