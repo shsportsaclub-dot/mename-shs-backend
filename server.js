@@ -3899,7 +3899,7 @@ http.createServer(async (req, res) => {
     u.prefs = { country: q.country || '', sports: q.sports, primary: q.primary || 'cricket', lang: String(q.lang || 'en').slice(0, 8), updated: Date.now() };
     saveDb(); return out(200, { ok: true, updated: u.prefs.updated, shid: u.shid });
   }
-  const pth = path === '/otp/verify-link' ? '/api/otp/link' : (/^\/(otp|live|cric|streams|mo|wa|news|auth|paper|history|freephoto)/.test(path) ? '/api' + path : path);
+  const pth = path === '/otp/verify-link' ? '/api/otp/link' : (/^\/(otp|live|cric|streams|mo|wa|news|auth|paper|history|freephoto)/.test(path) || /^\/(geo|viewers|view)$/.test(path) ? '/api' + path : path);
   const h = routes[req.method + ' ' + pth];
   if (!h) return out(404, { ok: false, error: 'Not found' });
   let raw = '';
