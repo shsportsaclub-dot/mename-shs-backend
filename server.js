@@ -3,6 +3,7 @@ import {createJsonOutbox,createPostgresOutbox} from './scoreline-outbox.mjs';
 import { reviewFeedUrl, reviewScoreFeed } from './scripts/review-live-feed.mjs';
 import {lockFace, lookupFace, playerKey} from './public/vendor/sh-live-face-id.js';
 import {externalCatalogue} from './external-watch.mjs';
+import {createWatchGuide} from './watch-guide.mjs';
 import {resolveLanguage, languageCatalog} from './media-studio/languages.mjs';
 import {prepareMedia, publishDecision, normalizeLanguage} from './media-studio/media-engine.mjs';
 import {runPipeline, generateImage, renderNewsPoster, publicJob, buildImagePrompt, buildMatchImagePrompt, seedFor, sniff} from './media-studio/news-pipeline.mjs';
@@ -209,6 +210,30 @@ const YTP = createYtPlanner({ db: () => db, save: () => saveDb(), env: E, access
   })(), base: 'https://scoring-heroes-api.onrender.com', assets: m => thumbAssets(m),
   streamerAlive: () => !db.ytPaused && (Date.now() - (db.ytSeen || 0) < 24 * 36e5 || !!OCI.status().created) });   // paused by the admin: no new lives listed
 setTimeout(() => YTP.start(), 60000);
+const YT_AFTER_PAGE = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>After the match on YouTube</title>
+<body style="font:15px system-ui;background:#0b1630;color:#fff;margin:0;padding:16px;max-width:680px;margin:auto">
+<h2 style="margin:6px 0 4px">After the match on YouTube</h2>
+<p style="opacity:.85;margin:0 0 12px">When this is on, the app's own match lives go out unlisted while the match is on (they still play inside the app), and when the match is over and YouTube has finished the recording, the recording becomes public on the channel by itself. One video per match, never twice. Recordings shorter than 10 minutes, matches with a paid viewing pass and matches you switch off here stay as they are.</p>
+<div id="msg">Loading…</div>
+<button id="go" style="display:none;margin:14px 0;padding:14px 18px;border:0;border-radius:10px;background:#1a73ff;color:#fff;font:700 16px system-ui;width:100%"></button>
+<div style="display:flex;gap:8px"><input id="mid" placeholder="Match id to keep as it is" style="flex:1;padding:10px;border-radius:8px;border:0"><button id="off" style="padding:10px 14px;border:0;border-radius:8px;background:#444;color:#fff;font-weight:700">Keep this one</button></div>
+<ol id="list" style="padding-left:22px;line-height:1.5"></ol>
+<script>
+const tok = (() => { try { return (JSON.parse(localStorage.getItem('sh.sess.v1') || 'null') || {}).tok || ''; } catch { return ''; } })();
+const msg = document.getElementById('msg'), go = document.getElementById('go'), ol = document.getElementById('list');
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+let on = false;
+async function call(body) {
+  const r = await fetch('/api/yt/after-match', body ? { method: 'POST', headers: { Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : { headers: { Authorization: 'Bearer ' + tok } });
+  const j = await r.json().catch(() => ({})); if (!j.ok) { msg.textContent = j.error || 'Could not read the setting right now.'; return; }
+  on = j.on; msg.textContent = on ? 'On. Finished recordings become public after the match.' : 'Off. Lives keep the usual setting and nothing is changed after the match.';
+  go.style.display = 'block'; go.textContent = on ? 'Turn off' : 'Turn on';
+  ol.innerHTML = (j.items || []).map(x => '<li>Match ' + esc(x.id) + ': ' + esc(x.result) + (x.at ? ' (' + esc(x.at.slice(0, 16).replace('T', ' ')) + ' UTC)' : '') + '</li>').join('') + (j.off || []).map(x => '<li>Match ' + esc(x) + ': kept as it is (switched off)</li>').join('');
+}
+go.onclick = () => call({ on: !on });
+document.getElementById('off').onclick = () => { const id = document.getElementById('mid').value.trim(); if (id) call({ id, off: true }); };
+if (!tok) msg.textContent = 'Please sign in to Scoring Heroes as the admin on this same site, then open this page again.'; else call();
+</script>`;
 const YT_CLEANUP_PAGE = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Old empty YouTube lives</title>
 <body style="font:15px system-ui;background:#0b1630;color:#fff;margin:0;padding:16px;max-width:680px;margin:auto">
 <h2 style="margin:6px 0 4px">Old empty YouTube lives</h2>
@@ -1181,6 +1206,31 @@ routes['GET /api/external-watch'] = async req => {
   return [200,{ok:true,items:externalCatalogue({streams:db.streams||{},configured,
     territory:String(req.headers['cf-ipcountry']||req.headers['x-vercel-ip-country']||'').toUpperCase(),entitled:key=>streamEntitled(session,key)})}];
 };
+// ---- Watch live guide: official broadcasters, official YouTube lives, screened free-TV playlists, own streams, demo feed ----
+const WG = createWatchGuide({ env: E });
+routes['POST /api/watch-options'] = async (req, body) => {
+  const s = grUser(req), match = body && typeof body.match === 'object' ? body.match : null;
+  if (!match) return [400, { ok: false, error: 'match missing' }];
+  const key = String(match.key || ''), own = [];
+  if (/^[mw][\w-]{1,80}$/.test(key)) {
+    const base = key, ent = streamEntitled(s, base);
+    if (ent) for (const [k, v] of Object.entries(db.streams || {})) if (streamBase(k) === base && /^https:\/\//.test(String(v).split('#')[0])) own.push({ name: 'Match stream' + (k === base ? '' : ' ' + k.slice(-1)), kind: 'own', type: /\.m3u8($|[?#])/i.test(v) ? 'hls' : 'link', url: String(v).split('#')[0] });
+    if (key.startsWith('w')) { try { const w = YTP.watch(key.slice(1), String(body.lang || 'en').slice(0, 4)); if (w && w.video) own.push({ name: 'Scoring Heroes channel', kind: 'own', type: 'youtube', video: w.video, embed: 'https://www.youtube-nocookie.com/embed/' + w.video, url: 'https://www.youtube.com/watch?v=' + w.video }); } catch {} }
+  }
+  const country = String(body.country || req.headers['cf-ipcountry'] || 'IN').toUpperCase().slice(0, 2);
+  return [200, await WG.options(match, { country, overrides: db.watchGuide || {}, own })];
+};
+routes['POST /api/watch-guide'] = async (req, body) => {   // admins add or remove an official place to watch, for one match or a series name
+  const s = grUser(req); if (!s || s.u.role !== 'admin') return [403, { ok: false, error: 'Only admins can change where-to-watch' }];
+  const scope = body.scope === 'series' ? 'series' : 'match', id = String(body.id || '').slice(0, 120), name = String(body.name || '').trim().slice(0, 60), url = String(body.url || '').trim();
+  if (!id) return [400, { ok: false, error: 'Match key or series name missing' }];
+  if (url && (!/^https:\/\//i.test(url) || url.length > 400)) return [400, { ok: false, error: 'The link must start with https://' }];
+  db.watchGuide = db.watchGuide || {}; const g = db.watchGuide[scope] = db.watchGuide[scope] || {};
+  if (body.remove) g[id] = (g[id] || []).filter(x => x.name !== name); else if (name) g[id] = [...(g[id] || []).filter(x => x.name !== name), { name, kind: url ? 'app' : 'tv', url: url || undefined, checked: new Date().toISOString().slice(0, 7) }].slice(-8);
+  if (g[id] && !g[id].length) delete g[id];
+  saveDb(); return [200, { ok: true, watchGuide: db.watchGuide }];
+};
+routes['GET /api/watch-guide/status'] = async () => [200, { ok: true, youtube: { checkedAt: WG.state.ytAt, channels: WG.state.ytChannels, lives: WG.state.lives }, iptv: { checkedAt: WG.state.iptvAt, entries: WG.state.entries, accepted: WG.state.iptv.ok.length, rejected: WG.state.iptv.rejected.length, error: WG.state.iptvErr } }];
 routes['GET /api/streams'] = async (req) => {
   const s = grUser(req), out = {}, locked = [];
   const lockedBy = {};
@@ -2272,7 +2322,7 @@ async function fbCached(key, ttl, fn) {
 let APP_PAGE = null;
 function appPage() {
   if (APP_PAGE) return APP_PAGE;
-  const html = Buffer.from(fs.readFileSync(new URL('./app-index.html', import.meta.url), 'utf8').replace('__SH_BUILD__', String(E.RENDER_GIT_COMMIT || '').slice(0, 7) || 'local').replace('</body>', '<script src="/external-watch-link.js" defer></script></body>').replace('</head>', '<style id="sh-main-live-reference">' + fs.readFileSync(new URL('./public/main-live-reference.css', import.meta.url), 'utf8') + '</style><script>' + fs.readFileSync(new URL('./public/match-market-display.js', import.meta.url), 'utf8') + '</script></head>'));
+  const html = Buffer.from(fs.readFileSync(new URL('./app-index.html', import.meta.url), 'utf8').replace('__SH_BUILD__', String(E.RENDER_GIT_COMMIT || '').slice(0, 7) || 'local').replace('</body>', '<script src="/external-watch-link.js" defer></script><script src="/watch-live.js" defer></script></body>').replace('</head>', '<style id="sh-main-live-reference">' + fs.readFileSync(new URL('./public/main-live-reference.css', import.meta.url), 'utf8') + '</style><script>' + fs.readFileSync(new URL('./public/match-market-display.js', import.meta.url), 'utf8') + '</script></head>'));
   const page = splitAppScripts(html.toString('utf8'));
   return (APP_PAGE = { html: page, gz: zlib.gzipSync(page, { level: 9 }), br: zlib.brotliCompressSync(page, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 6 } }), etag: '"' + crypto.createHash('sha1').update(page).digest('hex').slice(0, 24) + '"' });
 }
@@ -3308,7 +3358,10 @@ http.createServer(async (req, res) => {
     try { const html = fs.readFileSync(new URL('./public/install.html', import.meta.url)); res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' }); return res.end(html); }
     catch { return out(404, { ok: false, error: 'Install page not available' }); }
   }
-  if(req.method==='GET' && ['/watch','/external-watch.js','/external-watch.css','/external-watch-link.js'].includes(path)){
+  if (req.method === 'GET' && path === '/vendor/hls.min.js') {   // hls.js 1.5.8 (Apache-2.0), plays .m3u8 in the Watch live player
+    try { const body = fs.readFileSync(new URL('./public/vendor/hls.min.js', import.meta.url)); res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=604800', 'access-control-allow-origin': '*', 'x-content-type-options': 'nosniff' }); return res.end(body); } catch { return out(404, { ok: false }); }
+  }
+  if(req.method==='GET' && ['/watch','/external-watch.js','/external-watch.css','/external-watch-link.js','/watch-live.js'].includes(path)){
     const file=path==='/watch'?'external-watch.html':path.slice(1);
     try{const content=fs.readFileSync(new URL('./public/'+file,import.meta.url));
       res.writeHead(200,{'content-type':file.endsWith('.js')?'text/javascript; charset=utf-8':file.endsWith('.css')?'text/css; charset=utf-8':'text/html; charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer','x-content-type-options':'nosniff'});return res.end(content);
@@ -3333,6 +3386,19 @@ http.createServer(async (req, res) => {
     let body = ''; for await (const c of req) { body += c; if (body.length > 2000) break; } let j = {}; try { j = JSON.parse(body || '{}'); } catch {}
     db.ytPaused = j.paused === true ? { at: Date.now(), by: sx.u.name || 'admin' } : null; saveDb(); return out(200, { ok: true, paused: !!db.ytPaused });
   }
+  // admin switch: after the match, make our own live's recording public (one per match), or keep it as it is. Whole channel or one match.
+  if (path === '/api/yt/after-match' && (req.method === 'GET' || req.method === 'POST')) {
+    const sx = grUser(req); if (!sx || sx.u.role !== 'admin') return out(403, { ok: false, error: 'Admins only' });
+    if (req.method === 'POST') {
+      let body = ''; for await (const c of req) { body += c; if (body.length > 2000) break; } let j = {}; try { j = JSON.parse(body || '{}'); } catch {}
+      const a = db.ytAfterPublic = db.ytAfterPublic || { on: E.YT_AFTER_PUBLIC === '1', off: {} }; a.off = a.off || {};
+      if (typeof j.on === 'boolean') a.on = j.on;
+      const id = String(j.id || '').replace(/^[mw]/, '').slice(0, 80);
+      if (id) { if (j.off === true) a.off[id] = { at: Date.now(), by: sx.u.name || 'admin' }; else delete a.off[id]; }
+      a.at = Date.now(); saveDb();
+    }
+    return out(200, { ok: true, ...YTP.status().afterMatch, off: Object.keys((db.ytAfterPublic && db.ytAfterPublic.off) || {}) });
+  }
   // lives left on YouTube by older app versions that never went on air: an admin sees the list, and only an admin's yes deletes them
   // (the app deletes its own new unaired lives by itself; these older ones wait for the owner, because a delete can't be undone)
   if (path === '/api/yt/cleanup-old' && (req.method === 'GET' || req.method === 'POST')) {
@@ -3345,6 +3411,7 @@ http.createServer(async (req, res) => {
       return out(200, { ok: true, ...(await YTP.removeOld(ids)) });
     } catch (e) { return out(502, { ok: false, error: String(e.message || e) }); }
   }
+  if (req.method === 'GET' && path === '/yt/after-match') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); return res.end(YT_AFTER_PAGE); }
   if (req.method === 'GET' && path === '/yt/cleanup') {   // phone page for the admin: list of the old empty lives + one Delete button
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
     return res.end(YT_CLEANUP_PAGE);

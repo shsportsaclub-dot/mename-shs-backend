@@ -13,6 +13,11 @@
 // YT_DAILY_UNITS (default 10000), YT_PRIVACY public|unlisted|private.
 // Cleanup: a live the app listed that never went on air is deleted YT_UNAIRED_GRACE_MIN (default 60, at least 15) minutes after
 // its planned start, or as soon as it is a duplicate or its match is over. Lives that aired or have a recording are never deleted.
+// After the match (owner's switch at /yt/after-match, off until turned on): our own match lives go out unlisted while live (hidden from the channel page,
+// still playable inside the app), and once the match is over and YouTube has finished processing the recording, the recording
+// is made public by itself, one video per match, never twice. Skipped (left as they are): recordings shorter than
+// YT_PUBLIC_MIN_MINUTES (default 10), matches with a paid viewing pass, and matches the admin turned off. YT_LIVE_PRIVACY sets the
+// while-live privacy when the switch is on (unlisted by default; private would stop the in-app player from showing the live).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -63,7 +68,12 @@ export const neverAired = b => {
   return /^(created|ready)$/.test(String(s.lifeCycleStatus || '')) && !sn.actualStartTime && !sn.actualEndTime && (!s.recordingStatus || s.recordingStatus === 'notRecording');
 };
 export function createYtPlanner({ db, save, env = process.env, accessToken, liveMatches, background, art = async () => null, assets = async () => ({}), base, streamerAlive, fetchImpl = (...a) => fetch(...a), now = () => Date.now() }) {
-  const PRIV = ['public', 'unlisted', 'private'].includes(env.YT_PRIVACY) ? env.YT_PRIVACY : 'public';
+  const PRIV0 = ['public', 'unlisted', 'private'].includes(env.YT_PRIVACY) ? env.YT_PRIVACY : 'public';
+  const AFTER = () => { const a = db().ytAfterPublic; return a && typeof a.on === 'boolean' ? a.on : env.YT_AFTER_PUBLIC === '1'; };   // off until the owner turns it on
+  const LIVE_PRIV = ['unlisted', 'private'].includes(env.YT_LIVE_PRIVACY) ? env.YT_LIVE_PRIVACY : 'unlisted';
+  const privacyNow = () => AFTER() ? LIVE_PRIV : PRIV0;
+  const MIN_PUBLIC = Math.max(1, +env.YT_PUBLIC_MIN_MINUTES || 10) * 60;
+  const isoSec = d => { const m = /^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(String(d || '')); return m ? (+m[1] || 0) * 86400 + (+m[2] || 0) * 3600 + (+m[3] || 0) * 60 + (+m[4] || 0) : 0; };
   const DAILY = Math.max(1, +env.YT_PLAN_DAILY || 24), AHEAD = Math.max(1, +env.YT_PLAN_AHEAD_H || 24) * 36e5;
   // a live the app listed that has not gone on air this many minutes after its planned start is deleted from YouTube
   // (default 60: a toss is 30 minutes before the start and a late streamer still makes it; a match delayed longer gets a fresh live
@@ -271,7 +281,7 @@ ${sh(16, 12)}${live(1112, 16)}</svg>`;
     const start = new Date(Math.max(now() + 2 * 60e3, t0 || 0)).toISOString();
     const s = await yt('POST', 'liveStreams?part=snippet,cdn,contentDetails', { snippet: { title: w.title.slice(0, 128) }, cdn: { frameRate: '30fps', ingestionType: 'rtmp', resolution: '720p' }, contentDetails: { isReusable: false } });
     let bc;
-    try { bc = await yt('POST', 'liveBroadcasts?part=snippet,status,contentDetails', { snippet: { title: w.title, description: w.description, scheduledStartTime: start }, status: { privacyStatus: PRIV, selfDeclaredMadeForKids: false }, contentDetails: { enableAutoStart: true, enableAutoStop: true, enableDvr: true, latencyPreference: 'low', monitorStream: { enableMonitorStream: false } } }); }
+    try { bc = await yt('POST', 'liveBroadcasts?part=snippet,status,contentDetails', { snippet: { title: w.title, description: w.description, scheduledStartTime: start }, status: { privacyStatus: privacyNow(), selfDeclaredMadeForKids: false }, contentDetails: { enableAutoStart: true, enableAutoStop: true, enableDvr: true, latencyPreference: 'low', monitorStream: { enableMonitorStream: false } } }); }
     catch (e) { await yt('DELETE', `liveStreams?id=${s.id}`).catch(() => {}); throw e; }
     // a half-made live (bind failed) is removed at once, so a retry never leaves an empty "Upcoming" behind
     try { await yt('POST', `liveBroadcasts/bind?id=${bc.id}&part=id&streamId=${s.id}`); }
@@ -437,6 +447,35 @@ ${sh(16, 12)}${live(1112, 16)}</svg>`;
     return { removed, failed, left: st.old.length };
   }
 
+  // after the match: make the finished recording of our own live public, once per match
+  async function publishFinished(list) {
+    const p = P(), d = db(); p.published = p.published || {}; if (!AFTER()) return 0;
+    const byId = new Map(list.map(m => [String(m.id), m])), off = (d.ytAfterPublic && d.ytAfterPublic.off) || {};
+    let n = 0;
+    for (const it of Object.values(p.items)) {
+      if (!it.aired || !it.broadcast || it.pub || it.removed) continue;
+      const m = byId.get(String(it.id)); if (m && !m.ended) continue;   // still playing: wait
+      if (off[it.id]) { it.pub = 'off'; continue; }
+      if (d.streamGate && (d.streamGate['w' + it.id] || d.streamGate['m' + it.id])) { it.pub = 'paid'; continue; }   // a paid viewing pass: stays as it is
+      const done = p.published[it.id]; if (done && done !== it.broadcast) { it.pub = 'duplicate'; continue; }   // one video per match, never twice
+      if (n >= 4 || !quotaOk(60, false)) break;
+      try {
+        const r = await yt('GET', `videos?part=status,processingDetails,contentDetails,liveStreamingDetails&id=${encodeURIComponent(it.broadcast)}`), v = r.items && r.items[0];
+        if (!v) { it.pub = 'gone'; continue; }
+        const ls = v.liveStreamingDetails || {};
+        if (!ls.actualStartTime) { if (m && m.ended && now() - Date.parse(it.start || 0) > 864e5) it.pub = 'never aired'; continue; }
+        if (!ls.actualEndTime) continue;   // still on air
+        const proc = (v.processingDetails && v.processingDetails.processingStatus) || '', ready = proc === 'succeeded' || (v.status && v.status.uploadStatus === 'processed');
+        if (!ready) continue;   // YouTube is still processing the recording: try again next round
+        if (isoSec(v.contentDetails && v.contentDetails.duration) < MIN_PUBLIC) { it.pub = 'short'; continue; }
+        if (!v.status || v.status.privacyStatus !== 'public') await yt('PUT', 'videos?part=status', { id: it.broadcast, status: { privacyStatus: 'public', selfDeclaredMadeForKids: false, embeddable: true, publicStatsViewable: true } });
+        it.pub = 'public'; it.pubAt = new Date(now()).toISOString(); p.published[it.id] = it.broadcast; n++;
+      } catch (e) { st.lastError = 'after-match publish: ' + e.message; if (Q().qBlocked) break; }
+    }
+    const keys = Object.keys(p.published); if (keys.length > 500) for (const k of keys.slice(0, keys.length - 500)) delete p.published[k];
+    return n;
+  }
+
   async function tick() {
     if (st.running) return; st.running = true; st.last = new Date(now()).toISOString();
     try {
@@ -446,6 +485,7 @@ ${sh(16, 12)}${live(1112, 16)}</svg>`;
       const onAir = streaming ? assignedKeys(list) : new Set();
       st.lastError = '';
       if (!Q().qBlocked) await clean(list, onAir).catch(e => { st.lastError = 'cleanup: ' + e.message; });   // runs even while no streamer is up, so unaired lives never pile up
+      if (!Q().qBlocked) await publishFinished(list).catch(e => { st.lastError = 'after-match publish: ' + e.message; });
       if (!streaming) { st.lastError = 'waiting for the streamer server (no lives listed until it runs)'; save(); return; }
       const want = wanted(list), wantSet = new Set(want.map(([m, l]) => m.id + '|' + l)), wantId = new Set(want.map(([m]) => String(m.id)));
       let n = 0;
@@ -464,7 +504,7 @@ ${sh(16, 12)}${live(1112, 16)}</svg>`;
       for (const [k, it] of Object.entries(p.items)) {
         const m = byId.get(it.id), age = now() - Date.parse(it.start);
         if (age > 3 * 864e5 && (it.ytDeleted || it.aired || it.removed)) { delete p.items[k]; continue; }   // an unaired one stays until YouTube shows it gone
-        if (m && m.ended && it.aired) delete p.items[k];       // streamed and the match is over: forget it
+        if (m && m.ended && it.aired && (it.pub || !AFTER())) delete p.items[k];       // streamed, over and (with the after-match switch) its recording handled: forget it
       }
       // sweep our own lives that are not wanted right now: check each one's real YouTube state and delete it unless it is
       // actually on air. Catches dead "Upcoming" and wrongly-kept entries alike. Only our own auto-created broadcasts.
@@ -511,12 +551,12 @@ ${sh(16, 12)}${live(1112, 16)}</svg>`;
   }
 
   function start() { setTimeout(tick, 90e3); setInterval(tick, 10 * 60e3); }
-  function status() { const p = P(), q = Q(); return { last: st.last, lastError: st.lastError, madeToday: p.madeDay === today() ? p.made || 0 : 0, daily: DAILY, quota: { day: q.qDay, units: q.units || 0, limit: LIMIT, keptForMain: RESERVE, usedUp: !!q.qBlocked }, cleanup: { graceMin: Math.round(GRACE / 60e3), lastRun: st.lastClean, removedSinceStart: st.deleted, pending: st.ours.length, oldAppLivesWaitingForOwner: st.old.length }, items: Object.values(p.items).map(i => ({ name: i.name, lang: i.lang, start: i.start, url: 'https://youtu.be/' + i.broadcast, thumb: !!i.thumb, tags: !!i.tags, aired: !!i.aired, removed: !!(i.removed || i.ytDeleted), err: i.thumbErr || i.tagErr || '' })) }; }
+  function status() { const p = P(), q = Q(); return { afterMatch: { on: AFTER(), livePrivacy: privacyNow(), minMinutes: MIN_PUBLIC / 60, published: Object.keys(p.published || {}).length, items: Object.values(p.items).filter(it => it.pub).map(it => ({ id: it.id, video: it.broadcast, result: it.pub, at: it.pubAt || null })).slice(-30) }, last: st.last, lastError: st.lastError, madeToday: p.madeDay === today() ? p.made || 0 : 0, daily: DAILY, quota: { day: q.qDay, units: q.units || 0, limit: LIMIT, keptForMain: RESERVE, usedUp: !!q.qBlocked }, cleanup: { graceMin: Math.round(GRACE / 60e3), lastRun: st.lastClean, removedSinceStart: st.deleted, pending: st.ours.length, oldAppLivesWaitingForOwner: st.old.length }, items: Object.values(p.items).map(i => ({ name: i.name, lang: i.lang, start: i.start, url: 'https://youtu.be/' + i.broadcast, thumb: !!i.thumb, tags: !!i.tags, aired: !!i.aired, removed: !!(i.removed || i.ytDeleted), err: i.thumbErr || i.tagErr || '' })) }; }
   // the YouTube video id currently streaming a match (the app shows it instead of rendering the 3D on the phone)
   function watch(id, lang) {
     const p = P(), order = [id + '|' + lang, id + '|hi', id + '|en', id + '|te'];
     for (const k of order) { const it = p.items[k]; if (live(it) && it.aired) return { video: it.broadcast, lang: it.lang }; }
     return { video: null };
   }
-  return { start, tick, slot, status, words, svgThumb, thumbnail, assign, watch, orderedPairs, wanted, mayCreate, oldLives, removeOld, cleanPlan };
+  return { start, tick, slot, status, publishFinished, words, svgThumb, thumbnail, assign, watch, orderedPairs, wanted, mayCreate, oldLives, removeOld, cleanPlan };
 }
