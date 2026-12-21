@@ -115,7 +115,13 @@ const ctype=f=>f.endsWith('.m3u8')?'application/vnd.apple.mpegurl':f.endsWith('.
   const pop=await p.evaluate(()=>document.querySelector('.wl-pop').innerText);console.log('event:',pop);assert(/FOUR/.test(pop),'four shown on the animated score');
   await shot('03-dead-link-falls-back-to-3d.png');
   await p.click('.wl-3dgo');await p.waitForSelector('.wl-tv iframe[src*="virtual-live?id=cd1"]',{timeout:5000});
-  const src=await p.evaluate(()=>document.querySelector('.wl-tv iframe').getAttribute('src'));console.log('3d:',src);assert(/only3d=1/.test(src),'3D live of this match opens');}
+  const src=await p.evaluate(()=>document.querySelector('.wl-tv iframe').getAttribute('src'));console.log('3d:',src);assert(/only3d=1/.test(src),'3D live of this match opens');
+  // this machine cannot start the 3D: after the deadline the Live TV moves on to the animated score by itself, and a redraw does not bring the 3D back
+  await p.evaluate(()=>{window.WL_3D_MS=4000;render()});
+  await p.waitForFunction(()=>document.querySelector('.wl-tv .wl-anim')&&!document.querySelector('.wl-tv iframe'),null,{timeout:20000});
+  await p.evaluate(()=>render());await p.waitForTimeout(500);
+  const fb=await p.evaluate(()=>({anim:!!document.querySelector('.wl-tv .wl-anim'),ifr:!!document.querySelector('.wl-tv iframe'),src:[...document.querySelectorAll('.wl-src button')].map(x=>x.innerText.trim())}));console.log('3d fallback:',JSON.stringify(fb));
+  assert(fb.anim&&!fb.ifr&&!fb.src.some(x=>/3D/.test(x)),'3D that cannot start falls back to the animated score');}
 
  for(const tab of ['info','sc']){await p.evaluate(t=>{UI.wm.tab=t;render()},tab);await p.waitForTimeout(300);console.log('tab',tab,'card visible:',await vis())}
  await p.evaluate(()=>{UI.wm.tab='live';render()});

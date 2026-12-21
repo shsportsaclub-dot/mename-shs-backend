@@ -40,6 +40,7 @@ let fails=0;const ok=(c,m)=>{console.log((c?'ok   ':'FAIL ')+m);if(!c)fails++};
   await shot('14-golive-pay-upi.png');
   await p.fill('#py-utr','111122223333');await p.click('[data-a="pySend"]');await p.waitForTimeout(1200);
   await go('score');await p.evaluate(()=>{UI.gl.at={};render()});await p.waitForTimeout(1200);
+  await p.waitForFunction(()=>/admin is checking/.test((document.querySelector('#golive-fee')||{}).innerText||''),null,{timeout:10000}).catch(()=>{});   // the slower CI machine needs more than a fixed pause for the payment status to come back
   t=await p.locator('#golive-fee').innerText().catch(()=>'');ok(/admin is checking/.test(t),'organiser sees that the admin is checking');
   await shot('15-golive-waiting.png','.sh-scstr');
   // 4. the admin confirms on the admin page
