@@ -89,10 +89,10 @@ export function buildArena(T,sp){
   if(sp.kind==='goal'){ln(0,-Wd/2,0,Wd/2);ci(0,0,9.15);for(const sg of[-1,1]){rc(sg*L/2,-20.15,sg*(L/2-16.5),20.15);rc(sg*L/2,-9.16,sg*(L/2-5.5),9.16)}}
   else if(sp.kind==='try'){ln(0,-Wd/2,0,Wd/2);for(const sg of[-1,1]){ln(sg*(L/2-10),-Wd/2,sg*(L/2-10),Wd/2);ln(sg*(L/2-22),-Wd/2,sg*(L/2-22),Wd/2)}}
   else if(sp.kind==='hoop'){ln(0,-Wd/2,0,Wd/2);ci(0,0,1.8);for(const sg of[-1,1]){rc(sg*L/2,-2.45,sg*(L/2-5.8),2.45);ci(sg*(L/2-1.6),0,6.75,sg>0?Math.PI*.62:-Math.PI*.38,sg>0?Math.PI*1.38:Math.PI*.38)}}
-  else if(sp.kind==='raid'){ln(0,-Wd/2,0,Wd/2,'#ffd84d',s*.2);ln(-L/2+3.75,-Wd/2,-L/2+3.75,Wd/2);ln(L/2-3.75,-Wd/2,L/2-3.75,Wd/2)}
+  else if(sp.kind==='raid'){/* kabaddi (WKF/PKL): mid line, baulk lines 3.75 m from it, bonus lines 1 m beyond, 1 m lobbies on both sides */ln(0,-Wd/2,0,Wd/2,'#ffd84d',s*.2);for(const sg of[-1,1]){ln(sg*3.75,-Wd/2+1,sg*3.75,Wd/2-1);ln(sg*4.75,-Wd/2+1,sg*4.75,Wd/2-1,'#bfe9ff')}ln(-L/2,-Wd/2+1,L/2,-Wd/2+1);ln(-L/2,Wd/2-1,L/2,Wd/2-1)}
   else{ln(0,-Wd/2,0,Wd/2,'#fff',s*.18);if(sp.shuttle||sp.n>=1&&!sp.table){ln(-L/2*.46,-Wd/2,-L/2*.46,Wd/2);ln(L/2*.46,-Wd/2,L/2*.46,Wd/2);ln(-L/2,0,L/2,0)}}
   const m=new T.Mesh(new T.PlaneGeometry(L+2*apron,Wd+2*apron),new T.MeshStandardMaterial({map:tex(c,1,1),roughness:.9}));m.rotation.x=-Math.PI/2;m.receiveShadow=true;g.add(m);
-  const out=new T.Mesh(new T.PlaneGeometry(L*8,Wd*10+500),new T.MeshStandardMaterial({color:0x2b3040,roughness:1}));out.rotation.x=-Math.PI/2;out.position.y=-.02;g.add(out)}
+  const out=new T.Mesh(new T.PlaneGeometry(L*8,Wd*10+500),new T.MeshStandardMaterial({color:0x2b3040,roughness:1}));out.rotation.x=-Math.PI/2;out.position.y=-.3;out.renderOrder=-1;g.add(out)}   /* well below the court: with a low-precision depth buffer (software 3D, some phones) the two floors fought and the dark one could cover the court */
  /* crowd banks on the far side and both ends, ad boards on the touchline */
  const crowd=(()=>{const c=cv(512,128),x=c.getContext('2d');x.fillStyle='#1b2236';x.fillRect(0,0,512,128);const cols=['#2a58c9','#3a6bdc','#ffffff','#e9ecf5','#d9def0','#1d3fa0','#f2c230','#c8cde0','#c0392b','#8a98c8'],sk=['#c68a5a','#a8693f','#e0b08a','#8a5532'];
   for(let r=0;r<16;r++){const y=r*8+6;for(let i=0;i<75;i++){const q=i*6.8+(r%2)*3;if(rnd()<.06)continue;x.fillStyle=cols[rnd()*cols.length|0];x.fillRect(q,y+1,5,6);x.fillStyle=sk[rnd()*sk.length|0];x.fillRect(q+1,y-2,3,3)}}return c})();
