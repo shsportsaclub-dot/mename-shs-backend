@@ -52,6 +52,7 @@
   // every match always has something to watch: world cricket gets the Scoring Heroes 3D live of this very match,
   // every other match (football, tennis, our own matches...) gets the animated live score; no test video is ever shown
   if(d.sport==='cricket'&&/^w/.test(d.key))list.push({name:tr('d3','3D Live'),kind:'3d',type:'3d',embed:API()+'/virtual-live?id='+encodeURIComponent(d.key.slice(1))+'&lang='+encodeURIComponent(vlLang())+'&only3d=1'});
+  list=list.filter(s=>!(failed.get(d.key)||new Set()).has(s.url||s.embed));   // a 3D that could not start is not offered again
   list.push({name:tr('anim','Animated live'),kind:'anim',type:'anim'});
   return list}
  const vlLang=()=>{let v='';try{v=localStorage.getItem('vlLang')||''}catch(e){}const l=String(v||(S.settings&&S.settings.lang)||(S.prefs&&S.prefs.lang)||'en').toLowerCase().split('-')[0];return['te','hi'].includes(l)?l:'en'};
@@ -132,10 +133,11 @@
  // ---- player: hls.js for .m3u8, move to the next source when one fails ----
  let hlsP=null;const hls=()=>hlsP||(hlsP=new Promise((ok,no)=>{if(window.Hls)return ok(window.Hls);const sc=document.createElement('script');sc.src=API()+'/vendor/hls.min.js';sc.onload=()=>ok(window.Hls);sc.onerror=no;document.head.appendChild(sc)}));
  function fail(key,url){const f=failed.get(key)||new Set();if(f.has(url))return;f.add(url);failed.set(key,f);choice.set(key,0);render()}
+ const t3d=new Map();   // when the 3D of each match was first opened: the screen can redraw the frame, the deadline stays
  function watch3d(){   // a device that cannot start the 3D (no 3D graphics, too slow) moves on to the animated live score by itself
-  document.querySelectorAll('.wl-tv iframe[src*="/virtual-live?"]').forEach(f=>{if(f._wl3d)return;f._wl3d=1;const key=f.closest('.wl-tv').dataset.wl,src=f.getAttribute('src'),t0=Date.now();
-   const tick=()=>{if(!f.isConnected)return;let st='';try{const d=f.contentDocument;if(d&&d.body&&d.body.classList.contains('sh3d'))return;st=((d&&d.getElementById('sh3dStatus'))||{}).textContent||''}catch(e){}
-    if(/unavailable|అందుబాటులో లేదు|उपलब्ध नहीं/.test(st)||Date.now()-t0>70000)return fail(key,src);setTimeout(tick,3000)};setTimeout(tick,3000)})}
+  document.querySelectorAll('.wl-tv iframe[src*="/virtual-live?"]').forEach(f=>{if(f._wl3d)return;f._wl3d=1;const key=f.closest('.wl-tv').dataset.wl,src=f.getAttribute('src');if(!t3d.has(key))t3d.set(key,Date.now());
+   const tick=()=>{if(!f.isConnected)return;let st='';try{const d=f.contentDocument;if(d&&d.body&&d.body.classList.contains('sh3d')){t3d.set(key,Infinity);return}st=((d&&d.getElementById('sh3dStatus'))||{}).textContent||''}catch(e){}
+    if(/unavailable|అందుబాటులో లేదు|उपलब्ध नहीं/.test(st)||Date.now()-t3d.get(key)>(window.WL_3D_MS||70000))return fail(key,src);setTimeout(tick,2000)};setTimeout(tick,2000)})}
  function attach(){
   watch3d();
   document.querySelectorAll('video[data-wlhls]').forEach(v=>{
