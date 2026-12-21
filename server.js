@@ -3,6 +3,7 @@ import {createJsonOutbox,createPostgresOutbox} from './scoreline-outbox.mjs';
 import { reviewFeedUrl, reviewScoreFeed } from './scripts/review-live-feed.mjs';
 import {lockFace, lookupFace, playerKey} from './public/vendor/sh-live-face-id.js';
 import {externalCatalogue} from './external-watch.mjs';
+import {createWatchGuide} from './watch-guide.mjs';
 import {resolveLanguage, languageCatalog} from './media-studio/languages.mjs';
 import {prepareMedia, publishDecision, normalizeLanguage} from './media-studio/media-engine.mjs';
 import {runPipeline, generateImage, renderNewsPoster, publicJob, buildImagePrompt, buildMatchImagePrompt, seedFor, sniff} from './media-studio/news-pipeline.mjs';
@@ -1181,6 +1182,31 @@ routes['GET /api/external-watch'] = async req => {
   return [200,{ok:true,items:externalCatalogue({streams:db.streams||{},configured,
     territory:String(req.headers['cf-ipcountry']||req.headers['x-vercel-ip-country']||'').toUpperCase(),entitled:key=>streamEntitled(session,key)})}];
 };
+// ---- Watch live guide: official broadcasters, official YouTube lives, screened free-TV playlists, own streams, demo feed ----
+const WG = createWatchGuide({ env: E });
+routes['POST /api/watch-options'] = async (req, body) => {
+  const s = grUser(req), match = body && typeof body.match === 'object' ? body.match : null;
+  if (!match) return [400, { ok: false, error: 'match missing' }];
+  const key = String(match.key || ''), own = [];
+  if (/^[mw][\w-]{1,80}$/.test(key)) {
+    const base = key, ent = streamEntitled(s, base);
+    if (ent) for (const [k, v] of Object.entries(db.streams || {})) if (streamBase(k) === base && /^https:\/\//.test(String(v).split('#')[0])) own.push({ name: 'Match stream' + (k === base ? '' : ' ' + k.slice(-1)), kind: 'own', type: /\.m3u8($|[?#])/i.test(v) ? 'hls' : 'link', url: String(v).split('#')[0] });
+    if (key.startsWith('w')) { try { const w = YTP.watch(key.slice(1), String(body.lang || 'en').slice(0, 4)); if (w && w.video) own.push({ name: 'Scoring Heroes channel', kind: 'own', type: 'youtube', video: w.video, embed: 'https://www.youtube-nocookie.com/embed/' + w.video, url: 'https://www.youtube.com/watch?v=' + w.video }); } catch {} }
+  }
+  const country = String(body.country || req.headers['cf-ipcountry'] || 'IN').toUpperCase().slice(0, 2);
+  return [200, await WG.options(match, { country, overrides: db.watchGuide || {}, own })];
+};
+routes['POST /api/watch-guide'] = async (req, body) => {   // admins add or remove an official place to watch, for one match or a series name
+  const s = grUser(req); if (!s || s.u.role !== 'admin') return [403, { ok: false, error: 'Only admins can change where-to-watch' }];
+  const scope = body.scope === 'series' ? 'series' : 'match', id = String(body.id || '').slice(0, 120), name = String(body.name || '').trim().slice(0, 60), url = String(body.url || '').trim();
+  if (!id) return [400, { ok: false, error: 'Match key or series name missing' }];
+  if (url && (!/^https:\/\//i.test(url) || url.length > 400)) return [400, { ok: false, error: 'The link must start with https://' }];
+  db.watchGuide = db.watchGuide || {}; const g = db.watchGuide[scope] = db.watchGuide[scope] || {};
+  if (body.remove) g[id] = (g[id] || []).filter(x => x.name !== name); else if (name) g[id] = [...(g[id] || []).filter(x => x.name !== name), { name, kind: url ? 'app' : 'tv', url: url || undefined, checked: new Date().toISOString().slice(0, 7) }].slice(-8);
+  if (g[id] && !g[id].length) delete g[id];
+  saveDb(); return [200, { ok: true, watchGuide: db.watchGuide }];
+};
+routes['GET /api/watch-guide/status'] = async () => [200, { ok: true, youtube: { checkedAt: WG.state.ytAt, channels: WG.state.ytChannels, lives: WG.state.lives }, iptv: { checkedAt: WG.state.iptvAt, entries: WG.state.entries, accepted: WG.state.iptv.ok.length, rejected: WG.state.iptv.rejected.length, error: WG.state.iptvErr } }];
 routes['GET /api/streams'] = async (req) => {
   const s = grUser(req), out = {}, locked = [];
   const lockedBy = {};
@@ -2272,7 +2298,7 @@ async function fbCached(key, ttl, fn) {
 let APP_PAGE = null;
 function appPage() {
   if (APP_PAGE) return APP_PAGE;
-  const html = Buffer.from(fs.readFileSync(new URL('./app-index.html', import.meta.url), 'utf8').replace('__SH_BUILD__', String(E.RENDER_GIT_COMMIT || '').slice(0, 7) || 'local').replace('</body>', '<script src="/external-watch-link.js" defer></script></body>').replace('</head>', '<style id="sh-main-live-reference">' + fs.readFileSync(new URL('./public/main-live-reference.css', import.meta.url), 'utf8') + '</style><script>' + fs.readFileSync(new URL('./public/match-market-display.js', import.meta.url), 'utf8') + '</script></head>'));
+  const html = Buffer.from(fs.readFileSync(new URL('./app-index.html', import.meta.url), 'utf8').replace('__SH_BUILD__', String(E.RENDER_GIT_COMMIT || '').slice(0, 7) || 'local').replace('</body>', '<script src="/external-watch-link.js" defer></script><script src="/watch-live.js" defer></script></body>').replace('</head>', '<style id="sh-main-live-reference">' + fs.readFileSync(new URL('./public/main-live-reference.css', import.meta.url), 'utf8') + '</style><script>' + fs.readFileSync(new URL('./public/match-market-display.js', import.meta.url), 'utf8') + '</script></head>'));
   const page = splitAppScripts(html.toString('utf8'));
   return (APP_PAGE = { html: page, gz: zlib.gzipSync(page, { level: 9 }), br: zlib.brotliCompressSync(page, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 6 } }), etag: '"' + crypto.createHash('sha1').update(page).digest('hex').slice(0, 24) + '"' });
 }
@@ -3308,7 +3334,10 @@ http.createServer(async (req, res) => {
     try { const html = fs.readFileSync(new URL('./public/install.html', import.meta.url)); res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-cache' }); return res.end(html); }
     catch { return out(404, { ok: false, error: 'Install page not available' }); }
   }
-  if(req.method==='GET' && ['/watch','/external-watch.js','/external-watch.css','/external-watch-link.js'].includes(path)){
+  if (req.method === 'GET' && path === '/vendor/hls.min.js') {   // hls.js 1.5.8 (Apache-2.0), plays .m3u8 in the Watch live player
+    try { const body = fs.readFileSync(new URL('./public/vendor/hls.min.js', import.meta.url)); res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=604800', 'access-control-allow-origin': '*', 'x-content-type-options': 'nosniff' }); return res.end(body); } catch { return out(404, { ok: false }); }
+  }
+  if(req.method==='GET' && ['/watch','/external-watch.js','/external-watch.css','/external-watch-link.js','/watch-live.js'].includes(path)){
     const file=path==='/watch'?'external-watch.html':path.slice(1);
     try{const content=fs.readFileSync(new URL('./public/'+file,import.meta.url));
       res.writeHead(200,{'content-type':file.endsWith('.js')?'text/javascript; charset=utf-8':file.endsWith('.css')?'text/css; charset=utf-8':'text/html; charset=utf-8','cache-control':'no-store','referrer-policy':'no-referrer','x-content-type-options':'nosniff'});return res.end(content);
