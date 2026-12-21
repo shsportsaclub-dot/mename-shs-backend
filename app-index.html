@@ -12493,6 +12493,77 @@ Object.assign(C,{ovAd(v){S.stream.adText=String(v||'').slice(0,140);save()}});
  F.scstream=async function(fd){const url=String(fd.get('url')||'').trim(),key=String(fd.get('key')||'');if(url&&!/^https:\/\//i.test(url))return toast('The link must start with https://',3000);await saveStream(key,url);UI.scStr=!url;toast(url?'Stream link saved':'Stream removed');render()};
 }
 
+/* ---------------- 107b GO LIVE FEE: organisers pay the app owner by UPI before they stream; the super admin sets the prices and confirms each payment ---------------- */
+{
+ const base=()=>(typeof apiBase==='function'&&apiBase())||'';
+ const call=async(m,path,body)=>{try{const r=await fetch(base()+path,{method:m,headers:{'Content-Type':'application/json',Authorization:'Bearer '+(S.tok||'')},body:m==='GET'?undefined:JSON.stringify(body||{})});return await r.json()}catch(e){return {ok:false,error:'No connection'}}};
+ const G=()=>(UI.gl=UI.gl||{st:{},at:{},adm:null,why:''});
+ const val=id=>String((document.getElementById(id)||{}).value||'').trim();
+ const rs=p=>'₹'+((+p||0)/100).toLocaleString('en-IN',{maximumFractionDigits:2});
+ const isAdm=()=>!!(S.user&&S.user.role==='admin');
+ const cur=()=>S.matches.find(x=>x.id===UI.sid)||S.matches.filter(x=>x.status!=='done').slice(-1)[0];
+ const load=async(key,force)=>{const g=G();if(!base()||!S.tok)return;if(!force&&g.at[key]&&Date.now()-g.at[key]<20000)return;g.at[key]=Date.now();const r=await call('GET','/api/golive/status?key='+encodeURIComponent(key));if(r&&r.ok){const o=JSON.stringify(g.st[key]||null);g.st[key]=r;if(o!==JSON.stringify(r))render()}};
+ window.shGoLiveStatus=k=>G().st[k];
+ const steps=c=>`<ol class="gl-steps"><li>Pick where your video runs and press Pay.</li><li>Pay ${esc(c.payee||'Scoring Heroes')} by any UPI app, then send the 12-digit UTR from the payment details.</li><li>The admin checks the bank and confirms. Nothing unlocks automatically.</li><li>Go Live opens for this match only.</li></ol>`;
+ const choices=(key,c)=>`<div class="gl-opts">
+   <div class="gl-opt"><div><b>Scoring Heroes channel</b><div class="mu sm">Your match is streamed on the Scoring Heroes YouTube channel. After the admin confirms, the stream key for this match appears here.</div></div><div class="gl-pr">${rs(c.ours)}</div><button type="button" class="btn sm" data-a="glPay" data-k="${esc(key)}" data-v="ours">Pay ${rs(c.ours)}</button></div>
+   <div class="gl-opt"><div><b>Your own channel</b><div class="mu sm">You stream on your own YouTube or Facebook. After the admin confirms, the stream link box opens here so viewers watch inside the app.</div></div><div class="gl-pr">${rs(c.own)}</div><button type="button" class="btn sm" data-a="glPay" data-k="${esc(key)}" data-v="own">Pay ${rs(c.own)}</button></div></div>`;
+ /* the gate shown in place of the stream link box until the fee is confirmed */
+ const gate=(key,st)=>{const c=st.fee||{},w=st.status==='submitted',rj=st.status==='rejected';
+  if(st.unlocked&&st.opt==='ours')return `<div class="gl-box" id="golive-fee"><div class="row" style="justify-content:space-between;align-items:center"><b>Go Live fee paid</b><span class="pill ok">Scoring Heroes channel</span></div>
+   <div class="mu sm" style="margin:6px 0">Your match streams on the Scoring Heroes YouTube channel. Use this stream key in OBS, Larix or another streaming app (Server: rtmp://a.rtmp.youtube.com/live2).</div>
+   ${st.ingest?`<div class="gl-key"><code>${esc(st.ingest)}</code><button type="button" class="btn sm ghost" data-a="glCopy" data-v="${esc(st.ingest)}">Copy key</button></div>`:'<div class="need">The admin has not added the stream key yet. It appears here as soon as they do.</div>'}
+   <div class="mu sm" style="margin-top:6px">${st.watch?'Viewers watch it inside the app now.':'The admin puts the watch link on this match, so viewers watch inside the app.'} Keep the key private.</div></div>`;
+  return `<div class="gl-box" id="golive-fee"><div class="row" style="justify-content:space-between;align-items:center"><b>Go Live fee</b>${w?'<span class="pill">Waiting for the admin</span>':rj?'<span class="pill bad">Payment rejected</span>':'<span class="pill">Not paid</span>'}</div>
+   <div class="mu sm" style="margin:6px 0">To go live with this match, pay a one-time fee to Scoring Heroes first. The admin sets these prices.</div>
+   ${w?`<div class="need">You paid ${rs(st.amount)} for ${st.opt==='ours'?'the Scoring Heroes channel':'your own channel'}. The admin is checking it. Go Live opens as soon as they confirm.</div><div class="row" style="gap:8px;margin-top:6px;flex-wrap:wrap"><button type="button" class="btn sm ghost" data-a="glOpen" data-id="${esc(st.charge)}">Open payment</button><button type="button" class="btn sm ghost" data-a="glRefresh" data-k="${esc(key)}">Refresh</button></div>`
+     :`${rj?`<div class="need">The admin rejected your payment${st.why?': '+esc(st.why):''}. You can pay again.</div>`:''}${choices(key,c)}`}
+   ${c.note?`<div class="mu sm" style="margin-top:6px">${esc(c.note)}</div>`:''}
+   <details class="gl-how"><summary>How it works</summary>${steps(c)}<div class="mu sm">This fee is only for streaming. Watching stays free for viewers, unless you also sell a viewing pass, which is separate and paid to you.</div></details></div>`};
+ /* scoring screen card (block 107) */
+ const v0=vScore;vScore=function(){const h=v0.apply(this,arguments);if(typeof h!=='string'||!h.includes('sh-scstr'))return h;const m=cur();if(!m||isAdm())return h;const key='m'+m.id,st=G().st[key];setTimeout(()=>load(key),0);
+  if(!st||!st.need)return h;
+  if(st.unlocked&&st.opt==='own')return h.replace('<b>&#128250; Live streaming</b>','<b>&#128250; Live streaming</b><span class="pill ok">Go Live fee paid</span>');
+  const g=gate(key,st);
+  return h.replace(/<form data-f="scstream"[\s\S]*?<\/form>\s*<div class="mu sm"[^>]*>Go live with OBS[^<]*<\/div>/,g).replace(/<form data-f="scstream"[\s\S]*?<\/form>/,g)};
+ /* match screen stream card: the link box needs the same fee */
+ const sc0=streamCard;streamCard=function(key,live){const o=sc0.apply(this,arguments);if(typeof o!=='string'||!/^m/.test(String(key))||isAdm()||!o.includes('data-f="stream"'))return o;const k=String(key).replace(/_s\d$/,''),st=G().st[k];setTimeout(()=>load(k),0);
+  if(!st||!st.need||(st.unlocked&&st.opt==='own'))return o;return o.replace(/<form data-f="stream"[\s\S]*?<\/form>/,gate(k,st))};
+ /* admin page */
+ const loadAdm=async()=>{const g=G(),r=await call('GET','/api/golive/payments');g.adm=r.ok?r:{error:r.error||'Could not load'};render()};
+ const pill=s=>`<span class="pill ${s==='confirmed'?'ok':s==='submitted'?'':'bad'}">${({confirmed:'Paid',submitted:'Waiting',rejected:'Rejected'})[s]||s}</span>`;
+ XV.golive=function(){const g=G();if(!isAdm())return '<div class="bar"><h2>Go Live fee</h2></div><div class="card"><div class="mu sm">Only the super admin can open this page.</div></div>';if(g.adm===null){g.adm={loading:true};setTimeout(loadAdm,0)}
+  const a=g.adm||{},f=a.fee||{},L=a.items||[],t=a.totals||{};
+  const row=c=>`<div class="card gl-pay"><div class="row" style="justify-content:space-between;gap:8px"><b>${esc(c.title)}</b><b>${rs(c.amount)}</b></div><div class="mu sm">${c.opt==='ours'?'Scoring Heroes channel':'Own channel'} · ${esc(c.by||'Organiser')} · match ${esc(c.key)}</div>
+   ${c.subs.length?c.subs.map(x=>`<div class="item" style="display:block;padding:6px 0;border-top:1px solid var(--bd)"><div class="row" style="justify-content:space-between"><span>${esc(x.byName)} <span class="mu sm">UTR ${esc(x.utr)}</span></span>${pill(x.status)}</div>${x.why?`<div class="mu sm">Reason: ${esc(x.why)}</div>`:''}${x.status==='submitted'?`<div class="row" style="gap:6px;margin-top:4px"><button type="button" class="btn sm" data-a="glYes" data-id="${esc(c.id)}" data-s="${esc(x.id)}">Mark paid</button><button type="button" class="btn sm ghost" data-a="glNo" data-id="${esc(c.id)}" data-s="${esc(x.id)}">Reject</button></div>`:''}</div>`).join(''):'<div class="mu sm">Not paid yet (no UTR sent).</div>'}
+   ${c.opt==='ours'&&c.subs.some(x=>x.status==='confirmed')?`<div class="gl-att"><label>Watch link on our channel<input id="glw-${esc(c.id)}" inputmode="url" placeholder="https://www.youtube.com/live/..." value="${esc(c.watch)}"></label><label>Stream key for the organiser ${c.ingest?'<span class="pill ok">set</span>':''}<input id="gli-${esc(c.id)}" autocomplete="off" placeholder="${c.ingest?'Leave empty to keep it':'xxxx-xxxx-xxxx-xxxx'}"></label><button type="button" class="btn sm" data-a="glAttach" data-id="${esc(c.id)}">Save for this match</button></div>`:''}</div>`;
+  return `<div class="bar"><h2>Go Live fee</h2></div>
+  <div class="card"><div class="mu sm">Organisers pay this fee by UPI before they stream a match. You choose both prices. The money goes straight to the UPI ID below; the app only records the UTR, and you confirm each payment after checking your bank. When the fee is off, everyone streams free.</div></div>
+  <div class="card" id="gl-set"><h3>Prices ${f.on?'<span class="pill ok">On</span>':'<span class="pill">Off</span>'}</h3>
+   <div class="row" style="gap:8px;flex-wrap:wrap"><label style="flex:1;min-width:130px">On the Scoring Heroes channel (₹)<input id="gl-ours" inputmode="decimal" value="${f.ours?esc(String(f.ours/100)):''}" placeholder="Your price"></label><label style="flex:1;min-width:130px">On their own channel (₹)<input id="gl-own" inputmode="decimal" value="${f.own?esc(String(f.own/100)):''}" placeholder="Your price"></label></div>
+   <div class="row" style="gap:8px;flex-wrap:wrap"><label style="flex:1;min-width:130px">UPI ID that receives the fee<input id="gl-upi" autocapitalize="off" value="${esc(f.upi||'')}" placeholder="name@bank"></label><label style="flex:1;min-width:130px">Name shown to the payer<input id="gl-name" maxlength="40" value="${esc(f.payee||'')}" placeholder="Scoring Heroes"></label></div>
+   <label>Note for organisers (optional)<input id="gl-note" maxlength="160" value="${esc(f.note||'')}" placeholder="e.g. Fee covers one match"></label>
+   <div class="row" style="gap:8px;margin-top:6px">${f.on?`<button type="button" class="btn sm" data-a="glSave" data-v="1">Save prices</button><button type="button" class="btn sm ghost" data-a="glSave" data-v="0">Turn off</button>`:`<button type="button" class="btn sm" data-a="glSave" data-v="1">Turn on</button><button type="button" class="btn sm ghost" data-a="glSave" data-v="0">Save, keep off</button>`}</div></div>
+  <div class="card"><div class="row" style="justify-content:space-between"><span>Paid</span><b>${t.confirmed||0} · ₹${(t.rupees||0).toLocaleString('en-IN')}</b></div><div class="row" style="justify-content:space-between"><span>Waiting for you</span><b>${t.waiting||0}</b></div>
+   <label style="margin-top:6px">Reason (needed to reject, the organiser sees it)<input id="gl-why" maxlength="120"></label><button type="button" class="btn sm ghost" style="margin-top:6px" data-a="glReload">Refresh</button></div>
+  ${a.loading?'<div class="card"><div class="mu">Loading…</div></div>':a.error?`<div class="card"><div class="need">${esc(a.error)}</div></div>`:L.length?L.map(row).join(''):'<div class="card"><div class="mu sm">No Go Live payments yet.</div></div>'}`};
+ const v1=vSettings;vSettings=function(){const o=v1.apply(this,arguments);if(!isAdm())return o;
+  return o+`<div class="card" id="gl-admin-card"><h3>Go Live fee</h3><div class="mu sm">Set what organisers pay before they stream (on our channel or their own), and confirm their UPI payments.</div><button type="button" class="btn sm" style="margin-top:6px" data-a="go" data-v="golive">Open Go Live fee</button></div>`};
+ const done=(r,m)=>{if(!r.ok){toast(r.error||'Could not do that',4500);return false}if(m)toast(m,3000);return true};
+ Object.assign(A,{
+  async glPay(d){const m=S.matches.find(x=>'m'+x.id===d.k);let ti='';try{ti=m?T(m.a).name+' v '+T(m.b).name:''}catch(e){}const r=await call('POST','/api/golive/start',{key:d.k,opt:d.v,title:ti});if(r.free){G().at[d.k]=0;load(d.k,true);return toast('Go Live is free right now',3000)}
+   if(!r.ok&&!r.charge)return toast(r.error||'Could not start',4500);if(!r.ok)toast(r.error,3500);G().at[d.k]=0;window.shPayOpen&&window.shPayOpen(r.charge)},
+  glOpen(d){window.shPayOpen&&window.shPayOpen(d.id)},
+  glRefresh(d){load(d.k,true)},
+  async glCopy(d){try{await navigator.clipboard.writeText(d.v);toast('Stream key copied')}catch(e){toast('Copy did not work, press and hold the key to copy',3500)}},
+  async glSave(d){const on=d.v==='1',r=await call('POST','/api/golive/fee',{on,ours:val('gl-ours'),own:val('gl-own'),upi:val('gl-upi'),payee:val('gl-name'),note:val('gl-note')});if(done(r,on?'Go Live fee is on':'Go Live fee is off')){G().st={};G().at={};loadAdm()}},
+  glReload(){loadAdm()},
+  async glYes(d){const r=await call('POST','/api/pay/decide',{id:d.id,sid:d.s,status:'confirmed'});if(done(r,'Marked paid. Go Live is open for this organiser.'))loadAdm()},
+  async glNo(d){const w=val('gl-why');if(w.length<3)return toast('Type a short reason in the Reason box first',4000);const r=await call('POST','/api/pay/decide',{id:d.id,sid:d.s,status:'rejected',reason:w});if(done(r,'Rejected'))loadAdm()},
+  async glAttach(d){const b={id:d.id,watch:val('glw-'+d.id)},k=val('gli-'+d.id);if(k)b.ingest=k;const r=await call('POST','/api/golive/attach',b);if(done(r,'Saved for this match')){pullStreams&&pullStreams();loadAdm()}}});
+ {const st=document.createElement('style');st.textContent='.gl-box{margin-top:8px;padding:10px;border:1px solid var(--bd);border-radius:10px;background:var(--c2,rgba(127,127,127,.06))}.gl-opts{display:grid;gap:8px;margin-top:6px}.gl-opt{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;padding:8px;border:1px solid var(--bd);border-radius:8px}.gl-opt .btn{grid-column:1/-1}.gl-pr{font-size:20px;font-weight:800}.gl-steps{margin:6px 0 4px 18px;padding:0;font-size:13px;line-height:1.45}.gl-how summary{cursor:pointer;margin-top:8px;font-size:13px}.gl-key{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.gl-key code{background:#0003;padding:4px 8px;border-radius:6px;word-break:break-all}.gl-att{margin-top:8px;padding-top:8px;border-top:1px dashed var(--bd)}';document.head.appendChild(st)}
+}
+
 /* ---------------- 108 SOCIAL DESTINATIONS BY COUNTRY, BROADCAST DASHBOARD (ticker, animations, lower third, go live), WORLD LANGUAGE SEARCH ---------------- */
 {
  const E=encodeURIComponent,W=n=>`<svg viewBox="0 0 24 24" aria-hidden="true">${n}</svg>`;

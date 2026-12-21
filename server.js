@@ -1253,6 +1253,7 @@ routes['POST /api/streams'] = async (req, body) => {
   const key = String(body.key || ''), url = String(body.url || '').trim();
   if (!/^[mw][\w-]{1,80}$/.test(key)) return [400, { ok: false, error: 'Bad match key' }];
   if (url && (!/^https:\/\//i.test(url) || url.length > 500)) return [400, { ok: false, error: 'The link must start with https://' }];
+  if (url && glNeeded({ u }, key) && !glUnlocked(key, phone, 'own')) return [402, { ok: false, error: glUnlocked(key, phone, 'ours') ? 'You paid to stream on the Scoring Heroes channel. The admin puts the watch link on this match.' : 'Pay the Go Live fee first. The admin confirms your UPI payment, then you can go live.', golive: true }];
   db.streams = db.streams || {};
   if (url) db.streams[key] = url; else delete db.streams[key];
   saveDb();
@@ -2080,7 +2081,7 @@ routes['POST /api/pay/submit'] = async (req, body) => {
 routes['POST /api/pay/decide'] = async (req, body) => {
   const s = grUser(req); if (!s) return [401, { ok: false, error: 'Please sign in first' }];
   const c = pyBag()[String(body.id || '')]; if (!c) return [404, { ok: false, error: 'Charge not found' }];
-  if (c.owner !== s.phone) return [403, { ok: false, error: 'Only the person collecting this payment can decide' }];
+  if (c.owner !== s.phone && !(c.kind === 'golive' && s.u.role === 'admin')) return [403, { ok: false, error: 'Only the person collecting this payment can decide' }];
   const x = (c.subs || []).find(y => y.id === body.sid); if (!x) return [404, { ok: false, error: 'Payment not found' }];
   const st = body.status === 'confirmed' ? 'confirmed' : body.status === 'rejected' ? 'rejected' : ''; if (!st) return [400, { ok: false, error: 'Choose confirm or reject' }];
   if (x.status !== 'submitted') return [400, { ok: false, error: 'Already decided' }];
@@ -2092,6 +2093,79 @@ routes['POST /api/pay/close'] = async (req, body) => {
   const c = pyBag()[String(body.id || '')]; if (!c) return [404, { ok: false, error: 'Charge not found' }];
   if (c.owner !== s.phone) return [403, { ok: false, error: 'Only the person collecting this payment can do this' }];
   c.open = body.open === true; saveDb(); return [200, { ok: true }];
+};
+
+// Go Live fee: before an organiser streams a match, they pay the app owner a fee by UPI. The super admin sets both prices (nothing is hard-coded):
+// "ours" = the stream runs on the Scoring Heroes YouTube channel, "own" = the organiser streams on their own channel (usually a little more).
+// It reuses the UPI charge flow above: the payer pays the owner's UPI ID, submits the 12-digit UTR, and an admin checks the bank and confirms. Go Live unlocks only after that.
+// Off by default. Admins never pay. The Watch live links and viewer passes are separate and are not touched by this fee.
+const GL_OPT = ['ours', 'own'];
+const glCfg = () => (db.goLive = db.goLive || { on: false, ours: 0, own: 0, upi: '', payee: '', note: '', owner: '' });
+const glCharges = () => Object.values(pyBag()).filter(c => c.kind === 'golive');
+const glMine = (key, phone) => glCharges().filter(c => c.ref === key && c.by === phone);
+const glSubOf = (c, phone) => (c.subs || []).filter(x => x.by === phone).slice(-1)[0] || null;
+const glUnlocked = (key, phone, opt) => glMine(key, phone).some(c => (!opt || c.opt === opt) && (c.subs || []).some(x => x.by === phone && x.status === 'confirmed'));
+const glNeeded = (s, key) => { const g = glCfg(); return !!(g.on && /^m[\w-]{1,80}$/.test(key) && !(s && s.u.role === 'admin')); };
+const glPubCfg = (g, adm) => ({ on: !!g.on, ours: g.ours || 0, own: g.own || 0, payee: g.payee || '', note: g.note || '', ...(adm ? { upi: g.upi || '' } : {}) });
+routes['GET /api/golive/fee'] = async (req) => { const s = grUser(req); return [200, { ok: true, fee: glPubCfg(glCfg(), s && s.u.role === 'admin') }]; };
+routes['POST /api/golive/fee'] = async (req, body) => {
+  const s = grUser(req); if (!s || s.u.role !== 'admin') return [403, { ok: false, error: 'Only the super admin can set the Go Live fee' }];
+  const g = glCfg(), rp = v => Math.round(parseFloat(String(v == null ? '' : v).replace(/,/g, '')) * 100);
+  const ours = rp(body.ours), own = rp(body.own), upi = String(body.upi == null ? g.upi : body.upi).trim(), on = body.on === true;
+  if (on) {
+    if (!(ours >= 100 && ours <= 5e7) || !(own >= 100 && own <= 5e7)) return [400, { ok: false, error: 'Set both prices, between 1 and 500000 rupees' }];
+    if (!VPA.test(upi)) return [400, { ok: false, error: 'Enter the UPI ID that receives the fee, like name@bank' }];
+  }
+  if (ours >= 100) g.ours = ours; if (own >= 100) g.own = own; if (VPA.test(upi)) g.upi = upi;
+  g.payee = trNm(body.payee || g.payee || s.u.nick || s.u.name, 40); g.note = trNm(body.note == null ? g.note : body.note, 160);
+  g.on = on; g.owner = s.phone; g.by = s.phone; g.t = Date.now(); saveDb(); return [200, { ok: true, fee: glPubCfg(g, true) }];
+};
+routes['GET /api/golive/status'] = async (req) => {
+  const s = grUser(req), key = String(new URL(req.url, 'http://x').searchParams.get('key') || ''), g = glCfg();
+  if (!/^[mw][\w-]{1,80}$/.test(key)) return [400, { ok: false, error: 'Bad match key' }];
+  const need = glNeeded(s, key), out = { ok: true, fee: glPubCfg(g), need, unlocked: !need, opt: '', charge: '', status: '' };
+  if (!need || !s) return [200, out];
+  const L = glMine(key, s.phone), done = L.find(c => (c.subs || []).some(x => x.by === s.phone && x.status === 'confirmed')), last = done || L.slice(-1)[0];
+  if (last) { const x = glSubOf(last, s.phone); Object.assign(out, { opt: last.opt, charge: last.id, amount: last.amount, status: done ? 'confirmed' : x ? x.status : 'unpaid', why: x && x.status === 'rejected' ? x.why : '' }); }
+  if (done) { out.unlocked = true; out.ingest = done.ingest || ''; out.watch = done.watch || ''; }
+  return [200, out];
+};
+routes['POST /api/golive/start'] = async (req, body) => {
+  const s = grUser(req); if (!s) return [401, { ok: false, error: 'Please sign in first' }];
+  if (!['admin', 'scorer', 'streamer'].includes(s.u.role)) return [403, { ok: false, error: 'Only organisers and scorers can go live' }];
+  const key = String(body.key || ''), opt = GL_OPT.includes(body.opt) ? body.opt : '', g = glCfg();
+  if (!/^m[\w-]{1,80}$/.test(key)) return [400, { ok: false, error: 'Bad match key' }];
+  if (!opt) return [400, { ok: false, error: 'Choose where you will stream' }];
+  if (!glNeeded(s, key)) return [200, { ok: true, free: true }];
+  if (!VPA.test(g.upi || '') || !(g[opt] >= 100)) return [503, { ok: false, error: 'The Go Live fee is not set up yet. Ask the admin.' }];
+  if (limited('glc:' + s.phone, 20, 36e5)) return [429, { ok: false, error: 'Too many requests, slow down' }];
+  if (glUnlocked(key, s.phone)) return [409, { ok: false, error: 'Go Live is already paid for this match' }];
+  // reuse an open charge for the same match and option; a different option gets its own charge at its own price
+  let c = glMine(key, s.phone).find(x => x.opt === opt && x.open !== false && x.amount === g[opt] && !(x.subs || []).some(y => y.status === 'submitted'));
+  if (!c) {
+    const busy = glMine(key, s.phone).find(x => (x.subs || []).some(y => y.by === s.phone && y.status === 'submitted'));
+    if (busy) return [409, { ok: false, error: 'Your earlier payment is still waiting for the admin', charge: busy.id }];
+    const mid = key.slice(1), m = (((db.shared.matches || {})[mid] || {}).data || {}).m || {}, nm = trNm(m.title || [m.t1 && m.t1.name, m.t2 && m.t2.name].filter(Boolean).join(' v ') || body.title || 'match ' + mid.slice(-6), 40);
+    c = { id: 'py' + crypto.randomBytes(5).toString('hex'), owner: g.owner || '', title: trNm('Go Live fee: ' + (opt === 'ours' ? 'Scoring Heroes channel' : 'your own channel') + ' · ' + nm, 80), upi: g.upi, amount: g[opt], payeeName: g.payee || 'Scoring Heroes', kind: 'golive', ref: key, opt, by: s.phone, byName: String(s.u.nick || s.u.name || '').slice(0, 30), days: 0, open: true, subs: [], t: Date.now() };
+    pyBag()[c.id] = c; saveDb();
+  }
+  return [200, { ok: true, charge: c.id, amount: c.amount, opt }];
+};
+routes['GET /api/golive/payments'] = async (req) => {
+  const s = grUser(req); if (!s || s.u.role !== 'admin') return [403, { ok: false, error: 'Only admins can see Go Live payments' }];
+  const items = glCharges().sort((a, b) => (b.t || 0) - (a.t || 0)).slice(0, 200).map(c => ({ id: c.id, title: c.title, key: c.ref, opt: c.opt, amount: c.amount, by: c.byName || '', t: c.t || 0, watch: c.watch || '', ingest: c.ingest ? 'set' : '', subs: (c.subs || []).map(x => ({ id: x.id, byName: x.byName, utr: x.utr, status: x.status, why: x.why || '', t: x.t })) }));
+  const conf = items.filter(c => c.subs.some(x => x.status === 'confirmed'));
+  return [200, { ok: true, fee: glPubCfg(glCfg(), true), items, totals: { confirmed: conf.length, rupees: conf.reduce((a, c) => a + c.amount, 0) / 100, waiting: items.filter(c => c.subs.some(x => x.status === 'submitted')).length } }];
+};
+routes['POST /api/golive/attach'] = async (req, body) => {   // admin: for a paid "Scoring Heroes channel" stream, give the organiser the stream key and put the watch link on the match
+  const s = grUser(req); if (!s || s.u.role !== 'admin') return [403, { ok: false, error: 'Only admins can do this' }];
+  const c = pyBag()[String(body.id || '')]; if (!c || c.kind !== 'golive') return [404, { ok: false, error: 'Go Live payment not found' }];
+  const watch = String(body.watch || '').trim(), ingest = String(body.ingest || '').trim().slice(0, 200);
+  if (watch && (!/^https:\/\//i.test(watch) || watch.length > 500)) return [400, { ok: false, error: 'The link must start with https://' }];
+  if (!(c.subs || []).some(x => x.status === 'confirmed')) return [400, { ok: false, error: 'Confirm the payment first' }];
+  if (body.watch != null) { c.watch = watch; db.streams = db.streams || {}; if (watch) db.streams[c.ref] = watch; else if (db.streams[c.ref] === c.watch) delete db.streams[c.ref]; }
+  if (body.ingest != null) c.ingest = ingest;
+  saveDb(); return [200, { ok: true }];
 };
 
 // Web Push (R26): browser notifications with a deep link. VAPID keys come from env or are generated once and kept in the database.
