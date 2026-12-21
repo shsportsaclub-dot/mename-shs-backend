@@ -132,7 +132,12 @@
  // ---- player: hls.js for .m3u8, move to the next source when one fails ----
  let hlsP=null;const hls=()=>hlsP||(hlsP=new Promise((ok,no)=>{if(window.Hls)return ok(window.Hls);const sc=document.createElement('script');sc.src=API()+'/vendor/hls.min.js';sc.onload=()=>ok(window.Hls);sc.onerror=no;document.head.appendChild(sc)}));
  function fail(key,url){const f=failed.get(key)||new Set();if(f.has(url))return;f.add(url);failed.set(key,f);choice.set(key,0);render()}
+ function watch3d(){   // a device that cannot start the 3D (no 3D graphics, too slow) moves on to the animated live score by itself
+  document.querySelectorAll('.wl-tv iframe[src*="/virtual-live?"]').forEach(f=>{if(f._wl3d)return;f._wl3d=1;const key=f.closest('.wl-tv').dataset.wl,src=f.getAttribute('src'),t0=Date.now();
+   const tick=()=>{if(!f.isConnected)return;let st='';try{const d=f.contentDocument;if(d&&d.body&&d.body.classList.contains('sh3d'))return;st=((d&&d.getElementById('sh3dStatus'))||{}).textContent||''}catch(e){}
+    if(/unavailable|అందుబాటులో లేదు|उपलब्ध नहीं/.test(st)||Date.now()-t0>70000)return fail(key,src);setTimeout(tick,3000)};setTimeout(tick,3000)})}
  function attach(){
+  watch3d();
   document.querySelectorAll('video[data-wlhls]').forEach(v=>{
    const u=v.dataset.wlhls,key=v.dataset.wlkey;if(v.dataset.wlon===u)return;v.dataset.wlon=u;
    if(v._hls){try{v._hls.destroy()}catch(e){}v._hls=null}
