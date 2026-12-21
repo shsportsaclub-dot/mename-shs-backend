@@ -3362,6 +3362,19 @@ http.createServer(async (req, res) => {
     let body = ''; for await (const c of req) { body += c; if (body.length > 2000) break; } let j = {}; try { j = JSON.parse(body || '{}'); } catch {}
     db.ytPaused = j.paused === true ? { at: Date.now(), by: sx.u.name || 'admin' } : null; saveDb(); return out(200, { ok: true, paused: !!db.ytPaused });
   }
+  // admin switch: after the match, make our own live's recording public (one per match), or keep it as it is. Whole channel or one match.
+  if (path === '/api/yt/after-match' && (req.method === 'GET' || req.method === 'POST')) {
+    const sx = grUser(req); if (!sx || sx.u.role !== 'admin') return out(403, { ok: false, error: 'Admins only' });
+    if (req.method === 'POST') {
+      let body = ''; for await (const c of req) { body += c; if (body.length > 2000) break; } let j = {}; try { j = JSON.parse(body || '{}'); } catch {}
+      const a = db.ytAfterPublic = db.ytAfterPublic || { on: E.YT_AFTER_PUBLIC !== '0', off: {} }; a.off = a.off || {};
+      if (typeof j.on === 'boolean') a.on = j.on;
+      const id = String(j.id || '').replace(/^[mw]/, '').slice(0, 80);
+      if (id) { if (j.off === true) a.off[id] = { at: Date.now(), by: sx.u.name || 'admin' }; else delete a.off[id]; }
+      a.at = Date.now(); saveDb();
+    }
+    return out(200, { ok: true, ...YTP.status().afterMatch, off: Object.keys((db.ytAfterPublic && db.ytAfterPublic.off) || {}) });
+  }
   // lives left on YouTube by older app versions that never went on air: an admin sees the list, and only an admin's yes deletes them
   // (the app deletes its own new unaired lives by itself; these older ones wait for the owner, because a delete can't be undone)
   if (path === '/api/yt/cleanup-old' && (req.method === 'GET' || req.method === 'POST')) {

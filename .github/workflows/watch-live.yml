@@ -1,9 +1,9 @@
 name: Watch live
 on:
   push:
-    paths: ['watch-guide.mjs', 'public/watch-live.js', 'server.js', 'app-index.html', 'tests/watch-guide.test.mjs', 'tests/watch-live-server.test.mjs', 'tests/watch-live.cjs', '.github/workflows/watch-live.yml']
+    paths: ['watch-guide.mjs', 'public/watch-live.js', 'server.js', 'app-index.html', 'tests/watch-guide.test.mjs', 'tests/watch-live-server.test.mjs', 'tests/watch-live.cjs', 'yt-planner.mjs', 'tests/yt-after-match.test.mjs', '.github/workflows/watch-live.yml']
   pull_request:
-    paths: ['watch-guide.mjs', 'public/watch-live.js', 'server.js', 'app-index.html', 'tests/watch-guide.test.mjs', 'tests/watch-live-server.test.mjs', 'tests/watch-live.cjs', '.github/workflows/watch-live.yml']
+    paths: ['watch-guide.mjs', 'public/watch-live.js', 'server.js', 'app-index.html', 'tests/watch-guide.test.mjs', 'tests/watch-live-server.test.mjs', 'tests/watch-live.cjs', 'yt-planner.mjs', 'tests/yt-after-match.test.mjs', '.github/workflows/watch-live.yml']
   workflow_dispatch:
 jobs:
   test:
@@ -14,7 +14,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm ci
-      - run: node --test tests/watch-guide.test.mjs tests/watch-live-server.test.mjs
+      - run: node --test tests/watch-guide.test.mjs tests/watch-live-server.test.mjs tests/yt-after-match.test.mjs tests/yt-unaired-cleanup.test.mjs
       - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - run: npm install --no-save playwright@1.61.1
       - run: npx playwright install --with-deps chromium
