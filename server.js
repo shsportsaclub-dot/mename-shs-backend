@@ -1682,7 +1682,9 @@ routes['POST /api/my-avatar/dp'] = async (req, body) => {
 routes['POST /api/studio/portrait'] = async (req, body) => {
   const s = grUser(req); if (!s) return [401, { ok: false, error: 'Please log in first' }];
   if (limited('studio:' + s.phone, 40, 36e5)) return [429, { ok: false, error: 'Too many pictures this hour, try again later' }];
-  try { const { fromDataUrl, portrait } = await import('./avatar-studio.mjs'); return [200, { ok: true, img: await portrait(fromDataUrl(body.img), { style: body.style, light: body.light, kit: body.kit }) }]; }
+  try { const { fromDataUrl, portrait, kit, KITS } = await import('./avatar-studio.mjs'); let img = await portrait(fromDataUrl(body.img), { style: body.style, light: body.light });
+    const kc = KITS[body.kit]; if (kc || body.crest) img = await kit(img, { colour: kc ? '#' + kc.map(v => v.toString(16).padStart(2, '0')).join('') : '', left: path.join(HERE_DIR(), 'public/sh-icon.png') });   // jersey in the chosen colour, SH crest on the chest
+    return [200, { ok: true, img }]; }
   catch (e) { return [400, { ok: false, error: String(e.message || 'Could not make the portrait') }]; }
 };
 routes['POST /api/studio/set-dp'] = async (req, body) => {   // the reviewed studio portrait becomes his profile picture everywhere (cards, profile, match screen)
@@ -1707,7 +1709,7 @@ function autoAvNote(squads) {
   for (const t of squads || []) for (const p of t.players || []) {
     const fk = faceKey(p.name); if (fk.length < 2 || !p.playerImg || !real.has(p.name)) continue;
     if ((db.faces && db.faces[fk]) || (db.avatars && db.avatars[fk]) || (db.autoAv && db.autoAv[fk]) || autoAvQueue.has(fk)) continue;
-    if (autoAvQueue.size < 400) autoAvQueue.set(fk, { name: p.name, url: p.playerImg });
+    if (autoAvQueue.size < 400) autoAvQueue.set(fk, { name: p.name, url: p.playerImg, team: t.teamName || '' });
   }
 }
 async function autoAvTick() {
@@ -1715,13 +1717,14 @@ async function autoAvTick() {
     let d = null; try { d = await YKP.liveMatches(); } catch {}
     for (const m of ((d && d.matches) || []).slice(0, 12)) { let sq = thumbStarCache.get(m.id); if (!sq) { try { sq = await YKP.squad(m.id); } catch { sq = null; } if (sq) thumbStarCache.set(m.id, sq); } autoAvNote(sq); }
   }
-  const { portrait } = await import('./avatar-studio.mjs'), sharp = (await import('sharp')).default;
+  const { portrait, kit } = await import('./avatar-studio.mjs'), sharp = (await import('sharp')).default;
   for (const [fk, job] of [...autoAvQueue.entries()].slice(0, 6)) {
     autoAvQueue.delete(fk);
     try {
       const r = await fetch(job.url, { signal: AbortSignal.timeout(15000), headers: { 'user-agent': 'ScoringHeroes/1.1' } }); if (!r.ok) continue;
       const raw = Buffer.from(await r.arrayBuffer()); if (raw.length > 6e6) continue;
-      const img = await portrait(raw, { style: 'real', light: 'stadium' });
+      let img = await portrait(raw, { style: 'real', light: 'stadium' });
+      if (job.team) try { img = await kit(img, { colour: reelCol(job.team)[0], left: path.join(HERE_DIR(), 'public/sh-icon.png'), right: logoFor(job.team) || '' }); } catch {}   // team-colour jersey, SH crest + team logo on the chest
       const small = await sharp(Buffer.from(img.split(',')[1], 'base64')).resize(256, 256).webp({ quality: 82 }).toBuffer();
       fs.mkdirSync(AUTO_DIR, { recursive: true }); fs.writeFileSync(autoAvFile(fk), small);
       db.autoAv ||= {}; db.autoAv[fk] = { name: job.name, t: Date.now(), src: job.url, locked: 1 }; saveDb();
