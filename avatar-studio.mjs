@@ -84,9 +84,9 @@ export async function kit(dataUrl, { colour = '', left = '', right = '' } = {}) 
   // chest band: where the jersey is across rows 400..440
   let x0 = 512, x1 = 0; for (let y = 400; y < 440; y++) { let a = -1, b = -1; for (let x = 0; x < 512; x++) if (mask[y * 512 + x]) { if (a < 0) a = x; b = x; } if (a >= 0 && b - a > 120) { x0 = Math.min(x0, a); x1 = Math.max(x1, b); } }
   if (x1 - x0 < 160) { x0 = 96; x1 = 416; }
-  const w = x1 - x0, size = Math.round(Math.min(86, Math.max(52, w * .2))), cy = 438;
+  const w = x1 - x0, size = Math.round(Math.min(72, Math.max(48, w * .17))), cy = 452;
   const comps = [];
-  for (const [file, fx] of [[left, .27], [right, .73]]) {
+  for (const [file, fx] of [[left, .23], [right, .77]]) {
     if (!file) continue;
     try { const crest = await sharp(file).resize(size, size, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer(); comps.push({ input: crest, left: Math.round(x0 + w * fx - size / 2), top: cy - Math.round(size / 2) }); } catch {}
   }
