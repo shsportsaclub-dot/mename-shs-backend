@@ -1640,7 +1640,7 @@ const mixHex = (a, b, t) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice
 const lum = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
 routes['POST /api/my-avatar'] = async (req, body) => {
   const s = grUser(req); if (!s) return [401, { ok: false, error: 'Please log in first' }];
-  const name = String(s.u.name || '').trim(); if (faceKey(name).length < 2) return [400, { ok: false, error: 'Add your name in your profile first' }];
+  const name = String(s.u.name || s.u.nick || '').trim(); if (faceKey(name).length < 2) return [400, { ok: false, error: 'Add your name in your profile first' }];
   { const cur = (db.player3d || {})[faceKey(name)]; if (cur && cur.locked && body.remake !== true) return [409, { ok: false, locked: true, error: 'Your avatar is locked. Tap "Make again" to build a new one.' }]; }   // made once, kept: no rebuild unless he asks
   const fk = faceKey(name), role = String(body.role || '').slice(0, 30), style = String(body.style || '').slice(0, 40), born = String(body.born || s.u.dob || '').slice(0, 20);
   const p = P3D.buildParams(name, { country: String(body.country || s.u.country || 'India').slice(0, 40), role, style, born });
@@ -1722,16 +1722,84 @@ routes['POST /api/motions/delete'] = async (req, body) => {
 // the finished avatar's portrait (arms crossed, in the kit) becomes his picture everywhere and locks the avatar
 routes['POST /api/my-avatar/dp'] = async (req, body) => {
   const s = grUser(req); if (!s) return [401, { ok: false, error: 'Please log in first' }];
-  const name = String(s.u.name || '').trim(), fk = faceKey(name), rec = (db.player3d || {})[fk], img = String(body.img || '');
+  const name = String(s.u.name || s.u.nick || '').trim(), fk = faceKey(name), rec = (db.player3d || {})[fk], img = String(body.img || '');
   if (!rec || !rec.params || !rec.params.own) return [400, { ok: false, error: 'Make your avatar first' }];
   if (!/^data:image\/jpeg;base64,/.test(img) || img.length > 160000) return [400, { ok: false, error: 'Bad picture' }];
   db.avatars ||= {}; db.avatars[fk] = { img, name: name.slice(0, 60), t: Date.now(), by: '3d' };
   rec.locked = true; rec.lockedAt = Date.now(); if (db.avatarQueue) delete db.avatarQueue[fk];
   saveDb(); return [200, { ok: true, locked: true }];
 };
+// SH AVATAR STUDIO: free local portraits for profile pictures (see avatar-studio.mjs)
+routes['POST /api/studio/portrait'] = async (req, body) => {
+  const s = grUser(req); if (!s) return [401, { ok: false, error: 'Please log in first' }];
+  if (limited('studio:' + s.phone, 40, 36e5)) return [429, { ok: false, error: 'Too many pictures this hour, try again later' }];
+  try { const { fromDataUrl, portrait, kit, KITS } = await import('./avatar-studio.mjs'); let img = await portrait(fromDataUrl(body.img), { style: body.style, light: body.light });
+    const kc = KITS[body.kit]; if (kc || body.crest) img = await kit(img, { colour: kc ? '#' + kc.map(v => v.toString(16).padStart(2, '0')).join('') : '', left: path.join(HERE_DIR(), 'public/sh-icon.png') });   // jersey in the chosen colour, SH crest on the chest
+    return [200, { ok: true, img }]; }
+  catch (e) { return [400, { ok: false, error: String(e.message || 'Could not make the portrait') }]; }
+};
+routes['POST /api/studio/set-dp'] = async (req, body) => {   // the reviewed studio portrait becomes his profile picture everywhere (cards, profile, match screen)
+  const s = grUser(req); if (!s) return [401, { ok: false, error: 'Please log in first' }];
+  const name = String(s.u.name || s.u.nick || '').trim(), fk = faceKey(name), img = String(body.img || '');
+  if (fk.length < 2) return [400, { ok: false, error: 'Add your name in your profile first' }];
+  if (!/^data:image\/webp;base64,[A-Za-z0-9+/=]+$/.test(img) || img.length > AV_MAX) return [400, { ok: false, error: 'Bad picture' }];
+  db.avatars ||= {}; db.avatars[fk] = { img, name: name.slice(0, 60), t: Date.now(), by: 'studio' }; saveDb(); return [200, { ok: true }];
+};
+routes['POST /api/studio/sheet'] = async (req, body) => {   // admin: one 4x4 sheet -> 15 player portraits to assign
+  const s = grUser(req); if (!s || s.u.role !== 'admin') return [403, { ok: false, error: 'Admins only' }];
+  try { const { fromDataUrl, sheet } = await import('./avatar-studio.mjs'); return [200, { ok: true, tiles: await sheet(fromDataUrl(body.img, 12 * 1024 * 1024)) }]; }
+  catch (e) { return [400, { ok: false, error: String(e.message || 'Could not cut the sheet') }]; }
+};
+// AUTO AVATARS: every player whose data feed has a real (licensed, credited) photo gets an Avatar Studio portrait made from it once,
+// then locked: it is never remade (an admin photo or a studio DP still wins). Stored as small WebP files beside the database, not in it.
+const AUTO_DIR = path.join(path.dirname(path.resolve(DATA_FILE)), 'auto-avatars');
+const autoAvFile = fk => path.join(AUTO_DIR, fk.replace(/[^a-z0-9-]/g, '').slice(0, 80) + '.webp');
+const autoAvQueue = new Map();
+function autoAvNote(squads) {
+  const real = new Set(YKP.photoCredits().map(([n]) => n));
+  for (const t of squads || []) for (const p of t.players || []) {
+    const fk = faceKey(p.name); if (fk.length < 2 || !p.playerImg || !real.has(p.name)) continue;
+    if ((db.faces && db.faces[fk]) || (db.avatars && db.avatars[fk]) || (db.autoAv && db.autoAv[fk]) || autoAvQueue.has(fk)) continue;
+    if (autoAvQueue.size < 400) autoAvQueue.set(fk, { name: p.name, url: p.playerImg, team: t.teamName || '' });
+  }
+}
+async function autoAvTick() {
+  if (!autoAvQueue.size) {   // look at the squads of the current matches for new players
+    let d = null; try { d = await YKP.liveMatches(); } catch {}
+    for (const m of ((d && d.matches) || []).slice(0, 12)) { let sq = thumbStarCache.get(m.id); if (!sq) { try { sq = await YKP.squad(m.id); } catch { sq = null; } if (sq) thumbStarCache.set(m.id, sq); } autoAvNote(sq); }
+  }
+  const { portrait, kit } = await import('./avatar-studio.mjs'), sharp = (await import('sharp')).default;
+  for (const [fk, job] of [...autoAvQueue.entries()].slice(0, 6)) {
+    autoAvQueue.delete(fk);
+    try {
+      const r = await fetch(job.url, { signal: AbortSignal.timeout(15000), headers: { 'user-agent': 'ScoringHeroes/1.1' } }); if (!r.ok) continue;
+      const raw = Buffer.from(await r.arrayBuffer()); if (raw.length > 6e6) continue;
+      let img = null;
+      if (E.AVATAR_AI === 'gemini' && job.team) try {   // optional paid HD headshot (official team-photo look), our crests added after
+        const { geminiHeadshot, headshotCrests } = await import('./avatar-studio.mjs'), c = reelCol(job.team);
+        img = await headshotCrests(await geminiHeadshot(raw, { key: E.GOOGLE_API_KEY || E.GEMINI_API_KEY, model: E.GOOGLE_IMAGE_MODEL, base: E.GOOGLE_API_BASE || undefined, colour: 'team colour', hex: c[0], trim: c[1] }), { left: path.join(HERE_DIR(), 'public/sh-icon.png'), right: logoFor(job.team) || '' });
+      } catch { img = null; }
+      if (!img) { img = await portrait(raw, { style: 'real', light: 'stadium' });
+      if (job.team) try { img = await kit(img, { colour: reelCol(job.team)[0], left: path.join(HERE_DIR(), 'public/sh-icon.png'), right: logoFor(job.team) || '' }); } catch {}   // team-colour jersey, SH crest + team logo on the chest
+      }
+      const small = await sharp(Buffer.from(img.split(',')[1], 'base64')).resize(256, 256).webp({ quality: 82 }).toBuffer();
+      fs.mkdirSync(AUTO_DIR, { recursive: true }); fs.writeFileSync(autoAvFile(fk), small);
+      db.autoAv ||= {}; db.autoAv[fk] = { name: job.name, t: Date.now(), src: job.url, locked: 1 }; saveDb();
+    } catch {}
+  }
+}
+setTimeout(() => { const run = () => autoAvTick().catch(() => {}); run(); setInterval(run, 2 * 60e3); }, 90e3);
+routes['GET /api/auto-avatars'] = async () => [200, { ok: true, made: Object.keys(db.autoAv || {}).length, waiting: autoAvQueue.size }];
+// LOCKED DPs: which players have a locked profile picture (admin photo, Avatar Studio DP, or auto avatar), with its time.
+// Every screen asks this once and then shows that one picture for the player: profile, squads, scorecards, score bars, 3D intros.
+routes['GET /api/dp-index'] = async () => {
+  const dp = {};
+  for (const bag of [db.autoAv, db.avatars, db.faces]) for (const [k, v] of Object.entries(bag || {})) if (k.length >= 2) dp[k] = Math.max(dp[k] || 0, Math.floor((+(v && v.t) || 1) / 1000));
+  return [200, { ok: true, n: Object.keys(dp).length, dp }];
+};
 routes['GET /api/my-avatar'] = async (req) => {
   const s = grUser(req); if (!s) return [401, { ok: false }];
-  const name = String(s.u.name || '').trim(), fk = faceKey(name), rec = (db.player3d || {})[fk];
+  const name = String(s.u.name || s.u.nick || '').trim(), fk = faceKey(name), rec = (db.player3d || {})[fk];
   return [200, { ok: true, name, has3d: !!(rec && rec.params && rec.params.own), locked: !!(rec && rec.locked), dp: rec && rec.locked && db.avatars && db.avatars[fk] ? db.avatars[fk].img : null, face: !!(db.faceTex && db.faceTex[fk]), own: rec && rec.own || null, glb: '/api/player-3d?name=' + encodeURIComponent(name), img: (db.avatars && db.avatars[fk] && db.avatars[fk].img) || null, queued: !!(db.avatarQueue && db.avatarQueue[fk]), gpu: !!process.env.AVATAR_GPU_KEY }];
 };
 const avKey = req => { const k = process.env.AVATAR_GPU_KEY; return !!k && String(req.headers['x-avatar-key'] || '') === k; };
@@ -3310,6 +3378,7 @@ http.createServer(async (req, res) => {
     if (fk.length < 2) return out(400, { ok: false });
     const fromData = d => { const m = /^data:(image\/(?:png|jpeg|webp));base64,(.+)$/.exec(String(d || '')); return m ? { mime: m[1], bytes: Buffer.from(m[2], 'base64') } : null; };
     let pic = fromData(db.faces && db.faces[fk] && db.faces[fk].img) || fromData(db.avatars && db.avatars[fk] && db.avatars[fk].img);
+    if (!pic && db.autoAv && db.autoAv[fk]) { try { pic = { mime: 'image/webp', bytes: fs.readFileSync(autoAvFile(fk)) }; } catch {} }
     if (!pic) {
       if (limited('ppic:' + (req.socket.remoteAddress || ''), 1200, 36e5)) return out(429, { ok: false });
       const rec = await ppGet(name);   // photo agent cache: memory -> disk -> licensed Wikimedia photo
@@ -4044,7 +4113,7 @@ http.createServer(async (req, res) => {
   const h = routes[req.method + ' ' + pth];
   if (!h) return out(404, { ok: false, error: 'Not found' });
   let raw = '';
-  for await (const c of req) { raw += c; if (raw.length > (pth === '/api/paper' ? 300000 : pth === '/api/admin/home-config' ? 400000 : pth === '/api/grounds/photo' ? 330000 : pth === '/api/faces' ? 130000 : pth === '/api/my-avatar' ? 300000 : pth === '/api/my-avatar/dp' ? 200000 : pth === '/api/avatar-face' ? 200000 : pth === '/api/motions' ? 1500000 : pth === '/api/avatars/save' || pth === '/api/avatars/push' ? 420000 : pth === '/api/avatars/queue' ? 60000 : pth === '/api/avatars/generate' ? 130000 : pth === '/api/editorial' ? 120000 : 20000)) return out(413, { ok: false, error: 'Too large' }); }
+  for await (const c of req) { raw += c; if (raw.length > (pth === '/api/studio/sheet' ? 9000000 : pth === '/api/studio/portrait' ? 5000000 : pth === '/api/studio/set-dp' ? 400000 : pth === '/api/paper' ? 300000 : pth === '/api/admin/home-config' ? 400000 : pth === '/api/grounds/photo' ? 330000 : pth === '/api/faces' ? 130000 : pth === '/api/my-avatar' ? 300000 : pth === '/api/my-avatar/dp' ? 200000 : pth === '/api/avatar-face' ? 200000 : pth === '/api/motions' ? 1500000 : pth === '/api/avatars/save' || pth === '/api/avatars/push' ? 420000 : pth === '/api/avatars/queue' ? 60000 : pth === '/api/avatars/generate' ? 130000 : pth === '/api/editorial' ? 120000 : 20000)) return out(413, { ok: false, error: 'Too large' }); }
   let body = {};
   try { body = raw ? (raw.trim().startsWith('{') ? JSON.parse(raw) : Object.fromEntries(new URLSearchParams(raw))) : {}; } catch { return out(400, { ok: false, error: 'Bad body' }); }
   if (req.method === 'GET') body = { ...Object.fromEntries(new URL(req.url, 'http://x').searchParams), ...body };
