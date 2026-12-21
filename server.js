@@ -828,7 +828,7 @@ async function ppGet(name) {
   while (ykPhotoBusy >= 2) await new Promise(z => setTimeout(z, 250));
   ykPhotoBusy++; try { const r = await findPlayerPhoto(name); rec = { t: Date.now(), ...r }; } catch { rec = { t: Date.now(), ok: false }; } finally { ykPhotoBusy--; }
   ykPhotos.set(k, rec); if (ykPhotos.size > 3000) ykPhotos.clear();
-  db.ppAgent ||= {}; db.ppAgent[fk] = rec.ok ? { ok: true, mime: rec.mime, credit: rec.credit, license: rec.license, page: rec.page, at: Date.now() } : { ok: false, at: Date.now(), reason: String(rec.reason || '').slice(0, 80), ...(rec.transient ? { transient: true } : {}) };
+  db.ppAgent ||= {}; db.ppAgent[fk] = rec.ok ? { ok: true, mime: rec.mime, credit: rec.credit, license: rec.license, artist: rec.artist || '', licenseUrl: rec.licenseUrl || '', file: rec.file || '', page: rec.page, at: Date.now() } : { ok: false, at: Date.now(), reason: String(rec.reason || '').slice(0, 80), ...(rec.transient ? { transient: true } : {}) };
   if (rec.ok) { try { fs.mkdirSync(NEWS_IMG_DIR, { recursive: true }); fs.writeFileSync(ppDisk(name), rec.bytes); } catch {} }
   saveDb(); return rec;
 }
@@ -1757,18 +1757,45 @@ const autoAvFile = fk => path.join(AUTO_DIR, fk.replace(/[^a-z0-9-]/g, '').slice
 const autoAvQueue = new Map();
 // a locked auto avatar counts only while its file is there (the free server's disk is wiped on a redeploy): then it is made again
 // from the same photo, so the player keeps the same picture.
+// Auto DPs use only photos whose licence allows reuse AND changes (CC BY, CC BY-SA, CC0, public domain, GODL-India; never NC or ND),
+// with a named author (or no author needed: CC0 / public domain). The credit is kept and shown with the DP.
+const AV_LIC_OK = c => { const l = String((c && c.license) || ''); if (!/^(CC BY(?:-SA)?(?: \d(?:\.\d)?)?|CC0(?: 1\.0)?|Public domain|PD|GODL-India)\b/i.test(l) || /\b(NC|ND)\b/i.test(l)) return false;
+  return /^(CC0|Public domain|PD)/i.test(l) || !!String(c.artist || '').trim() && !/^unknown author$/i.test(String(c.artist).trim()); };
+// A DP must show a face: the head area of the photo's crop must be mostly a person (skin at least 18%) and not mostly grass,
+// so a wide ground or action shot is turned down and the player keeps the SH avatar until an admin adds a photo.
+async function avFaceOk(bytes) {
+  const sharp = (await import('sharp')).default;
+  const { data, info } = await sharp(bytes).rotate().resize(128, 128, { fit: 'cover', position: sharp.strategy.attention }).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  let skin = 0, grass = 0, n = 0;
+  for (let y = 8; y < 96; y++) for (let x = 24; x < 104; x++) { const i = (y * 128 + x) * info.channels, r = data[i], g = data[i + 1], b = data[i + 2];
+    const cr = .5 * r - .4187 * g - .0813 * b + 128, cb = -.1687 * r - .3313 * g + .5 * b + 128; n++; if (cr > 136 && cr < 180 && cb > 80 && cb < 132 && r > 45 && r > b) skin++;
+    if (g > r + 12 && g > b + 12) grass++; }
+  return skin / n >= 0.18 && grass / n < 0.45;   // headshots score 0.45-0.6 skin; a ground shot is mostly grass
+}
 const autoAvHas = fk => !!(db.autoAv && db.autoAv[fk]) && fs.existsSync(autoAvFile(fk));
 function autoAvNote(squads) {
   const real = new Set(YKP.photoCredits().map(([n]) => n));
   for (const t of squads || []) for (const p of t.players || []) {
     const fk = faceKey(p.name); if (fk.length < 2) continue;
     if ((db.faces && db.faces[fk]) || (db.avatars && db.avatars[fk]) || autoAvHas(fk) || autoAvQueue.has(fk)) continue;
+    const sk = (db.autoAvSkip || {})[fk]; if (sk && Date.now() - sk.t < 30 * 864e5) continue;   // photo turned down lately (no face, or licence not clear)
     const ag = (db.ppAgent || {})[fk]; if (ag && !ag.ok && Date.now() - ag.at < 3 * 864e5 && !(p.playerImg && real.has(p.name))) continue;   // no free photo found lately
     // the feed's own credited photo when it has one, otherwise the photo agent's free licensed photo (Wikimedia Commons)
     if (autoAvQueue.size < 600) autoAvQueue.set(fk, { name: p.name, url: p.playerImg && real.has(p.name) ? p.playerImg : '', team: t.teamName || '' });
   }
 }
+let autoAvSwept = false;
+async function autoAvSweep() {   // DPs made before these checks: drop any whose photo has no face or no clear reusable licence
+  autoAvSwept = true; let dropped = 0;
+  for (const [fk, v] of Object.entries(db.autoAv || {})) {
+    let ok = !v.credit || AV_LIC_OK({ artist: String(v.credit.credit || '').split(',')[0].trim(), ...v.credit });
+    if (ok && v.src === 'photo-agent') { const rec = await ppGet(v.name).catch(() => null); if (rec && rec.ok && rec.bytes) ok = await avFaceOk(rec.bytes).catch(() => true); }
+    if (!ok) { delete db.autoAv[fk]; try { fs.unlinkSync(autoAvFile(fk)); } catch {} db.autoAvSkip ||= {}; db.autoAvSkip[fk] = { why: 'checked again: no face or licence not clear', t: Date.now() }; dropped++; }
+  }
+  if (dropped) saveDb();
+}
 async function autoAvTick() {
+  if (!autoAvSwept) await autoAvSweep().catch(() => {});
   if (!autoAvQueue.size) {   // look at the squads of the current matches for new players
     let d = null; try { d = await YKP.liveMatches(); } catch {}
     for (const m of (Array.isArray(d) ? d : (d && d.matches) || []).slice(0, 12)) { let sq = thumbStarCache.get(m.id); if (!sq) { try { sq = await YKP.squad(m.id); } catch { sq = null; } if (sq) thumbStarCache.set(m.id, sq); } autoAvNote(sq); }
@@ -1779,8 +1806,12 @@ async function autoAvTick() {
     try {
       let raw = null, credit = null;
       if (job.url) { const r = await fetch(job.url, { signal: AbortSignal.timeout(15000), headers: { 'user-agent': 'ScoringHeroes/1.1' } }); if (!r.ok) continue; raw = Buffer.from(await r.arrayBuffer()); }
-      else { const rec = await ppGet(job.name); if (!rec || !rec.ok || !rec.bytes) continue; raw = rec.bytes; const ag = (db.ppAgent || {})[fk] || {}; credit = { credit: ag.credit || '', license: ag.license || '', page: ag.page || '' }; }
+      else { const rec = await ppGet(job.name); if (!rec || !rec.ok || !rec.bytes) continue; raw = rec.bytes; const ag = (db.ppAgent || {})[fk] || {}; credit = { credit: ag.credit || '', license: ag.license || '', artist: ag.artist || String(ag.credit || '').split(',')[0].trim(), licenseUrl: ag.licenseUrl || '', page: ag.file || ag.page || '' }; }
+      if (!credit) { const c = new Map(YKP.photoCredits()).get(job.name); if (c) credit = { credit: c.credit || '', license: c.license || '', artist: String(c.credit || '').split(',')[0].trim(), licenseUrl: c.licenseUrl || '', page: c.page || '' }; }
       if (!raw || raw.length > 6e6) continue;
+      const skip = why => { db.autoAvSkip ||= {}; db.autoAvSkip[fk] = { why, t: Date.now() }; saveDb(); };
+      if (!credit || !AV_LIC_OK(credit)) { skip('licence or author not clear'); continue; }
+      if (!(await avFaceOk(raw).catch(() => false))) { skip('no face in the photo'); continue; }
       let img = null;
       if (E.AVATAR_AI === 'gemini' && job.team) try {   // optional paid HD headshot (official team-photo look), our crests added after
         const { geminiHeadshot, headshotCrests } = await import('./avatar-studio.mjs'), c = reelCol(job.team);
@@ -1802,7 +1833,9 @@ routes['GET /api/auto-avatars'] = async () => [200, { ok: true, made: Object.key
 routes['GET /api/dp-index'] = async () => {
   const dp = {};
   for (const bag of [db.autoAv, db.avatars, db.faces]) for (const [k, v] of Object.entries(bag || {})) if (k.length >= 2 && (bag !== db.autoAv || autoAvHas(k))) dp[k] = Math.max(dp[k] || 0, Math.floor((+(v && v.t) || 1) / 1000));
-  return [200, { ok: true, n: Object.keys(dp).length, dp }];
+  const cr = {};   // photo credit for DPs made from licensed photos: author, licence, licence link, source page
+  for (const [k, v] of Object.entries(db.autoAv || {})) if (dp[k] && v.credit && v.credit.license) cr[k] = { a: String(v.credit.artist || String(v.credit.credit || '').split(',')[0]).slice(0, 60), l: String(v.credit.license).slice(0, 30), u: /^https:\/\//.test(v.credit.licenseUrl || '') ? v.credit.licenseUrl : '', s: /^https:\/\//.test(v.credit.page || '') ? v.credit.page : '' };
+  return [200, { ok: true, n: Object.keys(dp).length, dp, cr }];
 };
 routes['GET /api/my-avatar'] = async (req) => {
   const s = grUser(req); if (!s) return [401, { ok: false }];
