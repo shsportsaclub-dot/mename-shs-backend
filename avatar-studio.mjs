@@ -58,3 +58,38 @@ export async function sheet(bytes) {
   }
   return tiles;
 }
+
+// KIT: the player's jersey is recoloured to his team colour (skin and background untouched) and two crests are put on the chest:
+// the Scoring Heroes crest on one side, his team's official logo on the other. Positions follow the jersey found in the picture.
+const hex = h => { const m = /^#?([0-9a-f]{6})$/i.exec(String(h || '')); if (!m) return null; const n = parseInt(m[1], 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
+export async function kit(dataUrl, { colour = '', left = '', right = '' } = {}) {
+  const src = Buffer.from(String(dataUrl).split(',')[1] || '', 'base64');
+  const { data, info } = await sharp(src).resize(512, 512).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const C = info.channels, at = (x, y) => (y * 512 + x) * C, col = hex(colour);
+  // the jersey = the region grown from the lower chest over pixels of the same chroma (shading allowed); skin (YCbCr rule) never joins
+  const isSkin = (r, g, b) => { const cr = .5 * r - .4187 * g - .0813 * b + 128, cb = -.1687 * r - .3313 * g + .5 * b + 128; return cr > 136 && cr < 178 && cb > 82 && cb < 130 && r > 70; };
+  const chroma = i => { const r = data[i], g = data[i + 1], b = data[i + 2], s = r + g + b + 1; return [r / s, g / s, s / 3]; };
+  const mask = new Uint8Array(512 * 512), seeds = [];
+  for (const xs of [[24, 96], [110, 180], [332, 402], [416, 488]]) for (let x = xs[0]; x <= xs[1]; x += 7) for (let y = 440; y <= 506; y += 6) { const i = at(x, y); if (!isSkin(data[i], data[i + 1], data[i + 2])) seeds.push([x, y]); }   // shirt body on both sides (not the collar or placket)
+  if (seeds.length) {
+    const ref = seeds.map(([x, y]) => chroma(at(x, y))), med = k => ref.map(v => v[k]).sort((p, q) => p - q)[ref.length >> 1], R = [med(0), med(1), med(2)];
+    const ok = i => { const c = chroma(i); if (isSkin(data[i], data[i + 1], data[i + 2])) return false; const dl = c[2] / (R[2] + 1); return Math.abs(c[0] - R[0]) < .085 && Math.abs(c[1] - R[1]) < .085 && dl > .25 && dl < 3; };
+    const st = []; for (const [x, y] of seeds) if (ok(at(x, y))) { mask[y * 512 + x] = 1; st.push(x, y); }
+    while (st.length) { const y = st.pop(), x = st.pop(); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, ny = y + dy; if (nx < 0 || nx > 511 || ny < 260 || ny > 511 || mask[ny * 512 + nx]) continue; if (ok(at(nx, ny))) { mask[ny * 512 + nx] = 1; st.push(nx, ny); } } }
+  }
+  if (col) for (let y = 260; y < 512; y++) for (let x = 0; x < 512; x++) {
+    if (!mask[y * 512 + x]) continue; const i = at(x, y), lum = (.2126 * data[i] + .7152 * data[i + 1] + .0722 * data[i + 2]) / 255, w = .88;
+    for (let c = 0; c < 3; c++) data[i + c] = Math.round(data[i + c] * (1 - w) + Math.min(255, col[c] * (.3 + 1.0 * lum)) * w);
+  }
+  // chest band: where the jersey is across rows 400..440
+  let x0 = 512, x1 = 0; for (let y = 400; y < 440; y++) { let a = -1, b = -1; for (let x = 0; x < 512; x++) if (mask[y * 512 + x]) { if (a < 0) a = x; b = x; } if (a >= 0 && b - a > 120) { x0 = Math.min(x0, a); x1 = Math.max(x1, b); } }
+  if (x1 - x0 < 160) { x0 = 96; x1 = 416; }
+  const w = x1 - x0, size = Math.round(Math.min(86, Math.max(52, w * .2))), cy = 438;
+  const comps = [];
+  for (const [file, fx] of [[left, .27], [right, .73]]) {
+    if (!file) continue;
+    try { const crest = await sharp(file).resize(size, size, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer(); comps.push({ input: crest, left: Math.round(x0 + w * fx - size / 2), top: cy - Math.round(size / 2) }); } catch {}
+  }
+  const out = await sharp(data, { raw: info }).composite(comps).webp({ quality: 88 }).toBuffer();
+  return 'data:image/webp;base64,' + out.toString('base64');
+}

@@ -17246,7 +17246,7 @@ if(window.shTk){
    ${typeof isAdmin==='function'&&isAdmin()?`<hr style="border:0;border-top:1px solid var(--bd);margin:14px 0"><div class="b">Admin · 4×4 player sheet</div><div class="mu sm">One square sheet (2048×2048 best, no gaps). It is cut into 15 portraits row by row (bottom-right cell skipped). Type each player's name and save.</div>
    <label class="btn sm" style="margin-top:8px">🗂 Choose sheet<input type="file" accept="image/*" hidden onchange="avsSheet(this)"></label>
    <div id="avsTiles" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin-top:10px">${ST.tiles.map((t,i)=>`<div style="text-align:center"><img src="${t.img}" alt="" style="width:100px;height:100px;border-radius:50%;object-fit:cover;border:3px solid ${t.saved?'#22c55e':'#334'}"><input id="avsN${i}" placeholder="Player name" value="${(t.name||'').replace(/"/g,'&quot;')}" style="width:100%;margin-top:4px"><button class="btn sm ${t.saved?'ghost':''}" style="width:100%;margin-top:4px" onclick="avsSave(${i})">${t.saved?'✓ Saved':'Save'}</button></div>`).join('')}</div>`:''}`}
- async function make(){if(!ST.src||ST.busy)return;ST.busy=true;paint();const j=await post('/api/studio/portrait',{img:ST.src,style:ST.style,light:ST.light,kit:ST.kit});ST.busy=false;if(j.ok){ST.out=j.img;paint();say('Check it. If it is right, set it as your profile picture.')}else{paint();say(j.error||'Could not make the portrait')}}
+ async function make(){if(!ST.src||ST.busy)return;ST.busy=true;paint();const j=await post('/api/studio/portrait',{img:ST.src,style:ST.style,light:ST.light,kit:ST.kit,crest:true});ST.busy=false;if(j.ok){ST.out=j.img;paint();say('Check it. If it is right, set it as your profile picture.')}else{paint();say(j.error||'Could not make the portrait')}}
  window.avsSet=(k,v)=>{ST[k]=v;paint();make()};
  window.avsPhoto=async inp=>{const f=inp.files&&inp.files[0];if(!f)return;try{ST.src=await shrink(f,1600,.9);ST.out=null;make()}catch(e){say('Could not read that photo')}};
  window.avsUse=async()=>{if(!ST.out)return;const j=await post('/api/studio/set-dp',{img:ST.out});if(!j.ok)return say(j.error||'Could not save');const p=typeof me==='function'?me():null;if(p){p.dp3d=ST.out;try{save()}catch(x){}}say('✓ Done. This is now your profile picture.');try{toast('Profile picture updated',2500)}catch(x){}};
@@ -17254,7 +17254,7 @@ if(window.shTk){
  window.avsSave=async i=>{const t=ST.tiles[i],n=($('avsN'+i)||{}).value||'';if(!n.trim())return say('Type the player name first');t.name=n.trim();const j=await post('/api/avatars/save',{name:t.name,img:t.img});if(j.ok){t.saved=true;paint();say(t.name+': saved. His picture shows on cards and match screens.')}else say(j.error||'Could not save')};
  const v0=XV.profile||(typeof vProfile==='function'?vProfile:null);if(!v0)return;
  XV.profile=function(){const o=v0.apply(this,arguments),u=S.user;if(!u||u.guest||!u.name)return o;setTimeout(paint,30);
-  return `<div class="card" id="avsCard"><div class="b">🎨 Avatar Studio</div><div class="mu sm">Make a sports portrait for your profile picture from your own photo. Your face stays your face. Free.</div><div id="avsBody"></div></div>`+o};
+  return `<div class="card" id="avsCard"><div class="b">🎨 Avatar Studio</div><div class="mu sm">Make a sports portrait for your profile picture from your own photo: your jersey in the colour you pick, with the Scoring Heroes crest on your chest. Your face stays your face. Free.</div><div id="avsBody"></div></div>`+o};
 })();
 </script>
 </body>
