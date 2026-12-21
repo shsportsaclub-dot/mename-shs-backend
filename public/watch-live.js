@@ -8,7 +8,7 @@
 (()=>{
  'use strict';
  if(typeof window.XV!=='object'||typeof render!=='function')return;
- const L={te:{t:'లైవ్ చూడండి',off:'అధికారిక ప్రసారం',how:'ఈ మ్యాచ్ ఎలా లింక్ అయింది',demo:'డెమో ఫీడ్',src:'వీడియో'},hi:{t:'लाइव देखें',off:'आधिकारिक प्रसारण',how:'यह मैच कैसे जुड़ा',demo:'डेमो फ़ीड',src:'वीडियो'}};
+ const L={te:{t:'లైవ్ చూడండి',off:'అధికారిక ప్రసారం',how:'ఈ మ్యాచ్ ఎలా లింక్ అయింది',demo:'డెమో ఫీడ్',src:'వీడియో',d3:'3D లైవ్',d3play:'3D లైవ్ చూడండి',anim:'యానిమేటెడ్ లైవ్',animtag:'యానిమేటెడ్ లైవ్ · నిజ సమయ స్కోర్, వీడియో కాదు'},hi:{t:'लाइव देखें',off:'आधिकारिक प्रसारण',how:'यह मैच कैसे जुड़ा',demo:'डेमो फ़ीड',src:'वीडियो',d3:'3D लाइव',d3play:'3D लाइव देखें',anim:'एनिमेटेड लाइव',animtag:'एनिमेटेड लाइव · रियल-टाइम स्कोर, वीडियो नहीं'}};
  const tr=(k,en)=>{const l=(window.S&&S.settings&&S.settings.lang)||'en';return (L[l]&&L[l][k])||en};
  const H=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const API=()=>((typeof apiBase==='function'&&apiBase())||'');
@@ -49,10 +49,33 @@
  function sources(d,data){
   let list=((data&&data.play)||[]).filter(s=>!(d.local&&s.kind==='own'));   // our own matches already show their stream in the Live stream card
   list=list.filter(s=>!(failed.get(d.key)||new Set()).has(s.url||s.embed));
-  const demo=data&&data.demo||{url:'https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8',type:'hls',label:'DEMO FEED'};
-  return[...list,{name:tr('demo','Demo feed'),kind:'demo',type:'hls',url:demo.url,note:demo.note}]}
- const icon=k=>({own:'\u{1F3A5}',youtube:'\u25B6',['free-tv']:'\u{1F4FA}',demo:'\u{1F9EA}'}[k]||'\u25B6');
+  // every match always has something to watch: world cricket gets the Scoring Heroes 3D live of this very match,
+  // every other match (football, tennis, our own matches...) gets the animated live score; no test video is ever shown
+  if(d.sport==='cricket'&&/^w/.test(d.key))list.push({name:tr('d3','3D Live'),kind:'3d',type:'3d',embed:API()+'/virtual-live?id='+encodeURIComponent(d.key.slice(1))+'&lang='+encodeURIComponent(vlLang())+'&only3d=1'});
+  list.push({name:tr('anim','Animated live'),kind:'anim',type:'anim'});
+  return list}
+ const vlLang=()=>{let v='';try{v=localStorage.getItem('vlLang')||''}catch(e){}const l=String(v||(S.settings&&S.settings.lang)||(S.prefs&&S.prefs.lang)||'en').toLowerCase().split('-')[0];return['te','hi'].includes(l)?l:'en'};
+ const phone=()=>!(document.documentElement.dataset.plat==='desktop'||document.documentElement.dataset.plat==='tv'||(window.matchMedia&&matchMedia('(min-width: 1000px)').matches));
+ // ---- animated live score: drawn from the live score itself, so it is never a recording or someone else's video ----
+ const lastBar=new Map(),evt=new Map();
+ const num=s=>{const m=/(\d+)\s*[\/-]\s*(\d+)/.exec(String(s||''));return m?{r:+m[1],w:+m[2]}:(/^\s*\d+\s*$/.test(String(s||''))?{r:+s,w:0}:null)};
+ function noteEvent(d){const b=d.bar;if(!b)return;const k=d.key,cur={l:b.left.s,r:b.right.s,ln:b.left.n,rn:b.right.n},p=lastBar.get(k);lastBar.set(k,cur);if(!p||!d.live)return;
+  let txt='';
+  if(d.sport==='cricket'){const a=num(p.l),c=num(cur.l);if(p.ln===cur.ln&&a&&c){if(c.w>a.w)txt='WICKET!';else if(c.r-a.r===6)txt='SIX!';else if(c.r-a.r===4)txt='FOUR!';else if(c.r>a.r)txt='+'+(c.r-a.r)+(c.r-a.r===1?' RUN':' RUNS')}else if(p.ln!==cur.ln)txt='INNINGS BREAK'}
+  else{const a=num(p.l),c=num(cur.l),e=num(p.r),f=num(cur.r);const g=d.sport==='football'?'GOAL!':'POINT';if(a&&c&&c.r>a.r)txt=g+' '+cur.ln;else if(e&&f&&f.r>e.r)txt=g+' '+cur.rn}
+  if(txt)evt.set(k,{txt,t:Date.now()})}
+ function anim(d){const b=d.bar||{left:{n:(d.teams[0]||{}).short||(d.teams[0]||{}).name||'',s:''},right:{n:(d.teams[1]||{}).short||(d.teams[1]||{}).name||'',s:''},status:''};
+  const sp=d.sport==='cricket'?'cricket':d.sport==='football'?'football':'court',e=evt.get(d.key),pop=e&&Date.now()-e.t<8000?`<div class="wl-pop" data-t="${e.t}">${H(e.txt)}</div>`:'';
+  const field=sp==='cricket'?'<i class="wl-oval"></i><i class="wl-strip"></i><i class="wl-ball"></i>':sp==='football'?'<i class="wl-half"></i><i class="wl-circ"></i><i class="wl-box l"></i><i class="wl-box r"></i><i class="wl-ball"></i>':'<i class="wl-net"></i><i class="wl-ball"></i>';
+  return `<div class="wl-v wl-anim ${sp}${d.live?' run':''}" role="img" aria-label="Animated live score"><div class="wl-fld">${field}</div><div class="wl-atag">${tr('animtag','ANIMATED LIVE · real-time score, not video')}</div>
+   <div class="wl-asc"><div class="wl-at"><b>${H(b.left.n)}</b><span>${H(b.left.s||'')}</span></div><div class="wl-am">${d.live?'<i class="wl-dot"></i>LIVE':H(b.status||(d.ended?'Match over':'Starts soon'))}</div><div class="wl-at r"><b>${H(b.right.n)}</b><span>${H(b.right.s||'')}</span></div></div>${pop}</div>`}
+ const icon=k=>({own:'\u{1F3A5}',youtube:'\u25B6',['free-tv']:'\u{1F4FA}','3d':'\u{1F9CD}',anim:'\u{1F3AF}'}[k]||'\u25B6');
  function player(s,d){
+  if(s.type==='anim')return anim(d);
+  if(s.type==='3d'){   // the 3D view is heavy: phones start it with one tap and see the animated score until then
+   if(UI.dlOn&&'w'+UI.dlOn===d.key)return `<div class="wl-v wl-ext"><span class="mu sm">3D View is open above.</span></div>`;
+   if(phone()&&!(UI.wl3d&&UI.wl3d[d.key]))return anim(d).replace(/<\/div>$/,`<button type="button" class="wl-3dgo" data-a="wl3d" data-k="${H(d.key)}">&#9654; ${tr('d3play','Play 3D Live')}</button></div>`);
+   return `<iframe class="wl-v" src="${H(s.embed)}" allow="autoplay; fullscreen" allowfullscreen title="Scoring Heroes 3D Live"></iframe>`}
   if(s.type==='youtube'&&(s.embed||s.video))return `<iframe class="wl-v" src="${H((s.embed||'https://www.youtube-nocookie.com/embed/'+s.video)+'?autoplay=1&mute=1&playsinline=1&rel=0')}" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowfullscreen title="${H(s.name)}"></iframe>`;
   if(s.type==='hls')return `<video class="wl-v" data-wlhls="${H(s.url)}" data-wlkey="${H(d.key)}" muted autoplay playsinline controls></video>`;
   return `<div class="wl-v wl-ext"><a class="btn" href="${H(s.url)}" target="_blank" rel="noopener noreferrer">Open ${H(s.name)} &#8599;</a></div>`}
@@ -64,7 +87,7 @@
   const lk=(ip.linked||[]).map(e=>`<li class="ok">${H(e.name)} <small>(${H(e.why)})</small> · ${e.healthy?'stream answers, plays here':'did not answer, skipped (falls back)'}</li>`).join('');
   const rj=(ip.rejected||[]).map(e=>`<li class="no">${H(e.name)} <small>${H(e.host)}</small> · not linked: ${H(e.reason)}</li>`).join('');
   return `<details class="wl-how"${UI.wlHow?' open':''} ontoggle="UI.wlHow=this.open"><summary>${tr('how','How this match was linked')}</summary>
-   <div class="wl-lb">Order the player tries</div><ol class="wl-ord"><li>Our own stream for this match</li><li>Official YouTube live from the sport's own channel</li><li>Free-TV channel run by its own broadcaster (checked every 10 min)</li><li>Demo feed (test video, not the match)</li></ol>
+   <div class="wl-lb">Order the player tries</div><ol class="wl-ord"><li>Our own stream for this match</li><li>Official YouTube live from the sport's own channel</li><li>Free-TV channel run by its own broadcaster (checked every 10 min)</li><li>Scoring Heroes 3D Live of this match (world cricket)</li><li>Animated live score drawn from the real score (every match)</li></ol><div class="mu sm">No test or demo video is ever shown in a match.</div>
    <div class="wl-lb">Official YouTube channels checked ${H(ago(yt.checkedAt))}</div><ul>${ytRows||'<li>Checking…</li>'}</ul>
    <div class="wl-lb">Free-TV playlists: ${ip.channels||0} channels read ${H(ago(ip.screenedAt))}</div><ul>${lk+rj||'<li>No channel in the playlists matches this match.</li>'}</ul></details>`}
  function admin(d){
@@ -74,12 +97,12 @@
   const c=cache.get(d.key),data=c&&c.data,list=sources(d,data);
   let cur=choice.get(d.key);if(cur==null||cur>=list.length)cur=0;
   const autoplay=d.live&&!(d.local&&list.length===1&&(typeof getStream==='function'&&getStream(d.key)));
-  const s=list[cur],demoOn=s.kind==='demo';
-  const btns=list.map((x,i)=>`<button type="button" class="${i===cur?'on':''}${x.kind==='demo'?' demo':''}" data-a="wlPick" data-k="${H(d.key)}" data-v="${i}">${icon(x.kind)} ${H(x.name)}</button>`).join('');
+  const s=list[cur];noteEvent(d);
+  const btns=list.map((x,i)=>`<button type="button" class="${i===cur?'on':''}" data-a="wlPick" data-k="${H(d.key)}" data-v="${i}">${icon(x.kind)} ${H(x.name)}</button>`).join('');
   const off=(data&&data.official)||[];
   const offH=off.length?`<div class="wl-lb">${tr('off','Official broadcaster')} · ${H(country())}</div><div class="wl-off">${off.map(o=>o.url?`<a class="wl-chip ${H(o.kind)}" href="${H(o.url)}" target="_blank" rel="noopener noreferrer">${H(o.name)} &#8599;</a>`:`<span class="wl-chip ${H(o.kind)}">${H(o.name)}</span>`).join('')}</div>`:(data&&data.ok?`<div class="wl-lb">${tr('off','Official broadcaster')} · ${H(country())}</div><div class="mu sm">No official broadcaster is listed for this match yet.</div>`:'');
-  const shown=autoplay||UI.wlOpen&&UI.wlOpen[d.key];
-  const view=shown?`<div class="wl-pl">${demoOn?`<div class="wl-tag">${tr('demo','DEMO FEED')} · test video, not the match</div>`:''}${player(s,d)}${bar(d)}</div>`:`<div class="wl-pl wl-idle"><div class="wl-idlemsg">${d.ended?'Match over.':'The player opens here when the match is live.'}</div><button type="button" class="btn sm ghost" data-a="wlOpen" data-k="${H(d.key)}">Try the player</button>${bar(d)}</div>`;
+  const shown=autoplay||(UI.wlOpen&&UI.wlOpen[d.key])||s.kind==='anim'||(s.kind==='3d'&&!d.ended);   // the animated score and the 3D live are always ready, before the start too
+  const view=shown?`<div class="wl-pl">${player(s,d)}${bar(d)}</div>`:`<div class="wl-pl wl-idle"><div class="wl-idlemsg">${d.ended?'Match over.':'The player opens here when the match is live.'}</div><button type="button" class="btn sm ghost" data-a="wlOpen" data-k="${H(d.key)}">Try the player</button>${bar(d)}</div>`;
   const on=tvOn();
   const tog=`<button type="button" class="wl-sw${on?' on':''}" role="switch" aria-checked="${on}" data-a="wlTv" aria-label="Live TV on or off"><i></i></button>`;
   const fs=on&&shown?`<button type="button" class="wl-fsb" data-a="wlFull" data-k="${H(d.key)}" aria-label="Full view">&#x26F6; ${tr('full','Full view')}</button>`:'';
@@ -132,6 +155,7 @@
  const r0=render;render=function(){const o=r0.apply(this,arguments);syncFull();setTimeout(attach,30);setTimeout(topGap,80);return o};
  Object.assign(A,{
   wlPick(d){choice.set(d.k,+d.v||0);UI.wlOpen=Object.assign(UI.wlOpen||{},{[d.k]:1});render()},
+  wl3d(d){UI.wl3d=Object.assign(UI.wl3d||{},{[d.k]:1});render()},
   wlOpen(d){UI.wlOpen=Object.assign(UI.wlOpen||{},{[d.k]:1});render()},
   wlTv(){UI.wlTv=!tvOn();if(!UI.wlTv)exitFull();render()},
   async wlFull(d){if(UI.wlFull===d.k){exitFull();render();return syncFull()}
@@ -157,5 +181,22 @@ body:has(.wl-full){overflow:hidden}.wl-hide{visibility:hidden!important}.wl-tv:h
 .wl-idle{aspect-ratio:auto;padding:0;background:linear-gradient(180deg,#0b1636,#050c24)}.wl-idlemsg{padding:28px 12px 10px;text-align:center;opacity:.85;font-size:13px}.wl-idle .btn{display:block;margin:0 auto 14px}
 .wl-bar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding:8px 10px;background:linear-gradient(90deg,#0d2a6b,#0a1a40 50%,#5a0d1c);color:#fff;font:600 13px var(--f,inherit)}.wl-l,.wl-r{display:flex;gap:8px;align-items:baseline;min-width:0}.wl-r{justify-content:flex-end}.wl-l b,.wl-r b{font-size:15px;white-space:nowrap}.wl-l span,.wl-r span{opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wl-c{font-size:11px;letter-spacing:.06em;display:flex;align-items:center;gap:5px}.wl-dot{width:7px;height:7px;border-radius:50%;background:#ff3347;display:inline-block;animation:wlp 1.2s infinite}@keyframes wlp{50%{opacity:.3}}
 .wl-lb{font:700 11px var(--f,inherit);letter-spacing:.05em;text-transform:uppercase;opacity:.7;margin:12px 0 6px}.wl-off{display:flex;flex-wrap:wrap;gap:6px}.wl-chip{display:inline-flex;align-items:center;gap:4px;padding:7px 12px;border-radius:10px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);color:inherit;text-decoration:none;font:600 13px var(--f,inherit)}.wl-chip.app,.wl-chip.youtube{background:#12306e;border-color:#1a73ff}.wl-chip.free-tv{background:#0f4d2a;border-color:#26a65b}
-.wl-how,.wl-adm{margin-top:10px;font-size:12px}.wl-how summary,.wl-adm summary{cursor:pointer;opacity:.85;font-weight:600}.wl-how ul,.wl-how ol{margin:4px 0 0;padding-left:18px;line-height:1.6}.wl-how li.ok{color:#5be08f}.wl-how li.no{opacity:.8}.wl-how small{opacity:.7}.wl-adm input{display:block;width:100%;margin-top:6px}`;document.head.appendChild(st);
+.wl-how,.wl-adm{margin-top:10px;font-size:12px}.wl-how summary,.wl-adm summary{cursor:pointer;opacity:.85;font-weight:600}.wl-how ul,.wl-how ol{margin:4px 0 0;padding-left:18px;line-height:1.6}.wl-how li.ok{color:#5be08f}.wl-how li.no{opacity:.8}.wl-how small{opacity:.7}.wl-adm input{display:block;width:100%;margin-top:6px}
+.wl-anim{position:relative;overflow:hidden;background:radial-gradient(120% 90% at 50% 40%,#1c7a3a,#0b3d1e 70%,#062512);color:#fff}.wl-anim.court{background:radial-gradient(120% 90% at 50% 40%,#1d4fa8,#0c2a63 70%,#06163a)}
+.wl-fld{position:absolute;inset:0}.wl-fld i{position:absolute;display:block}
+.wl-oval{left:8%;right:8%;top:10%;bottom:10%;border:2px solid rgba(255,255,255,.35);border-radius:50%}.wl-strip{left:46.5%;width:7%;top:14%;bottom:48%;background:#c9a96b;border-radius:3px;box-shadow:inset 0 0 0 2px rgba(255,255,255,.5)}
+.wl-half{left:50%;top:6%;bottom:6%;border-left:2px solid rgba(255,255,255,.4)}.wl-circ{left:50%;top:50%;width:22%;aspect-ratio:1;transform:translate(-50%,-50%);border:2px solid rgba(255,255,255,.4);border-radius:50%}.wl-box{top:28%;bottom:28%;width:12%;border:2px solid rgba(255,255,255,.4)}.wl-box.l{left:4%;border-left:0}.wl-box.r{right:4%;border-right:0}
+.wl-net{left:50%;top:8%;bottom:8%;border-left:3px dashed rgba(255,255,255,.55)}
+.wl-ball{width:10px;height:10px;border-radius:50%;background:#fff;box-shadow:0 0 8px #fff;left:50%;top:50%;opacity:.0}
+.wl-anim.run .wl-ball{opacity:1}.wl-anim.cricket.run .wl-ball{background:#e0263b;box-shadow:0 0 8px #ff6b7a;animation:wlbowl 2.4s ease-in infinite}.wl-anim.football.run .wl-ball{animation:wlkick 5s ease-in-out infinite}.wl-anim.court.run .wl-ball{animation:wlrally 1.8s ease-in-out infinite}
+@keyframes wlbowl{0%{left:50%;top:14%;transform:scale(.7)}55%{left:50%;top:46%;transform:scale(1)}70%{left:50%;top:50%}100%{left:86%;top:12%;transform:scale(.8)}}
+@keyframes wlkick{0%{left:50%;top:50%}25%{left:30%;top:30%}50%{left:18%;top:62%}75%{left:70%;top:40%}100%{left:50%;top:50%}}
+@keyframes wlrally{0%,100%{left:22%;top:40%}50%{left:78%;top:58%}}
+.wl-atag{position:absolute;left:8px;top:8px;z-index:2;max-width:58%;line-height:1.35;background:rgba(0,0,0,.55);font:700 10px var(--f,inherit);letter-spacing:.05em;padding:4px 8px;border-radius:6px}
+.wl-asc{position:absolute;left:8%;right:8%;bottom:10%;z-index:2;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;background:rgba(5,12,36,.94);border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:8px 12px}
+.wl-at{display:flex;flex-direction:column;min-width:0}.wl-at.r{text-align:right}.wl-at b{font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wl-at span{font-size:14px;opacity:.95;white-space:nowrap}.wl-am{font:700 11px var(--f,inherit);letter-spacing:.06em;display:flex;align-items:center;gap:5px;text-align:center}
+.wl-pop{position:absolute;left:50%;top:40%;z-index:5;background:rgba(0,0,0,.55);padding:2px 14px;border-radius:12px;transform:translate(-50%,-50%);font:900 clamp(22px,7vw,44px) var(--f,inherit);letter-spacing:.04em;color:#ffd84d;text-shadow:0 4px 18px rgba(0,0,0,.6);animation:wlpop 1.1s cubic-bezier(.2,1.6,.4,1) both;white-space:nowrap}
+@keyframes wlpop{0%{transform:translate(-50%,-50%) scale(.2);opacity:0}100%{transform:translate(-50%,-50%) scale(1);opacity:1}}
+.wl-3dgo{position:absolute;right:10px;top:8px;z-index:4;border:0;border-radius:999px;padding:7px 12px;background:#1a73ff;color:#fff;font:700 12px var(--f,inherit);cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.4)}
+.wl-full .wl-anim{flex:1 1 auto;aspect-ratio:auto}`;document.head.appendChild(st);
 })();

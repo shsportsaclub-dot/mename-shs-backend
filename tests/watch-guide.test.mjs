@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { officialFor, hostOf, describe, parseM3U, screen, iptvFor, youtubeFor, parseLivePage, createWatchGuide, DEMO_FEED } from '../watch-guide.mjs';
+import { officialFor, hostOf, describe, parseM3U, screen, iptvFor, youtubeFor, parseLivePage, createWatchGuide, DEMO_FEED, YT_CHANNELS } from '../watch-guide.mjs';
 
 const names = l => l.map(x => x.name);
 const india = { key: 'w1', sport: 'cricket', series: 'Sri Lanka tour of India, 2026', teams: [{ name: 'India', short: 'IND' }, { name: 'Sri Lanka', short: 'SL' }] };
@@ -76,4 +76,13 @@ test('poller: health check decides what plays, dead links fall back, demo feed l
   assert.ok(Object.values(r.youtube.channels).every(x => x === 'not live'));
   // results are cached: a second call does not fetch the playlists or YouTube again
   const n = calls.length; await wg.options(india, { country: 'IN' }); assert.equal(calls.length, n);
+});
+
+test('Pakistan domestic cricket: PCB YouTube is listed, and its own channel is checked for a live match', async () => {
+  const m = { sport: 'cricket', series: 'National T20 Cup Silver 2026', teams: [{ name: 'Sialkot Bisons' }, { name: 'Lahore Eagles' }] };
+  const off = officialFor(m, 'IN');
+  assert.ok(off.some(o => /PCB on YouTube/.test(o.name) && o.region === 'ALL'), 'PCB channel listed');
+  assert.ok(YT_CHANNELS.some(c => c.handle === 'pakistancricketofficial' && c.sports.includes('cricket')));
+  const hits = youtubeFor(m, [{ id: 'pcbLive0001', title: 'LIVE | Sialkot Bisons vs Lahore Eagles | National T20 Cup Silver 2026', channel: 'Pakistan Cricket (PCB)', sports: ['cricket'] }]);
+  assert.equal(hits[0].video, 'pcbLive0001');
 });
