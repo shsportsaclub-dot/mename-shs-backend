@@ -4,6 +4,7 @@ import {createServer} from 'node:http';
 import {spawn} from 'node:child_process';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
+import {BODY_TAIL} from '../served-html.mjs';
 
 test('production verification checks commit, compact HTML and every externalized app script',async()=>{
  const source=fs.readFileSync('app-index.html','utf8'),style=fs.readFileSync('public/main-live-reference.css','utf8'),mm=fs.readFileSync('public/match-market-display.js','utf8'),sha='1234567890abcdef1234567890abcdef12345678';
@@ -12,7 +13,7 @@ test('production verification checks commit, compact HTML and every externalized
  const scripts=new Map();
  let tamper='';
  const served=source.replace('__SH_BUILD__',sha.slice(0,7))
-  .replace('</body>','<script src="/external-watch-link.js" defer></script></body>')
+  .replace('</body>',BODY_TAIL+'</body>')
   .replace('</head>','<style id="sh-main-live-reference">'+style+'</style><script>'+mm+'</script></head>')
   .replace(/<script>([\s\S]*?)<\/script>/g,(tag,code)=>{
    if(code.length<50000)return tag;
@@ -51,4 +52,10 @@ test('production verification checks commit, compact HTML and every externalized
   await new Promise(r=>server.close(r));
   fs.rmSync(evidenceDir,{recursive:true,force:true});
  }
+});
+
+test('the live check builds the page with exactly what the server adds before </body>',()=>{
+ const server=fs.readFileSync('server.js','utf8');
+ assert.match(server,/replace\('<\/body>', SERVED_BODY_TAIL \+ '<\/body>'\)/,'server uses the shared tail');
+ assert.match(BODY_TAIL,/watch-live\.js/,'the Live TV script is part of the expected page');
 });
