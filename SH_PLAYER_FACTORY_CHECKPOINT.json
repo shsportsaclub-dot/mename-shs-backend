@@ -54,7 +54,8 @@
     "Existing Studio portrait/reference extraction, name-keyed DP and avatar APIs",
     "Strict 16-cell production extraction staged and separately tested",
     "Read-only resolver uses existing verified SH-P registry and exact provider IDs, no new database or name-only merges",
-    "Append-only manifest allocation preserves existing slots; extends beyond 100 sheets, requires supplied verified V5 baseline"
+    "Append-only manifest allocation preserves existing slots; extends beyond 100 sheets, requires supplied verified V5 baseline",
+    "Read-only baseline backup validator: canonical slot and SHA-256 parity, 512 RGBA decode, missing/duplicate/extra files and unsafe symlinks produce HOLD"
   ],
   "lastProcessedCountry": null,
   "lastProcessedCompetition": null,
@@ -82,7 +83,10 @@
     "scripts/resolve-player-identities.mjs",
     "tests/player-factory-identity.test.mjs",
     "scripts/build-asset-manifest.mjs",
-    "tests/player-factory-manifest.test.mjs"
+    "tests/player-factory-manifest.test.mjs",
+    "scripts/verify-player-factory-backup.mjs",
+    "tests/player-factory-backup.test.mjs",
+    ".github/workflows/player-factory-v5.yml"
   ],
   "gitCommitSHA": "12d1af373e76fd8ed5a1b16f2edec32525f343f8",
   "gitCommitMeaning": "Audited source main, not the new review or deployment commit",
@@ -99,7 +103,8 @@
     "sourceAutoAvatarRecords": 66,
     "migratedAutoAvatarRecords": 37,
     "proposedPlayerApiPresent": false,
-    "notes": "DP counts are name-keyed index entries, not verified canonical player or approved asset counts. Do not retire the source service or overwrite any asset from this observation."
+    "notes": "DP counts are name-keyed index entries, not verified canonical player or approved asset counts. Do not retire the source service or overwrite any asset from this observation. Recheck unchanged.",
+    "checkedAt": "2026-12-22T22:38:02.141731+00:00"
   },
   "knownBlockers": [
     "Authoritative 376-player SH-ID mapping, manifest and backed-up assets not found in audited main or available local folders; no fabricated recovery.",
@@ -109,5 +114,11 @@
     "Earlier avatar-sheet conversation explicitly recorded original 376 ID mapping and manifest as pending, not actually created."
   ],
   "nextAction": "Recover authoritative registry/asset backup from the correct migrated source; build private canonical-ID inventory from the existing idReg mappings; preserve all existing slots. Full UI and asset pipeline remain pending.",
-  "updatedAt": "2026-12-22T22:26:40.422342+00:00"
+  "updatedAt": "2026-12-22T22:38:02.141731+00:00",
+  "reviewVerification": {
+    "targetedLocalTestsPassed": 14,
+    "actual376Verified": false,
+    "productionChanges": false,
+    "ci": "Scoped, read-only test workflow added; run pending"
+  }
 }

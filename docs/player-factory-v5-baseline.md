@@ -22,4 +22,14 @@ The canonical IDs already use SH-P-YYYYMM-NNNNNN (ids.mjs). The new staging scri
 
 An append-only manifest helper accepts the explicit V5 baseline (version, sheet capacity, and existing ID/slot rows). It rejects duplicate IDs and slots, refuses missing baselines, and appends verified canonical IDs after the highest occupied cell. Synthetic tests verify 376 positions remain unchanged and sheet 101 extends capacity. It has not fabricated or changed the real 376-player manifest.
 
-Phase 1 remains open until the actual original mapping, backup and migrated repository are verified. Staging extraction has eleven targeted local tests, but no full application suite or real approved sheet test yet. No asset permissions, database records, routes, existing pictures or production service settings were changed.
+Phase 1 remains open until the actual original mapping, backup and migrated repository are verified. Staging extraction has fourteen targeted local tests, but no full application suite or real approved sheet test yet. No asset permissions, database records, routes, existing pictures or production service settings were changed.
+
+## Backup gate and automated checks
+Run the read-only validator only on an authorized actual backup and a verified manifest containing version 5, sheet capacity, entries with canonical SH ID, sheet/cell and exact SHA-256.
+
+```bash
+node scripts/verify-player-factory-backup.mjs ORIGINAL_BACKUP_DIR VERIFIED_MANIFEST_JSON EXPECTED_COUNT
+node --test tests/player-factory-*.test.mjs
+```
+
+The validator rejects missing, duplicate, altered, non-RGBA, unassigned or unsafe files, and never mutates the directory. An approval or a valid hash does not establish image rights, likeness or kit accuracy. Fourteen synthetic tests pass locally; the actual 376-player backup and registry remain unverified. A path-scoped CI workflow runs the review tests using the existing lockfile with read-only permissions; it has no deployment or production credentials.

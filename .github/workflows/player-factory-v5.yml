@@ -1,0 +1,39 @@
+name: Player Factory V5 review
+on:
+  pull_request:
+    paths:
+      - 'scripts/*player*identities.mjs'
+      - 'scripts/*player*avatars.mjs'
+      - 'scripts/build-asset-manifest.mjs'
+      - 'scripts/verify-player-factory-backup.mjs'
+      - 'tests/player-factory-*.test.mjs'
+      - 'ids.mjs'
+      - 'SH_PLAYER_FACTORY_CHECKPOINT.json'
+      - '.github/workflows/player-factory-v5.yml'
+  push:
+    branches:
+      - 'review/player-factory-v5-baseline'
+    paths:
+      - 'scripts/*player*identities.mjs'
+      - 'scripts/*player*avatars.mjs'
+      - 'scripts/build-asset-manifest.mjs'
+      - 'scripts/verify-player-factory-backup.mjs'
+      - 'tests/player-factory-*.test.mjs'
+      - 'ids.mjs'
+      - 'SH_PLAYER_FACTORY_CHECKPOINT.json'
+      - '.github/workflows/player-factory-v5.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: node --test tests/player-factory-*.test.mjs
+      - run: node -e "JSON.parse(require('node:fs').readFileSync('SH_PLAYER_FACTORY_CHECKPOINT.json','utf8'))"
