@@ -33,3 +33,15 @@ node --test tests/player-factory-*.test.mjs
 ```
 
 The validator rejects missing, duplicate, altered, non-RGBA, unassigned or unsafe files, and never mutates the directory. An approval or a valid hash does not establish image rights, likeness or kit accuracy. Fourteen synthetic tests pass locally; the actual 376-player backup and registry remain unverified. A path-scoped CI workflow runs the review tests using the existing lockfile with read-only permissions; it has no deployment or production credentials.
+
+## Canonical registry counts, without private data
+The old source main path history has no commits for `manifest-100.json`, `sheets/manifest-100.json`, `data/player-avatars` or `data/player-avatars-backup`. The earlier 376 figure was a reported planning baseline, not a verified artifact. The private migrated repository main `d6a9e6c` and its running deployment match; its data folder also lacks the manifest/backup.
+
+The existing permanent registry is `idReg` in the application database, persisted through the existing external Neon `kv` store. Public source routes support exact individual lookup but not a read-only aggregate/export. Do not download the full database. A trusted owner-side read-only export may project only `players` (internal_player_id, public_player_id, verification_status), matching `pub` index, and `ext` (entity_type, internal_entity_id, source_provider, external_source_id); omit contact, user, name and identity-key records. Keep even this minimized input private. The audit returns numeric counts only and does not create IDs, assign sheets, or establish avatar approvals.
+
+```bash
+node scripts/audit-player-identities.mjs AUTHORIZED_SANITIZED_IDREG_JSON
+node --test tests/player-factory-*.test.mjs
+```
+
+Missing registry means UNKNOWN, not zero. Malformed/ambiguous links produce HOLD. An actual approved source registry and an original immutable per-player slot/hash backup (if one ever existed) are separate requirements. Seventeen targeted synthetic tests passed locally; existing production code remains unchanged.

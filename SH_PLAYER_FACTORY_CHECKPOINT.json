@@ -55,7 +55,8 @@
     "Strict 16-cell production extraction staged and separately tested",
     "Read-only resolver uses existing verified SH-P registry and exact provider IDs, no new database or name-only merges",
     "Append-only manifest allocation preserves existing slots; extends beyond 100 sheets, requires supplied verified V5 baseline",
-    "Read-only baseline backup validator: canonical slot and SHA-256 parity, 512 RGBA decode, missing/duplicate/extra files and unsafe symlinks produce HOLD"
+    "Read-only baseline backup validator: canonical slot and SHA-256 parity, 512 RGBA decode, missing/duplicate/extra files and unsafe symlinks produce HOLD",
+    "Aggregate-only canonical registry audit: verified/pending identity and unique external linkage counts without emitting raw IDs or personal information"
   ],
   "lastProcessedCountry": null,
   "lastProcessedCompetition": null,
@@ -86,7 +87,9 @@
     "tests/player-factory-manifest.test.mjs",
     "scripts/verify-player-factory-backup.mjs",
     "tests/player-factory-backup.test.mjs",
-    ".github/workflows/player-factory-v5.yml"
+    ".github/workflows/player-factory-v5.yml",
+    "scripts/audit-player-identities.mjs",
+    "tests/player-factory-registry-audit.test.mjs"
   ],
   "gitCommitSHA": "12d1af373e76fd8ed5a1b16f2edec32525f343f8",
   "gitCommitMeaning": "Audited source main, not the new review or deployment commit",
@@ -108,17 +111,22 @@
   },
   "knownBlockers": [
     "Authoritative 376-player SH-ID mapping, manifest and backed-up assets not found in audited main or available local folders; no fabricated recovery.",
-    "Migrated repository unavailable through the current GitHub connector; verify destination source and exact asset parity before merge/deploy.",
     "Production DP availability differs; approved durable asset retention, copyright/likeness and exact-ID proof are required.",
     "No full suite or end-to-end 28-screen verification for the V5 review.",
-    "Earlier avatar-sheet conversation explicitly recorded original 376 ID mapping and manifest as pending, not actually created."
+    "Earlier avatar-sheet conversation explicitly recorded original 376 ID mapping and manifest as pending, not actually created.",
+    "Migrated repository identity and build verified through an existing signed-in browser; connector remains unavailable for this private repo. Neither data directory contains the claimed baseline.",
+    "No commits in audited old main history for manifest-100.json, sheets/manifest-100.json, data/player-avatars or data/player-avatars-backup; earlier chat also reported baseline pending.",
+    "Existing canonical registry lives in the durable Neon kv database but the approved API has only individual lookup/mutation routes, not a read-only aggregate/export. No authorized scoped database connection or sanitized snapshot is available in this review."
   ],
-  "nextAction": "Recover authoritative registry/asset backup from the correct migrated source; build private canonical-ID inventory from the existing idReg mappings; preserve all existing slots. Full UI and asset pipeline remain pending.",
-  "updatedAt": "2026-12-22T22:38:02.141731+00:00",
+  "nextAction": "Obtain authorized read-only aggregate access to existing Neon canonical idReg or a sanitized idReg export (no names/contact keys), and original immutable 376 slot+hash manifest if one exists. If baseline never existed, approve an initial verified mapping as new, not a recovered baseline. Do not auto-write or publish.",
+  "updatedAt": "2026-12-22T22:59:18.529279+00:00",
   "reviewVerification": {
-    "targetedLocalTestsPassed": 14,
+    "priorRemoteReviewCommit": "16a579cee7449e92cd9b79b078e6146e916e36f1",
+    "priorRemoteTargetedCIPassed": 14,
+    "priorRemotePRRun": 51188466353,
+    "targetedLocalTestsPassed": 17,
     "actual376Verified": false,
     "productionChanges": false,
-    "ci": "Scoped, read-only test workflow added; run pending"
+    "ci": "New aggregate audit review run pending"
   }
 }
