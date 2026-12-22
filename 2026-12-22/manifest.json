@@ -1,0 +1,35 @@
+{
+  "date": "2026-12-22",
+  "reels": [
+    {
+      "id": "01-result-4539e368dd",
+      "file": "01-result-4539e368dd.mp4",
+      "seconds": 22.5,
+      "voiced": true
+    },
+    {
+      "id": "02-result-529f2c07cb",
+      "file": "02-result-529f2c07cb.mp4",
+      "seconds": 19.7,
+      "voiced": true
+    },
+    {
+      "id": "03-result-98f9fdd6e0",
+      "file": "03-result-98f9fdd6e0.mp4",
+      "seconds": 19.9,
+      "voiced": true
+    },
+    {
+      "id": "04-results-roundup",
+      "file": "04-results-roundup.mp4",
+      "seconds": 21.3,
+      "voiced": true
+    },
+    {
+      "id": "app-match-control-20261222",
+      "file": "app-match-control-20261222.mp4",
+      "seconds": 16.0,
+      "voiced": true
+    }
+  ]
+}
