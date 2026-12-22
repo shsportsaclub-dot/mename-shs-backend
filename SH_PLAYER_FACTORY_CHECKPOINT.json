@@ -53,7 +53,8 @@
   "partialFeatures": [
     "Existing Studio portrait/reference extraction, name-keyed DP and avatar APIs",
     "Strict 16-cell production extraction staged and separately tested",
-    "Read-only resolver uses existing verified SH-P registry and exact provider IDs, no new database or name-only merges"
+    "Read-only resolver uses existing verified SH-P registry and exact provider IDs, no new database or name-only merges",
+    "Append-only manifest allocation preserves existing slots; extends beyond 100 sheets, requires supplied verified V5 baseline"
   ],
   "lastProcessedCountry": null,
   "lastProcessedCompetition": null,
@@ -79,7 +80,9 @@
     "scripts/extract-player-avatars.mjs",
     "tests/player-factory-production-sheet.test.mjs",
     "scripts/resolve-player-identities.mjs",
-    "tests/player-factory-identity.test.mjs"
+    "tests/player-factory-identity.test.mjs",
+    "scripts/build-asset-manifest.mjs",
+    "tests/player-factory-manifest.test.mjs"
   ],
   "gitCommitSHA": "12d1af373e76fd8ed5a1b16f2edec32525f343f8",
   "gitCommitMeaning": "Audited source main, not the new review or deployment commit",
@@ -106,5 +109,5 @@
     "Earlier avatar-sheet conversation explicitly recorded original 376 ID mapping and manifest as pending, not actually created."
   ],
   "nextAction": "Recover authoritative registry/asset backup from the correct migrated source; build private canonical-ID inventory from the existing idReg mappings; preserve all existing slots. Full UI and asset pipeline remain pending.",
-  "updatedAt": "2026-12-22T22:25:53.924545+00:00"
+  "updatedAt": "2026-12-22T22:26:40.422342+00:00"
 }

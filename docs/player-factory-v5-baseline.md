@@ -20,4 +20,6 @@ node --test tests/player-factory-production-sheet.test.mjs
 
 The canonical IDs already use SH-P-YYYYMM-NNNNNN (ids.mjs). The new staging script enforces that format; its approval flags are inputs, not proof of rights. A separate read-only resolver uses existing idReg players/pub/ext collections, exact provider identity, and verified state; no name matching, no new IDs, no database change. The earlier Dec 19 workflow also explicitly reported the old 376 ID mapping and manifest as pending.
 
-Phase 1 remains open until the actual original mapping, backup and migrated repository are verified. Staging extraction has eight targeted local tests, but no full application suite or real approved sheet test yet. No asset permissions, database records, routes, existing pictures or production service settings were changed.
+An append-only manifest helper accepts the explicit V5 baseline (version, sheet capacity, and existing ID/slot rows). It rejects duplicate IDs and slots, refuses missing baselines, and appends verified canonical IDs after the highest occupied cell. Synthetic tests verify 376 positions remain unchanged and sheet 101 extends capacity. It has not fabricated or changed the real 376-player manifest.
+
+Phase 1 remains open until the actual original mapping, backup and migrated repository are verified. Staging extraction has eleven targeted local tests, but no full application suite or real approved sheet test yet. No asset permissions, database records, routes, existing pictures or production service settings were changed.
