@@ -11,11 +11,13 @@ Audit source: shsportsaclub-dot/mename-shs-backend main at 12d1af373e76fd8ed5a1b
 The new script consumes one authorized 2048x2048 RGBA PNG and an explicit, independently verified per-sheet mapping. Every assigned position remains fixed, including cell 15. Unknown or unapproved identities, duplicate IDs/cells and unassigned artwork are rejected. The returned staged PNGs are each 512x512 and hashed. The CLI refuses to overwrite an existing output directory. This does not establish visual likeness, player permission, kit correctness or global mapping; those are independent gates. It does not publish or regenerate a picture. A mapping with synthetic fixture IDs is only for tests, not production.
 
 ```json
-{"sheet":24,"cells":[{"cellIndex":0,"shPlayerId":"TEST-ONLY","identityVerified":true,"rightsApproved":true}]}
+{"sheet":24,"cells":[{"cellIndex":0,"shPlayerId":"SH-P-202612-999999","identityVerified":true,"rightsApproved":true}]}
 ```
 ```bash
 node scripts/extract-player-avatars.mjs sheet.png approved-sheet-mapping.json new-staging-dir
 node --test tests/player-factory-production-sheet.test.mjs
 ```
 
-Phase 1 remains open until the actual original mapping, backup and migrated repository are verified. Staging extraction has five targeted local tests, but no full application suite or real approved sheet test yet. No asset permissions, database records, routes, existing pictures or production service settings were changed.
+The canonical IDs already use SH-P-YYYYMM-NNNNNN (ids.mjs). The new staging script enforces that format; its approval flags are inputs, not proof of rights. A separate read-only resolver uses existing idReg players/pub/ext collections, exact provider identity, and verified state; no name matching, no new IDs, no database change. The earlier Dec 19 workflow also explicitly reported the old 376 ID mapping and manifest as pending.
+
+Phase 1 remains open until the actual original mapping, backup and migrated repository are verified. Staging extraction has eight targeted local tests, but no full application suite or real approved sheet test yet. No asset permissions, database records, routes, existing pictures or production service settings were changed.

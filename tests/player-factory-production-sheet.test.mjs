@@ -7,7 +7,7 @@ import path from 'node:path';
 import sharp from 'sharp';
 import { extractProductionSheet, stageProductionSheet } from '../scripts/extract-player-avatars.mjs';
 const cell = 512, side = 2048;
-const row = i => ({ cellIndex:i, shPlayerId:'sh-test-'+i, identityVerified:true, rightsApproved:true });
+const row = i => ({ cellIndex:i, shPlayerId:'SH-P-202612-'+String(i+1).padStart(6,'0'), identityVerified:true, rightsApproved:true });
 async function sheet(indices) {
   const pixels=Buffer.alloc(side*side*4);
   for (const i of indices) {
@@ -32,13 +32,14 @@ test('production grid extracts all 16 fixed cells, retains alpha and exact ID/co
 });
 test('partial sheet does not shift assigned positions or fill unassigned cells',async()=>{
   const result=await extractProductionSheet(await sheet([0,15]),{sheet:24,cells:[row(15),row(0)]});
-  assert.deepEqual(result.map(r=>[r.cellIndex,r.shPlayerId]),[[0,'sh-test-0'],[15,'sh-test-15']]);
+  assert.deepEqual(result.map(r=>[r.cellIndex,r.shPlayerId]),[[0,'SH-P-202612-000001'],[15,'SH-P-202612-000016']]);
 });
 test('rejects duplicate IDs, cell indices, path separators, and unapproved mapping',async()=>{
   const image=await sheet([1,2]); const tryCells=cells=>extractProductionSheet(image,{sheet:1,cells});
   await assert.rejects(tryCells([row(1),{...row(2),shPlayerId:row(1).shPlayerId}]),/duplicate player/i);
-  await assert.rejects(tryCells([row(1),{...row(1),shPlayerId:'another-ID'}]),/duplicate cell/i);
+  await assert.rejects(tryCells([row(1),{...row(1),shPlayerId:'SH-P-202612-000099'}]),/duplicate cell/i);
   await assert.rejects(tryCells([{...row(1),shPlayerId:'../unsafe'}]),/player ID/i);
+  await assert.rejects(tryCells([{...row(1),shPlayerId:'ykp-provider-id'}]),/player ID/i);
   await assert.rejects(tryCells([{...row(1),rightsApproved:false}]),/approval/i);
 });
 test('rejects invalid dimensions, unassigned pixels and empty assigned cells',async()=>{

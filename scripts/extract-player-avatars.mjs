@@ -1,6 +1,7 @@
 // V5 production-only extraction. The existing 15-cell reference sheet endpoint
 // stays unchanged. This is staging only: it never changes live avatar records.
 import sharp from 'sharp';
+import { PLAYER_RE } from '../ids.mjs';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -15,7 +16,7 @@ export async function extractProductionSheet(bytes, manifest) {
   for(const c of manifest.cells){
     if(!Number.isInteger(c.cellIndex)||c.cellIndex<0||c.cellIndex>15) throw new Error('Invalid cell index');
     if(byCell.has(c.cellIndex)) throw new Error('Duplicate cell index');
-    if(typeof c.shPlayerId!=='string'||!/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(c.shPlayerId)) throw new Error('Invalid player ID');
+    if(typeof c.shPlayerId!=='string'||!PLAYER_RE.test(c.shPlayerId)) throw new Error('Invalid player ID');
     if(ids.has(c.shPlayerId)) throw new Error('Duplicate player ID');
     if(c.identityVerified!==true||c.rightsApproved!==true) throw new Error('Identity and rights approval required');
     ids.add(c.shPlayerId); byCell.set(c.cellIndex,c);
