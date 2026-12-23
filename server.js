@@ -43,6 +43,7 @@ import { snapshotOf, diffSnapshots } from './observer.mjs';
 import { createRecent, buildBbb, buildFow, buildPartnerships, inningsTotals, RECENT_SOURCE } from './recent.mjs';
 import { oddsOrWinningProbability } from './odds-probability.mjs';
 import { createIds } from './ids.mjs';
+import { createDurableIds } from './durable-ids.mjs';
 
 const E = process.env;
 const PORT = +E.PORT || 8080;
@@ -96,7 +97,14 @@ const saveDb = () => {
 };
 const OCI = createOciLauncher({ db: () => db, save: () => saveDb(), env: E });
 setTimeout(() => OCI.start(), 60000);   // after the database has loaded
-const IDS = createIds({ db: () => db, save: () => saveDb(), tz: E.ID_TZ || 'Asia/Kolkata' });
+const legacyIds = createIds({ db: () => db, save: () => saveDb(), tz: E.ID_TZ || 'Asia/Kolkata' });
+// During a coordinated cutover, hold blocks only new ID allocation/linking, not match scoring.
+const ID_MODE = E.SH_ID_REGISTRY_MODE || 'legacy';
+const holdId = () => { throw new Error('SH-ID maintenance: please retry shortly'); };
+const IDS = ID_MODE === 'legacy' ? legacyIds : ID_MODE === 'durable'
+  ? createDurableIds({ query: neon, tz: E.ID_TZ || 'Asia/Kolkata' })
+  : { allocPlayer: holdId, allocMatch: holdId, mapExternal: holdId, lookup: legacyIds.lookup };
+if (!['legacy','hold','durable'].includes(ID_MODE)) console.error('Invalid SH_ID_REGISTRY_MODE; writes held');
 // stadium backdrops for the virtual broadcast (free Pollinations picture by default; VL_BG_PROVIDER=auto uses the paid image key instead)
 const VLBG = (() => {
   const base = 'ultra realistic wide-angle broadcast photograph of a huge packed international cricket stadium, oval green outfield with neat mowing stripes, light brown pitch with white creases in the centre, white boundary rope, two tiers of colourful crowd, big floodlight towers, giant video screens, shot from a high camera behind the bowler end, sharp, 8k, natural colours, no text, no letters, no logos, no watermark';
@@ -268,7 +276,7 @@ load();
 
 // a streamer on a free host that sleeps when nobody visits (Hugging Face Space): visit it every 3 hours
 setInterval(() => { if (db.ytWakeUrl) fetch(db.ytWakeUrl, { signal: AbortSignal.timeout(60000) }).catch(() => {}); }, 3 * 36e5);   // YouTube channel connection for the automatic match streams   // permanent Player / Match IDs
-const userPid = (phone, u) => { if (!u) return null; if (u.shPid) return u.shPid; try { const em = String(phone).startsWith('e:'); const r = IDS.allocPlayer({ phone: em ? '' : phone, email: em ? String(phone).slice(2) : (u.email || ''), ref: 'u:' + phone, name: u.nick || u.name || '', verified: true }); u.shPid = r.public_player_id; saveDb(); return u.shPid; } catch (e) { console.error('player id', e.message); return null; } };
+const userPid = async (phone, u) => { if (!u) return null; if (u.shPid) return u.shPid; try { const em = String(phone).startsWith('e:'); const r = await IDS.allocPlayer({ phone: em ? '' : phone, email: em ? String(phone).slice(2) : (u.email || ''), ref: 'u:' + phone, name: u.nick || u.name || '', verified: true }); u.shPid = r.public_player_id; saveDb(); return u.shPid; } catch (e) { console.error('player id', e.message); return null; } };
 if (DATABASE_URL) {
   try {
     await neon('create table if not exists kv(k text primary key, v text not null)');
@@ -441,12 +449,12 @@ async function sendSms(phone, code, link, cc) {
   throw new Error('Unknown SMS_PROVIDER');
 }
 
-function complete(phone, p) {
+async function complete(phone, p) {
   pending.delete(phone); links.delete(p.linkToken);
   let u = db.users[phone];
   if (!u && p.mode === 'reg' && p.profile) {
     u = db.users[phone] = { ...p.profile, phone, e164: p.e164, role: roleFor(phone, p.profile.kind), created: Date.now() };
-    userPid(phone, u);
+    await userPid(phone, u);
     saveDb();
   }
   const session = sign(phone);
@@ -664,14 +672,14 @@ const routes = {
     if (p.tries >= 5) { pending.delete(phone); return [429, { ok: false, error: 'Too many wrong attempts. Request a new code.' }]; }
     p.tries++;
     if (!safeEq(hashCode(String(body.code || body.otp || ''), p.salt), p.hash)) return [400, { ok: false, error: 'Wrong code, try again' }];
-    return [200, complete(phone, p)];
+    return [200, await complete(phone, p)];
   },
   'POST /api/otp/link': async (req, body) => {
     const l = links.get(String(body.token || ''));
     if (!l || l.exp < Date.now()) return [400, { ok: false, error: 'This link has expired. Please request a new code.' }];
     const p = pending.get(l.phone);
     if (!p) return [400, { ok: false, error: 'This link was already used.' }];
-    return [200, { ...complete(l.phone, p), phone: l.phone }];
+    return [200, { ...await complete(l.phone, p), phone: l.phone }];
   },
   'GET /api/me': async (req) => {
     const phone = readSession((req.headers.authorization || '').replace(/^Bearer /, ''));
@@ -1263,7 +1271,7 @@ routes['POST /api/streams'] = async (req, body) => {
 // ---- Permanent Player and Match IDs ----
 routes['GET /api/ids/me'] = async (req) => {
   const s = grUser(req); if (!s) return [401, { ok: false, error: 'Please sign in again' }];
-  const id = userPid(s.phone, s.u), r = id && IDS.lookup(id);
+  const id = await userPid(s.phone, s.u), r = id && await IDS.lookup(id);
   return [200, { ok: true, player_id: id, verification_status: r ? r.verification_status : 'pending' }];
 };
 routes['POST /api/ids/batch'] = async (req, body) => {
@@ -1271,26 +1279,26 @@ routes['POST /api/ids/batch'] = async (req, body) => {
   if (limited('ids:' + s.phone, 60, 6e4)) return [429, { ok: false, error: 'Too many ID requests. Try again in a minute.' }];
   const out = { players: {}, matches: {} }, errs = [];
   for (const p of (Array.isArray(body.players) ? body.players : []).slice(0, 100)) {
-    try { const r = IDS.allocPlayer({ ref: p.ref, name: p.name, phone: p.phone, email: p.email, sport: p.sport }); out.players[String(p.ref)] = { id: r.public_player_id, status: r.verification_status }; } catch (e) { errs.push('player ' + String(p.ref).slice(0, 20) + ': ' + e.message); }
+    try { const r = await IDS.allocPlayer({ ref: p.ref, name: p.name, phone: p.phone, email: p.email, sport: p.sport }); out.players[String(p.ref)] = { id: r.public_player_id, status: r.verification_status }; } catch (e) { errs.push('player ' + String(p.ref).slice(0, 20) + ': ' + e.message); }
   }
   for (const m of (Array.isArray(body.matches) ? body.matches : []).slice(0, 100)) {
-    try { const r = IDS.allocMatch(m); out.matches[String(m.ref)] = { id: r.public_match_id, status: r.match_status }; } catch (e) { errs.push('match ' + String(m.ref).slice(0, 20) + ': ' + e.message); }
+    try { const r = await IDS.allocMatch(m); out.matches[String(m.ref)] = { id: r.public_match_id, status: r.match_status }; } catch (e) { errs.push('match ' + String(m.ref).slice(0, 20) + ': ' + e.message); }
   }
   return [200, { ok: true, ...out, errors: errs }];
 };
 routes['POST /api/ids/external'] = async (req, body) => {
   const s = grUser(req); if (!s || s.u.role !== 'admin') return [403, { ok: false, error: 'Only an admin can link external IDs' }];
-  try { return [200, { ok: true, map: IDS.mapExternal(body) }]; } catch (e) { return [400, { ok: false, error: e.message }]; }
+  try { return [200, { ok: true, map: await IDS.mapExternal(body) }]; } catch (e) { return [400, { ok: false, error: e.message }]; }
 };
 routes['GET /api/ids/lookup'] = async (req) => {
-  const id = String(new URL(req.url, 'http://x').searchParams.get('id') || '').toUpperCase().trim(), r = IDS.lookup(id);
+  const id = String(new URL(req.url, 'http://x').searchParams.get('id') || '').toUpperCase().trim(), r = await IDS.lookup(id);
   if (!r) return [404, { ok: false, error: 'ID not found' }];
   return [200, { ok: true, type: r.type, id, status: r.verification_status || r.match_status, name: r.player_name || '', sport: r.sport_id || '', created_at: r.created_at }];
 };
 // Public, read-only data for a live-stream player intro, found by the permanent player ID (SH-P-YYYYMM-NNNNNN).
 // Stats come only from a linked external capture (IDS external map, or data/intro-links.json set by the owner); nothing is invented.
 routes['GET /api/intro/player'] = async (req) => {
-  const id = String(new URL(req.url, 'http://x').searchParams.get('id') || '').toUpperCase().trim(), r = IDS.lookup(id);
+  const id = String(new URL(req.url, 'http://x').searchParams.get('id') || '').toUpperCase().trim(), r = await IDS.lookup(id);
   if (!r || r.type !== 'player') return [404, { ok: false, error: 'Player ID not found' }];
   let ext = ((r.external || []).find(x => x.source_provider === 'cricheroes') || {}).external_source_id || '';
   try { const L = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'data', 'intro-links.json'), 'utf8')); if (!ext && L[id]) ext = String(L[id]); } catch {}
@@ -3281,7 +3289,7 @@ routes['POST /api/auth/register'] = async (req, body, ip) => {
   if (Object.values(db.users).some(u => u.nick.toLowerCase() === c.profile.nick.toLowerCase())) return [400, { ok: false, error: 'That nickname is taken' }];
   const salt = crypto.randomBytes(8).toString('hex');
   const u = db.users[phone] = { ...c.profile, phone, e164: e164(P), role: roleFor(phone, c.profile.kind), created: Date.now(), salt, ph: pinHash(body.pin, salt), ...(P.isEmail ? { emailVerified: true } : {}) };
-  userPid(phone, u);
+  await userPid(phone, u);
   saveDb();
   return [200, { ok: true, profile: pub(u), token: sign(phone) }];
 };
