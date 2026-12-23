@@ -35,6 +35,7 @@ import { snapshotOf, diffSnapshots } from './observer.mjs';
 import { createRecent, buildBbb, buildFow, buildPartnerships, inningsTotals, RECENT_SOURCE } from './recent.mjs';
 import { oddsOrWinningProbability } from './odds-probability.mjs';
 import { createIds } from './ids.mjs';
+import { createDurableIds } from './durable-ids.mjs';
 
 const E = process.env;
 const PORT = +E.PORT || 8080;
@@ -86,7 +87,14 @@ const saveDb = () => {
 };
 const OCI = createOciLauncher({ db: () => db, save: () => saveDb(), env: E });
 setTimeout(() => OCI.start(), 60000);   // after the database has loaded
-const IDS = createIds({ db: () => db, save: () => saveDb(), tz: E.ID_TZ || 'Asia/Kolkata' });
+const legacyIds = createIds({ db: () => db, save: () => saveDb(), tz: E.ID_TZ || 'Asia/Kolkata' });
+// Durable database mode holds new ID allocation until the coordinated registry seed exists.
+const ID_MODE = E.SH_ID_REGISTRY_MODE || (DATABASE_URL ? 'durable' : 'legacy');
+const holdId = () => { throw new Error('SH-ID maintenance: please retry shortly'); };
+const IDS = ID_MODE === 'legacy' ? legacyIds : ID_MODE === 'durable'
+  ? createDurableIds({ query: neon, tz: E.ID_TZ || 'Asia/Kolkata', lookupWhileUninitialized: legacyIds.lookup })
+  : { allocPlayer: holdId, allocMatch: holdId, mapExternal: holdId, lookup: legacyIds.lookup };
+if (!['legacy','hold','durable'].includes(ID_MODE)) console.error('Invalid SH_ID_REGISTRY_MODE; writes held');
 // stadium backdrops for the virtual broadcast (free Pollinations picture by default; VL_BG_PROVIDER=auto uses the paid image key instead)
 const VLBG = (() => {
   const base = 'ultra realistic wide-angle broadcast photograph of a huge packed international cricket stadium, oval green outfield with neat mowing stripes, light brown pitch with white creases in the centre, white boundary rope, two tiers of colourful crowd, big floodlight towers, giant video screens, shot from a high camera behind the bowler end, sharp, 8k, natural colours, no text, no letters, no logos, no watermark';
@@ -125,7 +133,7 @@ const YTP = createYtPlanner({ db: () => db, save: () => saveDb(), env: E, access
 setTimeout(() => YTP.start(), 60000);
 // a streamer on a free host that sleeps when nobody visits (Hugging Face Space): visit it every 3 hours
 setInterval(() => { if (db.ytWakeUrl) fetch(db.ytWakeUrl, { signal: AbortSignal.timeout(60000) }).catch(() => {}); }, 3 * 36e5);   // YouTube channel connection for the automatic match streams   // permanent Player / Match IDs
-const userPid = (phone, u) => { if (!u) return null; if (u.shPid) return u.shPid; try { const em = String(phone).startsWith('e:'); const r = IDS.allocPlayer({ phone: em ? '' : phone, email: em ? String(phone).slice(2) : (u.email || ''), ref: 'u:' + phone, name: u.nick || u.name || '', verified: true }); u.shPid = r.public_player_id; saveDb(); return u.shPid; } catch (e) { console.error('player id', e.message); return null; } };
+const userPid = async (phone, u) => { if (!u) return null; if (u.shPid) return u.shPid; try { const em = String(phone).startsWith('e:'); const r = await IDS.allocPlayer({ phone: em ? '' : phone, email: em ? String(phone).slice(2) : (u.email || ''), ref: 'u:' + phone, name: u.nick || u.name || '', verified: true }); u.shPid = r.public_player_id; saveDb(); return u.shPid; } catch (e) { console.error('player id', e.message); return null; } };
 if (DATABASE_URL) {
   try {
     await neon('create table if not exists kv(k text primary key, v text not null)');
@@ -284,12 +292,12 @@ async function sendSms(phone, code, link, cc) {
   throw new Error('Unknown SMS_PROVIDER');
 }
 
-function complete(phone, p) {
+async function complete(phone, p) {
   pending.delete(phone); links.delete(p.linkToken);
   let u = db.users[phone];
   if (!u && p.mode === 'reg' && p.profile) {
     u = db.users[phone] = { ...p.profile, phone, e164: p.e164, role: roleFor(phone, p.profile.kind), created: Date.now() };
-    userPid(phone, u);
+    await userPid(phone, u);
     saveDb();
   }
   const session = sign(phone);
@@ -507,14 +515,14 @@ const routes = {
     if (p.tries >= 5) { pending.delete(phone); return [429, { ok: false, error: 'Too many wrong attempts. Request a new code.' }]; }
     p.tries++;
     if (!safeEq(hashCode(String(body.code || body.otp || ''), p.salt), p.hash)) return [400, { ok: false, error: 'Wrong code, try again' }];
-    return [200, complete(phone, p)];
+    return [200, await complete(phone, p)];
   },
   'POST /api/otp/link': async (req, body) => {
     const l = links.get(String(body.token || ''));
     if (!l || l.exp < Date.now()) return [400, { ok: false, error: 'This link has expired. Please request a new code.' }];
     const p = pending.get(l.phone);
     if (!p) return [400, { ok: false, error: 'This link was already used.' }];
-    return [200, { ...complete(l.phone, p), phone: l.phone }];
+    return [200, { ...await complete(l.phone, p), phone: l.phone }];
   },
   'GET /api/me': async (req) => {
     const phone = readSession((req.headers.authorization || '').replace(/^Bearer /, ''));
@@ -537,7 +545,7 @@ const routes = {
     }
     catch (e) { return [e.code || 502, { ok: false, error: e.message }]; }
   },
-  'GET /health': async () => [200, { ok: true, database: { configured: !!DATABASE_URL, connected: neonOk }, version: String(E.RENDER_GIT_COMMIT || '').slice(0, 7) || 'local', commit: E.RENDER_GIT_COMMIT || null, appSha256: crypto.createHash('sha256').update(fs.readFileSync(new URL('./app-index.html', import.meta.url))).digest('hex') }]
+  'GET /health': async () => [200, { ok: true, idRegistryMode: ID_MODE, database: { configured: !!DATABASE_URL, connected: neonOk }, version: String(E.RENDER_GIT_COMMIT || '').slice(0, 7) || 'local', commit: E.RENDER_GIT_COMMIT || null, appSha256: crypto.createHash('sha256').update(fs.readFileSync(new URL('./app-index.html', import.meta.url))).digest('hex') }]
 };
 
 // ---- Match scorecard / player profile proxy (key stays on the server) ----
@@ -997,7 +1005,7 @@ routes['POST /api/streams'] = async (req, body) => {
 // ---- Permanent Player and Match IDs ----
 routes['GET /api/ids/me'] = async (req) => {
   const s = grUser(req); if (!s) return [401, { ok: false, error: 'Please sign in again' }];
-  const id = userPid(s.phone, s.u), r = id && IDS.lookup(id);
+  const id = await userPid(s.phone, s.u), r = id && await IDS.lookup(id);
   return [200, { ok: true, player_id: id, verification_status: r ? r.verification_status : 'pending' }];
 };
 routes['POST /api/ids/batch'] = async (req, body) => {
@@ -1005,26 +1013,26 @@ routes['POST /api/ids/batch'] = async (req, body) => {
   if (limited('ids:' + s.phone, 60, 6e4)) return [429, { ok: false, error: 'Too many ID requests. Try again in a minute.' }];
   const out = { players: {}, matches: {} }, errs = [];
   for (const p of (Array.isArray(body.players) ? body.players : []).slice(0, 100)) {
-    try { const r = IDS.allocPlayer({ ref: p.ref, name: p.name, phone: p.phone, email: p.email, sport: p.sport }); out.players[String(p.ref)] = { id: r.public_player_id, status: r.verification_status }; } catch (e) { errs.push('player ' + String(p.ref).slice(0, 20) + ': ' + e.message); }
+    try { const r = await IDS.allocPlayer({ ref: p.ref, name: p.name, phone: p.phone, email: p.email, sport: p.sport }); out.players[String(p.ref)] = { id: r.public_player_id, status: r.verification_status }; } catch (e) { errs.push('player ' + String(p.ref).slice(0, 20) + ': ' + e.message); }
   }
   for (const m of (Array.isArray(body.matches) ? body.matches : []).slice(0, 100)) {
-    try { const r = IDS.allocMatch(m); out.matches[String(m.ref)] = { id: r.public_match_id, status: r.match_status }; } catch (e) { errs.push('match ' + String(m.ref).slice(0, 20) + ': ' + e.message); }
+    try { const r = await IDS.allocMatch(m); out.matches[String(m.ref)] = { id: r.public_match_id, status: r.match_status }; } catch (e) { errs.push('match ' + String(m.ref).slice(0, 20) + ': ' + e.message); }
   }
   return [200, { ok: true, ...out, errors: errs }];
 };
 routes['POST /api/ids/external'] = async (req, body) => {
   const s = grUser(req); if (!s || s.u.role !== 'admin') return [403, { ok: false, error: 'Only an admin can link external IDs' }];
-  try { return [200, { ok: true, map: IDS.mapExternal(body) }]; } catch (e) { return [400, { ok: false, error: e.message }]; }
+  try { return [200, { ok: true, map: await IDS.mapExternal(body) }]; } catch (e) { return [400, { ok: false, error: e.message }]; }
 };
 routes['GET /api/ids/lookup'] = async (req) => {
-  const id = String(new URL(req.url, 'http://x').searchParams.get('id') || '').toUpperCase().trim(), r = IDS.lookup(id);
+  const id = String(new URL(req.url, 'http://x').searchParams.get('id') || '').toUpperCase().trim(), r = await IDS.lookup(id);
   if (!r) return [404, { ok: false, error: 'ID not found' }];
   return [200, { ok: true, type: r.type, id, status: r.verification_status || r.match_status, name: r.player_name || '', sport: r.sport_id || '', created_at: r.created_at }];
 };
 // Public, read-only data for a live-stream player intro, found by the permanent player ID (SH-P-YYYYMM-NNNNNN).
 // Stats come only from a linked external capture (IDS external map, or data/intro-links.json set by the owner); nothing is invented.
 routes['GET /api/intro/player'] = async (req) => {
-  const id = String(new URL(req.url, 'http://x').searchParams.get('id') || '').toUpperCase().trim(), r = IDS.lookup(id);
+  const id = String(new URL(req.url, 'http://x').searchParams.get('id') || '').toUpperCase().trim(), r = await IDS.lookup(id);
   if (!r || r.type !== 'player') return [404, { ok: false, error: 'Player ID not found' }];
   let ext = ((r.external || []).find(x => x.source_provider === 'cricheroes') || {}).external_source_id || '';
   try { const L = JSON.parse(fs.readFileSync(path.join(process.cwd(), 'data', 'intro-links.json'), 'utf8')); if (!ext && L[id]) ext = String(L[id]); } catch {}
@@ -2025,7 +2033,21 @@ let APP_PAGE = null;
 function appPage() {
   if (APP_PAGE) return APP_PAGE;
   const html = Buffer.from(fs.readFileSync(new URL('./app-index.html', import.meta.url), 'utf8').replace('__SH_BUILD__', String(E.RENDER_GIT_COMMIT || '').slice(0, 7) || 'local').replace('</body>', '<script src="/external-watch-link.js" defer></script></body>').replace('</head>', '<style id="sh-main-live-reference">' + fs.readFileSync(new URL('./public/main-live-reference.css', import.meta.url), 'utf8') + '</style><script>' + fs.readFileSync(new URL('./public/match-market-display.js', import.meta.url), 'utf8') + '</script></head>'));
-  return (APP_PAGE = { html, gz: zlib.gzipSync(html, { level: 9 }), br: zlib.brotliCompressSync(html, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 6 } }), etag: '"' + crypto.createHash('sha1').update(html).digest('hex').slice(0, 24) + '"' });
+  const page = splitAppScripts(html.toString('utf8'));
+  return (APP_PAGE = { html: page, gz: zlib.gzipSync(page, { level: 9 }), br: zlib.brotliCompressSync(page, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 6 } }), etag: '"' + crypto.createHash('sha1').update(page).digest('hex').slice(0, 24) + '"' });
+}
+// Phones: the app's two big inline scripts (about 4 MB) move into their own files named by content.
+// The page itself shrinks to a few hundred KB, and the scripts are kept by the phone for a year (they change name when they change),
+// so a phone opens the app without downloading and re-reading 4 MB of code every time. Same code, same order, nothing deferred.
+const APP_JS = new Map();
+function splitAppScripts(text) {
+  const out = text.replace(/<script>([\s\S]*?)<\/script>/g, (all, code) => {
+    if (code.length < 50000) return all;
+    const body = Buffer.from(code, 'utf8'), name = crypto.createHash('sha1').update(body).digest('hex').slice(0, 20) + '.js';
+    if (!APP_JS.has(name)) APP_JS.set(name, { body, gz: zlib.gzipSync(body, { level: 9 }), br: zlib.brotliCompressSync(body, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 9 } }) });
+    return '<script src="/app-js/' + name + '"></script>';
+  });
+  return Buffer.from(out, 'utf8');
 }
 const hlCache = new Map(); let hlDay = { d: '', n: 0 }, tnDay = { d: '', n: 0 };
 const HL_DAILY = +E.HIGHLIGHTLY_DAILY_BUDGET || 85, HL_TTL = (+E.HIGHLIGHTLY_CACHE_SECONDS || 600) * 1000;
@@ -2786,7 +2808,7 @@ routes['POST /api/auth/register'] = async (req, body, ip) => {
   if (Object.values(db.users).some(u => u.nick.toLowerCase() === c.profile.nick.toLowerCase())) return [400, { ok: false, error: 'That nickname is taken' }];
   const salt = crypto.randomBytes(8).toString('hex');
   const u = db.users[phone] = { ...c.profile, phone, e164: e164(P), role: roleFor(phone, c.profile.kind), created: Date.now(), salt, ph: pinHash(body.pin, salt), ...(P.isEmail ? { emailVerified: true } : {}) };
-  userPid(phone, u);
+  await userPid(phone, u);
   saveDb();
   return [200, { ok: true, profile: pub(u), token: sign(phone) }];
 };
@@ -3065,7 +3087,9 @@ http.createServer(async (req, res) => {
     if (!sec || k.length !== sec.length || !crypto.timingSafeEqual(Buffer.from(k), Buffer.from(sec))) return out(403, { ok: false });
     const who = q.get('who') === 'pc' ? 'pc' : 'cloud'; db.ytBeat = db.ytBeat || {}; db.ytBeat[who] = Date.now(); try { const st = JSON.parse(String(q.get('st') || 'null')); if (st && typeof st === 'object') db.ytBeat.st = { ...st, who, at: Date.now() }; } catch {} db.ytSeen = Date.now(); const su = String(q.get('url') || ''); if (/^https:\/\/[a-z0-9-]+\.hf\.space$/.test(su)) db.ytWakeUrl = su;
     if (Date.now() - ytSeenSaved > 30 * 60e3) { ytSeenSaved = Date.now(); saveDb(); }
-    return out(200, { ok: true, paused: !!db.ytPaused, cloud: Date.now() - (db.ytBeat.cloud || 0) < 5 * 60e3, pc: Date.now() - (db.ytBeat.pc || 0) < 5 * 60e3 });
+    let assign = null; const boxId = String(q.get('box') || '').slice(0, 60);
+    if (who === 'cloud' && boxId) { try { assign = await YTP.assign(boxId, +q.get('cap') || 1); } catch (e) {} }
+    return out(200, { ok: true, paused: !!db.ytPaused, cloud: Date.now() - (db.ytBeat.cloud || 0) < 5 * 60e3, pc: Date.now() - (db.ytBeat.pc || 0) < 5 * 60e3, assign });
   }
   if (req.method === 'GET' && path === '/api/vl-health') {   // the streamed broadcast page reports once a minute: is the 3D on air, which drawing engine
     const q = new URL(req.url, 'http://x').searchParams, id = String(q.get('id') || '').slice(0, 40), lang = String(q.get('lang') || 'en').slice(0, 4);
@@ -3073,6 +3097,10 @@ http.createServer(async (req, res) => {
     vlHealth.set(id + '|' + lang, { id, lang, sh3d: String(q.get('sh3d') || '').slice(0, 10), tries: +q.get('tries') || 0, gl: String(q.get('gl') || '').slice(0, 80), at: Date.now() });
     for (const [k, v] of vlHealth) if (Date.now() - v.at > 3 * 36e5) vlHealth.delete(k);
     return out(200, { ok: true });
+  }
+  if (req.method === 'GET' && path === '/api/yt/watch') {   // the app's DIRECT LIVE: the YouTube video id now streaming this match (so the phone plays the video instead of drawing the 3D itself)
+    const q = new URL(req.url, 'http://x').searchParams; const w = YTP.watch(String(q.get('id') || '').slice(0, 40), String(q.get('lang') || 'en').slice(0, 4));
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store', 'access-control-allow-origin': '*' }); return res.end(JSON.stringify(w || { video: null }));
   }
   if (req.method === 'GET' && path === '/api/yt/plan') return out(200, { ...YTP.status(), paused: !!db.ytPaused, streamer: (db.ytBeat && db.ytBeat.st) || null, pages: [...vlHealth.values()].filter(v => Date.now() - v.at < 5 * 60e3) });   // streamer report: picture health of each stream (black / frozen / drawing mode)
   if (req.method === 'GET' && path === '/api/yt/thumb') {   // preview of a match thumbnail (PNG)
@@ -3113,6 +3141,15 @@ http.createServer(async (req, res) => {
   if (req.method === 'GET' && path === '/live-studio') {
     try { const html = fs.readFileSync(new URL('./public/live-studio.html', import.meta.url)); res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }); return res.end(html); }
     catch { return out(404, { ok: false, error: 'Live studio not installed' }); }
+  }
+  if (req.method === 'GET' && path.startsWith('/app-js/')) {   // the app's code files (see splitAppScripts): cached on the phone for a year
+    appPage();
+    const f = APP_JS.get(path.slice('/app-js/'.length)), ae = String(req.headers['accept-encoding'] || '');
+    if (!f) return out(404, { ok: false, error: 'Old app file: reload the app' });
+    const base = { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'public, max-age=31536000, immutable', vary: 'accept-encoding', 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*' };
+    if (/\bbr\b/.test(ae)) { res.writeHead(200, { ...base, 'content-encoding': 'br', 'content-length': f.br.length }); return res.end(f.br); }
+    if (/\bgzip\b/.test(ae)) { res.writeHead(200, { ...base, 'content-encoding': 'gzip', 'content-length': f.gz.length }); return res.end(f.gz); }
+    res.writeHead(200, { ...base, 'content-length': f.body.length }); return res.end(f.body);
   }
   if (req.method === 'GET' && (path === '/' || path === '/index.html')) {   // serve the app itself, same address as the API
     try {   // the page is ~2.5 MB: build it once, compress it, and let browsers revalidate with an ETag (a 304 costs almost nothing). This is what keeps Render bandwidth low.
