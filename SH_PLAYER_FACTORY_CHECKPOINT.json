@@ -1,7 +1,7 @@
 {
   "projectId": "SH-UNIVERSAL-PLAYER-FACTORY",
   "masterVersion": "V5.0",
-  "currentPhase": "1 - Repository inspection and baseline recovery",
+  "currentPhase": "1 - New verified baseline (owner approved)",
   "completedPhases": [],
   "pendingPhases": [
     1,
@@ -56,7 +56,9 @@
     "Read-only resolver uses existing verified SH-P registry and exact provider IDs, no new database or name-only merges",
     "Append-only manifest allocation preserves existing slots; extends beyond 100 sheets, requires supplied verified V5 baseline",
     "Read-only baseline backup validator: canonical slot and SHA-256 parity, 512 RGBA decode, missing/duplicate/extra files and unsafe symlinks produce HOLD",
-    "Aggregate-only canonical registry audit: verified/pending identity and unique external linkage counts without emitting raw IDs or personal information"
+    "Aggregate-only canonical registry audit: verified/pending identity and unique external linkage counts without emitting raw IDs or personal information",
+    "Explicit new baseline creation requires owner approval, nonempty verified external-linked IDs and zero integrity errors; no reuse of unproven old slots",
+    "Read-only PostgreSQL projection emits public verified SH IDs/counts only, no names, private keys or raw records"
   ],
   "lastProcessedCountry": null,
   "lastProcessedCompetition": null,
@@ -89,7 +91,9 @@
     "tests/player-factory-backup.test.mjs",
     ".github/workflows/player-factory-v5.yml",
     "scripts/audit-player-identities.mjs",
-    "tests/player-factory-registry-audit.test.mjs"
+    "tests/player-factory-registry-audit.test.mjs",
+    "scripts/project-verified-player-ids.sql",
+    "tests/player-factory-new-baseline.test.mjs"
   ],
   "gitCommitSHA": "12d1af373e76fd8ed5a1b16f2edec32525f343f8",
   "gitCommitMeaning": "Audited source main, not the new review or deployment commit",
@@ -118,15 +122,23 @@
     "No commits in audited old main history for manifest-100.json, sheets/manifest-100.json, data/player-avatars or data/player-avatars-backup; earlier chat also reported baseline pending.",
     "Existing canonical registry lives in the durable Neon kv database but the approved API has only individual lookup/mutation routes, not a read-only aggregate/export. No authorized scoped database connection or sanitized snapshot is available in this review."
   ],
-  "nextAction": "Obtain authorized read-only aggregate access to existing Neon canonical idReg or a sanitized idReg export (no names/contact keys), and original immutable 376 slot+hash manifest if one exists. If baseline never existed, approve an initial verified mapping as new, not a recovered baseline. Do not auto-write or publish.",
-  "updatedAt": "2026-12-22T22:59:18.529279+00:00",
+  "nextAction": "Run read-only verified projection in the confirmed Scoring Heroes Neon project, not the separate Scoreline project. Generate private new manifest only if source registry is present, integrity errors zero and linked verified IDs exist; asset approvals remain separate.",
+  "updatedAt": "2026-12-23T00:01:32.762930+00:00",
   "reviewVerification": {
-    "priorRemoteReviewCommit": "16a579cee7449e92cd9b79b078e6146e916e36f1",
-    "priorRemoteTargetedCIPassed": 14,
-    "priorRemotePRRun": 51188466353,
-    "targetedLocalTestsPassed": 17,
+    "priorRemoteReviewCommit": "d0c6b1c4ca934201ea353e7227fb8241d6c466a0",
+    "priorRemoteTargetedCIPassed": 17,
+    "priorRemotePRRun": 51192444318,
+    "targetedLocalTestsPassed": 19,
     "actual376Verified": false,
     "productionChanges": false,
-    "ci": "New aggregate audit review run pending"
+    "ci": "New initializer review pending",
+    "sqlSyntheticVerification": "PASS on local PostgreSQL WASM, no live DB"
+  },
+  "newBaselineDecision": {
+    "ownerApproved": true,
+    "mode": "new-verified-baseline",
+    "legacyAssetsUnchanged": true,
+    "source": "authenticated canonical registry projection only",
+    "actualManifestCreated": false
   }
 }

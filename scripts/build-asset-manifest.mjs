@@ -25,3 +25,18 @@ export function appendManifestPlayers(baseline,players){
   }
   return {...baseline,sheets:Math.max(baseline.sheets,Math.floor(high/16)+1),entries};
 }
+
+// Creation is a separate owner-authorized operation, never an implicit empty
+// legacy baseline. A trusted read-only DB projection returns only public IDs;
+// store that live projection and the resulting mapping outside this public repo.
+export function createNewBaseline(projection, approval) {
+  if(approval?.mode!=='new-verified-baseline'||approval.legacyAssetsUnchanged!==true)
+    throw new Error('Explicit new-baseline approval required');
+  const p=projection;
+  if(p?.source!=='sh-idreg-verified-projection-v1'||p.registryPresent!==true||p.integrityErrors!==0||
+     !Array.isArray(p.shPlayerIds)||!p.shPlayerIds.length||p.verifiedExternalLinkedPlayers!==p.shPlayerIds.length||
+     p.shPlayerIds.some(id=>typeof id!=='string'||!PLAYER_RE.test(id))||new Set(p.shPlayerIds).size!==p.shPlayerIds.length)
+    throw new Error('Nonempty verified canonical projection required');
+  return appendManifestPlayers({version:5,sheets:100,entries:[],baselineKind:'new-verified-baseline',
+    legacyAssetsUnchanged:true,approvedAvatarCount:null}, [...p.shPlayerIds].sort().map(shPlayerId=>({shPlayerId,status:'VERIFIED_ID_ONLY'})));
+}
