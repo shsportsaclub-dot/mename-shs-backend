@@ -43,5 +43,5 @@ export function createRoles(publish, enrich) {
     });
     return token.pending;
   }
-  return {set,replay(){for(const [who,t] of [...live]){live.delete(who);set(who,t.p)}}};
+  return {set,reset(){live.clear();loaded.clear()},replay(){for(const [who,t] of [...live]){live.delete(who);set(who,t.p)}}};
 }

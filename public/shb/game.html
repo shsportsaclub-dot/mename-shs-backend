@@ -2119,6 +2119,7 @@ let statureFixture='',staturePlayer='',staturePending=false,statureNote=null;
 function setStatureFixture(id) {
   if(statureFixture===id)return;
   statureFixture=id;staturePlayer='';staturePending=true;
+  if(IDENTITY_FACES)for(const who of MATCHFACE.keys())setMatchFace(who,'');
 }
 function flushBowlerStature() {
   if(!IDENTITY_FACES||!staturePending||!RP?.identityBodyOptions.gl||sim.phase!=='idle'||
@@ -2222,7 +2223,7 @@ window.__shbShot=(type='image/jpeg',q=0.92)=>{renderGround();return renderer.dom
 }
 </script>
 <div id="bcov"></div>
-<script type="module" src="js/game-link.js?kit=3&toss=1&stature=1"></script>
+<script type="module" src="js/game-link.js?kit=3&toss=1&stature=1&fixture-first=1"></script>
 <script type="module" src="js/swing-bat.js"></script>
 <script type="module" src="js/swing-modes.js"></script>
 </body>

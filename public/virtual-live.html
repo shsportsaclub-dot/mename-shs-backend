@@ -1227,15 +1227,20 @@ async function enrichRoleLook(p,who,strict=false){
   const next=L.skin?L:regionLook(p.name,own)||regionLook(p.name,team)||L;
   return {...next,meta:{country:own,team,role:d&&(d.role||d.playingRole)||'',style:d&&(d.bowlingStyle||d.bowling_style)||'',born:d&&(d.dateOfBirth||d.dob||d.born)||''}};
 }
-let ROLELOOK=null;
+let ROLELOOK=null,roleLookFixture='';
 const queuedRoleLook=new Map();
-import('/vendor/sh-live-face-id.js').then(({createRoles})=>{
-  ROLELOOK=createRoles((who,p)=>sh3dPost({shb3d:'look',who,name:p.name,playerId:p.id,strictFace:true,skin:p.skin||null,hair:p.hair||null,meta:p.meta||null}),(p,who)=>enrichRoleLook(p,who,true));
+import('/vendor/sh-live-face-id.js?fixture-first=1').then(({createRoles})=>{
+  ROLELOOK=createRoles((who,p)=>{
+    if(!SH3D.ok||!roleLookFixture||SH3D.fixtureId!==roleLookFixture||S.m?.id!==roleLookFixture)return;
+    sh3dPost({shb3d:'look',fixtureId:roleLookFixture,who,name:p.name,playerId:p.id,strictFace:true,skin:p.skin||null,hair:p.hair||null,meta:p.meta||null});
+  },(p,who)=>enrichRoleLook(p,who,true));
   for(const [who,p] of queuedRoleLook) ROLELOOK.set(who,p);
   queuedRoleLook.clear();
 }).catch(e=>console.warn('live face identity module not loaded',e));
 function lookFor(who,p){
   if(!ONLY3D){if(p?.name)legacyLookFor(who,p);return}
+  const id=S.m?.id;if(!id)return;
+  if(roleLookFixture!==id){roleLookFixture=id;queuedRoleLook.clear();ROLELOOK?.reset();}
   if(ROLELOOK)ROLELOOK.set(who,p);else queuedRoleLook.set(who,p);
 }
 async function legacyLookFor(who,p) {
@@ -1620,7 +1625,7 @@ window.__vlSound=soundTo;
 
 /* ---------- SH 3D ground: the app's own 3D match (/shb/game.html) is the picture behind the graphics.
    It is silent (sound and commentary stay here). If it cannot start, the stadium photo stays. ---------- */
-const SH3D={f:null,ok:false,key:'',wait:null};window.__sh3d=SH3D;
+const SH3D={f:null,ok:false,key:'',fixtureId:'',wait:null};window.__sh3d=SH3D;
 let only3dStatus=null;
 if(ONLY3D){
   only3dStatus=document.createElement('div');only3dStatus.id='sh3dStatus';only3dStatus.setAttribute('role','status');
@@ -1647,7 +1652,12 @@ function kitAgent(T2){if(!TLOGOP&&S.id)return logoAgent().then(()=>kitAgent(T2))
 function kitClash(a,b){const h=x=>[1,3,5].map(i=>parseInt(x.slice(i,i+2),16));const p=h(a),q=h(b);return Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])<90}
 function sh3dTeams(force){if(!SH3D.ok||!S.m)return;{const p=kitAgent(S.m.teams);if(p){p.then(()=>sh3dTeams(true));return}}const T2=S.m.teams||[],I=inn(),bs=I?sideOf(String(I.inning).replace(/ Inning.*/,'')):0,b=bs===1?1:0;
   const nA=String((T2[b]||{}).name||''),nB=String((T2[1-b]||{}).name||''),kA=kitFor(nA,b?C2:C1),kB0=kitFor(nB,b?C1:C2),kB=!ONLY3D&&kitClash(kA,kB0)?[C2,C1,'#c8102e','#f2c200','#f8fafc','#0e6b47','#7c3aed'].find(c=>!kitClash(kA,c))||kB0:kB0;   /* retain both real team palettes in the dedicated 3D View */
-  const A={name:nA,col:kA},B={name:nB,col:kB},fixture={id:S.m.id,type:S.m.type||S.m.matchType||''},k=JSON.stringify([A,B,fixture]);if(!force&&k===SH3D.key)return;SH3D.key=k;sh3dPost({shb3d:'teams',A,B,fixture});syncTossCloseup();if(CU.spin!=null)sh3dPost({shb3d:'bowlType',spin:CU.spin});if(S.m&&S.m.ended)sh3dPost({shb3d:'end'})}
+  const A={name:nA,col:kA},B={name:nB,col:kB},fixture={id:S.m.id,type:S.m.type||S.m.matchType||''},k=JSON.stringify([A,B,fixture]);if(!force&&k===SH3D.key)return;SH3D.key=k;
+  const firstForFixture=SH3D.fixtureId!==fixture.id;
+  sh3dPost({shb3d:'teams',A,B,fixture});
+  SH3D.fixtureId=fixture.id;
+  if(firstForFixture&&roleLookFixture===fixture.id)ROLELOOK?.replay();
+  syncTossCloseup();if(CU.spin!=null)sh3dPost({shb3d:'bowlType',spin:CU.spin});if(S.m&&S.m.ended)sh3dPost({shb3d:'end'})}
 
 // ---- close-up name straps (data from the scorecard; the 3D says who is on screen) ----
 // player card picture: the real photo; with no photo, a clean initials badge in the team colour (no grey silhouette)
@@ -1669,7 +1679,7 @@ addEventListener('message',e=>{if(SH3D.f&&e.source===SH3D.f.contentWindow&&e.dat
 }});window.__cu=cuShow;
 // the score graphic waits for the 3D bat-ball moment (max 8 s, so a slow phone never holds the score back)
 function sh3dWait(fn){const w={fn,done:false};const go=()=>{if(w.done)return;w.done=true;SH3D.wait=null;fn()};w.go=go;if(SH3D.wait)SH3D.wait.go();SH3D.wait=w;setTimeout(go,8000)}
-addEventListener('message',e=>{if(!SH3D.f||e.source!==SH3D.f.contentWindow||!e.data)return;if(e.data.shb3d==='ready'&&!SH3D.ok){SH3D.ok=true;for(const k in LOOKS)delete LOOKS[k];if(ROLELOOK)ROLELOOK.replay();   /* looks posted before the 3D page was listening were lost: send them again */document.body.classList.add('sh3d');sh3dTeams(true);if(S.m&&S.m.venue)sh3dPost({shb3d:'venue',name:String(S.m.venue).split(',')[0].slice(0,40)})}
+addEventListener('message',e=>{if(e.origin!==location.origin||!SH3D.f||e.source!==SH3D.f.contentWindow||!e.data)return;if(e.data.shb3d==='ready'&&!SH3D.ok){SH3D.ok=true;for(const k in LOOKS)delete LOOKS[k];document.body.classList.add('sh3d');sh3dTeams(true);if(S.m&&S.m.venue)sh3dPost({shb3d:'venue',name:String(S.m.venue).split(',')[0].slice(0,40)})}
   if(e.data.shb3d==='contact'&&SH3D.wait){const w=SH3D.wait;setTimeout(()=>w.go(),700)}});
 // the 3D ground takes the size of the real venue (approximate boundary from the pitch centre, yards); unknown venues use 70
 const VENUE_YD=[[/zayed|abu dhabi/i,75],[/dubai international|dubai cricket/i,76],[/sharjah cricket|sharjah stadium/i,64],[/tolerance oval/i,68],[/narendra modi|motera|sardar patel/i,78],[/eden gardens/i,70],[/wankhede/i,66],[/chinnaswamy/i,65],[/chepauk|chidambaram/i,70],[/arun jaitley|kotla/i,66],[/rajiv gandhi|uppal/i,72],[/ekana/i,74],[/holkar/i,62],[/barsapara/i,70],[/dharamsala|hpca/i,70],[/mohali|bindra|mullanpur|yadavindra/i,72],[/sawai mansingh/i,70],[/greenfield|thiruvananthapuram/i,72],[/aca-vdca|visakhapatnam|y\.?s\.? rajasekhara/i,70],

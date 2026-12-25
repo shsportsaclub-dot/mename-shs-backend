@@ -169,7 +169,11 @@ function embed(CRK) {
     else if (d.shb3d === 'face' && CRK.faceNew) CRK.faceNew(String(d.name || '').slice(0, 80));   // a player's face was just saved: show it now
     else if (d.shb3d === 'sky' && CRK.setMood) CRK.setMood(String(d.sky));
     else if (d.shb3d === 'venue' && CRK.setVenue) CRK.setVenue(String(d.name || '').slice(0, 40));
-    else if (d.shb3d === 'look' && CRK.setLook && /^(bat|ns|bowl)$/.test(d.who)) { if(d.strictFace===true&&e.origin===location.origin) CRK.setMatchFace?.(d.who,d.playerId); CRK.setLook(d.who, /^#[0-9a-f]{6}$/i.test(d.skin) ? d.skin : null, /^#[0-9a-f]{6}$/i.test(d.hair) ? d.hair : null, String(d.name || '').slice(0, 60), d.meta && typeof d.meta === 'object' ? Object.fromEntries(['country', 'team', 'role', 'style', 'born'].map(k => [k, String(d.meta[k] || '').slice(0, 60)])) : null); }
+    else if (d.shb3d === 'look' && CRK.setLook && /^(bat|ns|bowl)$/.test(d.who)) {
+      if(d.fixtureId!==undefined&&(e.origin!==location.origin||!tossFixture||d.fixtureId!==tossFixture))return;
+      if(d.strictFace===true&&e.origin===location.origin) CRK.setMatchFace?.(d.who,d.playerId);
+      CRK.setLook(d.who, /^#[0-9a-f]{6}$/i.test(d.skin) ? d.skin : null, /^#[0-9a-f]{6}$/i.test(d.hair) ? d.hair : null, String(d.name || '').slice(0, 60), d.meta && typeof d.meta === 'object' ? Object.fromEntries(['country', 'team', 'role', 'style', 'born'].map(k => [k, String(d.meta[k] || '').slice(0, 60)])) : null);
+    }
     else if (d.shb3d === 'end' && CRK.matchEnd) { ballReceived=true; CRK.stopTossCloseup?.(); CRK.matchEnd(); }
     else if (d.shb3d === 'entry' && CRK.entry) { CRK.stopTossCloseup?.(); CRK.entry(); }
     else if (d.shb3d === 'bowlType' && CRK.setBowlType) CRK.setBowlType(d.spin == null ? null : !!d.spin);   // null = his style is not known yet: neutral run-up
